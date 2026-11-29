@@ -3,7 +3,7 @@
 # Never download or replace model weights, and do not change standard suite settings.
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-MODEL="qwen3.8-27b-ud-q4km"
+MODEL="${MODEL:-qwen3.8-27b-ud-q4km}"
 GGUF="$HOME/.lmstudio/models/unsloth/Qwen3.8-27B-GGUF/Qwen3.8-27B-UD-Q4_K_M.gguf"
 EXPECTED="322e194ff79741c7baa497c240f677f54b201b0efab44ca8e50f122b39123482"
 PROFILE="${PROFILE:-smoke}"
@@ -18,7 +18,7 @@ export KORGIS_BASE_URL="${KORGIS_BASE_URL:-http://127.0.0.1:1235/v1}"
 export KORGIS_CONTROL_TIMEOUT_SECONDS="${KORGIS_CONTROL_TIMEOUT_SECONDS:-660}"
 export MCB_RESOURCE_TELEMETRY=1
 export MCB_RESOURCE_SAMPLE_INTERVAL_MS="${MCB_RESOURCE_SAMPLE_INTERVAL_MS:-250}"
-CAMPAIGN="${CAMPAIGN:-qwen38-27b-ud-q4km-$(date -u +%Y%m%dT%H%M%SZ)}"
+CAMPAIGN="${CAMPAIGN:-${MODEL//./}-$(date -u +%Y%m%dT%H%M%SZ)}"
 cd "$ROOT"
 curl -fsS "${KORGIS_BASE_URL%/v1}/health" >/dev/null
 uv run model-bench validate-config --models "$MODEL"
