@@ -21,7 +21,10 @@ def main() -> int:
     modes.add_argument("--execute", action="store_true")
     parser.add_argument("--output-dir", type=Path, default=Path("results"))
     parser.add_argument("--capability-report", type=Path)
+    parser.add_argument("--resume", type=Path, help="Resume a checkpointed run with the same profile and capabilities")
     args = parser.parse_args()
+    if args.resume and not args.execute:
+        parser.error("--resume requires --execute")
     root = Path(__file__).resolve().parents[1]
     plan = build_efficiency_plan(root, args.profile)
     description = describe_plan(plan)
@@ -67,6 +70,7 @@ def main() -> int:
     rows = execute_run_plan(
         plan, output_dir=args.output_dir, environ=os.environ,
         provider_factory=efficiency_provider_factory,
+        checkpoint=True, resume_dir=args.resume,
     )
     verified = [r["model_key"] for r in rows if r["valid"]]
     if args.preflight:
