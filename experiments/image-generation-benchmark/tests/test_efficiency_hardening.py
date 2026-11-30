@@ -1,5 +1,4 @@
 import hashlib
-import json
 from dataclasses import dataclass
 from pathlib import Path
 from types import SimpleNamespace
@@ -7,8 +6,8 @@ from types import SimpleNamespace
 import pytest
 
 from imagegen_bench.checkpoint import atomic_csv, plan_digest, restore_rows
-from imagegen_bench.executive import aggregate
 from imagegen_bench.efficiency_evidence import prepare_review
+from imagegen_bench.executive import aggregate
 
 
 @dataclass
