@@ -46,6 +46,22 @@ def aggregate(
 ) -> dict[str, Any]:
     by_criterion = ingest_votes(schedule, submissions)
     header, timings = timing_index(timing_path, digest_json(cases))
+    report = aggregate_cohort(cases, by_criterion, header, timings, anchor)
+    categories = sorted({r["category"] for records in cases.values() for r in records})
+    report["categories"] = {}
+    for category in categories:
+        subset = {key: records for key, records in cases.items()
+                  if records[0]["category"] == category}
+        filtered = {criterion: [o for o in observations if o["case"] in subset]
+                    for criterion, observations in by_criterion.items()}
+        report["categories"][category] = aggregate_cohort(
+            subset, filtered, header, timings, anchor,
+        )
+    return report
+
+
+def aggregate_cohort(cases: dict, by_criterion: dict, header: dict, timings: dict,
+                     anchor: str) -> dict[str, Any]:
     finals = {r["pipeline_id"] for records in cases.values() for r in records
               if r["final_candidate"]}
     if anchor not in finals:
@@ -106,6 +122,7 @@ def aggregate(
         eligible = [p for p in points if p["eligible"]]
         frontier = pareto_frontier(eligible, {"quality": "max", "latency_ms": "min"})
         uplift: dict[tuple[str, str, int], list[str]] = defaultdict(list)
+        paired: dict[tuple[str, str, str], list[str]] = defaultdict(list)
         for o in observations:
             a, b = lookup[(o["case"], o["a"])], lookup[(o["case"], o["b"])]
             if {a["treatment"], b["treatment"]} not in (
@@ -126,9 +143,30 @@ def aggregate(
                 "win" if choice == sr_side else "loss"
             )
             uplift[(sr["category"], sr["generator"], sr["native_size"])].append(outcome)
+            paired[(o["case"], sr["pipeline_id"], other["pipeline_id"])].append(outcome)
+        failures = []
+        for (case, sr_key, control_key), outcomes in sorted(paired.items()):
+            counts = preference_counts(outcomes)
+            if counts["losses"] <= counts["wins"]:
+                continue
+            sr, control = lookup[(case, sr_key)], lookup[(case, control_key)]
+            failures.append({
+                "case": case, "category": sr["category"], "prompt": sr["prompt"],
+                "sr_pipeline": sr_key, "control_pipeline": control_key,
+                "sr_artifact_id": sr["artifact_id"], "control_artifact_id": control["artifact_id"],
+                **counts,
+            })
+        failures.sort(key=lambda f: (f["preference"], -f["n"], f["case"]))
         report["criteria"][criterion] = {
             "cohort_cases": len(cohort), "quality_model": quality, "points": points,
             "frontier": [p["pipeline_id"] for p in frontier],
+            "failures": failures,
+            "generation_failures": [
+                {"case": case, "pipeline_id": r["pipeline_id"], "category": r["category"],
+                 "prompt": r["prompt"], "reason": r.get("error_message") or "invalid output"}
+                for case, records in sorted(cases.items()) for r in records
+                if r["final_candidate"] and not r["valid"]
+            ],
             "uplift": [
                 {"category": category, "generator": generator, "native_size": size,
                  **preference_counts(choices)}
