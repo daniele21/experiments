@@ -26,7 +26,7 @@ class TrialSampler:
             start = time.monotonic()
             try:
                 row = self.collect()
-            except Exception:
+            except Exception:  # noqa: BLE001 - optional diagnostics must not abort inference
                 row = {"telemetry_error": "observation_unavailable"}
             self.samples.append({
                 **row, "start_monotonic": start, "end_monotonic": time.monotonic(),
