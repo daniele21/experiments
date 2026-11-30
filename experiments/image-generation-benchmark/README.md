@@ -689,3 +689,47 @@ latent resolution or memory fit across a workload. The current execution uses ba
 source caching, and its stage latencies are **not** measured cold/warm E2E latency.
 The Pareto quality dashboard, resumable execution, progress/ETA, independent timing,
 resource attribution and score aggregation are still pending. Do not rank using raw size.
+
+
+### Independent measurements and executive review
+
+The evaluation branch also supports a real, evidence-bound review and independent wall-time
+trials. The run directory must be a completed efficiency quality run (not the preflight).
+
+```bash
+RUN=results/<run_id>
+uv run python scripts/evaluate_efficiency.py --run-dir "$RUN" --prepare
+open "$RUN/efficiency_review/index.html"
+```
+
+Share only the `efficiency_review/` directory for blinded review; the private mapping remains
+in `blind_schedule.json`. Enter a different pseudonymous reviewer ID per person, evaluate the
+four criteria, and export one JSON file per reviewer. Do not mix the legacy Blind Review votes
+with these schedule-bound votes.
+
+For independent timing, explicitly opt in to further local inference (not a dry run):
+
+```bash
+uv run python scripts/measure_efficiency.py --run-dir "$RUN" --repeats 3 --execute
+uv run python scripts/evaluate_efficiency.py --run-dir "$RUN" --evaluate \
+  --votes /path/reviewer1.json /path/reviewer2.json
+```
+
+The timing script performs independent source generation per pipeline, with randomized execution
+order, progress and an ETA. It writes incremental timing records and preserves trial artifacts.
+This is **runner wall time with uncontrolled residency**, not cold/warm or isolated GPU time.
+The memory and energy fields are explicitly null. Do not use partial timing files for ranking.
+The evaluation can be run before timing with empty/missing evidence; unavailable points stay
+excluded. The default fixed quality anchor is `eff-flux-native-1024`; use `--anchor` if it is
+unsupported, keeping the anchor consistent within a reported cohort.
+
+Open the dashboard's **Executive** tab to see actual artifact previews, criterion-specific
+relative preference, confidence intervals, latency frontier, latency budget and same-source
+Kandinsky uplift. Minimum coverage: 12 common prompt/sample cases, two reviewers, two opponents
+per arm, connected observations and complete timing trials for the same cohort. Smoke is
+therefore a plumbing test, not a basis for a quality frontier. A 90% reliability threshold is
+applied to quality generation. The bootstrap is case-clustered, not reviewer-clustered.
+
+Still pending: controlled cold/warm residency, attributable memory/energy collection,
+quality-generation resume/ETA, category-filtered frontiers, failure gallery, integration with
+Visual Studio PR #143, and real-device/browser validation.
