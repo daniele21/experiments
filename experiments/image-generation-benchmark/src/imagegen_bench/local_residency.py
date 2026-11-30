@@ -32,7 +32,7 @@ def http_request(origin: str, api_key: str | None = None) -> Request:
                 return {}
             body = response.json()
             if not isinstance(body, dict):
-                raise ValueError("invalid Korgis admin response")
+                raise TypeError("invalid Korgis admin response")
             return body
 
     return request
