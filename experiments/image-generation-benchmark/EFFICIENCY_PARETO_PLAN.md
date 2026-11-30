@@ -291,3 +291,10 @@ Verification in this checkpoint: three local pytest cases for the exact publishe
   verification and a real Mac. Timing resume is still pending.
 - Tests added for checkpoint corruption, failure preservation, scoped failure gallery.
   Full Python suite, lint, npm/Vite build and real-device smoke remain unverified in this turn.
+
+
+## 14. Stabilization checkpoint — 2026-11-30
+
+- CI run 46465807735 on commit 5c06ff9 passed Ruff, 73 Python tests (including a network-free PNG/Lanczos end-to-end checkpoint test), 62 JS tests and Vite production build.
+- Added atomic independent timing resume and opt-in Korgis model switching using the existing loopback admin contract; the timing scope remains uncontrolled residency with switch cost included when opted in. Real Mac validation, controlled cold/warm, actual peak unified memory and energy remain open.
+- Pillow is now required; regenerate the tracked uv.lock before frozen installs. No model downloads or real inference were executed in this checkpoint.
