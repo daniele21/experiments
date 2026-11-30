@@ -18,7 +18,7 @@ class FakePlan:
 
 
 def test_checkpoint_retains_success_and_failure(tmp_path):
-    image = pytest.importorskip("PIL.Image")
+    from PIL import Image as image
     run = tmp_path / "run"
     run.mkdir()
     path = run / "a.png"
