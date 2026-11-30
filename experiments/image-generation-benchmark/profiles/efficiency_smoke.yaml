@@ -1,0 +1,13 @@
+{
+  "profile": {
+    "id": "efficiency_smoke",
+    "prompt_suite": "prompt_suites/resolution_efficiency_v1.yaml",
+    "seed": 42,
+    "categories": {
+      "microtextures": 1,
+      "products": 1,
+      "typography_design": 1
+    },
+    "outputs_per_prompt": 1
+  }
+}
