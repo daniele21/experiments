@@ -29,7 +29,7 @@ export default function EfficiencyDashboard({run,onInspect}) {
     <div className="eff-stats"><div><small>Common reviewed cases</small><strong>{view?.cohort_cases??0}/{scope.cases}</strong></div><div><small>Eligible pipelines</small><strong>{eligible.length}/{points.length}</strong></div><div><small>Non-dominated</small><strong>{frontier.length}</strong></div><div><small>Anchor</small><strong>{short(report.anchor)}</strong></div></div>
     <div className="eff-board">
       <div className="eff-chart"><h3>Relative quality vs independent wall time</h3>
-      <small>Point-estimate frontier · residency uncontrolled · 95% case-bootstrap intervals where available</small>
+      <small>Point-estimate frontier · residency uncontrolled · {report.generator_management==="explicit_switch_in_wall_time"?"switch time included · ":""}95% case-bootstrap intervals where available</small>
       {eligible.length?<svg viewBox="0 0 760 365" role="img" aria-label="Quality vs pipeline wall time">
         {[0,.25,.5,.75,1].map(v=><g key={v}><line x1="70" x2="720" y1={y({quality:v})} y2={y({quality:v})} stroke="currentColor" opacity=".12"/><text x="60" y={y({quality:v})+4} textAnchor="end" fill="currentColor" fontSize="12">{Math.round(v*100)}%</text></g>)}
         {[0,.2,.4,.6,.8,1].map(v=><g key={v}><line x1={70+v*650} x2={70+v*650} y1="40" y2="315" stroke="currentColor" opacity=".08"/><text x={70+v*650} y="335" textAnchor="middle" fill="currentColor" fontSize="11">{format(max*v/1000)}</text></g>)}
