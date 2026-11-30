@@ -792,8 +792,7 @@ data with the main efficiency frontier.
 
 Use the existing imagegen CI on PR #148 to validate Python, JavaScript and Vite. Pillow is
 now an explicit base dependency, so integrity tests cannot be silently skipped. Run
-`uv sync --extra dev` to resolve the updated dependency (the committed lockfile still
-requires regeneration before frozen installs). Install the optional Kandinsky runtime after
+`uv sync --locked --extra dev` to install the committed dependency resolution. Install the optional Kandinsky runtime after
 sync, and use `uv run --no-sync` for inference if those packages were installed via
 `uv pip install`.
 
