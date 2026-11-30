@@ -4,6 +4,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
+from PIL import Image
 
 from imagegen_bench.checkpoint import atomic_csv, plan_digest, restore_rows
 from imagegen_bench.efficiency_evidence import prepare_review
@@ -18,11 +19,10 @@ class FakePlan:
 
 
 def test_checkpoint_retains_success_and_failure(tmp_path):
-    from PIL import Image as image
     run = tmp_path / "run"
     run.mkdir()
     path = run / "a.png"
-    image.new("RGB", (4, 4)).save(path)
+    Image.new("RGB", (4, 4)).save(path)
     model = SimpleNamespace(
         model_key="base", generation={}, benchmark_mapping={"target_size": 4},
         base_model_key=None,
