@@ -1,6 +1,6 @@
 # Local Image Generation Efficiency — implementation plan
 
-**Status:** proposed / not implemented.  
+**Status:** first implementation under review; live validation pending (PR #147).  
 **Owner:** Experiments, image-generation-benchmark.  
 **Decision:** optimize perceived quality under latency, memory and (when measurable) energy budgets, rather than maximize resolution alone.  
 **Baseline:** main at `12e38bd` (Kandinsky ImageSR integration); Visual Benchmark Studio PR [#143](https://github.com/daniele21/experiments/pull/143) is a UI dependency, not assumed merged. Raw Pixels fix [#142](https://github.com/daniele21/experiments/pull/142) is included in #143.
@@ -262,3 +262,16 @@ After hardware gate, compare native 2K/4K where supported with 1K→2K/4K pipeli
 - No new generation, telemetry measurement or code implementation is performed by adding this plan.
 
 **Next execution:** W0 + W1; prepare capability probes, versioned prompts and dry-run pipeline specs. W2–W6 follow on agreed contracts, with smoke as the release gate.
+
+
+## 12. Implementation checkpoint — PR #147 (2026-11-30)
+
+- W0/W1: 24 prompts, three profiles, resolution-aware arms and capability-gated CLI implemented. Live probe pending.
+- W2: cached quality generation and Lanczos/size/hash verification implemented. Resume/checkpoint and quality-generation ETA remain pending.
+- W3: independent randomized per-pipeline wall-time trials with progress/ETA and optional macOS sampled RSS/swap/host diagnostics. Uncontrolled residency; cold/warm protocol, unified-memory and energy measurement pending.
+- W4: private schedule, portable blind bundle, reviewer-bound vote imports, regularized Bradley–Terry (half-win ties), case bootstrap and common-cohort gates implemented. Reviewer uncertainty and category-specific inference pending.
+- W5: criterion-specific quality/latency frontier, reliability and budget eligibility, explicit missing evidence and descriptive paired uplift implemented. Memory and energy axes remain unavailable.
+- W6: Executive tab plus Visual Studio from #143, separate Lanczos control and all-final-pipelines view. Category-filtered frontier, failure gallery, and deeper visual navigation pending. Browser/build unverified.
+- W7/W8: not executed. No measured model quality or latency claims yet.
+
+Verification in this checkpoint: three local pytest cases for the exact published Bradley–Terry and resource telemetry modules (source blobs matched); six studio-model assertions executed in JavaScript with a minimal test harness. Full Python suite, lint, npm/Vite build, CI and real Mac smoke are not verified. GitHub connector read/write available; container cannot resolve github.com to clone. All work remains on the review branch.
