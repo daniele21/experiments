@@ -67,6 +67,7 @@ export default function VisualStudio({ run, onInspect, renderOutput }) {
   const [zoom,setZoom]=useState(4);
   const [point,setPoint]=useState({x:50,y:50});
   const [loaded,setLoaded]=useState({});
+  const [advanced,setAdvanced]=useState(false);
   useEffect(()=>{setCategory("all");setHidden([]);setCaseId(null);setScale(null);setVariants({});setLoaded({});setSplit(50);setPoint({x:50,y:50});},[run?.runId]);
   const visible=cases.filter(c=>category==="all"||c.category===category);
   const index=Math.max(0,visible.findIndex(c=>c.id===caseId));
@@ -87,8 +88,8 @@ export default function VisualStudio({ run, onInspect, renderOutput }) {
   },[visibleView,index,visible]);
   const dimsFor=r=>loaded[r?.artifact_url]??dimensions(r);
   const record=(r,img)=>{if(!img.naturalWidth||!img.naturalHeight)return;const d={w:img.naturalWidth,h:img.naturalHeight};setLoaded(old=>old[r.artifact_url]?.w===d.w&&old[r.artifact_url]?.h===d.h?old:{...old,[r.artifact_url]:d});};
-  const inspect=(row,base)=>{if(!usable(row))return;onInspect?.({src:row.artifact_url,title:humanModelLabel(row.model_key,manifest)+" · "+row.prompt_id,subtitle:dimText(dimsFor(row)),...(usable(base)?{baseSrc:base.artifact_url,baseTitle:humanModelLabel(base.model_key,manifest)+" · Base",baseDims:dimsFor(base),srDims:dimsFor(row)}:{})});};
-  const gridStyle={"--vs-columns":Math.max(1,Math.min(pairs.length,4))};
+  const inspect=(row,base)=>{if(!usable(row))return;onInspect?.({src:row.artifact_url,title:humanModelLabel(row.model_key,manifest)+" · "+row.prompt_id,subtitle:dimText(dimsFor(row)),rawPixels:raw&&!row.provider_metadata?.kandinsky_imagesr,...(usable(base)?{baseSrc:base.artifact_url,baseTitle:humanModelLabel(base.model_key,manifest)+" · Base",baseDims:dimsFor(base),srDims:dimsFor(row)}:{})});};
+  const gridStyle={"--vs-columns":Math.max(1,pairs.length)};
   if(!current)return <div className="empty">No benchmark outputs.</div>;
   return <div className="visual-studio">
     <header className="vs-header"><div><span className="eyebrow">Visual benchmark studio</span><h2>Compare image quality</h2><small>{cases.length} prompt / sample cases · {models.length} base model configurations</small></div>
@@ -113,7 +114,7 @@ export default function VisualStudio({ run, onInspect, renderOutput }) {
     {hasPairs&&<section className="vs-variants">{pairs.map(f=>{const options=variantsFor(f,activeScale,manifest);return options.length>1?<label key={f.id}>{f.label} · variant <select value={f.refined?.model_key??""} onChange={e=>setVariants(v=>({...v,[current.id+":"+f.id+":"+activeScale]:e.target.value}))}>{options.map(r=><option key={r.model_key} value={r.model_key}>Creativity {creativity(r)??"?"} · {r.model_key}</option>)}</select></label>:null;})}</section>}
     {pairs.length>0&&<Performance pairs={pairs} manifest={manifest} dimsFor={dimsFor}/>}
     {current.standalone.length>0&&<section className="vs-board"><h3>Unpaired / showcase outputs</h3><small>No verified matching base artifact in this sample. Compare visually only.</small><div className="vs-grid" style={{"--vs-columns":Math.min(4,current.standalone.length)}}>{current.standalone.map((r,i)=><Tile key={i} row={r} label={humanModelLabel(r.model_key,manifest)} raw={false} dims={dimsFor(r)} record={record} inspect={inspect}/>)}</div></section>}
-    <details className="vs-advanced"><summary>Advanced · provenance, difference maps and all outputs</summary><div className="vs-grid" style={{"--vs-columns":Math.min(3,Math.max(1,current.rows.length))}}>{current.rows.map((r,i)=><div key={i}>{renderOutput?.(r)}</div>)}</div>{pairs.filter(f=>usable(f.base)&&usable(f.refined)).map(f=><div key={f.id}><h4>{f.label} · Difference map (interpolated base; changes ≠ improvements)</h4><RefinementCompare baseRow={f.base} refiners={[f.refined]} manifest={manifest} mode="diff" selectedScale={activeScale} onInspect={onInspect}/></div>)}</details>
+    <details className="vs-advanced" onToggle={e=>setAdvanced(e.currentTarget.open)}><summary>Advanced · provenance, difference maps and all outputs</summary>{advanced&&<><div className="vs-grid" style={{"--vs-columns":Math.min(3,Math.max(1,current.rows.length))}}>{current.rows.map((r,i)=><div key={i}>{renderOutput?.(r)}</div>)}</div>{pairs.filter(f=>usable(f.base)&&usable(f.refined)).map(f=><div key={f.id}><h4>{f.label} · Difference map (interpolated base; changes ≠ improvements)</h4><RefinementCompare baseRow={f.base} refiners={[f.refined]} manifest={manifest} mode="diff" selectedScale={activeScale} onInspect={onInspect}/></div>)}</>}</details>
     </>}
   </div>;
 }
