@@ -78,6 +78,15 @@ def read_cases(run_dir: Path) -> dict[str, list[dict[str, Any]]]:
             row["source_sha256"] = source["artifact_sha256"]
     if not cases:
         raise ValueError("not an efficiency run")
+    params = manifest["parameters"]
+    expected_cases = {json.dumps([prompt, sample]) for prompt in params["prompt_ids"]
+                      for sample in range(params["outputs_per_prompt"])}
+    expected_arms = {k for k in manifest["requested_models"]["model_keys"]
+                     if mapping.get(k, {}).get("efficiency")}
+    if set(cases) != expected_cases or any(
+        {r["pipeline_id"] for r in records} != expected_arms for records in cases.values()
+    ):
+        raise ValueError("incomplete efficiency evidence; expected every planned case and arm")
     return dict(cases)
 
 
