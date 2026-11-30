@@ -105,13 +105,14 @@ function rowView(runId, row) {
 
 async function loadRun(runId) {
   const dir = safeRunDir(runId);
-  const [manifest, csv, runtimeMetrics] = await Promise.all([
+  const [manifest, csv, runtimeMetrics, executive] = await Promise.all([
     readJson(path.join(dir, "manifest.json"), {}),
     fs.readFile(path.join(dir, "evidence.csv"), "utf8"),
     readJson(path.join(dir, "runtime_metrics.json"), null),
+    readJson(path.join(dir, "executive.json"), null),
   ]);
   const rows = parseCsv(csv).map((row) => rowView(runId, row));
-  return { runId, manifest, rows, runtimeMetrics };
+  return { runId, manifest, rows, runtimeMetrics, executive };
 }
 
 async function discoverRuns() {
