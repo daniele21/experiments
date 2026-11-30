@@ -271,7 +271,7 @@ def execute_run_plan(
             store = ArtifactStore(run_dir / "artifacts" / model.model_key)
             try:
                 provider = provider_factory(model, store, environ)
-            except Exception as exc:  # noqa: BLE001 - persist provider initialization failure
+            except Exception as exc:
                 if not checkpoint:
                     raise
                 # Do not silently drop unsupported provider arms during preflight.
