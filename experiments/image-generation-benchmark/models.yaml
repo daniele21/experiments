@@ -137,3 +137,165 @@ models:
       sigma_preset: qwen-image-2.1-turbo-v1
       execution: korgis-local
 
+  flux-3-image-klein-kandinsky-sr-x1:
+    display_name: "FLUX.3 Image Klein + Kandinsky ImageSR 2.0 x1 · Q8_0"
+    model_id: kandinskylab/Kandinsky-ImageSR-2.0-GGUF
+    runtime: kandinsky-imagesr-local
+    base_model: flux-3-image-klein-gguf-q5km
+    capabilities:
+      text_input: true
+      image_output: true
+      image_editing: false
+    generation:
+      upscale_factor: 1
+      creativity: 4
+      device: auto
+      output_format: png
+      weights_path: "~/.lmstudio/models/kandinskylab/Kandinsky-ImageSR-2.0-GGUF/Kandinsky-ImageSR-2.0-x1-Q8_0.gguf"
+    benchmark_mapping:
+      family: flux-3-image-klein-kandinsky-sr
+      aspect_ratio: "1:1"
+      resolution: "1K"
+      intent: local-open-weight-refiner-q8
+      runtime: kandinsky-image-sr
+      quantization: Q8_0
+      upscale_factor: 1
+      creativity: 4
+      base_model: flux-3-image-klein-gguf-q5km
+      execution: local-python
+
+  qwen-image-2.1-turbo-kandinsky-sr-x1:
+    display_name: "Qwen Image 2.1 Turbo + Kandinsky ImageSR 2.0 x1 · Q8_0"
+    model_id: kandinskylab/Kandinsky-ImageSR-2.0-GGUF
+    runtime: kandinsky-imagesr-local
+    base_model: qwen-image-2.1-turbo-gguf-q4km
+    capabilities:
+      text_input: true
+      image_output: true
+      image_editing: false
+    generation:
+      upscale_factor: 1
+      creativity: 4
+      device: auto
+      output_format: png
+      weights_path: "~/.lmstudio/models/kandinskylab/Kandinsky-ImageSR-2.0-GGUF/Kandinsky-ImageSR-2.0-x1-Q8_0.gguf"
+    benchmark_mapping:
+      family: qwen-image-2.1-turbo-kandinsky-sr
+      aspect_ratio: "1:1"
+      resolution: "1K"
+      intent: local-open-weight-refiner-q8
+      runtime: kandinsky-image-sr
+      quantization: Q8_0
+      upscale_factor: 1
+      creativity: 4
+      base_model: qwen-image-2.1-turbo-gguf-q4km
+      execution: local-python
+
+  flux-3-image-klein-kandinsky-sr-x2:
+    display_name: "FLUX.3 Image Klein + Kandinsky ImageSR 2.0 x2 · Q8_0"
+    model_id: kandinskylab/Kandinsky-ImageSR-2.0-GGUF
+    runtime: kandinsky-imagesr-local
+    base_model: flux-3-image-klein-gguf-q5km
+    capabilities:
+      text_input: true
+      image_output: true
+      image_editing: false
+    generation:
+      upscale_factor: 2
+      creativity: 5
+      device: auto
+      output_format: png
+      weights_path: "~/.lmstudio/models/kandinskylab/Kandinsky-ImageSR-2.0-GGUF/Kandinsky-ImageSR-2.0-x1-Q8_0.gguf"
+    benchmark_mapping:
+      family: flux-3-image-klein-kandinsky-sr
+      aspect_ratio: "1:1"
+      resolution: "2K"
+      intent: local-open-weight-upscaler-q8
+      runtime: kandinsky-image-sr
+      quantization: Q8_0
+      upscale_factor: 2
+      creativity: 5
+      base_model: flux-3-image-klein-gguf-q5km
+      execution: local-python
+
+  flux-3-image-klein-kandinsky-sr-x4:
+    display_name: "FLUX.3 Image Klein + Kandinsky ImageSR 2.0 x4 · Q8_0"
+    model_id: kandinskylab/Kandinsky-ImageSR-2.0-GGUF
+    runtime: kandinsky-imagesr-local
+    base_model: flux-3-image-klein-gguf-q5km
+    capabilities:
+      text_input: true
+      image_output: true
+      image_editing: false
+    generation:
+      upscale_factor: 4
+      creativity: 5
+      device: auto
+      output_format: png
+      weights_path: "~/.lmstudio/models/kandinskylab/Kandinsky-ImageSR-2.0-GGUF/Kandinsky-ImageSR-2.0-x1-Q8_0.gguf"
+    benchmark_mapping:
+      family: flux-3-image-klein-kandinsky-sr
+      aspect_ratio: "1:1"
+      resolution: "4K"
+      intent: local-open-weight-upscaler-q8
+      runtime: kandinsky-image-sr
+      quantization: Q8_0
+      upscale_factor: 4
+      creativity: 5
+      base_model: flux-3-image-klein-gguf-q5km
+      execution: local-python
+
+  qwen-image-2.1-turbo-kandinsky-sr-x2:
+    display_name: "Qwen Image 2.1 Turbo + Kandinsky ImageSR 2.0 x2 · Q8_0"
+    model_id: kandinskylab/Kandinsky-ImageSR-2.0-GGUF
+    runtime: kandinsky-imagesr-local
+    base_model: qwen-image-2.1-turbo-gguf-q4km
+    capabilities:
+      text_input: true
+      image_output: true
+      image_editing: false
+    generation:
+      upscale_factor: 2
+      creativity: 5
+      device: auto
+      output_format: png
+      weights_path: "~/.lmstudio/models/kandinskylab/Kandinsky-ImageSR-2.0-GGUF/Kandinsky-ImageSR-2.0-x1-Q8_0.gguf"
+    benchmark_mapping:
+      family: qwen-image-2.1-turbo-kandinsky-sr
+      aspect_ratio: "1:1"
+      resolution: "2K"
+      intent: local-open-weight-upscaler-q8
+      runtime: kandinsky-image-sr
+      quantization: Q8_0
+      upscale_factor: 2
+      creativity: 5
+      base_model: qwen-image-2.1-turbo-gguf-q4km
+      execution: local-python
+
+  qwen-image-2.1-turbo-kandinsky-sr-x4:
+    display_name: "Qwen Image 2.1 Turbo + Kandinsky ImageSR 2.0 x4 · Q8_0"
+    model_id: kandinskylab/Kandinsky-ImageSR-2.0-GGUF
+    runtime: kandinsky-imagesr-local
+    base_model: qwen-image-2.1-turbo-gguf-q4km
+    capabilities:
+      text_input: true
+      image_output: true
+      image_editing: false
+    generation:
+      upscale_factor: 4
+      creativity: 5
+      device: auto
+      output_format: png
+      weights_path: "~/.lmstudio/models/kandinskylab/Kandinsky-ImageSR-2.0-GGUF/Kandinsky-ImageSR-2.0-x1-Q8_0.gguf"
+    benchmark_mapping:
+      family: qwen-image-2.1-turbo-kandinsky-sr
+      aspect_ratio: "1:1"
+      resolution: "4K"
+      intent: local-open-weight-upscaler-q8
+      runtime: kandinsky-image-sr
+      quantization: Q8_0
+      upscale_factor: 4
+      creativity: 5
+      base_model: qwen-image-2.1-turbo-gguf-q4km
+      execution: local-python
+

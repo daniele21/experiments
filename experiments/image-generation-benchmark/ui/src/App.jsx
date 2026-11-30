@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Playground from "./Playground.jsx";
+import RefinementCompare from "./RefinementCompare.jsx";
+import { groupPromptFamilies, resolveUpscaleFactor } from "./family-grouping.js";
 import { initialTheme, setTheme } from "./theme.js";
 
 const REFRESH_MS = 4000;
@@ -26,6 +28,7 @@ function provenance(row) {
   const metadata = row?.provider_metadata ?? {};
   const korgis = metadata.korgis ?? {};
   const generation = korgis.generation ?? {};
+  const imagesr = metadata.kandinsky_imagesr ?? {};
   return [
     row?.provider_id ? `provider=${row.provider_id}` : null,
     korgis.runtime_key ? `runtime=${korgis.runtime_key}` : null,
@@ -35,6 +38,10 @@ function provenance(row) {
       : generation.quantization_bits != null
         ? `quantization=Q${generation.quantization_bits}`
         : null,
+    imagesr.quantization ? `quantization=${imagesr.quantization}` : null,
+    imagesr.upscale_factor != null ? `scale=x${imagesr.upscale_factor}` : null,
+    imagesr.creativity != null ? `creativity=${imagesr.creativity}` : null,
+    imagesr.device ? `device=${imagesr.device}` : null,
   ].filter(Boolean);
 }
 
@@ -174,6 +181,13 @@ function Filters({
   models,
   enabledModels,
   toggleModel,
+  anyPairedFamilies,
+  layoutMode,
+  setLayoutMode,
+  refineMode,
+  setRefineMode,
+  baseSizeMode,
+  setBaseSizeMode,
 }) {
   return (
     <div className="filters">
@@ -201,21 +215,136 @@ function Filters({
           ))}
         </div>
       </div>
+      {anyPairedFamilies ? (
+        <div className="inspector-toolbar">
+          <div className="inspector-group">
+            <span>Layout</span>
+            <div className="segmented-pills">
+              <button
+                type="button"
+                className={layoutMode === "paired" ? "model-chip active" : "model-chip"}
+                onClick={() => setLayoutMode("paired")}
+              >
+                Base vs Base + Kandinsky
+              </button>
+              <button
+                type="button"
+                className={layoutMode === "grid" ? "model-chip active" : "model-chip"}
+                onClick={() => setLayoutMode("grid")}
+              >
+                Flat Grid
+              </button>
+            </div>
+          </div>
+          {layoutMode === "paired" ? (
+            <>
+              <div className="inspector-group">
+                <span>Base Image</span>
+                <div className="segmented-pills">
+                  <button
+                    type="button"
+                    className={baseSizeMode === "native" ? "model-chip active" : "model-chip"}
+                    onClick={() => setBaseSizeMode("native")}
+                  >
+                    Real Size (1:1 px)
+                  </button>
+                  <button
+                    type="button"
+                    className={baseSizeMode === "fit" ? "model-chip active" : "model-chip"}
+                    onClick={() => setBaseSizeMode("fit")}
+                  >
+                    Adapted (Fit Card)
+                  </button>
+                </div>
+              </div>
+              <div className="inspector-group">
+                <span>Kandinsky Inspector</span>
+                <div className="segmented-pills">
+                  {[
+                    ["slider", "Split Slider"],
+                    ["real_scale", "Real Scale 1:1"],
+                    ["loupe", "2.5× Loupe"],
+                    ["diff", "Diff ×8"],
+                  ].map(([value, label]) => (
+                    <button
+                      key={value}
+                      type="button"
+                      className={refineMode === value ? "model-chip active" : "model-chip"}
+                      onClick={() => setRefineMode(value)}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </>
+          ) : null}
+        </div>
+      ) : null}
     </div>
   );
 }
 
-function OutputCard({ row }) {
+function resolveRowDimensions(row, naturalDims) {
+  if (naturalDims?.w && naturalDims?.h) return naturalDims;
+  const imgDims = row?.provider_metadata?.image_dimensions;
+  if (imgDims?.width && imgDims?.height) {
+    return { w: Number(imgDims.width), h: Number(imgDims.height) };
+  }
+  const korgis = row?.provider_metadata?.korgis;
+  if (korgis?.width && korgis?.height) {
+    return { w: Number(korgis.width), h: Number(korgis.height) };
+  }
+  const sizeStr = row?.generation_config?.size;
+  if (typeof sizeStr === "string") {
+    const match = /^(\d+)x(\d+)$/.exec(sizeStr.trim());
+    if (match) return { w: Number(match[1]), h: Number(match[2]) };
+  }
+  return null;
+}
+
+function OutputCard({ row, onInspect, sizeMode = "fit" }) {
   const badges = provenance(row);
   const artifacts = runtimeArtifacts(row);
+  const [naturalDims, setNaturalDims] = useState(null);
+  const dims = resolveRowDimensions(row, naturalDims);
+
+  useEffect(() => {
+    setNaturalDims(null);
+  }, [row?.artifact_url]);
+
   return (
     <article className={row.valid ? "output-card" : "output-card invalid"}>
-      <div className="image-stage">
+      <div className={sizeMode === "native" ? "image-stage native-size" : "image-stage"}>
         {row.artifact_url ? (
-          <img src={row.artifact_url} alt={`${row.model_key} output`} loading="lazy" />
+          <button
+            type="button"
+            className={sizeMode === "native" ? "image-zoom-trigger native-size" : "image-zoom-trigger"}
+            onClick={() => onInspect?.({
+              src: row.artifact_url,
+              title: `${row.model_key} · ${row.prompt_id}`,
+              subtitle: dims ? `${row.model_id} · ${dims.w}×${dims.h} px` : row.model_id,
+            })}
+            title="Click to inspect full resolution"
+          >
+            <img
+              src={row.artifact_url}
+              alt={`${row.model_key} output`}
+              loading="lazy"
+              onLoad={(event) => {
+                const img = event.currentTarget;
+                if (img.naturalWidth && img.naturalHeight) {
+                  setNaturalDims({ w: img.naturalWidth, h: img.naturalHeight });
+                }
+              }}
+            />
+          </button>
         ) : (
           <div className="missing">No artifact</div>
         )}
+        {sizeMode === "native" && dims ? (
+          <span className="stage-dim-pill">{`Real size · ${dims.w}×${dims.h} px`}</span>
+        ) : null}
       </div>
       <div className="output-meta">
         <div className="output-title">
@@ -229,6 +358,7 @@ function OutputCard({ row }) {
         </div>
         <div className="badge-row">
           <span className="badge">{formatMs(row.latency_ms)}</span>
+          {dims ? <span className="badge">{`${dims.w}×${dims.h} px`}</span> : null}
           {row.sample_index != null ? <span className="badge">Sample {Number(row.sample_index) + 1}</span> : null}
           {badges.map((badge) => <span className="badge" key={badge}>{badge}</span>)}
         </div>
@@ -254,7 +384,7 @@ function OutputCard({ row }) {
   );
 }
 
-function ComparisonView({ run }) {
+function ComparisonView({ run, onInspect }) {
   const rows = run?.rows ?? [];
   const categories = useMemo(
     () => [...new Set(rows.map((row) => row.category))].sort(),
@@ -266,11 +396,44 @@ function ComparisonView({ run }) {
   );
   const [category, setCategory] = useState("all");
   const [enabledModels, setEnabledModels] = useState(new Set());
+  const [layoutMode, setLayoutMode] = useState("paired");
+  const [refineMode, setRefineMode] = useState("slider");
+  const [baseSizeMode, setBaseSizeMode] = useState("fit");
+  const [selectedScale, setSelectedScale] = useState(1);
+  const [focalPoint, setFocalPoint] = useState({ x: 50, y: 50 });
+
+  const allPromptFamilyViews = useMemo(() => {
+    const byPrompt = new Map();
+    for (const row of rows) {
+      if (!byPrompt.has(row.prompt_id)) byPrompt.set(row.prompt_id, []);
+      byPrompt.get(row.prompt_id).push(row);
+    }
+    return [...byPrompt.values()].map((list) => groupPromptFamilies(list, run?.manifest));
+  }, [rows, run?.manifest]);
+
+  const runHasUpscaling = useMemo(
+    () => allPromptFamilyViews.some((view) => view.hasUpscaling),
+    [allPromptFamilyViews],
+  );
+
+  const maxRunScale = useMemo(() => {
+    let maxScale = 1;
+    for (const view of allPromptFamilyViews) {
+      for (const family of view.families) {
+        for (const refiner of family.refiners) {
+          maxScale = Math.max(maxScale, resolveUpscaleFactor(refiner, run?.manifest));
+        }
+      }
+    }
+    return maxScale;
+  }, [allPromptFamilyViews, run?.manifest]);
 
   useEffect(() => {
     setEnabledModels(new Set(models));
     setCategory("all");
-  }, [run?.runId, models.join("|")]);
+    setBaseSizeMode(runHasUpscaling ? "native" : "fit");
+    setSelectedScale(maxRunScale);
+  }, [run?.runId, models.join("|"), runHasUpscaling, maxRunScale]);
 
   const toggleModel = (model) => {
     setEnabledModels((current) => {
@@ -290,13 +453,22 @@ function ComparisonView({ run }) {
       if (!byPrompt.has(row.prompt_id)) byPrompt.set(row.prompt_id, []);
       byPrompt.get(row.prompt_id).push(row);
     }
-    return [...byPrompt.entries()].map(([promptId, promptRows]) => ({
-      promptId,
-      prompt: promptRows[0]?.prompt ?? "",
-      category: promptRows[0]?.category ?? "",
-      rows: promptRows.sort((a, b) => a.model_key.localeCompare(b.model_key)),
-    }));
-  }, [rows, category, enabledModels]);
+    return [...byPrompt.entries()].map(([promptId, promptRows]) => {
+      const sortedRows = promptRows.slice().sort((a, b) => a.model_key.localeCompare(b.model_key));
+      return {
+        promptId,
+        prompt: sortedRows[0]?.prompt ?? "",
+        category: sortedRows[0]?.category ?? "",
+        rows: sortedRows,
+        familyView: groupPromptFamilies(sortedRows, run?.manifest),
+      };
+    });
+  }, [rows, category, enabledModels, run?.manifest]);
+
+  const anyPairedFamilies = useMemo(
+    () => groups.some((group) => group.familyView.hasPairedFamilies),
+    [groups],
+  );
 
   return (
     <>
@@ -307,6 +479,13 @@ function ComparisonView({ run }) {
         models={models}
         enabledModels={enabledModels}
         toggleModel={toggleModel}
+        anyPairedFamilies={anyPairedFamilies}
+        layoutMode={layoutMode}
+        setLayoutMode={setLayoutMode}
+        refineMode={refineMode}
+        setRefineMode={setRefineMode}
+        baseSizeMode={baseSizeMode}
+        setBaseSizeMode={setBaseSizeMode}
       />
       <div className="prompt-list">
         {groups.map((group) => (
@@ -319,14 +498,70 @@ function ComparisonView({ run }) {
               <span className="model-count">{group.rows.length} outputs</span>
             </div>
             <p className="prompt-copy">{group.prompt}</p>
-            <div
-              className="output-grid"
-              style={{ "--columns": Math.min(group.rows.length, 3) }}
-            >
-              {group.rows.map((row) => (
-                <OutputCard key={`${row.model_key}-${row.prompt_id}-${row.sample_index ?? 0}`} row={row} />
-              ))}
-            </div>
+            {layoutMode === "paired" && group.familyView.hasPairedFamilies ? (
+              <div
+                className="family-comparison-grid"
+                style={{
+                  "--family-cols": Math.min(Math.max(group.familyView.families.length, 1), 3),
+                }}
+              >
+                {group.familyView.families.map((family) => (
+                  <div className="family-column" key={family.baseKey}>
+                    <div className="family-column-header">
+                      <strong>{family.label}</strong>
+                      <div className="segmented-pills">
+                        <button
+                          type="button"
+                          className={baseSizeMode === "native" ? "model-chip active" : "model-chip"}
+                          onClick={() =>
+                            setBaseSizeMode((mode) => (mode === "native" ? "fit" : "native"))
+                          }
+                          title="Toggle between real unstretched pixel size and adapted card fit"
+                        >
+                          {baseSizeMode === "native" ? "1:1 Real Size" : "Fit Card"}
+                        </button>
+                      </div>
+                    </div>
+                    <OutputCard
+                      row={family.baseRow}
+                      onInspect={onInspect}
+                      sizeMode={baseSizeMode}
+                    />
+                    {family.refiners.length ? (
+                      <>
+                        <div className="family-connector">
+                          <span>↓ Post-processing · Kandinsky ImageSR 2.0</span>
+                        </div>
+                        <RefinementCompare
+                          baseRow={family.baseRow}
+                          refiners={family.refiners}
+                          manifest={run?.manifest}
+                          mode={refineMode}
+                          selectedScale={selectedScale}
+                          onSelectScale={setSelectedScale}
+                          focalPoint={focalPoint}
+                          onFocalPointChange={setFocalPoint}
+                          onInspect={onInspect}
+                        />
+                      </>
+                    ) : null}
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div
+                className="output-grid"
+                style={{ "--columns": Math.min(Math.max(group.rows.length, 1), 4) }}
+              >
+                {group.rows.map((row) => (
+                  <OutputCard
+                    key={`${row.model_key}-${row.prompt_id}-${row.sample_index ?? 0}`}
+                    row={row}
+                    onInspect={onInspect}
+                  />
+                ))}
+              </div>
+            )}
           </section>
         ))}
       </div>
@@ -334,7 +569,7 @@ function ComparisonView({ run }) {
   );
 }
 
-function BlindReview({ runId }) {
+function BlindReview({ runId, onInspect }) {
   const [pairs, setPairs] = useState([]);
   const [votes, setVotes] = useState({});
   const [loading, setLoading] = useState(true);
@@ -408,13 +643,35 @@ function BlindReview({ runId }) {
             <div className="blind-grid">
               <article className="output-card">
                 <div className="image-stage">
-                  <img src={pair.image_a} alt="Blind output A" loading="lazy" />
+                  <button
+                    type="button"
+                    className="image-zoom-trigger"
+                    onClick={() => onInspect?.({
+                      src: pair.image_a,
+                      title: `${pair.prompt_id} · Image A`,
+                      subtitle: "Blind review",
+                    })}
+                    title="Click to inspect full resolution"
+                  >
+                    <img src={pair.image_a} alt="Blind output A" loading="lazy" />
+                  </button>
                 </div>
                 <div className="blind-label">Image A</div>
               </article>
               <article className="output-card">
                 <div className="image-stage">
-                  <img src={pair.image_b} alt="Blind output B" loading="lazy" />
+                  <button
+                    type="button"
+                    className="image-zoom-trigger"
+                    onClick={() => onInspect?.({
+                      src: pair.image_b,
+                      title: `${pair.prompt_id} · Image B`,
+                      subtitle: "Blind review",
+                    })}
+                    title="Click to inspect full resolution"
+                  >
+                    <img src={pair.image_b} alt="Blind output B" loading="lazy" />
+                  </button>
                 </div>
                 <div className="blind-label">Image B</div>
               </article>
@@ -493,11 +750,105 @@ function MacMemoryTelemetry({ telemetry }) {
   );
 }
 
+function ImageLightbox({ item, onClose }) {
+  const [actualSize, setActualSize] = useState(false);
+  const [showBase, setShowBase] = useState(false);
+  const [basePixelated, setBasePixelated] = useState(false);
+
+  useEffect(() => {
+    setActualSize(false);
+    setShowBase(false);
+    setBasePixelated(false);
+  }, [item?.src, item?.baseSrc]);
+
+  useEffect(() => {
+    if (!item) return undefined;
+    const onKeyDown = (event) => {
+      if (event.key === "Escape") onClose();
+      if (event.code === "Space" && item.baseSrc) {
+        event.preventDefault();
+        setShowBase((value) => !value);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [item, onClose]);
+
+  if (!item) return null;
+
+  const hasBase = Boolean(item.baseSrc);
+  const activeSrc = hasBase && showBase ? item.baseSrc : item.src;
+  const activeTitle = hasBase && showBase ? (item.baseTitle || item.title) : item.title;
+  const matchedStyle =
+    actualSize && hasBase && item.srDims?.w && item.srDims?.h
+      ? {
+          width: `${item.srDims.w}px`,
+          height: `${item.srDims.h}px`,
+          imageRendering: showBase && basePixelated ? "pixelated" : "auto",
+        }
+      : showBase && basePixelated
+        ? { imageRendering: "pixelated" }
+        : undefined;
+
+  return (
+    <div
+      className="lightbox-backdrop"
+      role="dialog"
+      aria-modal="true"
+      aria-label={activeTitle}
+      onClick={onClose}
+    >
+      <div className="lightbox-panel" onClick={(event) => event.stopPropagation()}>
+        <div className="lightbox-bar">
+          <div>
+            <strong>{activeTitle}</strong>
+            {item.subtitle ? <span>{item.subtitle}</span> : null}
+          </div>
+          <div className="lightbox-actions">
+            {hasBase ? (
+              <>
+                <button
+                  type="button"
+                  className={showBase ? "model-chip" : "model-chip active"}
+                  onClick={() => setShowBase((value) => !value)}
+                >
+                  {showBase ? "Showing: Base (Space → +Kandinsky)" : "Showing: +Kandinsky (Space → Base)"}
+                </button>
+                <button
+                  type="button"
+                  className={basePixelated ? "model-chip active" : "model-chip"}
+                  onClick={() => setBasePixelated((value) => !value)}
+                >
+                  {basePixelated ? "Base: Raw Pixels" : "Base: Smooth"}
+                </button>
+              </>
+            ) : null}
+            <button
+              type="button"
+              className={actualSize ? "model-chip active" : "model-chip"}
+              onClick={() => setActualSize((value) => !value)}
+            >
+              {actualSize ? (hasBase && item.srDims ? "Matched 1:1" : "1:1 Pixels") : "Fit screen"}
+            </button>
+            <button type="button" className="model-chip" onClick={onClose}>
+              Close
+            </button>
+          </div>
+        </div>
+        <div className={actualSize ? "lightbox-stage actual" : "lightbox-stage"}>
+          <img src={activeSrc} alt={activeTitle} style={matchedStyle} />
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export default function App() {
   const [runs, setRuns] = useState([]);
   const [selectedRun, setSelectedRun] = useState(null);
   const [run, setRun] = useState(null);
-  const [activeTab, setActiveTab] = useState("playground");
+  const [activeTab, setActiveTab] = useState("comparison");
+  const [inspectedImage, setInspectedImage] = useState(null);
   const [theme, setActiveTheme] = useState(() => {
     if (typeof document !== "undefined") {
       const boot = document.documentElement.dataset.theme;
@@ -600,11 +951,12 @@ export default function App() {
             <span>Run the benchmark; this React UI refreshes automatically.</span>
           </div>
         ) : activeTab === "comparison" ? (
-          <ComparisonView run={run} />
+          <ComparisonView run={run} onInspect={setInspectedImage} />
         ) : (
-          <BlindReview runId={run.runId} />
+          <BlindReview runId={run.runId} onInspect={setInspectedImage} />
         )}
       </main>
+      <ImageLightbox item={inspectedImage} onClose={() => setInspectedImage(null)} />
     </div>
   );
 }

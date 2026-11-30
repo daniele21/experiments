@@ -8,11 +8,13 @@ from benchmark_core import ArtifactStore, ConfigError, JsonHttpTransport
 from imagegen_bench.config import ResolvedImageModel
 from imagegen_bench.providers import (
     GeminiImageProvider,
+    KandinskyImageSRProvider,
     KorgisImageProvider,
     OpenAIImageProvider,
     create_gemini_image_client,
     create_openai_image_client,
 )
+from imagegen_bench.providers.kandinsky_imagesr import resolve_kandinsky_imagesr_weights
 
 
 def _required_env(
@@ -92,6 +94,24 @@ def _korgis_provider(
     )
 
 
+def _kandinsky_imagesr_provider(
+    model: ResolvedImageModel,
+    store: ArtifactStore,
+    environ: Mapping[str, str],
+) -> KandinskyImageSRProvider:
+    weights_path = resolve_kandinsky_imagesr_weights(
+        generation_options=model.generation,
+        environ=environ,
+        model_path_env=model.model_path_env,
+    )
+    return KandinskyImageSRProvider(
+        model_id=model.model_id,
+        weights_path=weights_path,
+        artifact_store=store,
+        generation_options=model.generation,
+    )
+
+
 _PROVIDER_BUILDERS: dict[
     str,
     Callable[[ResolvedImageModel, ArtifactStore, Mapping[str, str]], Any],
@@ -99,6 +119,7 @@ _PROVIDER_BUILDERS: dict[
     "openai-image": _openai_provider,
     "gemini-image": _gemini_provider,
     "korgis-image": _korgis_provider,
+    "kandinsky-imagesr": _kandinsky_imagesr_provider,
 }
 
 

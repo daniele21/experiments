@@ -1,0 +1,133 @@
+prompt_suite:
+  id: visual-notext-v1
+  version: "1"
+  language: en
+
+prompts:
+  - prompt_id: macro-001
+    category: macro_textures
+    difficulty: medium
+    prompt: 'Extreme macro photograph of an open skeleton mechanical wristwatch resting on dark walnut wood. Crisp brass gears, ruby jewels, brushed steel bevels, subtle sapphire glass reflections, and visible wood grain. No letters, no numbers, no brand logos.'
+    negative_constraints: [text, letters, numbers, logos]
+    evaluators: [human_pairwise]
+
+  - prompt_id: macro-002
+    category: macro_textures
+    difficulty: medium
+    prompt: 'Close-up portrait of a ginger tabby cat outdoors after light rain, tiny water droplets clinging to whiskers and backlit fur, detailed amber-green iris reflections, natural soft bokeh background. No text.'
+    negative_constraints: [text, watermark]
+    evaluators: [human_pairwise]
+
+  - prompt_id: macro-003
+    category: macro_textures
+    difficulty: easy
+    prompt: 'Macro still life of fresh wet strawberries and crushed mint leaves on a handmade speckled ceramic plate. Glistening water droplets, fine strawberry seeds, natural morning window light. No text.'
+    negative_constraints: [text, labels]
+    evaluators: [human_pairwise]
+
+  - prompt_id: macro-004
+    category: macro_textures
+    difficulty: hard
+    prompt: 'Overhead close-up of thick cable-knit wool fabric beside hand-stitched saddle leather and a brushed brass buckle. Rich tactile fibers, visible thread stitching, natural leather pores, soft directional light. No text or stamps.'
+    negative_constraints: [text, logos, stamps]
+    evaluators: [human_pairwise]
+
+  - prompt_id: photo-nt-001
+    category: photorealism_lighting
+    difficulty: hard
+    prompt: 'Editorial portrait of an elderly woman wearing a natural oatmeal linen shawl, seated beside a soft north-facing window. Authentic skin texture, fine wrinkles, silver hair strands, expressive eyes, warm muted background. No text.'
+    negative_constraints: [text, plastic_skin]
+    evaluators: [human_pairwise]
+
+  - prompt_id: photo-nt-002
+    category: photorealism_lighting
+    difficulty: medium
+    prompt: 'Transparent green glass bottle filled with golden olive oil and a fresh rosemary sprig inside, resting on porous travertine stone in late afternoon sunlight, crisp refracted caustics on the stone. Plain bottle with no label or text.'
+    negative_constraints: [text, labels]
+    evaluators: [human_pairwise]
+
+  - prompt_id: photo-nt-003
+    category: photorealism_lighting
+    difficulty: medium
+    prompt: 'Rustic stone kitchen counter with a freshly baked crusty sourdough loaf sliced open, fine flour dust on an oak cutting board, gentle rising steam backlit by morning sun. No text.'
+    negative_constraints: [text]
+    evaluators: [human_pairwise]
+
+  - prompt_id: photo-nt-004
+    category: photorealism_lighting
+    difficulty: hard
+    prompt: 'Narrow Mediterranean coastal cobblestone alley at golden hour right after rain, warm terracotta walls, wet stone reflections, potted bougainvillea, and distant sea horizon. Strictly no signs, no shopfronts, and no text anywhere.'
+    negative_constraints: [text, signs, shop_labels]
+    evaluators: [human_pairwise]
+
+  - prompt_id: arch-001
+    category: architecture_landscape
+    difficulty: medium
+    prompt: 'Quiet Japanese inner courtyard during gentle rain, wet cedar wood veranda, lush green moss on stepping stones, bamboo leaves, and a carved stone lantern with blank unengraved surfaces. No text.'
+    negative_constraints: [text, inscriptions]
+    evaluators: [human_pairwise]
+
+  - prompt_id: arch-002
+    category: architecture_landscape
+    difficulty: easy
+    prompt: 'High-altitude alpine lake at golden hour, mirror-like water reflecting snow-dusted granite peaks, dark pine trees in the foreground, crisp atmospheric depth. No text.'
+    negative_constraints: [text]
+    evaluators: [human_pairwise]
+
+  - prompt_id: arch-003
+    category: architecture_landscape
+    difficulty: medium
+    prompt: 'Minimalist modernist spiral staircase made of board-formed concrete and matte black steel, photographed from below with dramatic raking sunlight and sharp geometric shadows. No text or signage.'
+    negative_constraints: [text, signs]
+    evaluators: [human_pairwise]
+
+  - prompt_id: arch-004
+    category: architecture_landscape
+    difficulty: hard
+    prompt: 'Victorian wrought-iron and glass botanical conservatory filled with lush tree ferns and tropical palms, soft condensation on glass panes, diffused overcast daylight. No plaques or text.'
+    negative_constraints: [text, plaques]
+    evaluators: [human_pairwise]
+
+  - prompt_id: comp-nt-001
+    category: compositional_notext
+    difficulty: medium
+    prompt: 'On a light oak table: a stack of three ceramic bowls on the left (red bowl on the bottom, cream bowl in the middle, sage-green bowl on top) and one matte black cast-iron teapot on the right. Clean neutral wall, no text.'
+    expectations:
+      objects:
+        - {id: red_bowl, type: bowl, color: red, count: 1}
+        - {id: cream_bowl, type: bowl, color: cream, count: 1}
+        - {id: green_bowl, type: bowl, color: green, count: 1}
+        - {id: teapot, type: teapot, color: black, count: 1}
+    negative_constraints: [text, extra_objects]
+    evaluators: [constraint_check, human_pairwise]
+
+  - prompt_id: comp-nt-002
+    category: compositional_notext
+    difficulty: hard
+    prompt: 'Four clear drinking glasses arranged in a straight horizontal row on a white marble counter: the first glass empty, the second filled with orange juice, the third filled with black coffee, and the fourth filled with water, ice cubes, and a lemon slice. No text.'
+    expectations:
+      total_object_count: 4
+    negative_constraints: [text, labels, extra_objects]
+    evaluators: [constraint_check, human_pairwise]
+
+  - prompt_id: comp-nt-003
+    category: compositional_notext
+    difficulty: medium
+    prompt: 'Two polished chrome spheres and one frosted glass pyramid resting on a black-and-white marble checkerboard surface, physically consistent reflections, soft studio lighting. No text.'
+    expectations:
+      objects:
+        - {id: chrome_sphere, type: sphere, color: silver, count: 2}
+        - {id: glass_pyramid, type: pyramid, color: frosted, count: 1}
+    negative_constraints: [text, extra_objects]
+    evaluators: [constraint_check, human_pairwise]
+
+  - prompt_id: comp-nt-004
+    category: compositional_notext
+    difficulty: medium
+    prompt: 'A weathered terracotta vase holding exactly three sunflowers positioned to the left of an open wooden window overlooking a clear blue sky. Plain plaster wall with no paintings and no text.'
+    expectations:
+      objects:
+        - {id: sunflower, type: sunflower, color: yellow, count: 3}
+        - {id: vase, type: vase, color: terracotta, count: 1}
+    negative_constraints: [text, extra_objects]
+    evaluators: [constraint_check, human_pairwise]

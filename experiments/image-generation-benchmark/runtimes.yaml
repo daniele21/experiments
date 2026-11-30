@@ -12,6 +12,10 @@ providers:
     base_url_env: KORGIS_BASE_URL
     api_key_env: KORGIS_API_KEY
 
+  kandinsky-imagesr:
+    type: kandinsky-imagesr
+    model_path_env: KANDINSKY_IMAGESR_GGUF_PATH
+
 runtimes:
   openai-image-api:
     provider: openai-image
@@ -29,6 +33,13 @@ runtimes:
 
   korgis-image-local:
     provider: korgis-image
+    deployment: local
+    transport:
+      max_retries: 1
+      timeout_seconds: 900
+
+  kandinsky-imagesr-local:
+    provider: kandinsky-imagesr
     deployment: local
     transport:
       max_retries: 1

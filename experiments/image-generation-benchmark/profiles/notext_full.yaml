@@ -1,0 +1,15 @@
+profile:
+  id: notext_full
+  prompt_suite: prompt_suites/visual_notext_v1.yaml
+  seed: 42
+  categories:
+    macro_textures: 4
+    photorealism_lighting: 4
+    architecture_landscape: 4
+    compositional_notext: 4
+  outputs_per_prompt: 1
+  generation_overrides:
+    flux-3-image-klein-gguf-q5km:
+      size: 512x512
+    qwen-image-2.1-turbo-gguf-q4km:
+      size: 512x512

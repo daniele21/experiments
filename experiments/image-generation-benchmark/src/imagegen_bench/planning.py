@@ -48,6 +48,8 @@ def build_run_plan(
         raise ConfigError(f"profile id mismatch for {profile_id!r}")
 
     seed = int(profile["seed"])
+    profile_prompt_suite = str(profile.get("prompt_suite") or "").strip()
+    effective_prompt_suite = profile_prompt_suite or prompt_suite_path
     outputs_per_prompt = profile.get("outputs_per_prompt", 1)
     if (not isinstance(outputs_per_prompt, int) or isinstance(outputs_per_prompt, bool)
             or outputs_per_prompt <= 0):
@@ -56,7 +58,7 @@ def build_run_plan(
     if not isinstance(category_limits, dict) or not category_limits:
         raise ConfigError(f"profile {profile_id!r} requires category limits")
 
-    all_prompts = load_prompt_cases(root / prompt_suite_path)
+    all_prompts = load_prompt_cases(root / effective_prompt_suite)
     by_category: dict[str, list[PromptCase]] = defaultdict(list)
     for prompt in all_prompts:
         by_category[prompt.category].append(prompt)
@@ -84,20 +86,26 @@ def build_run_plan(
             f"profile {profile_id!r} generation_overrides must be a mapping"
         )
 
-    for index, model in enumerate(models):
-        raw_override = raw_generation_overrides.get(model.model_key)
+    def _apply_override(target: ResolvedImageModel) -> ResolvedImageModel:
+        updated = target
+        if target.base_model is not None:
+            updated = replace(updated, base_model=_apply_override(target.base_model))
+        raw_override = raw_generation_overrides.get(target.model_key)
         if raw_override is None:
-            continue
+            return updated
         if not isinstance(raw_override, dict):
             raise ConfigError(
                 f"profile {profile_id!r} generation override for "
-                f"{model.model_key!r} must be a mapping"
+                f"{target.model_key!r} must be a mapping"
             )
         merged_generation = {
-            **dict(model.generation),
+            **dict(target.generation),
             **{str(key): value for key, value in raw_override.items()},
         }
-        models[index] = replace(model, generation=merged_generation)
+        return replace(updated, generation=merged_generation)
+
+    for index, model in enumerate(models):
+        models[index] = _apply_override(model)
 
     return ImageRunPlan(
         suite_id=suite_id,

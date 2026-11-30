@@ -82,7 +82,11 @@ def resolve_playground_options(
 def available_models(environ: Mapping[str, str]) -> list[dict[str, Any]]:
     """Generate select options from the existing benchmark model configuration."""
     configs = load_yaml_section(ROOT / "models.yaml", "models", required=True)
-    resolved = resolve_image_models(ROOT, list(configs))
+    standalone_keys = [
+        key for key, value in configs.items()
+        if not (isinstance(value, Mapping) and value.get("base_model"))
+    ]
+    resolved = resolve_image_models(ROOT, standalone_keys)
     options: list[dict[str, Any]] = []
     for model in resolved:
         is_local = model.provider_type == "korgis-image"

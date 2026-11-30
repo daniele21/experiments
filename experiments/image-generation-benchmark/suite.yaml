@@ -5,6 +5,9 @@ suite:
   profiles:
     - smoke
     - pilot
+    - pilot_512
+    - notext_pilot
+    - notext_full
     - canary
     - budget
     - robust

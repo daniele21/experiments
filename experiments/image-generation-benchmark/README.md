@@ -575,3 +575,73 @@ as model-agnostic memory requirements. The first native proof alone is not
 a statistically valid working-set calibration. Do not turn off Korgis'
 default memory guard or blindly decrease resource estimates if admission
 fails.
+
+## Compare local models with Kandinsky ImageSR 2.0 (`x1` GGUF Q8_0)
+
+`Kandinsky-ImageSR-2.0-x1-Q8_0.gguf` is a prompt-free image-to-image
+super-resolution/refinement model (`kandinsky-imagesr` architecture), not a
+text-to-image generator. To compare local text-to-image models before and after
+`x1` refinement, install the optional ImageSR runtime in this benchmark's
+virtualenv:
+
+```bash
+cd experiments/image-generation-benchmark
+uv pip install torch diffusers accelerate transformers huggingface-hub gguf pillow
+uv pip install --no-deps \
+  'https://huggingface.co/kandinskylab/Kandinsky-ImageSR-2.0-GGUF/resolve/main/python/kandinsky_image_sr-1.1.1-py3-none-any.whl'
+```
+
+By default, `models.yaml` resolves
+`~/.lmstudio/models/kandinskylab/Kandinsky-ImageSR-2.0-GGUF/Kandinsky-ImageSR-2.0-x1-Q8_0.gguf`
+(override with `KANDINSKY_IMAGESR_GGUF_PATH`).
+
+### Option 1: Run base + refined arms together
+
+When both the base model and its `*-kandinsky-sr-x1` arm are selected, the
+runner executes the base model once per sample and passes the exact generated
+image directly into `Kandinsky-ImageSR-2.0-x1-Q8_0.gguf`:
+
+```bash
+export KORGIS_BASE_URL=http://127.0.0.1:1235
+uv run python scripts/run_benchmark.py \
+  --models flux-3-image-klein-gguf-q5km,flux-3-image-klein-kandinsky-sr-x1 \
+  --profile pilot \
+  --output-dir results
+```
+
+Available composite refiner arms in `models.yaml`:
+- `flux-3-image-klein-kandinsky-sr-x1` (`base_model: flux-3-image-klein-gguf-q5km`)
+- `qwen-image-2.1-turbo-kandinsky-sr-x1` (`base_model: qwen-image-2.1-turbo-gguf-q4km`)
+
+### Option 2: Refine an already-completed run
+
+To compare `Kandinsky-ImageSR-2.0-x1-Q8_0.gguf` against images already
+generated in `results/<run_id>` without re-running Korgis:
+
+```bash
+uv run python scripts/refine_run.py \
+  --run-dir results/<run_id> \
+  --output-dir results \
+  --creativity 4
+```
+
+This creates a new self-contained comparison run in `results/` containing the
+original arms plus `<model_key>+kandinsky-sr-x1` side by side in the React UI
+and blind review.
+
+### Option 3: Visual ImageSR Showcase (`x2`, `x4`, JPEG restore, deblur)
+
+To demonstrate where `Kandinsky-ImageSR-2.0` makes a strong visual difference,
+generate the 4-arm showcase matrix (`01-baseline`, `02-kandinsky-sr-c4`,
+`03-kandinsky-sr-c7`, `04-reference-1k`) across `sr_x2_from_512`,
+`sr_x4_from_256`, `restore_jpeg_q15` and `restore_blur`:
+
+```bash
+uv run python scripts/showcase_imagesr.py \
+  --run-dir results/<run_id> \
+  --prompts photo-004,text-004 \
+  --output-dir results
+```
+
+Click any image in the React UI's **Comparison** or **Blind review** tab to
+open the full-resolution lightbox with a **1:1 Pixels** toggle.
