@@ -70,6 +70,7 @@ def aggregate_cohort(cases: dict, by_criterion: dict, header: dict, timings: dic
     report: dict[str, Any] = {
         "version": 1, "anchor": anchor, "timing_scope": header.get("scope"),
         "timing_platform": header.get("platform"), "cases": len(cases), "criteria": {},
+        "generator_management": header.get("generator_management", "external"),
         "limitations": [
             "Relative preference against fixed anchor, not absolute image quality.",
             "Case-cluster bootstrap; reviewer-level uncertainty not separately modeled.",
