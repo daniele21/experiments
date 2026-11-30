@@ -797,6 +797,17 @@ requires regeneration before frozen installs). Install the optional Kandinsky ru
 sync, and use `uv run --no-sync` for inference if those packages were installed via
 `uv pip install`.
 
+Before any generation, check prerequisites without loading models:
+
+```bash
+export KORGIS_BASE_URL=http://127.0.0.1:1235
+uv run --no-sync python scripts/run_efficiency.py --profile efficiency_smoke --check-local
+```
+
+Add `--manage-local-models` to the check if using a dedicated admin-enabled instance. The check
+reports missing modules/weights, residency, registry and free disk space. It does not establish
+GPU memory fit or support for x2/x4.
+
 If both benchmark generators cannot stay loaded, start a **dedicated** loopback Korgis
 instance with `--enable-admin-api --no-download`. Use `--manage-local-models` explicitly
 with preflight, execute and independent timing. It only switches configured installed
