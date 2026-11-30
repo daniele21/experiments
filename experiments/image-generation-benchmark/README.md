@@ -688,7 +688,7 @@ The report verifies decoded dimensions and artifact integrity, not the backend's
 latent resolution or memory fit across a workload. The current execution uses batched
 source caching, and its stage latencies are **not** measured cold/warm E2E latency.
 Independent timing, blind evaluation and the Executive dashboard are described below.
-Quality-generation resume and ETA are still pending. Do not rank using raw size.
+Quality generation now uses atomic row checkpoints and an ETA. Do not rank using raw size.
 
 
 ### Independent measurements and executive review
@@ -731,7 +731,57 @@ therefore a plumbing test, not a basis for a quality frontier. A 90% reliability
 applied to quality generation. The bootstrap is case-clustered, not reviewer-clustered.
 
 Still pending: controlled cold/warm residency, attributable memory/energy collection,
-quality-generation resume/ETA, category-filtered frontiers, failure gallery, and real-device/browser validation.
+independent timing resume, controlled cold/warm residency, and real-device/browser validation.
 The Visual Studio changes from PR #143 are incorporated, with separate Lanczos control rows
 and a Final pipelines view. Use --sd-server-port with the actual native listener port for
 optional trial-scoped Mac RSS/swap diagnostics; these are not unified-memory or energy estimates.
+
+
+### Resume quality generation
+
+On new efficiency runs the CLI prints the actual run directory, checkpoint count and an
+estimated time remaining. After an interruption resume with the same profile and capability
+report. Only new checkpoint-enabled runs are resumable; old runs are not migrated.
+
+```bash
+uv run python scripts/run_efficiency.py --profile efficiency_smoke --execute \
+  --capability-report results/efficiency-capabilities.json --resume results/<run_id>
+```
+
+The runner takes an exclusive advisory lock, verifies the plan fingerprint and every successful
+artifact's hash, decoded size and source lineage, and skips already recorded rows (including
+failures). It never silently retries completed failures or rewrites their status. A corrupted
+checkpoint is rejected; retain it for diagnosis. Atomic CSV replacement protects committed
+rows, not uncommitted in-flight inference; a crash before a row is saved can repeat that
+inference. Use the same hardware, weights, environment and local service when resuming;
+the plan fingerprint does not prove that the loaded weights or hardware are unchanged.
+The timing runner still requires a separate complete timing session.
+
+### Category analysis and failure gallery
+
+Re-run the evaluator against existing compatible votes and timing files to emit category
+cohorts. Each category is fitted independently with the same fixed anchor and coverage gates
+as the overall report (at least 12 common cases and two reviewers). Pilot categories have
+only four prompt/sample cases, so will normally show descriptive paired preferences rather
+than an eligible category frontier. Robust has up to 12 per category.
+Failure Gallery shows real matched source pairs where Kandinsky loses more votes than it wins
+and separately lists invalid final outputs. This is descriptive evidence, not proof of
+statistical significance. The old executive payload remains readable.
+
+### Creativity sweep
+
+Use a completed efficiency run with both generators and valid native sources at the selected
+factor. The sweep is isolated from the efficiency frontier; it does not regenerate the bases.
+Default: eight common cases selected round-robin by category, factors x2 (configurable x1/x2/x4),
+creativity 0/2/4/6/8, 80 SR calls. Smaller runs require an explicit smaller case count.
+
+```bash
+uv run python scripts/run_creativity_sweep.py --run-dir "$RUN" --factor 2 --dry-run
+uv run python scripts/run_creativity_sweep.py --run-dir "$RUN" --factor 2 --execute
+```
+
+Outputs are saved in `creativity-x2/` (or selected factor) with the source hash, level,
+latency, validity and output hash. Existing sweep directories are protected from overwrite.
+The SR runtime does not promise deterministic seeds. No automatic fidelity score, blind
+sensitivity evaluation, sweep resume or dashboard is implemented yet. Do not combine this
+data with the main efficiency frontier.
