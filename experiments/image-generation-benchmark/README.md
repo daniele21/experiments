@@ -731,7 +731,7 @@ therefore a plumbing test, not a basis for a quality frontier. A 90% reliability
 applied to quality generation. The bootstrap is case-clustered, not reviewer-clustered.
 
 Still pending: controlled cold/warm residency, attributable memory/energy collection,
-independent timing resume, controlled cold/warm residency, and real-device/browser validation.
+controlled cold/warm residency and real-device/browser validation.
 The Visual Studio changes from PR #143 are incorporated, with separate Lanczos control rows
 and a Final pipelines view. Use --sd-server-port with the actual native listener port for
 optional trial-scoped Mac RSS/swap diagnostics; these are not unified-memory or energy estimates.
@@ -755,7 +755,8 @@ checkpoint is rejected; retain it for diagnosis. Atomic CSV replacement protects
 rows, not uncommitted in-flight inference; a crash before a row is saved can repeat that
 inference. Use the same hardware, weights, environment and local service when resuming;
 the plan fingerprint does not prove that the loaded weights or hardware are unchanged.
-The timing runner still requires a separate complete timing session.
+The timing runner requires a complete timing session, but now supports atomic trial checkpoints
+and resume for new timing sessions.
 
 ### Category analysis and failure gallery
 
@@ -785,3 +786,42 @@ latency, validity and output hash. Existing sweep directories are protected from
 The SR runtime does not promise deterministic seeds. No automatic fidelity score, blind
 sensitivity evaluation, sweep resume or dashboard is implemented yet. Do not combine this
 data with the main efficiency frontier.
+
+
+### Stabilized local execution and timing resume
+
+Use the existing imagegen CI on PR #148 to validate Python, JavaScript and Vite. Pillow is
+now an explicit base dependency, so integrity tests cannot be silently skipped. Run
+`uv sync --extra dev` to resolve the updated dependency (the committed lockfile still
+requires regeneration before frozen installs). Install the optional Kandinsky runtime after
+sync, and use `uv run --no-sync` for inference if those packages were installed via
+`uv pip install`.
+
+If both benchmark generators cannot stay loaded, start a **dedicated** loopback Korgis
+instance with `--enable-admin-api --no-download`. Use `--manage-local-models` explicitly
+with preflight, execute and independent timing. It only switches configured installed
+benchmark generators, rejects unrelated or busy residents, and never enables downloads
+or bypasses server admission. Do not use the option on a shared server. A refused switch
+is a failed attempt; the previous model is restored when possible. This is not validated
+on a real Mac yet, and does not guarantee simultaneous Kandinsky fit. In timing runs any
+model switch is inside measured wall time, so this is not controlled cold/warm execution.
+
+```bash
+export KORGIS_BASE_URL=http://127.0.0.1:1235
+uv run --no-sync python scripts/run_efficiency.py --profile efficiency_smoke \
+  --preflight --capability-report results/efficiency-capabilities.json --manage-local-models
+uv run --no-sync python scripts/run_efficiency.py --profile efficiency_smoke \
+  --execute --capability-report results/efficiency-capabilities.json --manage-local-models
+# use the exact printed run directory
+uv run --no-sync python scripts/measure_efficiency.py --run-dir "$RUN" \
+  --repeats 1 --execute --manage-local-models
+# only after interruption, same arguments:
+uv run --no-sync python scripts/measure_efficiency.py --run-dir "$RUN" \
+  --repeats 1 --execute --manage-local-models --resume
+```
+
+Timing checkpoints verify the evidence hash, repeat count, order, platform and telemetry/
+residency policy. Committed successes and failures are retained; in-flight work may repeat
+after a crash. Resume only with the same machine and runtime/weights. Older timing files
+without the new header are not automatically migrated. Use one repeat only for Smoke plumbing;
+not a scientific performance estimate. No quality frontier is expected from three cases.
