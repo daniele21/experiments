@@ -16,6 +16,8 @@ def main() -> int:
     parser.add_argument("--profile", choices=PROFILES, default="efficiency_smoke")
     modes = parser.add_mutually_exclusive_group(required=True)
     modes.add_argument("--dry-run", action="store_true")
+    modes.add_argument("--check-local", action="store_true",
+                       help="Read-only check of local model residency, files and dependencies")
     modes.add_argument("--preflight", action="store_true",
                        help="Generate one actual sample per arm to verify decoded dimensions")
     modes.add_argument("--execute", action="store_true")
@@ -30,6 +32,7 @@ def main() -> int:
     root = Path(__file__).resolve().parents[1]
     plan = build_efficiency_plan(root, args.profile)
     description = describe_plan(plan)
+    allowed_generators = {m.model_id for m in plan.models if m.provider_type == "korgis-image"}
     if args.dry_run:
         print(json.dumps(description, indent=2, default=str))
         return 0
@@ -42,6 +45,17 @@ def main() -> int:
         "localhost", "127.0.0.1", "::1",
     ):
         parser.error("Set KORGIS_BASE_URL to a loopback Korgis endpoint")
+    if args.check_local:
+        from imagegen_bench.local_residency import http_request
+        from imagegen_bench.readiness import inspect_readiness
+
+        report = inspect_readiness(
+            plan, os.environ,
+            http_request(os.environ["KORGIS_BASE_URL"], os.environ.get("KORGIS_API_KEY"), timeout=5),
+            managed=args.manage_local_models, output_dir=args.output_dir,
+        )
+        print(json.dumps(report, indent=2))
+        return 0 if report["ready_for_probe"] else 1
     # Require explicit live capability results before any full experiment.
     arm_specs = description["arms"]
     if args.preflight:
@@ -74,7 +88,7 @@ def main() -> int:
 
         manager = ResidencyManager(
             http_request(os.environ["KORGIS_BASE_URL"], os.environ.get("KORGIS_API_KEY")),
-            {m.model_id for m in plan.models if m.provider_type == "korgis-image"},
+            allowed_generators,
         )
 
         def provider_factory(model, store, environ):
