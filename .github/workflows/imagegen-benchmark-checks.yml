@@ -35,6 +35,9 @@ jobs:
       - name: Sync dependencies
         run: uv sync --extra dev
 
+      - name: Dependency lock drift
+        run: git --no-pager diff --no-color -- uv.lock
+
       - name: Ruff
         run: uv run ruff check src tests
 
