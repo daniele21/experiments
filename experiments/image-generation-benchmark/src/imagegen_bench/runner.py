@@ -131,6 +131,7 @@ def execute_run_plan(
     run_id = run_dir.name
     if checkpoint:
         import fcntl
+
         from imagegen_bench.checkpoint import plan_digest
         if any(m.base_model_key and m.base_model_key not in {a.model_key for a in plan.models}
                for m in plan.models):
@@ -270,7 +271,7 @@ def execute_run_plan(
             store = ArtifactStore(run_dir / "artifacts" / model.model_key)
             try:
                 provider = provider_factory(model, store, environ)
-            except Exception as exc:
+            except Exception as exc:  # noqa: BLE001 - persist provider initialization failure
                 if not checkpoint:
                     raise
                 # Do not silently drop unsupported provider arms during preflight.
