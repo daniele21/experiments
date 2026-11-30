@@ -38,6 +38,11 @@ comparison and hides identity in blind review.
 
 See `IMPLEMENTATION_PLAN.md` for the full workstream.
 
+For the proposed native-resolution vs hybrid pipeline experiment, quality/latency Pareto
+frontier, resource telemetry, blind evaluation and executive dashboard, see
+[`EFFICIENCY_PARETO_PLAN.md`](EFFICIENCY_PARETO_PLAN.md). This is a roadmap, not a
+completed experiment.
+
 ## Dry-run the first comparison
 
 Resolve the exact model/prompt matrix without making provider calls:
