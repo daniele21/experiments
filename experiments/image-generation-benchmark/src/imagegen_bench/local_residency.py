@@ -20,12 +20,12 @@ def local_origin(value: str) -> str:
     return f"{parsed.scheme}://{parsed.netloc}"
 
 
-def http_request(origin: str, api_key: str | None = None) -> Request:
+def http_request(origin: str, api_key: str | None = None, *, timeout: float = 600) -> Request:
     origin = local_origin(origin)
 
     def request(method: str, path: str, payload: dict | None = None) -> dict:
         headers = {"Authorization": f"Bearer {api_key}"} if api_key else {}
-        with httpx.Client(trust_env=False, follow_redirects=False, timeout=600) as client:
+        with httpx.Client(trust_env=False, follow_redirects=False, timeout=timeout) as client:
             response = client.request(method, origin + path, json=payload, headers=headers)
             response.raise_for_status()
             if response.status_code == 204:
