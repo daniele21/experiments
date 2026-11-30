@@ -69,8 +69,8 @@ Judge detail plausibility, not sharpness alone. Pipeline identity is hidden.</p>
 <div><strong>Image B</strong><img id="b" alt="Image B"></div></div><div id="criteria"></div></main>
 <script>
 const data=__PAYLOAD__, $=id=>document.getElementById(id);
-let index=0, votes={}; const storage='efficiency-review:'+data.schedule_hash;
-try{votes=JSON.parse(localStorage.getItem(storage)||'{}')}catch{}
+let index=0, votes={}; const storage=()=> 'efficiency-review:'+data.schedule_hash+':'+$('reviewer').value.trim();
+$('reviewer').onchange=()=>{votes={};try{votes=JSON.parse(localStorage.getItem(storage())||'{}')}catch{} render()};
 function render(){
  const p=data.pairs[index]; if(!p){$('progress').textContent='No valid pairs';return}
  $('progress').textContent=(index+1)+' / '+data.pairs.length+' · '+Object.keys(votes).length+' choices';
@@ -84,8 +84,8 @@ function render(){
   for(const choice of ['a','tie','b','skip']){
    const b=document.createElement('button');b.textContent=choice.toUpperCase();
    b.className=votes[key]?.choice===choice?'active':'';
-   b.onclick=()=>{votes[key]={pair_id:p.pair_id,criterion,choice};
-     try{localStorage.setItem(storage,JSON.stringify(votes))}catch{} render()};
+   b.onclick=()=>{if(!$('reviewer').value.trim()){alert('Enter reviewer ID first');return}votes[key]={pair_id:p.pair_id,criterion,choice};
+     try{localStorage.setItem(storage(),JSON.stringify(votes))}catch{} render()};
    field.append(b)
   } $('criteria').append(field)
  }
