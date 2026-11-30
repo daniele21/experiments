@@ -28,6 +28,8 @@ def http_request(origin: str, api_key: str | None = None) -> Request:
         with httpx.Client(trust_env=False, follow_redirects=False, timeout=600) as client:
             response = client.request(method, origin + path, json=payload, headers=headers)
             response.raise_for_status()
+            if response.status_code == 204:
+                return {}
             body = response.json()
             if not isinstance(body, dict):
                 raise ValueError("invalid Korgis admin response")
