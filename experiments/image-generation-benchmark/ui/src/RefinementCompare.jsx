@@ -150,7 +150,7 @@ function DiffCanvas({ baseUrl, refinerUrl, onInspectPayload }) {
   );
 }
 
-function LoupeInspector({ baseUrl, refinerUrl, focalPoint, onFocalPointChange }) {
+function LoupeInspector({ baseUrl, refinerUrl, focalPoint, onFocalPointChange, basePixelated }) {
   const draggingRef = useRef(false);
 
   const updatePointFromEvent = (event) => {
@@ -209,6 +209,7 @@ function LoupeInspector({ baseUrl, refinerUrl, focalPoint, onFocalPointChange })
             className="loupe-viewport"
             style={{
               backgroundImage: `url("${baseUrl}")`,
+              imageRendering: basePixelated ? "pixelated" : "auto",
               backgroundSize: "250%",
               backgroundPosition: bgPos,
             }}
@@ -285,7 +286,7 @@ export default function RefinementCompare({
   onInspect,
 }) {
   const [split, setSplit] = useState(50);
-  const [basePixelated, setBasePixelated] = useState(false);
+  const [basePixelated, setBasePixelated] = useState(true);
   const [loadedDims, setLoadedDims] = useState({ base: null, sr: null });
 
   const matchedRefiner =
@@ -394,6 +395,7 @@ export default function RefinementCompare({
           refinerUrl={matchedRefiner.artifact_url}
           focalPoint={focalPoint}
           onFocalPointChange={onFocalPointChange}
+          basePixelated={basePixelated}
         />
       ) : mode === "diff" ? (
         <DiffCanvas
