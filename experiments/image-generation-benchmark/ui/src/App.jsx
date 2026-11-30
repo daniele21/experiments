@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Playground from "./Playground.jsx";
+import EfficiencyDashboard from "./EfficiencyDashboard.jsx";
 import RefinementCompare from "./RefinementCompare.jsx";
 import { groupPromptFamilies, resolveUpscaleFactor } from "./family-grouping.js";
 import { initialTheme, setTheme } from "./theme.js";
@@ -150,6 +151,7 @@ function RunHeader({ run, summary, activeTab, setActiveTab, lastRefresh, theme, 
         >
           Blind review
         </button>
+        <button type="button" className={activeTab === "executive" ? "active" : ""} onClick={() => setActiveTab("executive")}>Executive</button>
       </div>
       <div className="header-actions">
         <button className="theme-toggle" type="button"
@@ -952,6 +954,8 @@ export default function App() {
           </div>
         ) : activeTab === "comparison" ? (
           <ComparisonView run={run} onInspect={setInspectedImage} />
+        ) : activeTab === "executive" ? (
+          <EfficiencyDashboard run={run} onInspect={setInspectedImage} />
         ) : (
           <BlindReview runId={run.runId} onInspect={setInspectedImage} />
         )}
