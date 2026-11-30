@@ -645,3 +645,16 @@ uv run python scripts/showcase_imagesr.py \
 
 Click any image in the React UI's **Comparison** or **Blind review** tab to
 open the full-resolution lightbox with a **1:1 Pixels** toggle.
+
+
+### Visual Benchmark Studio (Comparison)
+
+- **Matrix**: compare base models horizontally and their selected Kandinsky outputs vertically, with Raw Pixels enabled by default. Matched view uses the same display frame; Native 1:1 displays each artifact at its own pixel dimensions.
+- **Kandinsky Impact**: move one split slider to update every matched family; Space switches between before and after (outside focused controls).
+- **Detail Inspector**: adjust zoom and normalized X/Y across the base/refined outputs. Regions are geometrically synchronized, not semantically registered across independent generators.
+- **Gallery**: browse prompt/sample thumbnails and open an individual case.
+- Select an exact upscale factor; unavailable variants are shown as missing rather than substituted. Same-scale variants can be selected individually. Pairing uses prompt, sample, base key, and source artifact ID when present; legacy rows without a source ID pair only when the base is unique.
+- Recorded stage latencies and measured image dimensions are displayed separately. Derived low-resolution inputs are labeled and do not receive a comparable end-to-end generation time. Pixel count and difference maps are not quality metrics.
+- Advanced inspection retains runtime provenance, all outputs and difference maps. No source images or benchmark results are rewritten.
+
+Run `npm test` and `npm run build` inside `ui/` to validate the UI.
