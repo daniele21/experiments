@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { buildCases, selectVariant, pipelineMetrics, inputLabel } from "./studio-model.js";
+import { buildCases, selectVariant, selectBaseline, pipelineMetrics, inputLabel } from "./studio-model.js";
 
 const base=(sample=0,id="b"+sample)=>({prompt_id:"p",sample_index:sample,model_key:"base",artifact_id:id,valid:true,latency_ms:1000});
 const sr=(sample=0,source="b"+sample,scale=2,key="sr"+scale)=>({prompt_id:"p",sample_index:sample,model_key:key,valid:true,latency_ms:500,provider_metadata:{kandinsky_imagesr:{base_model_key:"base",source_artifact_id:source,upscale_factor:scale}}});
@@ -34,4 +34,14 @@ test("legacy unpaired outputs remain accessible",()=>{
   assert.equal(c.families.length,1);
   assert.equal(c.standalone.length,1);
   assert.equal(inputLabel(c.families[0].base,{}),"Conventional baseline");
+});
+
+test("Lanczos is a separate verified control, never a Kandinsky variant",()=>{
+  const baseRow=base(0,"b0");
+  const lanczos={...sr(0,"b0",2,"lanczos"),provider_metadata:{interpolation:{method:"lanczos",source_artifact_id:"b0"}}};
+  const manifest={parameters:{benchmark_mapping:{lanczos:{base_model:"base",upscale_factor:2,treatment:"lanczos",efficiency:true}}}};
+  const f=buildCases([baseRow,sr(),lanczos],manifest)[0].families[0];
+  assert.equal(selectVariant(f,2,manifest).model_key,"sr2");
+  assert.equal(selectBaseline(f,2,manifest).model_key,"lanczos");
+  assert.equal(selectBaseline(f,4,manifest),null);
 });
