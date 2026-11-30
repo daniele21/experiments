@@ -753,12 +753,12 @@ function MacMemoryTelemetry({ telemetry }) {
 function ImageLightbox({ item, onClose }) {
   const [actualSize, setActualSize] = useState(false);
   const [showBase, setShowBase] = useState(false);
-  const [basePixelated, setBasePixelated] = useState(false);
+  const [basePixelated, setBasePixelated] = useState(true);
 
   useEffect(() => {
     setActualSize(false);
     setShowBase(false);
-    setBasePixelated(false);
+    setBasePixelated(true);
   }, [item?.src, item?.baseSrc]);
 
   useEffect(() => {
