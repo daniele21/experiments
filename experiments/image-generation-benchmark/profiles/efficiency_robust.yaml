@@ -1,0 +1,16 @@
+{
+  "profile": {
+    "id": "efficiency_robust",
+    "prompt_suite": "prompt_suites/resolution_efficiency_v1.yaml",
+    "seed": 42,
+    "categories": {
+      "microtextures": 4,
+      "portraits": 4,
+      "products": 4,
+      "architecture": 4,
+      "landscapes": 4,
+      "typography_design": 4
+    },
+    "outputs_per_prompt": 3
+  }
+}
