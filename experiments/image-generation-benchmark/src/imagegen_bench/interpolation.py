@@ -51,7 +51,7 @@ class LanczosProvider:
                     },
                 },
             )
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001 - provider boundary records failures
             return invalid_result(
                 provider_id="pillow-lanczos", model_id="pillow-lanczos",
                 latency_ms=(time.perf_counter()-started)*1000, exc=exc,
@@ -94,7 +94,7 @@ class VerifiedProvider:
                 if image.size != (target, target):
                     raise ValueError(f"decoded size {image.size} != {target}x{target}")
             return result
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001 - provider boundary records failures
             return invalid_result(
                 provider_id=self.model.provider_key, model_id=self.model.model_id,
                 latency_ms=(time.perf_counter()-started)*1000, exc=exc,
