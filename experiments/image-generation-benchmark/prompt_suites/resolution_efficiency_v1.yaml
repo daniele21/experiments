@@ -1,0 +1,473 @@
+{
+  "prompt_suite": {
+    "id": "resolution-efficiency-v1",
+    "version": "1",
+    "language": "en"
+  },
+  "prompts": [
+    {
+      "prompt_id": "eff-microtextures-01",
+      "category": "microtextures",
+      "difficulty": "hard",
+      "prompt": "Extreme macro photo of a human eye, radial green iris fibers, individual eyelashes and a single rectangular catchlight. No text.",
+      "expectations": {
+        "visual_checks": [
+          "radial fibers",
+          "continuous eyelashes",
+          "single catchlight"
+        ]
+      },
+      "negative_constraints": [
+        "text",
+        "watermark"
+      ],
+      "evaluators": [
+        "human_pairwise"
+      ]
+    },
+    {
+      "prompt_id": "eff-microtextures-02",
+      "category": "microtextures",
+      "difficulty": "medium",
+      "prompt": "Macro photograph of layered blue and yellow parrot feathers, individual barbs and fine interlocking fibers, soft directional light. No text.",
+      "expectations": {
+        "visual_checks": [
+          "layered feathers",
+          "fine barbs"
+        ]
+      },
+      "negative_constraints": [
+        "text",
+        "watermark"
+      ],
+      "evaluators": [
+        "human_pairwise"
+      ]
+    },
+    {
+      "prompt_id": "eff-microtextures-03",
+      "category": "microtextures",
+      "difficulty": "medium",
+      "prompt": "Macro photograph of indigo denim with one curved double row of cream stitches, visible weave and slight wear. No labels or text.",
+      "expectations": {
+        "visual_checks": [
+          "two rows of stitches",
+          "coherent weave"
+        ]
+      },
+      "negative_constraints": [
+        "text",
+        "watermark"
+      ],
+      "evaluators": [
+        "human_pairwise"
+      ]
+    },
+    {
+      "prompt_id": "eff-microtextures-04",
+      "category": "microtextures",
+      "difficulty": "medium",
+      "prompt": "Macro photograph of an unbranded printed circuit board, green substrate, fine copper traces, silver solder joints and black chips. No text.",
+      "expectations": {
+        "visual_checks": [
+          "continuous traces",
+          "coherent solder joints"
+        ]
+      },
+      "negative_constraints": [
+        "text",
+        "watermark"
+      ],
+      "evaluators": [
+        "human_pairwise"
+      ]
+    },
+    {
+      "prompt_id": "eff-portraits-01",
+      "category": "portraits",
+      "difficulty": "hard",
+      "prompt": "Natural editorial portrait of an elderly woman in linen, side window light, fine wrinkles, silver hair strands, neutral background. No text.",
+      "expectations": {
+        "visual_checks": [
+          "natural wrinkles",
+          "coherent eyes and hair"
+        ]
+      },
+      "negative_constraints": [
+        "text",
+        "watermark"
+      ],
+      "evaluators": [
+        "human_pairwise"
+      ]
+    },
+    {
+      "prompt_id": "eff-portraits-02",
+      "category": "portraits",
+      "difficulty": "medium",
+      "prompt": "Close-up portrait of a young adult with freckles and natural skin pores, warm side light, brown eyes, no makeup effect. No text.",
+      "expectations": {
+        "visual_checks": [
+          "natural freckles",
+          "coherent facial details"
+        ]
+      },
+      "negative_constraints": [
+        "text",
+        "watermark"
+      ],
+      "evaluators": [
+        "human_pairwise"
+      ]
+    },
+    {
+      "prompt_id": "eff-portraits-03",
+      "category": "portraits",
+      "difficulty": "medium",
+      "prompt": "Head-and-shoulders portrait of an adult with dark curly hair backlit by a window, individual curls, soft shadows. No text.",
+      "expectations": {
+        "visual_checks": [
+          "coherent curls",
+          "natural skin"
+        ]
+      },
+      "negative_constraints": [
+        "text",
+        "watermark"
+      ],
+      "evaluators": [
+        "human_pairwise"
+      ]
+    },
+    {
+      "prompt_id": "eff-portraits-04",
+      "category": "portraits",
+      "difficulty": "medium",
+      "prompt": "Portrait of an adult wearing thin round glasses, subtle window reflections in lenses, eyes visible, natural daylight. No text.",
+      "expectations": {
+        "visual_checks": [
+          "two lenses",
+          "coherent frames and eyes"
+        ]
+      },
+      "negative_constraints": [
+        "text",
+        "watermark"
+      ],
+      "evaluators": [
+        "human_pairwise"
+      ]
+    },
+    {
+      "prompt_id": "eff-products-01",
+      "category": "products",
+      "difficulty": "hard",
+      "prompt": "Luxury skeleton mechanical wristwatch on walnut, brass gears, ruby jewels and steel bevels, three-quarter angle. No logos or text.",
+      "expectations": {
+        "visual_checks": [
+          "coherent gear teeth and watch geometry"
+        ]
+      },
+      "negative_constraints": [
+        "text",
+        "watermark"
+      ],
+      "evaluators": [
+        "human_pairwise"
+      ]
+    },
+    {
+      "prompt_id": "eff-products-02",
+      "category": "products",
+      "difficulty": "medium",
+      "prompt": "Clear square perfume bottle with pale amber liquid on travertine, hard sunlight and refracted caustics, no label or text.",
+      "expectations": {
+        "visual_checks": [
+          "square bottle",
+          "consistent glass reflections"
+        ]
+      },
+      "negative_constraints": [
+        "text",
+        "watermark"
+      ],
+      "evaluators": [
+        "human_pairwise"
+      ]
+    },
+    {
+      "prompt_id": "eff-products-03",
+      "category": "products",
+      "difficulty": "medium",
+      "prompt": "Unbranded cream leather sneaker on charcoal plinth, double stitching, mesh panel, rubber sole and tied laces. No text.",
+      "expectations": {
+        "visual_checks": [
+          "single sneaker",
+          "coherent stitches and laces"
+        ]
+      },
+      "negative_constraints": [
+        "text",
+        "watermark"
+      ],
+      "evaluators": [
+        "human_pairwise"
+      ]
+    },
+    {
+      "prompt_id": "eff-products-04",
+      "category": "products",
+      "difficulty": "medium",
+      "prompt": "Close-up studio photo of two intertwined brushed silver rings on matte black velvet, fine scratches and soft highlights. No text.",
+      "expectations": {
+        "visual_checks": [
+          "two rings",
+          "continuous metal edges"
+        ]
+      },
+      "negative_constraints": [
+        "text",
+        "watermark"
+      ],
+      "evaluators": [
+        "human_pairwise"
+      ]
+    },
+    {
+      "prompt_id": "eff-architecture-01",
+      "category": "architecture",
+      "difficulty": "hard",
+      "prompt": "Front-facing Gothic cathedral facade, one large circular rose window, ornate stone carving and symmetrical pointed arches. No signs or text.",
+      "expectations": {
+        "visual_checks": [
+          "one rose window",
+          "coherent symmetry"
+        ]
+      },
+      "negative_constraints": [
+        "text",
+        "watermark"
+      ],
+      "evaluators": [
+        "human_pairwise"
+      ]
+    },
+    {
+      "prompt_id": "eff-architecture-02",
+      "category": "architecture",
+      "difficulty": "medium",
+      "prompt": "Straight-on view of an intricate blue and white geometric ceramic mosaic, repeated eight-point star pattern, crisp grout lines. No text.",
+      "expectations": {
+        "visual_checks": [
+          "consistent repeating pattern"
+        ]
+      },
+      "negative_constraints": [
+        "text",
+        "watermark"
+      ],
+      "evaluators": [
+        "human_pairwise"
+      ]
+    },
+    {
+      "prompt_id": "eff-architecture-03",
+      "category": "architecture",
+      "difficulty": "medium",
+      "prompt": "Aerial photograph of a dense Mediterranean town, terracotta rooftops, narrow streets and small windows. No text.",
+      "expectations": {
+        "visual_checks": [
+          "coherent roofs and street layout"
+        ]
+      },
+      "negative_constraints": [
+        "text",
+        "watermark"
+      ],
+      "evaluators": [
+        "human_pairwise"
+      ]
+    },
+    {
+      "prompt_id": "eff-architecture-04",
+      "category": "architecture",
+      "difficulty": "medium",
+      "prompt": "Modern concrete spiral staircase seen from below, continuous black metal handrail, strong diagonal sunlight. No text.",
+      "expectations": {
+        "visual_checks": [
+          "continuous railing",
+          "plausible steps"
+        ]
+      },
+      "negative_constraints": [
+        "text",
+        "watermark"
+      ],
+      "evaluators": [
+        "human_pairwise"
+      ]
+    },
+    {
+      "prompt_id": "eff-landscapes-01",
+      "category": "landscapes",
+      "difficulty": "hard",
+      "prompt": "Forest waterfall over moss-covered rocks, fern leaves, water spray and dappled sun, fine natural textures. No text.",
+      "expectations": {
+        "visual_checks": [
+          "coherent flowing water",
+          "vegetation"
+        ]
+      },
+      "negative_constraints": [
+        "text",
+        "watermark"
+      ],
+      "evaluators": [
+        "human_pairwise"
+      ]
+    },
+    {
+      "prompt_id": "eff-landscapes-02",
+      "category": "landscapes",
+      "difficulty": "medium",
+      "prompt": "Alpine lake below snow-dusted mountain peaks, dark pine trees, reflections in calm water, morning light. No text.",
+      "expectations": {
+        "visual_checks": [
+          "coherent mountain and reflection"
+        ]
+      },
+      "negative_constraints": [
+        "text",
+        "watermark"
+      ],
+      "evaluators": [
+        "human_pairwise"
+      ]
+    },
+    {
+      "prompt_id": "eff-landscapes-03",
+      "category": "landscapes",
+      "difficulty": "medium",
+      "prompt": "Rocky coastal cliffs with layered sediment, foamy waves and blue-green sea, aerial oblique view. No text.",
+      "expectations": {
+        "visual_checks": [
+          "continuous cliff strata",
+          "wave patterns"
+        ]
+      },
+      "negative_constraints": [
+        "text",
+        "watermark"
+      ],
+      "evaluators": [
+        "human_pairwise"
+      ]
+    },
+    {
+      "prompt_id": "eff-landscapes-04",
+      "category": "landscapes",
+      "difficulty": "medium",
+      "prompt": "Wildflower meadow at dusk, thin grasses and small purple and white flowers, soft distant hills. No text.",
+      "expectations": {
+        "visual_checks": [
+          "plausible stems and flowers"
+        ]
+      },
+      "negative_constraints": [
+        "text",
+        "watermark"
+      ],
+      "evaluators": [
+        "human_pairwise"
+      ]
+    },
+    {
+      "prompt_id": "eff-typography_design-01",
+      "category": "typography_design",
+      "difficulty": "hard",
+      "prompt": "Front-facing cream coffee bag on neutral background. Print exactly 'NORTH ROAST' on top and '250 G' below. No other words.",
+      "expectations": {
+        "visual_checks": [
+          "NORTH ROAST",
+          "250 G"
+        ],
+        "exact_text": [
+          "NORTH ROAST",
+          "250 G"
+        ]
+      },
+      "negative_constraints": [
+        "extra_text"
+      ],
+      "evaluators": [
+        "human_pairwise"
+      ]
+    },
+    {
+      "prompt_id": "eff-typography_design-02",
+      "category": "typography_design",
+      "difficulty": "medium",
+      "prompt": "Minimalist navy event poster. Print exactly 'NIGHT MARKET' and below 'FRIDAY 18:00'. Simple geometric moon, no other text.",
+      "expectations": {
+        "visual_checks": [
+          "NIGHT MARKET",
+          "FRIDAY 18:00"
+        ],
+        "exact_text": [
+          "NIGHT MARKET",
+          "FRIDAY 18:00"
+        ]
+      },
+      "negative_constraints": [
+        "extra_text"
+      ],
+      "evaluators": [
+        "human_pairwise"
+      ]
+    },
+    {
+      "prompt_id": "eff-typography_design-03",
+      "category": "typography_design",
+      "difficulty": "medium",
+      "prompt": "Clean white infographic showing three bars, labeled exactly 'LOW', 'MID', 'HIGH' left to right. No additional text.",
+      "expectations": {
+        "visual_checks": [
+          "LOW",
+          "MID",
+          "HIGH",
+          "three bars"
+        ],
+        "exact_text": [
+          "LOW",
+          "MID",
+          "HIGH"
+        ]
+      },
+      "negative_constraints": [
+        "extra_text"
+      ],
+      "evaluators": [
+        "human_pairwise"
+      ]
+    },
+    {
+      "prompt_id": "eff-typography_design-04",
+      "category": "typography_design",
+      "difficulty": "medium",
+      "prompt": "Flat geometric illustration of a repeating grid of alternating teal circles and orange squares on cream. No gradients, text or shadows.",
+      "expectations": {
+        "visual_checks": [
+          "regular grid",
+          "alternating circles and squares"
+        ]
+      },
+      "negative_constraints": [
+        "text",
+        "watermark"
+      ],
+      "evaluators": [
+        "human_pairwise"
+      ]
+    }
+  ]
+}
