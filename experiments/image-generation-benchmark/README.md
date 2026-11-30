@@ -650,3 +650,42 @@ uv run python scripts/showcase_imagesr.py \
 
 Click any image in the React UI's **Comparison** or **Blind review** tab to
 open the full-resolution lightbox with a **1:1 Pixels** toggle.
+
+
+## Local efficiency experiment (first implementation)
+
+This branch includes the prompt suite, three profiles, a resolution-aware source/treatment plan,
+local Lanczos and decoded-size/SHA-256 verification. Run the existing Korgis service and install
+the optional Kandinsky runtime and Pillow (see above). First inspect the plan; this does not
+make provider calls:
+
+```bash
+cd experiments/image-generation-benchmark
+uv run python scripts/run_efficiency.py --profile efficiency_smoke --dry-run
+```
+
+Then explicitly run a one-prompt capability experiment (16 planned rows: six native, six SR,
+four Lanczos). This makes real local inference calls and can take significant memory/time.
+The Korgis endpoint must be loopback. Keep the memory admission guard enabled.
+
+```bash
+export KORGIS_BASE_URL=http://127.0.0.1:1235
+uv run python scripts/run_efficiency.py --profile efficiency_smoke --preflight \
+  --output-dir results --capability-report results/efficiency-capabilities.json
+```
+
+Inspect the report, including rejected sizes/arms. A partially successful probe exits nonzero
+but writes its report; if at least one final arm is verified, execution can explicitly reuse
+that report (only matching resolved configuration is accepted):
+
+```bash
+uv run python scripts/run_efficiency.py --profile efficiency_smoke --execute \
+  --output-dir results --capability-report results/efficiency-capabilities.json
+```
+
+Use a new report when changing runtime, hardware, installed weights or model options.
+The report verifies decoded dimensions and artifact integrity, not the backend's internal
+latent resolution or memory fit across a workload. The current execution uses batched
+source caching, and its stage latencies are **not** measured cold/warm E2E latency.
+The Pareto quality dashboard, resumable execution, progress/ETA, independent timing,
+resource attribution and score aggregation are still pending. Do not rank using raw size.
