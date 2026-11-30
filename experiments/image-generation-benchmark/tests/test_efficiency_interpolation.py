@@ -7,7 +7,6 @@ from PIL import Image
 from imagegen_bench.interpolation import VerifiedProvider
 
 
-
 def test_decoded_output_size_is_checked_before_caching(tmp_path: Path):
     path = tmp_path / "source.png"
     Image.new("RGB", (512, 512)).save(path)
