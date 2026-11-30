@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+import fcntl
 import json
 import os
 import platform
@@ -16,6 +17,7 @@ from imagegen_bench.interpolation import efficiency_provider_factory
 from imagegen_bench.pipelines import build_efficiency_plan
 from imagegen_bench.runner import execute_run_plan
 from imagegen_bench.resource_telemetry import TrialSampler, mac_collector, summarize_trial
+from imagegen_bench.timing_checkpoint import load_timing_checkpoint, save_timing_checkpoint
 
 
 def main() -> int:
@@ -23,6 +25,7 @@ def main() -> int:
     parser.add_argument("--run-dir", type=Path, required=True)
     parser.add_argument("--repeats", type=int, default=3)
     parser.add_argument("--execute", action="store_true", required=True)
+    parser.add_argument("--resume", action="store_true", help="Continue the exact timing session")
     parser.add_argument("--sd-server-port", type=int, help="Optional macOS diagnostics listener port")
     args = parser.parse_args()
     if not 1 <= args.repeats <= 10:
@@ -68,8 +71,6 @@ def main() -> int:
     if not jobs:
         parser.error("no pipeline trials")
     path = run / "independent_timings.jsonl"
-    if path.exists():
-        parser.error("timing file already exists; preserve or move it explicitly")
     # Keep trial runs out of the main result explorer. This is measured runner wall
     # time (manifest + provider init + inference + evidence), not controlled warm/cold.
     trial_dir = run / "timing_trials"
@@ -79,11 +80,20 @@ def main() -> int:
         "platform": platform.platform(), "machine": platform.machine(),
         "repeats": args.repeats, "planned": len(jobs),
         "telemetry": "mac_sampled_rss" if collector else None,
+        "sd_server_port": args.sd_server_port,
+        "job_order_hash": digest_json(jobs),
     }
     started = time.monotonic()
-    with path.open("x", buffering=1) as out:
-        out.write(json.dumps(header) + "\n")
-        for index, (case_id, key, repeat) in enumerate(jobs, 1):
+    with (run / ".timings.lock").open("a") as lock:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError:
+            parser.error("timing session already active")
+        trials = load_timing_checkpoint(path, header, jobs, resume=args.resume)
+        initial = len(trials)
+        print(f"timing session: {initial}/{len(jobs)} committed trials", flush=True)
+        save_timing_checkpoint(path, header, trials, complete=initial == len(jobs))
+        for index, (case_id, key, repeat) in enumerate(jobs[initial:], initial + 1):
             prompt_id, sample = json.loads(case_id)
             model = models[key]
             arms = (model.base_model, model) if model.base_model is not None else (model,)
@@ -106,17 +116,18 @@ def main() -> int:
             end = time.monotonic()
             elapsed = (end - begin) * 1000
             samples = sampler.stop(begin, end) if sampler else []
-            out.write(json.dumps({
+            trials.append({
                 "type": "trial", "case": case_id, "pipeline_id": key,
                 "repeat": repeat, "valid": valid, "wall_ms": elapsed,
                 "trial_run_id": trial_id, "error": error,
                 "peak_pipeline_memory_bytes": None, "energy_j": None,
                 "resource_diagnostics": summarize_trial(samples) if sampler else None,
                 "resource_samples": samples,
-            }) + "\n")
-            eta = (time.monotonic()-started)/index*(len(jobs)-index)
+            })
+            save_timing_checkpoint(path, header, trials)
+            eta = (time.monotonic()-started)/(index-initial)*(len(jobs)-index)
             print(f"{index}/{len(jobs)} {key} valid={valid} ETA {eta:.0f}s", flush=True)
-        out.write(json.dumps({"type": "complete", "trials": len(jobs)}) + "\n")
+        save_timing_checkpoint(path, header, trials, complete=True)
     return 0
 
 
