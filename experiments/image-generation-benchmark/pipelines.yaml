@@ -1,0 +1,55 @@
+{
+  "version": 1,
+  "target_size": 1024,
+  "creativity": 4,
+  "generators": [
+    {
+      "id": "flux",
+      "model_key": "flux-3-image-klein-gguf-q5km",
+      "refiner_prefix": "flux-3-image-klein-kandinsky-sr"
+    },
+    {
+      "id": "qwen",
+      "model_key": "qwen-image-2.1-turbo-gguf-q4km",
+      "refiner_prefix": "qwen-image-2.1-turbo-kandinsky-sr"
+    }
+  ],
+  "treatments": [
+    {
+      "id": "native-1024",
+      "size": 1024,
+      "method": "native",
+      "factor": 1
+    },
+    {
+      "id": "native-1024-sr1",
+      "size": 1024,
+      "method": "kandinsky",
+      "factor": 1
+    },
+    {
+      "id": "native-512-sr2",
+      "size": 512,
+      "method": "kandinsky",
+      "factor": 2
+    },
+    {
+      "id": "native-256-sr4",
+      "size": 256,
+      "method": "kandinsky",
+      "factor": 4
+    },
+    {
+      "id": "native-512-lanczos",
+      "size": 512,
+      "method": "lanczos",
+      "factor": 2
+    },
+    {
+      "id": "native-256-lanczos",
+      "size": 256,
+      "method": "lanczos",
+      "factor": 4
+    }
+  ]
+}
