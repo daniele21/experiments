@@ -275,3 +275,19 @@ After hardware gate, compare native 2K/4K where supported with 1K→2K/4K pipeli
 - W7/W8: not executed. No measured model quality or latency claims yet.
 
 Verification in this checkpoint: three local pytest cases for the exact published Bradley–Terry and resource telemetry modules (source blobs matched); six studio-model assertions executed in JavaScript with a minimal test harness. Full Python suite, lint, npm/Vite build, CI and real Mac smoke are not verified. GitHub connector read/write available; container cannot resolve github.com to clone. All work remains on the review branch.
+
+
+## 13. Hardening checkpoint — 2026-11-30
+
+- W2: checkpoint-enabled runner, atomic CSV replacement, exclusive lock, plan fingerprint,
+  hash/size/lineage restore, progress/ETA and explicit resume of already committed rows.
+  Provider initialization failures are recorded in checkpoint mode.
+- W5/W6: category-specific quality and timing cohorts (same coverage gate), actual paired
+  negative preference examples and invalid-output gallery. Old report schema remains readable.
+- W8: isolated fixed-source creativity sweep at one factor, balanced common case selection,
+  explicit dry-run/execute, preserved source/output checksums. Sensitivity scoring/UI pending.
+- W3: independent runner wall time remains uncontrolled residency; no new energy or
+  unified-memory measurements. A controlled lifecycle protocol requires Korgis-side capability
+  verification and a real Mac. Timing resume is still pending.
+- Tests added for checkpoint corruption, failure preservation, scoped failure gallery.
+  Full Python suite, lint, npm/Vite build and real-device smoke remain unverified in this turn.
