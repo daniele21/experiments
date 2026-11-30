@@ -60,7 +60,7 @@ class ResidencyManager:
         status = self.request("GET", "/status", None)["models"]
         for key in keys:
             count = status.get(key, {}).get("active_requests")
-            if type(count) is not int or count != 0:
+            if not isinstance(count, int) or isinstance(count, bool) or count != 0:
                 raise RuntimeError(f"model {key} is busy or request count is unknown")
 
     def ensure(self, target: str) -> None:
@@ -87,13 +87,13 @@ class ResidencyManager:
             self.request("POST", "/api/v1/models/activate", {"model": target, "no_download": True})
             if target not in self._resident():
                 raise RuntimeError("Korgis did not confirm target residency")
-        except Exception as exc:  # noqa: BLE001 - attempt restoration after failed switch
+        except (httpx.HTTPError, ValueError, KeyError, TypeError, RuntimeError) as exc:
             if previous:
                 try:
                     current = self._resident()
                     if not current:
                         self.request("POST", "/api/v1/models/activate",
                                      {"model": previous, "no_download": True})
-                except Exception:  # noqa: BLE001 - preserve original switch failure
+                except (httpx.HTTPError, ValueError, KeyError, TypeError, RuntimeError):
                     raise RuntimeError("model switch and restoration failed") from exc
             raise
