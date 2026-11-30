@@ -125,6 +125,8 @@ def execute_run_plan(
         runner_location="experiments/image-generation-benchmark",
     )
     run_dir = resume_dir.resolve() if resume_dir else output_dir / identity.run_id
+    if resume_dir is not None and not (run_dir / 'manifest.json').is_file():
+        raise ValueError('resume requires an existing checkpointed run')
     run_dir.mkdir(parents=True, exist_ok=not checkpoint or resume_dir is not None)
     run_id = run_dir.name
     if checkpoint:
@@ -266,7 +268,27 @@ def execute_run_plan(
                    for p in plan.prompts for s in range(plan.outputs_per_prompt)):
                 continue
             store = ArtifactStore(run_dir / "artifacts" / model.model_key)
-            provider = provider_factory(model, store, environ)
+            try:
+                provider = provider_factory(model, store, environ)
+            except Exception as exc:
+                if not checkpoint:
+                    raise
+                # Do not silently drop unsupported provider arms during preflight.
+                for prompt in plan.prompts:
+                    for sample_index in range(plan.outputs_per_prompt):
+                        key = (model.model_key, prompt.prompt_id, sample_index)
+                        if key in completed:
+                            continue
+                        reason = f"provider initialization failed: {type(exc).__name__}"
+                        failed_base_errors[key] = reason
+                        persist(_base_row(
+                            run_id=run_id, model=model, prompt_id=prompt.prompt_id,
+                            category=prompt.category, prompt_text=prompt.prompt,
+                            sample_index=sample_index,
+                            requested_seed=_requested_seed(model, plan, sample_index),
+                            latency_ms=0.0, error_kind="provider", error_message=reason,
+                        ))
+                continue
 
             for prompt in plan.prompts:
                 for sample_index in range(plan.outputs_per_prompt):
