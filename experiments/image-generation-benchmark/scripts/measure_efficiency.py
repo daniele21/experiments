@@ -26,6 +26,8 @@ def main() -> int:
     parser.add_argument("--repeats", type=int, default=3)
     parser.add_argument("--execute", action="store_true", required=True)
     parser.add_argument("--resume", action="store_true", help="Continue the exact timing session")
+    parser.add_argument("--manage-local-models", action="store_true",
+                        help="Include required generator switches in measured wall time")
     parser.add_argument("--sd-server-port", type=int, help="Optional macOS diagnostics listener port")
     args = parser.parse_args()
     if not 1 <= args.repeats <= 10:
@@ -54,6 +56,20 @@ def main() -> int:
         for k, m in models.items()
     ):
         parser.error("effective pipeline configuration differs")
+    provider_factory = efficiency_provider_factory
+    if args.manage_local_models:
+        from imagegen_bench.local_residency import ResidencyManager, http_request
+
+        manager = ResidencyManager(
+            http_request(os.environ["KORGIS_BASE_URL"], os.environ.get("KORGIS_API_KEY")),
+            {m.model_id for m in plan.models if m.provider_type == "korgis-image"},
+        )
+
+        def provider_factory(model, store, environ):
+            if model.provider_type == "korgis-image":
+                manager.ensure(model.model_id)
+            return efficiency_provider_factory(model, store, environ)
+
     prompts = {p.prompt_id: p for p in plan.prompts}
     if set(params["prompt_ids"]) != set(prompts):
         parser.error("quality run prompt set differs from profile")
@@ -82,6 +98,7 @@ def main() -> int:
         "telemetry": "mac_sampled_rss" if collector else None,
         "sd_server_port": args.sd_server_port,
         "job_order_hash": digest_json(jobs),
+        "generator_management": "explicit_switch_in_wall_time" if args.manage_local_models else "external",
     }
     started = time.monotonic()
     with (run / ".timings.lock").open("a") as lock:
@@ -107,7 +124,7 @@ def main() -> int:
             try:
                 rows = execute_run_plan(
                     trial, output_dir=trial_dir, environ=os.environ,
-                    provider_factory=efficiency_provider_factory,
+                    provider_factory=provider_factory,
                 )
                 valid = len(rows) == len(arms) and all(r["valid"] for r in rows)
                 trial_id = rows[0]["run_id"] if rows else None
