@@ -2,11 +2,10 @@ import hashlib
 from pathlib import Path
 from types import SimpleNamespace
 
-import pytest
+from PIL import Image
 
 from imagegen_bench.interpolation import VerifiedProvider
 
-Image = pytest.importorskip("PIL.Image")
 
 
 def test_decoded_output_size_is_checked_before_caching(tmp_path: Path):
