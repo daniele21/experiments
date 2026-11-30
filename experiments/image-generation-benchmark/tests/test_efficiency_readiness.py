@@ -17,7 +17,7 @@ def test_readiness_only_reads_and_checks_installed_weights(tmp_path):
         calls.append(method)
         assert method == "GET" and payload is None
         if path == "/v1/models":
-            return {"data": [{"key": sorted(KEYS)[0]}]}
+            return {"data": [{"key": min(KEYS)}]}
         if path == "/api/v1/models/registry":
             return {"models": [{"key": k, "downloaded": True,
                                 "backend": "stable_diffusion_cpp_image"} for k in KEYS]}
