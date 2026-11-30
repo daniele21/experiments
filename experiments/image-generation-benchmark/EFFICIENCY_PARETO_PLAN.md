@@ -298,3 +298,12 @@ Verification in this checkpoint: three local pytest cases for the exact publishe
 - CI run 46465807735 on commit 5c06ff9 passed Ruff, 73 Python tests (including a network-free PNG/Lanczos end-to-end checkpoint test), 62 JS tests and Vite production build.
 - Added atomic independent timing resume and opt-in Korgis model switching using the existing loopback admin contract; the timing scope remains uncontrolled residency with switch cost included when opted in. Real Mac validation, controlled cold/warm, actual peak unified memory and energy remain open.
 - Pillow is now required; regenerate the tracked uv.lock before frozen installs. No model downloads or real inference were executed in this checkpoint.
+
+
+## 15. Local readiness and reproducibility
+
+- CI run 46466604456 on commit 3061186 passed 79 Python tests, 62 JavaScript tests, Ruff and Vite.
+- Added `--check-local` to inspect resident generators, installed registry entries (managed mode), idle status, Python dependencies, configured GGUF paths and free disk space without inference or runtime mutations.
+- Corrected generator allowlist when preflight excludes one generator; local model switching remains opt-in on a dedicated instance.
+- Updated `uv.lock` from the actual uv-generated CI diff (verified resulting Git blob `b9ed657131715ad36461a260a00279b42325093b`); CI now uses locked sync.
+- Actual 256/512/1024 generation and SR factor support, complete pipeline cold/warm, unified-memory and energy measurements remain real-device validation gates. No local inference performed here.
