@@ -22,6 +22,8 @@ def main() -> int:
     parser.add_argument("--output-dir", type=Path, default=Path("results"))
     parser.add_argument("--capability-report", type=Path)
     parser.add_argument("--resume", type=Path, help="Resume a checkpointed run with the same profile and capabilities")
+    parser.add_argument("--manage-local-models", action="store_true",
+                        help="Allow switching benchmark models on a dedicated Korgis admin instance")
     args = parser.parse_args()
     if args.resume and not args.execute:
         parser.error("--resume requires --execute")
@@ -66,10 +68,24 @@ def main() -> int:
         print("Excluded unverified arms:", ", ".join(excluded) or "none", flush=True)
         if not any(m.benchmark_mapping["final_candidate"] for m in plan.models):
             parser.error("no verified final pipelines")
+    provider_factory = efficiency_provider_factory
+    if args.manage_local_models:
+        from imagegen_bench.local_residency import ResidencyManager, http_request
+
+        manager = ResidencyManager(
+            http_request(os.environ["KORGIS_BASE_URL"], os.environ.get("KORGIS_API_KEY")),
+            {m.model_id for m in plan.models if m.provider_type == "korgis-image"},
+        )
+
+        def provider_factory(model, store, environ):
+            if model.provider_type == "korgis-image":
+                manager.ensure(model.model_id)
+            return efficiency_provider_factory(model, store, environ)
+
     # No claim of measured cold/warm E2E: this is cached quality-generation mode.
     rows = execute_run_plan(
         plan, output_dir=args.output_dir, environ=os.environ,
-        provider_factory=efficiency_provider_factory,
+        provider_factory=provider_factory,
         checkpoint=True, resume_dir=args.resume,
     )
     verified = [r["model_key"] for r in rows if r["valid"]]
