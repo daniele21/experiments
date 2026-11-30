@@ -33,10 +33,7 @@ jobs:
         run: python -m pip install --disable-pip-version-check uv
 
       - name: Sync dependencies
-        run: uv sync --extra dev
-
-      - name: Dependency lock drift
-        run: git --no-pager diff --no-color -- uv.lock
+        run: uv sync --locked --extra dev
 
       - name: Ruff
         run: uv run ruff check src tests
