@@ -687,8 +687,8 @@ Use a new report when changing runtime, hardware, installed weights or model opt
 The report verifies decoded dimensions and artifact integrity, not the backend's internal
 latent resolution or memory fit across a workload. The current execution uses batched
 source caching, and its stage latencies are **not** measured cold/warm E2E latency.
-The Pareto quality dashboard, resumable execution, progress/ETA, independent timing,
-resource attribution and score aggregation are still pending. Do not rank using raw size.
+Independent timing, blind evaluation and the Executive dashboard are described below.
+Quality-generation resume and ETA are still pending. Do not rank using raw size.
 
 
 ### Independent measurements and executive review
@@ -731,5 +731,7 @@ therefore a plumbing test, not a basis for a quality frontier. A 90% reliability
 applied to quality generation. The bootstrap is case-clustered, not reviewer-clustered.
 
 Still pending: controlled cold/warm residency, attributable memory/energy collection,
-quality-generation resume/ETA, category-filtered frontiers, failure gallery, integration with
-Visual Studio PR #143, and real-device/browser validation.
+quality-generation resume/ETA, category-filtered frontiers, failure gallery, and real-device/browser validation.
+The Visual Studio changes from PR #143 are incorporated, with separate Lanczos control rows
+and a Final pipelines view. Use --sd-server-port with the actual native listener port for
+optional trial-scoped Mac RSS/swap diagnostics; these are not unified-memory or energy estimates.
