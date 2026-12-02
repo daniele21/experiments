@@ -1,6 +1,9 @@
 // Browser acceptance check using deterministic, synthetic image evidence only.
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
+import { createServer } from "node:http";
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
 
 const rows=[];
 const mapping={};
@@ -103,4 +106,27 @@ try{
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+2),"highres mobile horizontal overflow");
   assert.deepEqual(failures,[]);
   console.log("Highres browser acceptance passed: exact pair, no resize control, matched detail zoom, output 1:1 and mobile width.");
+  // Run the real demo CLI against a read-only synthetic API, proxying Vite modules.
+  const upstream=new URL(process.env.IMAGEGEN_TEST_URL||"http://127.0.0.1:5173");
+  const fixture=createServer(async(req,res)=>{
+    try{
+      const path=new URL(req.url,"http://127.0.0.1").pathname;
+      if(path==="/api/runs"||path==="/api/run"){
+        res.setHeader("Content-Type","application/json");
+        res.end(JSON.stringify(path==="/api/runs"?{runs:[{runId:"highres",profile:"highres_pilot",createdAt:"2026-01-01",models:Object.keys(highMapping),prompts:1,valid:highRows.length,total:highRows.length}]}:{runId:"highres",manifest:highManifest,rows:highRows}));
+        return;
+      }
+      const result=await fetch(new URL(req.url,upstream));
+      res.statusCode=result.status;
+      if(result.headers.has("content-type"))res.setHeader("Content-Type",result.headers.get("content-type"));
+      res.end(Buffer.from(await result.arrayBuffer()));
+    }catch(error){res.statusCode=500;res.end(String(error));}
+  });
+  await new Promise(resolve=>fixture.listen(0,"127.0.0.1",resolve));
+  try{
+    const {stdout}=await promisify(execFile)(process.execPath,["demo-highres.mjs","--url","http://127.0.0.1:"+fixture.address().port,"--run","highres","--roi","0.5,0.5","--speed","40","--headless"],{timeout:60000});
+    assert.match(stdout,/Demo complete: highres p flux/);
+    console.log("Automated highres demo CLI acceptance passed.");
+  }finally{await new Promise(resolve=>fixture.close(resolve));}
+
 }finally{await browser.close();}
