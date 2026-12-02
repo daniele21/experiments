@@ -940,3 +940,45 @@ fallback when no strong candidate is found. Original rendering uses normal displ
 smoothing by default to avoid exaggerating differences through pixelation; `--raw`
 opts into visible original pixels. Neither mode creates an interpolation benchmark arm.
 Review the actual crops before publishing any claim about improvements.
+
+
+### Editorial presentation export (visual-quality)
+
+The mouse demo remains available as `demo:highres`. For a publication-ready comparison,
+render the original saved artifacts directly into a 1080 × 1350 (4:5) canvas, without
+recording the research UI. Install the optional browser and FFmpeg tools once:
+
+```bash
+cd ui
+npm install --no-save --package-lock=false playwright@1.56.1
+npx playwright install chromium
+brew install ffmpeg  # macOS; ffmpeg and ffprobe must be on PATH
+npm run demo:render -- --both --duration 33 --auto-roi
+```
+
+The director checks complete matching pairs, ranks regions for each model, and chooses
+the matching case with the highest mean top-region heuristic. `--run ID` pins a saved
+run; `--case hr-freckles` pins a prompt; `--model flux` uses one generator; `--regions 1..5`
+limits candidate crops. Defaults: both models, two regions, 33 seconds, 25 fps.
+The 33-second eight-scene timeline is used when both models have two ranked regions;
+otherwise the available scenes are proportionally allocated the requested duration.
+The hook and final frame are split-screen holds; other scenes perform one smooth reveal.
+
+A new directory under `../results/presentation-videos/` (or `--output NEW_DIRECTORY`)
+contains `video.mp4`, `thumbnail.png`, `storyboard.json`, `selected-regions.json` and
+`metadata.json`. MP4 is silent H.264, yuv420p, SDR BT.709, 25 fps, fast start.
+The encoder's dimensions, codec, frame count and rate are verified before publishing the
+file. Use `--plan-only` to produce the cover and JSON without FFmpeg. Edit the
+storyboard scene regions, titles and frame counts, then replay into a new output directory:
+
+```bash
+npm run demo:render -- --storyboard ../results/presentation-videos/<id>/storyboard.json
+```
+
+Replaying checks run, exact artifact IDs and SHA-256; it does not rerank regions.
+Both original and enhanced images use normal display smoothing and identical normalized
+crop geometry. The output crop spans 960 output pixels at 1:1 canvas scale. No grading,
+sharpening, model calls or inference are added. The ROI ranking is an exploratory detail
+heuristic, not a quality or fidelity score; inspect the cover and final crops before
+publication. The current preset is visual-quality, not the engineering trade-off or
+research-tool presentation. Those presets can be added independently.
