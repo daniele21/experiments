@@ -115,6 +115,15 @@ try{
   const cover=plan.scenes.find(s=>s.kind==="hook")??plan.scenes[0];
   const draw=async(scene,frame,cover=false)=>Buffer.from(await page.evaluate(({scene,frame,cover})=>window.presentation.draw(scene,frame,cover),{scene,frame,cover}),"base64");
   await writeFile(join(output,"thumbnail.png"),await draw(cover,Math.floor(cover.frames/2),true),{flag:"wx"});
+  // Reviewable candidates: each is a real matched-scale comparison, not a
+  // semantic label inferred from the image. IDs correspond to --hook/--label.
+  const previewDir=join(output,"region-previews");
+  await mkdir(previewDir);
+  for(const p of plan.pairs)for(const [i,region] of p.regions.entries()){
+    const key=p.model+":"+(i+1);
+    const title=plan.editorial?.labels?.[key]??region.label??"Candidate "+key;
+    await writeFile(join(previewDir,p.model+"-"+(i+1)+".png"),await draw({model:p.model,kind:"detail",region,title,frames:1},0,true),{flag:"wx"});
+  }
   console.log("Storyboard:",join(output,"storyboard.json"),"frames:",frames);
   let media=null;
   if(!a["plan-only"]){
