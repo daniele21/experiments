@@ -17,3 +17,25 @@ export function togglePinned(keys: string[], key: string, multi: boolean): strin
 export function activeKeys(hovered: string | null, pinned: string[], valid: string[]): string[] {
   return [...new Set([...pinned, ...(hovered ? [hovered] : [])])].filter(key => valid.includes(key)).slice(-3);
 }
+
+
+// Explicit aliases for the reviewed models, preserving the original model key
+// in the UI title/accessible description. Other models retain their identity.
+export function presentationName(model: DecisionModelSummary): string {
+  const aliases: Record<string,string> = {
+    'qwen3.8-27b-ud-q4km-thinking':'Qwen 27B Thinking',
+    'inkling-2-mini-ud-q4km':'Inkling 2 Mini',
+  };
+  return aliases[model.model_key] ?? model.model_key;
+}
+export function observedDifferences(model: DecisionModelSummary, reference: DecisionModelSummary) {
+  const q = cockpitMetricValue(model,'quality'), rq = cockpitMetricValue(reference,'quality');
+  const speed = cockpitMetricValue(model,'speed'), rs = cockpitMetricValue(reference,'speed');
+  const memory = cockpitMetricValue(model,'memory'), rm = cockpitMetricValue(reference,'memory');
+  return {
+    qualityPoints: q == null || rq == null ? null : q-rq,
+    latencyPercent: speed == null || rs == null ? null : (speed/rs-1)*100,
+    latencyMs: speed == null || rs == null ? null : speed-rs,
+    memoryGiB: memory == null || rm == null ? null : (memory-rm)/1024**3,
+  };
+}
