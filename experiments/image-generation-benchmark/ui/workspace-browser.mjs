@@ -70,4 +70,37 @@ try{
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+2),"mobile horizontal overflow");
   assert.deepEqual(failures,[]);
   console.log("Workspace browser acceptance passed: desktop fit, drag, reference, zoom/pan, navigation, grid, focus and mobile width.");
+  const highRows=[];
+  const highMapping={};
+  for(const gen of ["flux","qwen"]){
+    const key=`hr-${gen}-native-1024`;
+    const native={...rows.find(r=>r.model_key===`eff-${gen}-native-1024`),model_key:key,artifact_id:key};
+    const sr={...native,model_key:key+"-sr4",artifact_id:key+"-sr4",artifact_url:image(gen+" 4096","#497668"),provider_metadata:{kandinsky_imagesr:{source_artifact_id:key,output_width:4096,output_height:4096,upscale_factor:4}}};
+    highRows.push(native,sr);
+    highMapping[key]={highres:true,treatment:"native",native_size:1024,target_size:1024};
+    highMapping[sr.model_key]={highres:true,treatment:"kandinsky",native_size:1024,target_size:4096,base_model:key,upscale_factor:4};
+  }
+  const highManifest={parameters:{profile:"highres_pilot",benchmark_mapping:highMapping},requested_models:{model_keys:Object.keys(highMapping)}};
+  await page.setViewportSize({width:1440,height:900});
+  await page.unroute("**/api/runs");
+  await page.unroute("**/api/run?*");
+  await page.route("**/api/runs",r=>r.fulfill({json:{runs:[{runId:"highres",profile:"highres_pilot",createdAt:"2026-01-01",models:Object.keys(highMapping),prompts:1,valid:highRows.length,total:highRows.length}]}}));
+  await page.route("**/api/run?*",r=>r.fulfill({json:{runId:"highres",manifest:highManifest,rows:highRows}}));
+  await page.reload();
+  await page.getByRole("heading",{name:"High-resolution detail"}).waitFor();
+  assert.equal(await canvas.locator(".iw-before").innerText(),"Original · 1024²");
+  assert.equal(await canvas.locator(".iw-after").innerText(),"Kandinsky · 4096²");
+  assert.equal(await page.getByRole("button",{name:/Standard resize/}).count(),0);
+  assert.equal(await page.getByRole("button",{name:"Compare pipelines"}).count(),0);
+  await page.getByRole("button",{name:"Detail 4×",exact:true}).click();
+  assert.equal(await page.locator(".iw-zoom-value").innerText(),"4.0×");
+  await page.getByRole("button",{name:"Output 1:1",exact:true}).click();
+  const measured=await canvas.evaluate(el=>({width:el.getBoundingClientRect().width,scale:new DOMMatrix(getComputedStyle(el.querySelector("img")).transform).a}));
+  assert.ok(Math.abs(measured.width*measured.scale-4096)<2,JSON.stringify(measured));
+  await page.getByRole("button",{name:"Qwen",exact:true}).click();
+  assert.ok((await canvas.locator("img").first().getAttribute("src")).includes("qwen"));
+  await page.setViewportSize({width:390,height:844});
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+2),"highres mobile horizontal overflow");
+  assert.deepEqual(failures,[]);
+  console.log("Highres browser acceptance passed: exact pair, no resize control, matched detail zoom, output 1:1 and mobile width.");
 }finally{await browser.close();}
