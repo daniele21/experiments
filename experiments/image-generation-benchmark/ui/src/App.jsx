@@ -91,6 +91,7 @@ function RunSidebar({ runs, selectedRun, onSelect }) {
           <button
             type="button"
             key={run.runId}
+            data-run-id={run.runId}
             className={selectedRun === run.runId ? "run-card active" : "run-card"}
             onClick={() => onSelect(run.runId)}
           >
