@@ -114,11 +114,11 @@ try{
   await page.locator(".run-sidebar-toggle").waitFor();
   // Exact run ID, not merely the newest run label.
   await click(page.locator(".run-sidebar-toggle"));
-  const index=(runs.runs??[]).findIndex(r=>r.runId===run.runId);
-  await click(page.locator(".run-list .run-card").nth(index));
+  const matching=page.locator(".run-list .run-card[data-run-id="+JSON.stringify(run.runId)+"]");
+  await click(matching);
   await page.getByRole("heading",{name:"High-resolution detail"}).waitFor();
   await page.waitForFunction(id=>document.querySelector(".run-heading-text p")?.textContent.includes(id),run.runId);
-  await click(page.locator(".iw-film-scroll button").nth(cases.indexOf(current)));
+  await click(page.getByRole("button",{name:current.promptId+" sample "+(current.sample+1),exact:true}));
   for(const model of models){
     await click(button(model==="flux"?"FLUX":"Qwen"));
     await click(button("Fit image"));
