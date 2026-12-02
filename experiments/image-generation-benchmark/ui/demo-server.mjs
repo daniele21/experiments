@@ -19,6 +19,7 @@ export async function probeUi(url, fetcher = fetch) {
   try {
     response = await fetcher(new URL("/api/runs", url), {
       signal: AbortSignal.timeout(3000), redirect: "error", cache: "no-store",
+      headers: { Connection: "close" }, // avoid reusing a stale socket after owned-server shutdown
     });
   } catch (error) {
     // Refusal means no listener. Timeouts, TLS errors, and other failures do
