@@ -170,6 +170,18 @@ try{
       assert.equal(Number(metadata.media.nb_read_frames),25);
       assert.ok((await readFile(join(videoDir,"video.mp4"))).length>1000);
       assert.deepEqual(JSON.parse(await readFile(join(videoDir,"storyboard.json"),"utf8")),storyboard);
+      const revisedDir=join(tmp,"revised");
+      await promisify(execFile)(process.execPath,[...args,"--storyboard",join(out,"storyboard.json"),"--revise","--hook","qwen:1","--label","qwen:1=Reviewed detail","--plan-only","--output",revisedDir],{timeout:60000});
+      const revised=JSON.parse(await readFile(join(revisedDir,"storyboard.json"),"utf8"));
+      assert.equal(revised.version,2);
+      assert.equal(revised.editorial.hook,"qwen:1");
+      assert.equal(revised.editorial.hookSelection,"manual");
+      assert.equal(revised.scenes[0].title,"Reviewed detail");
+      assert.equal(revised.scenes[0].direction,"reveal");
+      assert.deepEqual(revised.pairs,storyboard.pairs);
+      assert.equal(metadata.encoder.crf,16);
+      assert.equal(metadata.encoder.preset,"slow");
+
       const bad=structuredClone(storyboard);bad.pairs[0].original.sha256="0".repeat(64);
       await writeFile(join(tmp,"bad.json"),JSON.stringify(bad));
       await assert.rejects(promisify(execFile)(process.execPath,[...args,"--storyboard",join(tmp,"bad.json"),"--plan-only","--output",join(tmp,"bad")],{timeout:60000}),/Storyboard artifact identity changed/);
