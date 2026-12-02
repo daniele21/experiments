@@ -36,12 +36,31 @@ async function startDrag(page,action){
     async close(){if(active){active=false;await page.mouse.up();}}
   };
 }
+async function hoverPoint(page,target){
+  const locator=resolveTarget(page,target);
+  await locator.waitFor({state:"visible"});
+  const box=await locator.boundingBox({timeout:3000});
+  if(!box)throw Error("Missing hover target bounds");
+  return {x:box.x+box.width/2,y:box.y+box.height/2};
+}
+async function cursorInCapture(page,camera,pointer){
+  if(!pointer)return null;
+  let rect;
+  if(camera.type==="element")rect=await resolveTarget(page,camera.target).boundingBox({timeout:3000});
+  else {
+    const v=page.viewportSize();
+    rect=camera.type==="region"?{x:Math.floor(camera.x*v.width),y:Math.floor(camera.y*v.height),width:Math.floor(camera.width*v.width),height:Math.floor(camera.height*v.height)}:{x:0,y:0,width:v.width,height:v.height};
+  }
+  if(!rect||rect.width<=0||rect.height<=0)return null;
+  const x=(pointer.x-rect.x)/rect.width,y=(pointer.y-rect.y)/rect.height;
+  return x>=0&&x<=1&&y>=0&&y<=1?{x,y}:null;
+}
 // The compositor lives in a separate blank browser context, never in the app.
 // Only literal text and decoded PNGs are drawn, with no arbitrary HTML or JS.
-async function compose(compositor,png,plan,scene){
+async function compose(compositor,png,plan,scene,cursor=null){
   const sourceWidth=png.readUInt32BE(16),sourceHeight=png.readUInt32BE(20);
   const fitted=fitContent(sourceWidth,sourceHeight,plan.layout.content);
-  const result=await compositor.evaluate(async ({base64,video,layout,overlays,fitted})=>{
+  const result=await compositor.evaluate(async ({base64,video,layout,overlays,fitted,cursor})=>{
     const canvas=document.createElement("canvas");
     canvas.width=video.width;canvas.height=video.height;
     const g=canvas.getContext("2d",{alpha:false});
@@ -49,7 +68,14 @@ async function compose(compositor,png,plan,scene){
     const img=new Image();img.src="data:image/png;base64,"+base64;await img.decode();
     g.save();g.beginPath();const r=layout.content;g.rect(r.x,r.y,r.width,r.height);g.clip();
     g.imageSmoothingEnabled=true;g.imageSmoothingQuality="high";
-    g.drawImage(img,fitted.x,fitted.y,fitted.width,fitted.height);g.restore();
+    g.drawImage(img,fitted.x,fitted.y,fitted.width,fitted.height);
+    if(cursor){
+      const x=fitted.x+cursor.x*fitted.width,y=fitted.y+cursor.y*fitted.height;
+      g.save();g.translate(x,y);g.scale(video.width/1080,video.width/1080);
+      g.beginPath();g.moveTo(0,0);g.lineTo(0,26);g.lineTo(7,19);g.lineTo(13,31);g.lineTo(19,28);g.lineTo(13,17);g.lineTo(23,16);g.closePath();
+      g.fillStyle="#ffffff";g.strokeStyle="#111820";g.lineWidth=2;g.fill();g.stroke();g.restore();
+    }
+    g.restore();
     for(const o of [...layout.overlays,...overlays]){
       g.font=o.weight+" "+o.fontSize+"px system-ui, sans-serif";
       g.textBaseline="alphabetic";g.textAlign=o.align;
@@ -62,7 +88,7 @@ async function compose(compositor,png,plan,scene){
       g.fillText(o.text,x,y);
     }
     return canvas.toDataURL("image/png").split(",")[1];
-  },{base64:png.toString("base64"),video:plan.video,layout:plan.layout,overlays:scene.overlays,fitted});
+  },{base64:png.toString("base64"),video:plan.video,layout:plan.layout,overlays:scene.overlays,fitted,cursor});
   return {png:Buffer.from(result,"base64"),capture:{width:sourceWidth,height:sourceHeight,scale:fitted.scale}};
 }
 
@@ -87,18 +113,34 @@ export async function renderEditorial({browser,page,controller,plan,output,sampl
       for(const action of scene.setup_actions){await controller.execute(action);assertOrigin(page,origin);}
       await settle(page);
       const samples=sampleFrames(scene),previews=[];
-      let previous=null,capture=null,captured=0,actionIndex=0;
+      let previous=null,capture=null,captured=0,actionIndex=0,pointer=null,hoverPath=null;
       for(let f=0;f<scene.frames;f++){
         let changed=f===0;
         const action=scene.recorded_actions[actionIndex];
         if(action&&f>=action.startFrame){
-          if(action.type==="click"||action.type==="hover"){
-            const target=resolveTarget(page,action.target);
-            if(action.type==="hover")await target.hover({timeout:10000});
-            else await target.click({timeout:10000});
-            changed=true;actionIndex++;
+          if(action.type==="hover"){
+            if(action.endFrame===undefined){
+              await resolveTarget(page,action.target).hover({timeout:10000});
+              pointer=await hoverPoint(page,action.target);actionIndex++;
+            }else{
+              if(f===action.startFrame){
+                await resolveTarget(page,action.from).hover({timeout:10000});
+                hoverPath={from:await hoverPoint(page,action.from),to:await hoverPoint(page,action.target)};
+              }
+              const t=(f-action.startFrame)/(action.endFrame-action.startFrame),u=t*t*(3-2*t);
+              pointer={x:hoverPath.from.x+(hoverPath.to.x-hoverPath.from.x)*u,y:hoverPath.from.y+(hoverPath.to.y-hoverPath.from.y)*u};
+              await page.mouse.move(pointer.x,pointer.y);
+              if(f===action.endFrame){
+                await resolveTarget(page,action.target).hover({timeout:10000});
+                pointer=await hoverPoint(page,action.target);hoverPath=null;actionIndex++;
+              }
+            }
+            changed=true;
+          }else if(action.type==="click"){
+            await resolveTarget(page,action.target).click({timeout:10000});
+            pointer=null;changed=true;actionIndex++;
           }else{
-            if(f===action.startFrame)active=await startDrag(page,action);
+            if(f===action.startFrame){pointer=null;active=await startDrag(page,action);}
             await active.step(dragProgress(action,f));changed=true;
             if(f===action.endFrame){await active.close();active=null;actionIndex++;}
           }
@@ -110,13 +152,13 @@ export async function renderEditorial({browser,page,controller,plan,output,sampl
           await settle(page);
           if(!samplesOnly||samples.has(f)){
             const source=await captureCamera(page,scene.camera,{animations:"allow"});
-            const composed=await compose(compositor,source,plan,scene);
+            const composed=await compose(compositor,source,plan,scene,plan.layout.showCursor?await cursorInCapture(page,scene.camera,pointer):null);
             previous=composed.png;capture=composed.capture;captured++;
           }else previous=null;
         }
         if(samplesOnly&&samples.has(f)&&!previous){
           const source=await captureCamera(page,scene.camera,{animations:"allow"});
-          const composed=await compose(compositor,source,plan,scene);
+          const composed=await compose(compositor,source,plan,scene,plan.layout.showCursor?await cursorInCapture(page,scene.camera,pointer):null);
           previous=composed.png;capture=composed.capture;captured++;
         }
         if(samples.has(f)){
