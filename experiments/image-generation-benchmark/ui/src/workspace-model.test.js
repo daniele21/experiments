@@ -44,3 +44,26 @@ test("normalized pan clamps to image bounds at every magnification",()=>{
   assert.deepEqual(clampPan({x:.3,y:-.2},1),{x:0,y:0});
   assert.deepEqual(clampPan({x:.3,y:-.2},4),{x:.3,y:-.2});
 });
+
+test("highres workspace compares native 1024 with its own 4096 refinement, never Lanczos",()=>{
+  const native={model_key:"hr-flux-native-1024",artifact_id:"native",prompt_id:"h",sample_index:0,valid:true,latency_ms:1000};
+  const refined={...native,model_key:"hr-flux-native-1024-sr4",artifact_id:"sr",latency_ms:6000,provider_metadata:{kandinsky_imagesr:{source_artifact_id:"native"}}};
+  const mapping={
+    [native.model_key]:{highres:true,treatment:"native",native_size:1024,target_size:1024},
+    [refined.model_key]:{highres:true,treatment:"kandinsky",native_size:1024,target_size:4096,base_model:native.model_key,upscale_factor:4},
+  };
+  const manifest={parameters:{benchmark_mapping:mapping}};
+  const cases=buildCases([native,refined],manifest);
+  assert.deepEqual(workspaceGenerators(cases),["flux"]);
+  const p=workspacePair(cases[0],manifest,"flux",1024,"standard");
+  assert.equal(p.before,native);
+  assert.equal(p.refined,refined);
+  assert.equal(p.highres,true);
+  assert.equal(p.scale,4);
+  assert.equal(p.standard,false);
+  assert.equal(p.control,null);
+  assert.equal(p.delta,null);
+  assert.equal(p.timings.total,7000);
+  const missing=buildCases([native,{...refined,provider_metadata:{}}],manifest)[0];
+  assert.equal(workspacePair(missing,manifest,"flux",1024,"original").refined,null);
+});
