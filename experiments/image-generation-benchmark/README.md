@@ -915,8 +915,8 @@ npm run demo:highres
 The script reuses a running benchmark UI or starts a temporary loopback Vite server automatically. The temporary server is closed at the end (also on errors or interruptions); an existing server is left running. No separate terminal is required. If the port is occupied by a different service, use `--url http://127.0.0.1:5174` rather than stopping that service.
 
 The script opens a separate Chromium window, selects the latest complete highres run
-and first valid pair, sweeps the original/enhanced slider, selects output 1:1, pans to
-two matching regions and repeats the reveal. It never runs inference or edits results.
+and first valid pair, sweeps the original/enhanced slider, selects output 1:1, automatically ranks candidate detail regions for the chosen image pair,
+pans to up to two distinct regions and repeats the reveal. It never runs inference or edits results.
 
 ```bash
 npm run demo:highres -- --model flux --both --case hr-freckles \
@@ -924,10 +924,19 @@ npm run demo:highres -- --model flux --both --case hr-freckles \
 ```
 
 Use `--run <id>` to pin the smoke or pilot run, `--model qwen` to show Qwen,
-`--case <prompt-id>` to select an existing case, `--roi "x,y;x,y"` to specify
+`--case <prompt-id>` to select an existing case, `--roi auto` (default) for automatic
+region selection, `--regions 1..5` for the maximum number of automatic crops,
+and `--roi "x,y;x,y"` to override with
 normalized regions (0 = left/top, 1 = right/bottom), and `--speed 0.7` for slower
 motion. `--headless` is useful for recorded automation without a visible window.
 Optional recordings are WebM at 1440 × 900. The script prints the video path after
 closing the browser. The highlighted cursor is rendered in the page for the video,
-not an operating-system cursor. Choose meaningful regions after inspecting the real
-images; no automatic quality scoring or claim of improved fidelity is made.
+not an operating-system cursor. Automatic selection reads the original and actual 4× artifact in Chromium and ranks
+crop-sized windows by additional subpixel contrast, source texture and coarse color/
+structure consistency. This is a deterministic exploratory heuristic, not semantic
+saliency, perceptual quality or ground-truth recovery; it can still select artifacts.
+The script logs candidate coordinates and diagnostic scores, and uses a labeled center
+fallback when no strong candidate is found. Original rendering uses normal display
+smoothing by default to avoid exaggerating differences through pixelation; `--raw`
+opts into visible original pixels. Neither mode creates an interpolation benchmark arm.
+Review the actual crops before publishing any claim about improvements.
