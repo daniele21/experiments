@@ -52,3 +52,17 @@ jobs:
       - name: Build React dashboard
         working-directory: experiments/image-generation-benchmark/ui
         run: npm run build
+
+      - name: Workspace browser acceptance
+        working-directory: experiments/image-generation-benchmark/ui
+        run: |
+          npm install --no-save --package-lock=false playwright@1.56.1
+          npx playwright install --with-deps chromium
+          npm run dev -- --host 127.0.0.1 > /tmp/imagegen-vite.log 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:5173 >/dev/null; then break; fi
+            sleep 1
+          done
+          node workspace-browser.mjs
