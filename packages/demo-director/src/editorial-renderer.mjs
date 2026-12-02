@@ -53,10 +53,11 @@ async function compose(compositor,png,plan,scene){
     for(const o of [...layout.overlays,...overlays]){
       g.font=o.weight+" "+o.fontSize+"px system-ui, sans-serif";
       g.textBaseline="alphabetic";g.textAlign=o.align;
-      const m=g.measureText(o.text),h=m.actualBoundingBoxAscent+m.actualBoundingBoxDescent;
-      if(m.width>o.width||h>o.height)throw Error("Text overflow: "+o.text);
+      const m=g.measureText(o.text),h=m.actualBoundingBoxAscent+m.actualBoundingBoxDescent,pad=o.padding??0;
+      if(m.width>o.width-2*pad||h>o.height-2*pad)throw Error("Text overflow: "+o.text);
+      if(o.background){g.fillStyle=o.background;g.beginPath();g.roundRect(o.x,o.y,o.width,o.height,o.radius??0);g.fill();}
       g.fillStyle=o.color;
-      const x=o.align==="left"?o.x:o.align==="center"?o.x+o.width/2:o.x+o.width;
+      const x=o.align==="left"?o.x+pad:o.align==="center"?o.x+o.width/2:o.x+o.width-pad;
       const y=o.y+(o.height-h)/2+m.actualBoundingBoxAscent;
       g.fillText(o.text,x,y);
     }
