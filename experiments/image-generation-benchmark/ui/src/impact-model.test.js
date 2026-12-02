@@ -57,3 +57,11 @@ test("hidden and missing outputs remain missing, never replaced with other pipel
   assert.equal(efficiencyMatrix(missing,manifest)[0].cells[2].row,null);
   assert.equal(efficiencyMatrix(missing,manifest)[0].cells[2].total,null);
 });
+
+test("optional x1 enhancement keeps the native 1024 timing anchor",()=>{
+  const result=efficiencyMatrix(current,manifest,[],"kandinsky",{},true);
+  assert.ok(result[0].cells[0].row.model_key.endsWith("-sr1"));
+  assert.equal(result[0].cells[0].total,13000);
+  assert.ok(Math.abs(result[0].cells[0].delta+30)<1e-8);
+  assert.equal(efficiencyMatrix(current,manifest,[],"lanczos",{},true)[0].cells[0].row.model_key,"eff-flux-native-1024");
+});
