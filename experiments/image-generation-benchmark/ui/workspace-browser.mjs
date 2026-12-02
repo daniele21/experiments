@@ -48,6 +48,9 @@ try{
   await page.mouse.up();
   const slider=page.getByRole("slider",{name:/image reveal/});
   assert.ok(Number(await slider.inputValue())>=69);
+  assert.equal(await canvas.locator(".iw-before").innerText(),"Original");
+  await page.getByRole("button",{name:/Standard resize Same size/}).click();
+  assert.equal(await canvas.locator(".iw-before").innerText(),"Standard resize");
   await page.getByRole("button",{name:"Original Before enhancement"}).click();
   assert.equal(await canvas.locator(".iw-before").innerText(),"Original");
   await page.getByRole("button",{name:"Zoom in",exact:true}).click();
@@ -57,7 +60,7 @@ try{
   assert.equal(await page.locator(".iw-film-scroll button[aria-current=true] span").innerText(),"2");
   await page.getByRole("button",{name:"Compare pipelines"}).click();
   assert.equal(await page.locator(".iw-pipeline-cell img").count(),6);
-  await page.getByRole("button",{name:"Enhance",exact:true}).click();
+  await page.getByRole("button",{name:"Before / after",exact:true}).click();
   await page.getByRole("button",{name:"Focus mode",exact:true}).click();
   assert.equal(await page.locator(".iw-focus").count(),1);
   await page.keyboard.press("Escape");
