@@ -6,7 +6,7 @@ import {CAPABILITIES,validateStoryboard,localPage,localOrigin} from "./src/contr
 import {createBrowserController,inspectPage,captureCamera} from "./src/browser.ts";
 
 const {values:a,positionals}=parseArgs({allowPositionals:true,options:{
-  url:{type:"string"},storyboard:{type:"string"},output:{type:"string"},record:{type:"boolean"},headed:{type:"boolean"}
+  url:{type:"string"},storyboard:{type:"string"},output:{type:"string"},record:{type:"boolean"},headed:{type:"boolean"},"ready-css":{type:"string"},"ready-timeout":{type:"string",default:"15000"}
 }});
 const [command]=positionals;
 if(command==="capabilities"){console.log(JSON.stringify(CAPABILITIES,null,2));process.exit(0);}
@@ -16,6 +16,8 @@ if(command==="validate"){
 }
 if(!["inspect","preview"].includes(command))throw Error("Use capabilities, validate --storyboard FILE, inspect --url URL --output DIR, or preview --storyboard FILE --output DIR [--record]");
 if(!a.output)throw Error("--output requires a new directory");
+const readyTimeout=Number(a["ready-timeout"]);
+if(!Number.isInteger(readyTimeout)||readyTimeout<100||readyTimeout>60000)throw Error("--ready-timeout must be 100–60000 ms");
 const plan=command==="preview"?validateStoryboard(JSON.parse(await readFile(a.storyboard,"utf8"))):null;
 const url=plan?localPage(plan.application.origin,plan.application.path):new URL(a.url);
 localOrigin(url.origin);
@@ -39,6 +41,10 @@ try{
   context.on("page",p=>{if(p!==page)p.close().catch(()=>{});});
   await page.goto(url.href,{waitUntil:"domcontentloaded",timeout:15000});
   if(new URL(page.url()).origin!==url.origin)throw Error("Application navigation escaped origin");
+  if(a["ready-css"]){
+    console.log("Waiting for application readiness:",a["ready-css"]);
+    await page.locator("css="+a["ready-css"]).waitFor({state:"visible",timeout:readyTimeout});
+  }
   const controller=createBrowserController(page,{initial:{x:viewport.width/2,y:viewport.height/2}});
   if(command==="inspect"){
     await save("inspection.json",await inspectPage(page));
