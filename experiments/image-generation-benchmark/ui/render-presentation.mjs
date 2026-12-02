@@ -106,7 +106,7 @@ try{
   let media=null;
   if(!a["plan-only"]){
     partial=join(output,"video.partial.mp4");
-    encoder=spawn("ffmpeg",["-hide_banner","-loglevel","error","-nostdin","-n","-f","image2pipe","-framerate",String(plan.fps),"-vcodec","png","-i","pipe:0","-an","-c:v","libx264","-preset","fast","-crf","17","-pix_fmt","yuv420p","-color_primaries","bt709","-color_trc","bt709","-colorspace","bt709","-movflags","+faststart",partial],{stdio:["pipe","ignore","pipe"]});
+    encoder=spawn("ffmpeg",["-hide_banner","-loglevel","error","-nostdin","-n","-f","image2pipe","-framerate",String(plan.fps),"-vcodec","png","-i","pipe:0","-an","-c:v","libx264","-preset","fast","-crf","17","-vf","scale=out_color_matrix=bt709","-pix_fmt","yuv420p","-color_primaries","bt709","-color_trc","bt709","-colorspace","bt709","-movflags","+faststart",partial],{stdio:["pipe","ignore","pipe"]});
     let stderr="";
     encoder.stderr.on("data",chunk=>{stderr=(stderr+chunk.toString()).slice(-8000);});
     encoder.stdin.on("error",()=>{});
