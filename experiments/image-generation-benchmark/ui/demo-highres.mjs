@@ -7,7 +7,7 @@ import { acquireDemoUi, localDemoUrl } from "./demo-server.mjs";
 const {values:args}=parseArgs({options:{
   url:{type:"string",default:"http://127.0.0.1:5173"},
   run:{type:"string"}, model:{type:"string",default:"flux"},
-  case:{type:"string"}, roi:{type:"string",default:"0.5,0.5;0.35,0.45"},
+  case:{type:"string"}, roi:{type:"string",default:"auto"}, regions:{type:"string",default:"2"}, raw:{type:"boolean",default:false},
   speed:{type:"string",default:"1"}, record:{type:"string"},
   both:{type:"boolean",default:false}, headless:{type:"boolean",default:false}
 }});
@@ -15,8 +15,10 @@ const url=localDemoUrl(args.url);
 const speed=Number(args.speed);
 if(!Number.isFinite(speed)||speed<=0)throw Error("--speed must be positive");
 if(!["flux","qwen"].includes(args.model))throw Error("--model must be flux or qwen");
-const rois=args.roi.split(";").map(s=>s.split(",").map(Number));
-if(rois.some(p=>p.length!==2||p.some(x=>!Number.isFinite(x)||x<0||x>1)))throw Error("--roi expects normalized x,y pairs in [0,1]");
+const regionCount=Number(args.regions);
+if(!Number.isInteger(regionCount)||regionCount<1||regionCount>5)throw Error("--regions must be an integer from 1 to 5");
+const manualRois=args.roi==="auto"?null:args.roi.split(";").map(s=>s.split(",").map(Number));
+if(manualRois?.some(p=>p.length!==2||p.some(x=>!Number.isFinite(x)||x<0||x>1)))throw Error("--roi expects auto or normalized x,y pairs in [0,1]");
 const pause=ms=>new Promise(r=>setTimeout(r,ms/speed));
 const ui=await acquireDemoUi(url.href);
 let browser, context, video, cleaning;
@@ -139,16 +141,38 @@ let position={x:720,y:450};
     await click(button(model==="flux"?"FLUX":"Qwen"));
     await click(button("Fit image"));
     await loaded();
+    const rawControl=page.getByRole("checkbox",{name:"Show original pixels"});
+    if(await rawControl.isChecked()!==args.raw)await click(rawControl);
+    const box=await canvas.boundingBox();
+    const cropFraction=Math.min(1,box.width/4096);
+    const regions=manualRois?manualRois.map(([x,y])=>({x,y,kind:"manual"})):await canvas.locator("img").evaluateAll(async(images,options)=>{
+      const {inspectImagePair}=await import("/src/demo-roi.js");
+      return inspectImagePair(images,options);
+    },{count:regionCount,cropFraction});
+    console.log("Detail regions:",model,current.promptId,JSON.stringify(regions));
     await caption("Original 1024² → Kandinsky 4096²");
     await sweep(.5,.94,800);
     await pause(1100);
     await sweep(.94,.06,1900);
     await pause(1100);
     await sweep(.06,.5,850);
+    const first=regions[0];
+    // Briefly outline the first target on the fitted image, then use real UI
+    // zoom and pan. The outline is an overlay, never part of the artifact.
+    await canvas.evaluate((el,{x,y,cropFraction})=>{
+      const marker=document.createElement("div");marker.id="demo-target";
+      const center=v=>Math.max(cropFraction/2,Math.min(1-cropFraction/2,v));
+      marker.style.cssText="position:absolute;pointer-events:none;z-index:15;border:2px solid white;box-shadow:0 0 0 1px #111,0 0 0 999px #0002;transform:translate(-50%,-50%);left:"+center(x)*100+"%;top:"+center(y)*100+"%;width:"+cropFraction*100+"%;height:"+cropFraction*100+"%";
+      el.append(marker);
+    },{...first,cropFraction});
+    await caption(first.kind==="ranked"?"Auto-selected detail region":first.kind==="fallback"?"No strong detail candidate · center view":"Selected detail region");
+    await pause(900);
+    await page.locator("#demo-target").evaluate(el=>el.remove());
     await click(button("Output 1:1"));
-    for(let i=0;i<rois.length;i++){
-      await caption("Detail "+(i+1)+" · same region, matched scale");
-      await region(...rois[i]);
+    for(let i=0;i<regions.length;i++){
+      const {x,y,kind}=regions[i];
+      await caption("Detail "+(i+1)+" · "+(kind==="ranked"?"auto-selected":kind==="fallback"?"center fallback":"manual")+" · matched scale");
+      await region(x,y);
       await sweep(.5,.92,650);
       await pause(1100);
       await sweep(.92,.08,2300);
