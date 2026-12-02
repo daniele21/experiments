@@ -271,3 +271,43 @@ npm run director -- render --storyboard examples/mcb-presentation-hover.json \
 This 13-second experiment contains the live scatter and two hover states;
 no model values are baked into the storyboard. Review the rendered result
 for point overlap, mobile readability and evidence before publication.
+
+
+### Presentation Clean (MCB scatterplots)
+
+The clean variant is available via **Clean 4:5** in the Presentation latency
+and memory views, or `&clean=1` on their shareable URLs. It uses the same
+plot points and underlying measured values as the interactive variant.
+The capture target remains `mcb-presentation`, now with
+`data-clean="true"` for the fixed 4:5 panel. Its chart and details stage
+retain the same geometry when the focused model changes. Controls are
+outside the capture; pointer leave keeps the last focus, and focusing
+another point replaces it. Escape from the plot resets focus, or reload
+the clean URL to show the selected cohort. A/B/C letters map to the
+selected models; the two reviewed models have explicit short display
+names and retain their full keys in the DOM.
+
+Quality point differences and relative/absolute latency differences use
+the actual observed values (the reference model is the denominator).
+Missing or invalid observations remain unavailable. RSS in the clean
+view is labeled GiB (bytes / 2^30). The caveat on unequal coverage and
+case counts remains visible; these are not hardware-normalized or
+matched-case claims. Metric content updates immediately rather than
+using wall-clock CSS animations. Only latency and RSS scatter views
+have the new clean variant; the other presentation panels are unchanged.
+
+```bash
+npm run director -- render --storyboard examples/mcb-presentation-clean.json \
+  --output ./results/mcb-clean-review-01 --samples-only
+npm run director -- render --storyboard examples/mcb-presentation-clean.json \
+  --output ./results/mcb-clean-video-01
+```
+
+The revised 12-second/300-frame storyboard uses a real hover on Qwen,
+an eased move to Inkling, and a final side-by-side comparison. Its
+same-origin navigation back to the clean view resets the focus off-camera.
+Both model keys must exist and have measured quality/latency; fixture
+data is rejected. The output fills the 1080 × 1350 video with the clean
+panel. Browser acceptance checks the panel, plot and detail geometry
+before/after hover, persistence when leaving the chart, 360 px width,
+and capture dimensions/scale on actual encoded preview frames.
