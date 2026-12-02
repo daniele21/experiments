@@ -85,7 +85,65 @@ part of its CI.
 
 ## Next increment
 
-A deterministic camera/overlay compositor for generic UI scenes (with explicit
-recorded action segments, readiness events and timing), a real MCB adapter,
-and an MCP tool surface for inspect, preview, revision and export with review.
+A real MCB adapter, richer time-varying camera and overlay components, source-asset
+capture for original-resolution evidence, and MCP tools for review/revision.
 No automatic ChatGPT connection or native macOS capture yet.
+
+
+## V2 editorial rendering — from real UI to finished MP4
+
+The 28-second Image Benchmark reference (1080 × 1350, 25 fps, 700 frames) is the
+acceptance target for timing, framing and composition, not a claim of pixel
+identity. The example uses the previously reviewed portrait `hr-curly-hair` on
+port 5174. It requires an already running Image Benchmark UI with that case
+and a highres_pilot run selected by default. Change the origin and explicit
+selectors when using another run/app. The original source-asset renderer remains
+available for rigorous artifact-level comparison.
+
+```bash
+npm run director -- validate --storyboard examples/image-benchmark-editorial.json
+npm run director -- render --storyboard examples/image-benchmark-editorial.json \
+  --output ./results/editorial-review-01 --samples-only
+npm run director -- render --storyboard examples/image-benchmark-editorial.json \
+  --output ./results/editorial-video-01
+```
+
+Review the ZIP and scene previews before the full render. Both commands stage
+the actual application and drive the specified actions. `--samples-only` skips
+encoding, captures first/mid/last images of each scene, and outputs a thumbnail,
+storyboard and metadata. Full render requires ffmpeg/ffprobe (macOS: brew install
+ffmpeg); defaults CRF 16 / slow, configurable via `--crf 17 --preset fast`.
+
+### V2 schema
+
+- `video`: even output dimensions and integer fps; `viewport`: independent browser
+  dimensions and deviceScaleFactor 1 or 2.
+- `setup` and scene `setup_actions`: ordinary validated actions, executed off-camera.
+  `uncheck` / `check` are idempotent and `wait-images` decodes all image descendants.
+- `recorded_actions`: ordered, non-overlapping frame-indexed drags and clicks.
+  A drag has inclusive startFrame/endFrame, normalized target-local coordinates
+  from .01 to .99, and linear or smoothstep easing. The browser pointer actually
+  moves; no simulated slider painted over a static screenshot. Reject a moving
+  or occluded drag target rather than silently capturing an unrelated interaction.
+- `camera`: viewport, element or normalized viewport region, captured while
+  the action executes. Output fit contains or crops without stretching.
+- `layout`: background, content rectangle in output pixels, global text overlays.
+  Scene overlays add model/metric/caption text. Text overflow fails explicitly.
+- `frames`: exact editorial frames; idle holds freeze the last composed frame.
+  Wall-clock setup, screenshot, animation and encoding time do not affect output
+  length. CSS or autonomous asynchronous animation is not time-controlled;
+  recorded clicks show the resulting painted state, not the entire transition.
+
+The example uses a square 960 × 960 capture area (~63% of the output), a 2× browser
+device scale, hard cuts and one reveal direction. Its region coordinates are
+editorial estimates, not the original ROI ranking. Inspect samples and adjust
+them before publishing. The camera records actual UI pixels, not original PNG
+bytes; this may introduce resampling or UI decoration and is not equivalent to
+artifact-level evidence. Holds deliberately freeze, and audio is not supported.
+Do not infer recovered detail, fidelity, or inference speed from this video.
+
+On success the output includes `video.mp4` (unless sample-only), `thumbnail.png`,
+`scene-previews/`, `storyboard.json` and `metadata.json` with verified frame count,
+capture dimensions and encoder settings. A sibling ZIP is created automatically.
+No arbitrary JavaScript from the plan, no new model inference, no upload.
+Use trusted local apps and plans only. V1 preview continues to work unchanged.
