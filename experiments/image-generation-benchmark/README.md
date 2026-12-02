@@ -902,7 +902,7 @@ interpolation or recovers ground-truth detail.
 
 ### Automated highres showcase
 
-With the UI already running and saved highres results available, install the optional
+With saved highres results available, install the optional
 Playwright demo dependency (does not change the checked-in lockfile):
 
 ```bash
@@ -911,6 +911,8 @@ npm install --no-save --package-lock=false playwright@1.56.1
 npx playwright install chromium
 npm run demo:highres
 ```
+
+The script reuses a running benchmark UI or starts a temporary loopback Vite server automatically. The temporary server is closed at the end (also on errors or interruptions); an existing server is left running. No separate terminal is required. If the port is occupied by a different service, use `--url http://127.0.0.1:5174` rather than stopping that service.
 
 The script opens a separate Chromium window, selects the latest complete highres run
 and first valid pair, sweeps the original/enhanced slider, selects output 1:1, pans to
