@@ -1,0 +1,29 @@
+/* A self-contained presentation surface, independent of dashboard chrome. */
+.mcb-presentation,.mcb-presentation-plot{--mp-bg:#111820;--mp-panel:#202d3b;--mp-text:#f3f6fa;--mp-muted:#bdc9d6;--mp-line:#394959;color:var(--mp-text);font-family:inherit;box-sizing:border-box}
+.mcb-presentation{width:min(100%,800px);margin:16px auto;padding:clamp(16px,3vw,32px);border-radius:20px;background:var(--mp-bg);display:grid;gap:18px}
+.mcb-presentation *,.mcb-presentation-plot *{box-sizing:border-box;min-width:0}
+.mp-header{display:grid;gap:8px}.mp-header small{font-size:clamp(12px,1.8vw,16px);letter-spacing:.08em;color:var(--mp-muted);font-weight:650}
+.mp-header h2{font-size:clamp(26px,4vw,42px);line-height:1.12;margin:0;color:var(--mp-text)}
+.mp-legend{display:flex;flex-wrap:wrap;gap:10px 20px;font-size:clamp(13px,1.9vw,18px);font-weight:600;overflow-wrap:anywhere}
+.mp-legend div{display:flex;align-items:center;gap:8px}.mp-legend i{width:12px;height:12px;flex-shrink:0;border-radius:50%}
+.mcb-presentation-plot{background:var(--mp-bg);border-radius:14px;padding:12px;display:grid;gap:12px;width:100%;min-width:0}
+.mp-plot-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.mp-plot-heading h3,.mp-datasets h3,.mp-measured h3,.mp-evidence h3{margin:0;color:var(--mp-text);font-size:clamp(18px,2.7vw,25px);line-height:1.2}
+.mp-plot-heading p,.mp-foot,.mp-footer,.mp-evidence p{margin:4px 0 0;color:var(--mp-muted);font-size:clamp(12px,1.9vw,17px);line-height:1.45}
+.mp-reset,.mp-dataset-controls button,.mp-dataset-controls select{border:1px solid var(--mp-line);color:var(--mp-text);background:var(--mp-panel);padding:8px 12px;border-radius:8px;font:inherit;font-size:13px;cursor:pointer;max-width:100%}
+.mp-scatter{display:block;width:100%;height:auto;overflow:visible}.mp-scatter text{fill:var(--mp-muted);font-size:15px;font-family:inherit}.mp-grid{stroke:var(--mp-line);stroke-dasharray:3 5}.mp-axis{stroke:var(--mp-muted);fill:none}
+.mp-scatter [role=button]{cursor:pointer;outline:none}.mp-scatter [role=button]:focus-visible{outline:2px solid #fff;outline-offset:3px}
+.mp-focus-details{display:grid;gap:8px;min-height:110px;align-content:start}
+.mp-focus-model{border-left:4px solid var(--mp-model);background:var(--mp-panel);padding:12px;border-radius:8px;display:grid;gap:8px}
+.mp-focus-model strong{color:var(--mp-text);font-size:clamp(15px,2.4vw,23px);overflow-wrap:anywhere}
+.mp-metric-line{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.mp-metric-line span{display:grid;gap:3px;color:var(--mp-muted);font-size:clamp(11px,1.7vw,15px)}.mp-metric-line b{color:var(--mp-text);font-size:clamp(16px,2.6vw,25px);font-variant-numeric:tabular-nums}
+.mp-focus-model small,.mp-datasets small,.mp-value-row small{color:var(--mp-muted);font-size:clamp(11px,1.7vw,15px);overflow-wrap:anywhere}
+.mp-datasets,.mp-measured{display:grid;gap:12px}.mp-dataset-controls{display:flex;flex-wrap:wrap;gap:8px}
+.mp-datasets article,.mp-measured article,.mp-evidence{display:grid;gap:8px;background:var(--mp-panel);padding:16px;border-radius:12px}
+.mp-bar-line{display:grid;grid-template-columns:16px minmax(0,1fr) 56px 66px;gap:8px;align-items:center;font-size:clamp(13px,2vw,18px);font-variant-numeric:tabular-nums}
+.mp-bar{height:12px;border-radius:4px;background:var(--mp-line);overflow:hidden}.mp-bar i{display:block;height:100%;border-radius:4px}
+.mp-value-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px 12px;align-items:center;border-bottom:1px solid var(--mp-line);padding:8px 0}.mp-value-row span{font-size:clamp(14px,2.2vw,20px);overflow-wrap:anywhere}.mp-value-row b{font-size:clamp(22px,3.8vw,36px);font-variant-numeric:tabular-nums}.mp-value-row small{grid-column:1/-1}
+.mp-evidence>strong{font-size:clamp(52px,10vw,96px);color:var(--mp-text);line-height:1}.mp-warning{color:#ffd18b!important;font-size:14px}.mp-footer{border-top:1px solid var(--mp-line);padding-top:12px}
+.mp-mode-tabs{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}.mp-mode-tabs button{font:inherit;font-size:13px;padding:8px 10px;border:1px solid #738398;border-radius:8px;cursor:pointer;background:transparent;color:inherit}.mp-mode-tabs button[aria-pressed=true]{background:#263c52;color:white;border-color:#263c52}
+@media(max-width:480px){.mcb-presentation{padding:14px;border-radius:12px;gap:14px}.mcb-presentation-plot{padding:6px}.mp-bar-line{grid-template-columns:12px minmax(0,1fr) 40px 49px;gap:5px}.mp-datasets article,.mp-measured article{padding:10px}.mp-metric-line{gap:4px}}
+@media(prefers-reduced-motion:reduce){.mcb-presentation *,.mcb-presentation-plot *{animation:none!important;transition:none!important}}
