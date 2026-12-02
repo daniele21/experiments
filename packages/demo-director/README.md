@@ -226,3 +226,48 @@ test-only labeled video. Its outcome is engine compatibility, not a result on
 real measured model performance. The generic renderer does not import MCB
 or Image Benchmark code.
 
+
+
+## Video-friendly MCB presentation mode
+
+On the existing MCB dashboard, open Compare and choose **Presentation**. Six
+views share the same CURRENT model summaries and cockpit dataset calculations:
+Quality × Latency, Quality × RSS, capabilities, metrics, resources and evidence.
+The expanded cockpit scatter dialogs use the same interactive component.
+
+Hover over a model point or use keyboard focus to inspect the actual measured
+values in a detail region below the plot. Click to pin, Ctrl/Command/Shift-click
+to pin up to three, reset to return to the selected cohort. Selected-model
+shortcuts provide an alternative for overlapping points. The underlying score,
+latency and RSS are not recomputed. The plot excludes missing measurements
+and shows the evidence/coverage caveats. Presentation fixture data is visibly
+labeled; the reviewed example refuses to capture it.
+
+The query parameters `modelA`, `modelB`, optional `modelC` and
+`presentation=latency|memory|capabilities|metrics|resources|evidence` identify
+the reproducible view. The presentation capture target is
+`{ "testId": "mcb-presentation" }`. Chart hit targets expose stable
+`scatter-point-<model_signature>` test IDs, model keys and A/B/C selected slots.
+No application-specific logic is needed in the Director.
+
+A V2 recorded hover has `type: "hover", target, startFrame`. For an eased
+frame-by-frame cursor path also specify `from` (a target) and `endFrame`.
+The actual mouse moves over the page; the optional layout `showCursor: true`
+draws a cursor at the recorded hover position in the composed capture.
+At the end of a hover path the target is actionability-checked by Playwright.
+Holds freeze the captured focus state. Cursor drawing currently covers
+recorded hover, not arbitrary setup/click/drag paths. Use stable targets
+in the same visible chart; overlapping targets can require the focus shortcuts.
+
+With MCB on port 5175 and the reviewed Qwen/Inkling models present:
+
+```bash
+npm run director -- render --storyboard examples/mcb-presentation-hover.json \
+  --output ./results/mcb-hover-review-01 --samples-only
+npm run director -- render --storyboard examples/mcb-presentation-hover.json \
+  --output ./results/mcb-hover-video-01
+```
+
+This 13-second experiment contains the live scatter and two hover states;
+no model values are baked into the storyboard. Review the rendered result
+for point overlap, mobile readability and evidence before publication.
