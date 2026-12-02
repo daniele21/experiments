@@ -664,7 +664,7 @@ export default function App() {
             <span>Run the benchmark; this React UI refreshes automatically.</span>
           </div>
         ) : activeTab === "comparison" ? (
-          Object.values(run.manifest?.parameters?.benchmark_mapping??{}).some(m=>m.efficiency) ? <ImageWorkspace key={run.runId} run={run} onInspect={setInspectedImage} renderOutput={row => <OutputCard row={row} onInspect={setInspectedImage} />} /> : <VisualStudio run={run} onInspect={setInspectedImage} renderOutput={row => <OutputCard row={row} onInspect={setInspectedImage} />} />
+          Object.values(run.manifest?.parameters?.benchmark_mapping??{}).some(m=>m.efficiency||m.highres) ? <ImageWorkspace key={run.runId} run={run} onInspect={setInspectedImage} renderOutput={row => <OutputCard row={row} onInspect={setInspectedImage} />} /> : <VisualStudio run={run} onInspect={setInspectedImage} renderOutput={row => <OutputCard row={row} onInspect={setInspectedImage} />} />
         ) : activeTab === "executive" ? (
           <EfficiencyDashboard run={run} onInspect={setInspectedImage} />
         ) : (
