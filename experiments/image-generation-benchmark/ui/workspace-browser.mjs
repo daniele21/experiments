@@ -7,7 +7,7 @@ import { promisify } from "node:util";
 
 const rows=[];
 const mapping={};
-const image=(label,color)=>"data:image/svg+xml;charset=utf-8,"+encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024"><rect width="1024" height="1024" fill="${color}"/><text x="100" y="500" font-size="90" fill="white">${label}</text></svg>`);
+const image=(label,color,size=1024)=>"data:image/svg+xml;charset=utf-8,"+encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 1024 1024"><rect width="1024" height="1024" fill="${color}"/><text x="100" y="500" font-size="90" fill="white">${label}</text></svg>`);
 for(let sample=0;sample<2;sample++){
   for(const gen of ["flux","qwen"]){
     for(const size of [256,512,1024]){
@@ -78,7 +78,7 @@ try{
   for(const gen of ["flux","qwen"]){
     const key=`hr-${gen}-native-1024`;
     const native={...rows.find(r=>r.model_key===`eff-${gen}-native-1024`),model_key:key,artifact_id:key};
-    const sr={...native,model_key:key+"-sr4",artifact_id:key+"-sr4",artifact_url:image(gen+" 4096","#497668"),provider_metadata:{kandinsky_imagesr:{source_artifact_id:key,output_width:4096,output_height:4096,upscale_factor:4}}};
+    const sr={...native,model_key:key+"-sr4",artifact_id:key+"-sr4",artifact_url:image(gen+" 4096","#497668",4096),provider_metadata:{kandinsky_imagesr:{source_artifact_id:key,output_width:4096,output_height:4096,upscale_factor:4}}};
     highRows.push(native,sr);
     highMapping[key]={highres:true,treatment:"native",native_size:1024,target_size:1024};
     highMapping[sr.model_key]={highres:true,treatment:"kandinsky",native_size:1024,target_size:4096,base_model:key,upscale_factor:4};
@@ -127,6 +127,11 @@ try{
     const {stdout}=await promisify(execFile)(process.execPath,["demo-highres.mjs","--url","http://127.0.0.1:"+fixture.address().port,"--run","highres","--roi","0.5,0.5","--speed","40","--headless"],{timeout:60000});
     assert.match(stdout,/Demo complete: highres p flux/);
     console.log("Automated highres demo CLI acceptance passed.");
+    const automatic=await promisify(execFile)(process.execPath,["demo-highres.mjs","--url","http://127.0.0.1:"+fixture.address().port,"--run","highres","--regions","1","--speed","40","--headless"],{timeout:60000});
+    assert.match(automatic.stdout,/Detail regions: flux p/);
+    assert.match(automatic.stdout,/Demo complete: highres p flux/);
+    console.log("Automatic detail selection CLI acceptance passed.");
+
   }finally{await new Promise(resolve=>fixture.close(resolve));}
 
 }finally{await browser.close();}
