@@ -65,6 +65,21 @@ class ResidencyManager:
             if not isinstance(count, int) or isinstance(count, bool) or count != 0:
                 raise RuntimeError(f"model {key} is busy or request count is unknown")
 
+    def release_generators(self) -> None:
+        """Free the dedicated instance before a memory-intensive SR phase."""
+        resident = self._resident()
+        self._idle(resident)
+        if not resident:
+            return
+        registry = self._registry()
+        if any(registry.get(key, {}).get("backend") != "stable_diffusion_cpp_image"
+               for key in resident):
+            raise RuntimeError("refusing to unload unrelated backend")
+        for key in sorted(resident):
+            self.request("DELETE", "/api/v1/models/" + quote(key, safe=""), None)
+        if self._resident():
+            raise RuntimeError("Korgis did not confirm generator release")
+
     def ensure(self, target: str) -> None:
         if target not in self.allowed:
             raise ValueError("model not in benchmark allowlist")
