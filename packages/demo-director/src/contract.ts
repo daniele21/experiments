@@ -1,6 +1,8 @@
 // JSON is untrusted until validated. The contract is independent of any app.
 export type Target = {role:string;name:string}|{testId:string}|{css:string};
 export type Action =
+  | {type:"navigate";path:string}
+  | {type:"reject-visible";target:Target}
   | {type:"click"|"hover"|"wait-visible";target:Target}
   | {type:"check"|"uncheck"|"wait-images";target:Target}
   | {type:"fill";target:Target;text:string}
@@ -38,9 +40,10 @@ function point(p:unknown){return Array.isArray(p)&&p.length===2&&p.every(v=>num(
 function validateAction(a:unknown):Action{
   check(obj(a),"Invalid action");
   switch(a.type){
+    case "navigate":check(text(a.path,2000)&&a.path.startsWith("/")&&!a.path.startsWith("//")&&!a.path.includes("\\"),"Invalid local navigation path");break;
     case "wait":check(int(a.ms,0,10000),"Invalid wait");break;
     case "scroll":check(num(a.dx,-5000,5000)&&num(a.dy,-5000,5000),"Invalid scroll");break;
-    case "click":case "hover":case "wait-visible":case "check":case "uncheck":case "wait-images":validateTarget(a.target);break;
+    case "click":case "hover":case "wait-visible":case "check":case "uncheck":case "wait-images":case "reject-visible":validateTarget(a.target);break;
     case "fill":validateTarget(a.target);check(typeof a.text==="string"&&a.text.length<=2000,"Invalid fill text");break;
     case "press":validateTarget(a.target);check(text(a.key,60),"Invalid key");break;
     case "drag":validateTarget(a.target);check(point(a.from)&&point(a.to)&&(a.ms===undefined||int(a.ms,0,10000)),"Invalid drag");break;
@@ -76,4 +79,4 @@ export function allocateFrames(weights:number[],total:number):number[]{
   const sum=weights.reduce((a,b)=>a+b,0);let cum=0,allocated=0;
   return weights.map(w=>{cum+=w;const end=Math.round(cum/sum*total);const n=end-allocated;allocated=end;check(n>0,"Too few frames for scene count");return n;});
 }
-export const CAPABILITIES={version:2,storyboardVersions:[1,2],actions:["click","hover","wait-visible","fill","press","drag","scroll","wait","check","uncheck","wait-images"],cameras:["viewport","element","region"],outputs:["inspection","scene-previews","raw-browser-recording","editorial-mp4","editorial-sample-preview"],editorial:{setup:"off-camera",recordedActions:["drag","click"],timing:"integer frames",composition:["background","content rectangle","text overlays"],capture:"viewport/element/region at configurable device scale"},limits:{maxScenes:30,maxSeconds:120,loopbackOnly:true},notes:["V1 raw recording includes wall-clock setup; V2 export uses exact frame counts","No arbitrary page scripts in storyboard","Actions may change application state; run only reviewed plans"]} as const;
+export const CAPABILITIES={version:2,storyboardVersions:[1,2],actions:["navigate","reject-visible","click","hover","wait-visible","fill","press","drag","scroll","wait","check","uncheck","wait-images"],cameras:["viewport","element","region"],outputs:["exploration-bundle","inspection","scene-previews","raw-browser-recording","editorial-mp4","editorial-sample-preview"],discovery:{visualInventory:true,explicitStates:true,candidatePreviews:true,automaticClicks:false},editorial:{setup:"off-camera",recordedActions:["drag","click"],timing:"integer frames",composition:["background","content rectangle","text overlays"],capture:"viewport/element/region at configurable device scale"},limits:{maxScenes:30,maxSeconds:120,loopbackOnly:true},notes:["V1 raw recording includes wall-clock setup; V2 export uses exact frame counts","No arbitrary page scripts in storyboard","Actions may change application state; run only reviewed plans"]} as const;
