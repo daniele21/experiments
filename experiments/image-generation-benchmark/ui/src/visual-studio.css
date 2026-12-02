@@ -62,3 +62,32 @@
 .vs-advanced h4{margin:12px 0 8px}
 @media(max-width:1300px){.visual-studio{padding:14px 18px 30px}.vs-perf-row{grid-template-columns:minmax(90px,1fr) minmax(100px,1fr) 1fr}.vs-perf-row>span:last-child{justify-self:end}}
 @media(max-width:800px){body:has(.visual-studio){min-width:0}.app-shell:has(.visual-studio){grid-template-columns:minmax(0,1fr)}.app-shell:has(.visual-studio)>.sidebar{position:static;height:auto;max-height:180px}.app-shell:has(.visual-studio) .topbar{position:static;display:flex;flex-wrap:wrap;padding:12px;gap:8px}.visual-studio{padding:10px}.vs-grid{grid-template-columns:repeat(var(--vs-columns,2),minmax(150px,1fr));overflow-x:auto}.vs-model-title{min-height:68px}.vs-perf-row{grid-template-columns:1fr 1fr}.vs-perf-row>span:last-child{justify-self:start}}
+
+/* Impact-first workspace. Bound canvases by viewport height rather than column width. */
+.visual-studio{padding:10px 18px 24px;gap:8px}
+.vs-header,.vs-toolbar,.vs-case,.vs-board,.vs-variants{padding:9px 12px;border-radius:10px}
+.vs-header h2{font-size:18px;margin:0 0 2px}.vs-header{gap:6px}
+.vs-case .vs-prompt{margin-top:5px}.vs-case-nav{gap:6px}
+.vs-inspect-tools{gap:6px;padding-bottom:7px}.vs-inspect-tools input[type=range]{max-width:110px}
+.vs-reference-tabs{display:flex;gap:4px;flex-wrap:wrap;margin-right:6px}
+.vs-impact-grid{grid-template-columns:repeat(var(--vs-columns,2),minmax(0,1fr));gap:16px;justify-items:center;overflow:visible}
+.vs-impact-grid .vs-column{width:100%;max-width:680px;gap:6px;justify-items:center}
+.vs-impact-grid .vs-model-title{min-height:0;width:100%;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;padding:2px 0}
+.vs-impact-grid .vs-split,.vs-impact-grid .vs-impact-missing,.vs-impact-grid .vs-square{width:100%;max-width:min(100%, max(170px,calc(100dvh - 365px)));margin-inline:auto}
+.vs-split-layer{position:absolute;inset:0;overflow:hidden;pointer-events:none}
+.vs-impact-metrics{width:100%;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border:1px solid var(--vs-border);border-radius:8px;padding:7px 8px;gap:5px}
+.vs-impact-metrics span{display:grid;gap:3px;text-align:center;min-width:0}
+.vs-impact-metrics small{font-size:10px}.vs-impact-metrics strong{font-size:14px;font-variant-numeric:tabular-nums}
+.vs-final-board{gap:8px}.vs-final-heading{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px}
+.vs-final-group{display:grid;gap:5px;min-width:0}.vs-final-group>strong{font-size:13px}
+.vs-final-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;justify-items:center}
+.vs-final-cell{width:100%;max-width:max(125px,calc((100dvh - 425px)/2));min-width:0}
+.vs-final-cell .vs-image{aspect-ratio:1}.vs-final-cell .vs-tile-meta{padding:5px 7px;min-height:0;font-size:11px}
+.vs-final-cell .vs-tile-meta span{display:none}
+.vs-final-stats{display:flex;gap:4px 8px;align-items:baseline;flex-wrap:wrap;padding:4px 0;font-size:11px}
+.vs-final-stats strong{font-variant-numeric:tabular-nums}.vs-final-stats small{font-size:10px}.vs-delta{font-size:10px;color:var(--vs-muted)}
+.vs-view-matrix .vs-image:not(.vs-native){max-height:360px}.vs-view-matrix .vs-model-title{min-height:36px}
+.vs-focus{position:fixed;inset:0;z-index:20;overflow:auto;background:var(--vs-stage);align-content:start;padding:12px}
+.vs-focus .vs-impact-grid .vs-split,.vs-focus .vs-impact-grid .vs-impact-missing,.vs-focus .vs-impact-grid .vs-square{max-width:min(100%,max(170px,calc(100dvh - 290px)))}
+.vs-focus .vs-final-cell{max-width:max(125px,calc((100dvh - 350px)/2))}
+@media(max-width:800px){.visual-studio{padding:8px;gap:7px}.vs-impact-grid{grid-template-columns:repeat(var(--vs-columns,2),minmax(0,1fr));gap:8px}.vs-impact-grid .vs-split,.vs-impact-grid .vs-square{max-width:100%}.vs-impact-grid .vs-model-title{display:grid;min-height:40px}.vs-impact-metrics{grid-template-columns:repeat(2,minmax(0,1fr));padding:5px}.vs-final-grid{gap:5px}.vs-final-cell{max-width:100%}.vs-final-cell .vs-tile-meta{font-size:10px}.vs-final-stats{display:grid;gap:2px}.vs-header,.vs-toolbar,.vs-case,.vs-board{padding:8px}.vs-focus{padding:8px}}
