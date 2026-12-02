@@ -80,3 +80,5 @@
 .mp-clean-footer{padding:1.4cqw 4cqw 1cqw;display:grid;align-content:center;gap:.65cqw;min-height:0;overflow:hidden;color:#bdc9d6;font-size:1.85cqw;line-height:1.25}
 .mp-clean-footer b{font-size:2cqw;color:#f3f6fa}
 .mp-clean *{animation:none!important;transition:none!important}
+
+.mp-clean-details.comparison:not(:has(.mp-clean-delta)){grid-template-rows:minmax(0,1fr)}
