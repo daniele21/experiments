@@ -1,0 +1,43 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import {makeStoryboard,validateStoryboard,frameState,cropRect} from "./src/presentation-model.js";
+
+const region=(x,y,score)=>({x,y,score,kind:"ranked"});
+const pair=(model,score)=>({model,original:{id:model+"-native",sha256:"a".repeat(64)},refined:{id:model+"-sr",sha256:"b".repeat(64)},regions:[region(.3,.4,score),region(.7,.6,score/2)]});
+const input={runId:"run",caseId:'["p",0]',promptId:"p",sample:0,pairs:[pair("flux",1),pair("qwen",2)]};
+test("33 second preset starts with best detail and has exactly 825 frames",()=>{
+  const plan=makeStoryboard(input);
+  assert.deepEqual(plan.scenes.map(s=>s.frames),[50,100,125,125,125,125,125,50]);
+  assert.equal(plan.scenes[0].model,"qwen");
+  assert.equal(plan.scenes.at(-1).kind,"final");
+  assert.equal(plan.scenes.reduce((n,s)=>n+s.frames,0),825);
+  assert.deepEqual(validateStoryboard(JSON.parse(JSON.stringify(plan))),plan);
+});
+test("matched normalized crop and exact output scale at center and edge",()=>{
+  for(const p of [region(0,0,1),region(.5,.4,1),region(1,1,1)]){
+    const a=cropRect(p,1024),b=cropRect(p,4096);
+    for(const k of ["x","y","w","h"])assert.equal(a[k]*4,b[k]);
+    assert.equal(b.w,960);
+    assert.ok(b.x>=0&&b.x+b.w<=4096&&b.y>=0&&b.y+b.h<=4096);
+  }
+  assert.deepEqual(cropRect(null,1024),{x:0,y:0,w:1024,h:1024});
+});
+test("single sweep and fixed hook and closing comparisons",()=>{
+  const p=makeStoryboard(input);
+  for(const scene of [p.scenes[0],p.scenes.at(-1)])assert.equal(frameState(scene,0).split,.5);
+  const scene=p.scenes[1];
+  assert.equal(frameState(scene,0).split,.92);
+  assert.ok(Math.abs(frameState(scene,scene.frames-1).split-.08)<1e-8);
+  assert.equal(frameState(scene,0).region,null);
+});
+test("one model and fallback regions do not invent extra details",()=>{
+  const p=makeStoryboard({...input,pairs:[{...pair("flux",1),regions:[{x:.5,y:.5,score:0,kind:"fallback"}]}],duration:2});
+  assert.equal(p.scenes.length,4);
+  assert.equal(p.scenes.reduce((n,s)=>n+s.frames,0),50);
+});
+test("rejects altered format, invalid crop, and missing hash",()=>{
+  for(const mutate of [p=>p.width=999,p=>p.scenes[0].region.x=2,p=>p.pairs[0].original.sha256="",p=>p.scenes[0].frames=0]){
+    const p=structuredClone(makeStoryboard(input));mutate(p);
+    assert.throws(()=>validateStoryboard(p));
+  }
+});
