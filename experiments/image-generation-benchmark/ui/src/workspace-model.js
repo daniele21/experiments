@@ -1,0 +1,25 @@
+import { selectBaseline, selectVariant, pipelineMetrics } from "./studio-model.js";
+
+export function workspacePair(current, manifest, generator, size, reference) {
+  const family = current?.families.find(f => f.base.model_key === `eff-${generator}-native-${size}`);
+  const scale = 1024 / size;
+  const original = family?.base ?? null;
+  const refined = family ? selectVariant(family, scale, manifest) : null;
+  const control = family && scale !== 1 ? selectBaseline(family, scale, manifest) : null;
+  const standard = reference === "standard" && scale !== 1;
+  const before = standard ? control : original;
+  const anchor = current?.families.find(f => f.base.model_key === `eff-${generator}-native-1024`)?.base;
+  const timings = pipelineMetrics(original, refined, null, null, manifest);
+  const nativeMs = pipelineMetrics(anchor, null, null, null, manifest).generation;
+  return {original, refined, control, before, standard, scale, timings, nativeMs,
+    delta: timings.total != null && nativeMs > 0 ? (1 - timings.total / nativeMs) * 100 : null};
+}
+
+export function workspaceGenerators(cases) {
+  return ["flux", "qwen"].filter(g => cases.some(c => c.families.some(f => f.base.model_key.startsWith(`eff-${g}-native-`))));
+}
+
+export function clampPan(point, zoom) {
+  const edge = Math.max(0, (zoom - 1) / 2);
+  return { x: Math.max(-edge, Math.min(edge, point.x)), y: Math.max(-edge, Math.min(edge, point.y)) };
+}
