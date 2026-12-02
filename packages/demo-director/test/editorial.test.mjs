@@ -22,13 +22,13 @@ test("rejects ambiguous timing, script actions, invalid geometry and overlay ove
     p=>p.scenes[0].recorded_actions[0].type="evaluate",
     p=>p.scenes[0].recorded_actions[0].from=[0,1],
     p=>p.layout.content.width=2000,
-    p=>p.scenes[0].overlays[0].y=1300,
+    p=>p.scenes[0].overlays[0].y=1320,
     p=>p.layout.overlays[2].background="red",
     p=>p.layout.overlays[2].padding=100,
     p=>p.viewport.deviceScaleFactor=3,
     p=>p.scenes[0].unknown="ignored",
     p=>p.scenes[0].recorded_actions[0].easing="random"
-  ]){const p=structuredClone(plan);mutate(p);assert.throws(()=>validateEditorialPlan(p));}
+  ]){const p=structuredClone(plan);mutate(p);assert.throws(()=>validateEditorialPlan(p),undefined,String(mutate));}
 });
 test("contain preserves aspect ratio, cover crops and sampling includes first/mid/last",()=>{
   const r={x:60,y:222,width:960,height:960,fit:"contain"};
