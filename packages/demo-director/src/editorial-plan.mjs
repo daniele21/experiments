@@ -11,9 +11,10 @@ function rect(r,v,label){
   check(obj(r)&&int(r.x,0,v.width-1)&&int(r.y,0,v.height-1)&&int(r.width,1,v.width-r.x)&&int(r.height,1,v.height-r.y),"Out-of-bounds "+label);
 }
 function overlay(o,v){
-  keys(o,["text","x","y","width","height","fontSize","weight","color","align"],"overlay");
+  keys(o,["text","x","y","width","height","fontSize","weight","color","align","background","padding","radius"],"overlay");
   rect(o,v,"overlay");
   check(typeof o.text==="string"&&o.text.length>0&&o.text.length<=200&&!/[\r\n]/.test(o.text)&&int(o.fontSize,12,120)&&o.fontSize<=o.height&&[400,500,600,700,800].includes(o.weight)&&color(o.color)&&["left","center","right"].includes(o.align),"Invalid text overlay");
+  check((o.background===undefined||color(o.background))&&(o.padding===undefined||int(o.padding,0,Math.floor(Math.min(o.width,o.height)/2)-1))&&(o.radius===undefined||int(o.radius,0,Math.floor(Math.min(o.width,o.height)/2))),"Invalid overlay decoration");
 }
 export function validateEditorialPlan(p){
   keys(p,["version","application","video","viewport","setup","layout","scenes"],"V2 storyboard");
