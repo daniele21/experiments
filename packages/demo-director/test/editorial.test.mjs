@@ -37,3 +37,13 @@ test("contain preserves aspect ratio, cover crops and sampling includes first/mi
   assert.deepEqual([...sampleFrames({frames:50})],[0,24,49]);
   assert.deepEqual([...sampleFrames({frames:1})],[0]);
 });
+
+test("recorded hover supports exact trigger or smooth bounded path",()=>{
+  const p=structuredClone(plan),s=p.scenes[0];
+  s.recorded_actions=[{type:"hover",target:{testId:"point-a"},startFrame:0},{type:"hover",from:{testId:"point-a"},target:{testId:"point-b"},startFrame:5,endFrame:12}];
+  p.layout.showCursor=true;
+  assert.equal(validateEditorialPlan(p),p);
+  for(const mutate of [x=>x.scenes[0].recorded_actions[1].endFrame=5,x=>delete x.scenes[0].recorded_actions[1].from,x=>x.layout.showCursor="yes"]){
+    const q=structuredClone(p);mutate(q);assert.throws(()=>validateEditorialPlan(q));
+  }
+});
