@@ -103,6 +103,9 @@ jobs:
         # The existing MCB lock has a picomatch peer-resolution inconsistency
         # under npm 10. Resolve in this disposable compatibility job only.
         run: npm install --no-package-lock --no-audit --no-fund
+      - name: Build MCB dashboard
+        working-directory: experiments/model-capability-benchmark/dashboard
+        run: npm run build
       - name: Install Director dependencies
         working-directory: packages/demo-director
         run: |
