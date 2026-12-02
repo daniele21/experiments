@@ -1,0 +1,16 @@
+{
+  "profile": {
+    "id": "highres_pilot",
+    "prompt_suite": "prompt_suites/highres_enhancement_v1.yaml",
+    "seed": 42,
+    "categories": {
+      "portraits": 2,
+      "microtextures": 2,
+      "nature": 2,
+      "architecture": 2,
+      "products": 2,
+      "landscapes": 2
+    },
+    "outputs_per_prompt": 1
+  }
+}
