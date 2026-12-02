@@ -29,7 +29,31 @@ async function loadPair(p){
 }
 async function analyze(p,count){
   const images=await loadPair(p);
-  return inspectImagePair(images,{count,cropFraction:S/4096});
+  const regions=await inspectImagePair(images,{count,cropFraction:S/4096});
+  return regions.map(region=>({...region,editorial:{mobileDifference:mobileDifference(images,region)}}));
+}
+// Compare edge contrast after resizing both aligned crops to a mobile-size
+// preview. This is a visibility proxy only, not visual appeal or semantics.
+function mobileDifference(images,region){
+  const n=240,c=document.createElement("canvas");c.width=n;c.height=n;
+  const g=c.getContext("2d",{willReadFrequently:true});
+  const luminance=img=>{
+    const r=cropRect(region,img.naturalWidth);
+    g.imageSmoothingEnabled=true;g.imageSmoothingQuality="high";
+    g.drawImage(img,r.x,r.y,r.w,r.h,0,0,n,n);
+    const rgba=g.getImageData(0,0,n,n).data;
+    const y=new Float32Array(n*n);
+    for(let i=0;i<y.length;i++)y[i]=.2126*rgba[i*4]+.7152*rgba[i*4+1]+.0722*rgba[i*4+2];
+    return y;
+  };
+  const [a,b]=images.map(luminance);
+  let difference=0;
+  for(let y=1;y<n-1;y++)for(let x=1;x<n-1;x++){
+    const i=y*n+x;
+    const edge=v=>Math.hypot(v[i+1]-v[i-1],v[i+n]-v[i-n])/2;
+    difference+=Math.min(25,Math.abs(edge(b)-edge(a)));
+  }
+  return difference/((n-2)**2);
 }
 async function prepare(items){
   pairs.clear();sceneCache=null;
@@ -56,14 +80,15 @@ function layer(img,region){
   g.drawImage(img,r.x,r.y,r.w,r.h,0,0,S,S);
   return c;
 }
-function draw(scene,frame){
+function draw(scene,frame,cover=false){
   const pair=pairs.get(scene.model);
   if(!pair)throw Error("Model pair not loaded");
   const state=frameState(scene,frame);
+  if(cover)state.split=.5;
   const key=JSON.stringify([scene.model,scene.region?.x,scene.region?.y]);
   if(sceneCache?.key!==key)sceneCache={key,before:layer(pair[0],state.region),after:layer(pair[1],state.region)};
   ctx.fillStyle="#131619";ctx.fillRect(0,0,W,H);
-  text("LOCAL AI  /  IMAGE EXPERIMENT",X,62,24,"#b5bdc6",650);
+  text("LOCAL AI  /  SUPER-RESOLUTION",X,62,24,"#b5bdc6",650);
   text("1024² → 4096²",X,142,66,"#fff",750);
   text(MODEL_NAMES[scene.model]+" + Kandinsky",X,190,29,"#c6cdd5",500);
   ctx.drawImage(sceneCache.before,X,Y);
@@ -76,9 +101,9 @@ function draw(scene,frame){
   const cx=X+cut,cy=Y+S/2;
   ctx.moveTo(cx-7,cy-7);ctx.lineTo(cx-14,cy);ctx.lineTo(cx-7,cy+7);
   ctx.moveTo(cx+7,cy-7);ctx.lineTo(cx+14,cy);ctx.lineTo(cx+7,cy+7);ctx.stroke();
-  chip("Original",X+18,Y+18);
-  chip("Kandinsky ×4",X+S-18,Y+18,"right");
-  text(scene.title,X,1241,34,"#fff",650);
+  chip("Original · 1024²",X+18,Y+18);
+  chip("Kandinsky · 4096²",X+S-18,Y+18,"right");
+  if(scene.title!=="1024² → 4096²")text(scene.title,X,1241,34,"#fff",650);
   text(scene.region?"Same region. Matched scale.":"16× output pixel count",X,1285,27,"#b5bdc6",500);
   // Canvas PNG is lossless before the final video encoder.
   return canvas.toDataURL("image/png").split(",")[1];
