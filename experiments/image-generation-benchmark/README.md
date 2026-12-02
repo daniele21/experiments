@@ -855,3 +855,8 @@ residency policy. Committed successes and failures are retained; in-flight work 
 after a crash. Resume only with the same machine and runtime/weights. Older timing files
 without the new header are not automatically migrated. Use one repeat only for Smoke plumbing;
 not a scientific performance estimate. No quality frontier is expected from three cases.
+
+
+### Canvas-first Image Workspace (efficiency runs)
+
+Inspired by the interaction patterns in [Squoosh](https://github.com/GoogleChromeLabs/squoosh), [Upscayl](https://github.com/upscayl/upscayl), and [Upscaler Model Comparison](https://github.com/JAfonsoS0pas/upscaler-comparison). No third-party implementation copied. Efficiency runs open one viewport-fitted image pair: Original vs Kandinsky by default, with Standard resize (Lanczos) as the same-resolution control. Select generator, starting size and comparison reference in the contextual inspector. Drag the divider; Space toggles sides, zoom and pan share the same transform. The bottom filmstrip browses exact prompt/sample cases, and Compare pipelines shows the six final images. Technical views remain in Advanced. Browser acceptance uses synthetic artifacts and checks geometry and interactions on desktop and mobile; actual Pilot images stay local.
