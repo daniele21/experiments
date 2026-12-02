@@ -8,7 +8,7 @@ import {chromium} from "playwright";
 import {acquireDemoUi} from "./demo-server.mjs";
 import {buildCases} from "./src/studio-model.js";
 import {workspacePair} from "./src/workspace-model.js";
-import {makeStoryboard,validateStoryboard,FORMAT} from "./src/presentation-model.js";
+import {makeStoryboard,validateStoryboard,withRevealOnly,FORMAT} from "./src/presentation-model.js";
 
 const {values:a}=parseArgs({options:{
   url:{type:"string",default:"http://127.0.0.1:5173"},
@@ -16,7 +16,7 @@ const {values:a}=parseArgs({options:{
   duration:{type:"string",default:"28"},run:{type:"string"},case:{type:"string"},
   model:{type:"string"},both:{type:"boolean"},regions:{type:"string",default:"2"},
   "auto-roi":{type:"boolean",default:true},storyboard:{type:"string"},
-  revise:{type:"boolean",default:false},hook:{type:"string"},label:{type:"string",multiple:true},
+  revise:{type:"boolean",default:false},"reveal-only":{type:"boolean",default:false},hook:{type:"string"},label:{type:"string",multiple:true},
   crf:{type:"string",default:"16"},preset:{type:"string",default:"slow"},
   output:{type:"string"},"plan-only":{type:"boolean",default:false},
 }});
@@ -28,6 +28,7 @@ if(!Number.isFinite(duration)||duration<1||duration>120||!Number.isInteger(count
 const saved=a.storyboard?validateStoryboard(JSON.parse(await readFile(a.storyboard,"utf8"))):null;
 if(saved&&a.run&&saved.runId!==a.run)throw Error("Storyboard and requested run differ");
 if(a.revise&&!saved)throw Error("--revise requires --storyboard");
+if(a["reveal-only"]&&(!saved||a.revise))throw Error("--reveal-only requires --storyboard and cannot be combined with --revise");
 if(saved&&!a.revise&&(a.hook||a.label?.length))throw Error("Use --revise to change a saved storyboard's editorial choices");
 const crf=Number(a.crf);
 if(!Number.isInteger(crf)||crf<0||crf>51||!["fast","medium","slow","slower"].includes(a.preset))throw Error("Invalid encoder CRF or preset");
@@ -89,7 +90,7 @@ try{
       }
       p.regions=recorded.regions;
     }
-    plan=a.revise?makeStoryboard({runId:saved.runId,caseId:saved.caseId,promptId:saved.promptId,sample:saved.sample,pairs:items.map(bare),duration,hook:a.hook,labels:{...saved.editorial?.labels,...labels}}):saved;
+    plan=a.revise?makeStoryboard({runId:saved.runId,caseId:saved.caseId,promptId:saved.promptId,sample:saved.sample,pairs:items.map(bare),duration,hook:a.hook,labels:{...saved.editorial?.labels,...labels}}):a["reveal-only"]?withRevealOnly(saved):saved;
   }else{
     let best=-Infinity;
     for(const c of cases){
