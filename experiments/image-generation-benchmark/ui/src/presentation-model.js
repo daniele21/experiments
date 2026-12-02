@@ -3,17 +3,33 @@ export const FORMAT={width:1080,height:1350,imageSize:960,fps:25};
 export const MODEL_NAMES={flux:"FLUX.3 Klein",qwen:"Qwen Image 2.1 Turbo"};
 const finite=(v,min,max)=>typeof v==="number"&&Number.isFinite(v)&&v>=min&&v<=max;
 
-export function makeStoryboard({runId,caseId,promptId,sample,pairs,duration=33}){
+// Editorial priority is separate from the technical shortlist. A mobile-scale
+// contrast proxy is not semantic recognition or a measure of visual appeal.
+const editorialScore=r=>r.kind==="fallback"?-1:r.editorial?.mobileDifference??0;
+export function makeStoryboard({runId,caseId,promptId,sample,pairs,duration=28,hook,labels={}}){
   if(!finite(duration,1,120))throw Error("Duration must be between 1 and 120 seconds");
   if(!pairs.length||pairs.length>2)throw Error("Expected one or two model pairs");
-  const best=pairs.flatMap(p=>p.regions.map(region=>({model:p.model,region}))).sort((a,b)=>b.region.score-a.region.score)[0];
-  const detail=(model,region,kind="detail")=>({model,kind,region,title:kind==="hook"?"1024² → 4096²":kind==="final"?"Original vs. Kandinsky":region.kind==="fallback"?"Center detail":"Fine detail",weight:kind==="detail"?5:2});
-  const scenes=[detail(best.model,best.region,"hook")];
+  const candidates=pairs.flatMap(p=>p.regions.map((region,i)=>({model:p.model,region,key:p.model+":"+(i+1)})));
+  if(!candidates.length)throw Error("Expected detail regions");
+  for(const key of Object.keys(labels)){
+    if(!candidates.some(c=>c.key===key)||typeof labels[key]!=="string"||!labels[key].trim()||labels[key].length>60)throw Error("Invalid label for "+key);
+  }
+  const best=hook?candidates.find(c=>c.key===hook):[...candidates].sort((a,b)=>editorialScore(b.region)-editorialScore(a.region)||b.region.score-a.region.score)[0];
+  if(!best)throw Error("Hook region not found: "+hook);
+  const title=c=>labels[c.key]??c.region.label??(c.region.kind==="fallback"?"Center detail":c.region.kind==="manual"?"Selected detail":"Detail "+c.key.split(":")[1]);
+  const detail=(c,kind="detail",weight=4)=>({model:c.model,kind,region:c.region,title:kind==="final"?"Original vs. Kandinsky":title(c),weight, ...(kind==="final"?{}:{direction:"reveal"})});
+  const scenes=[detail(best,"hook",2)];
+  let lastDetail,detailIndex=0;
   pairs.forEach((p,i)=>{
-    scenes.push({model:p.model,kind:"full",region:null,title:"Full image",weight:i===0?4:5});
-    for(const region of p.regions)scenes.push(detail(p.model,region));
+    scenes.push({model:p.model,kind:"full",region:null,title:"Full image",weight:3,direction:i%2?"compare":"reveal"});
+    for(const [j,region] of p.regions.entries()){
+      const c={model:p.model,region,key:p.model+":"+(j+1)};
+      const scene=detail(c,"detail",p.regions.length===2?(j===(i%2?0:1)?5:4):4);
+      scene.direction=detailIndex++%2?"compare":"reveal";
+      scenes.push(scene);lastDetail=c;
+    }
   });
-  scenes.push(detail(best.model,best.region,"final"));
+  scenes.push(detail(lastDetail??best,"final",2));
   const frames=Math.round(duration*FORMAT.fps);
   const sum=scenes.reduce((n,s)=>n+s.weight,0);
   let allocated=0;
@@ -25,12 +41,12 @@ export function makeStoryboard({runId,caseId,promptId,sample,pairs,duration=33})
     allocated=end;
     delete s.weight;
   }
-  const plan={version:1,profile:"visual-quality",format:"4:5",...FORMAT,runId,caseId,promptId,sample,pairs,scenes};
+  const plan={version:2,profile:"visual-quality",format:"4:5",...FORMAT,runId,caseId,promptId,sample,pairs,editorial:{hook:best.key,hookSelection:hook?"manual":"mobile-contrast-proxy",labels},scenes};
   return validateStoryboard(plan);
 }
 
 export function validateStoryboard(p){
-  if(p?.version!==1||p.profile!=="visual-quality"||p.format!=="4:5"||
+  if(![1,2].includes(p?.version)||p.profile!=="visual-quality"||p.format!=="4:5"||
     Object.entries(FORMAT).some(([k,v])=>p[k]!==v)||
     typeof p.runId!=="string"||!p.runId||typeof p.caseId!=="string"||
     !Array.isArray(p.pairs)||p.pairs.length<1||p.pairs.length>2||
@@ -52,6 +68,7 @@ export function validateStoryboard(p){
     if(!models.has(s.model)||!["hook","full","detail","final"].includes(s.kind)||
       !Number.isInteger(s.frames)||s.frames<1||typeof s.title!=="string"||s.title.length>60)
       throw Error("Invalid scene");
+    if(p.version===2&&s.kind!=="final"&&!["reveal","compare"].includes(s.direction))throw Error("Invalid scene direction");
     if(s.kind==="full"){if(s.region!==null)throw Error("Full scene cannot have crop");}
     else validateRegion(s.region);
     frames+=s.frames;
@@ -66,10 +83,20 @@ function validateRegion(r){
 export function frameState(scene,frame){
   if(!Number.isInteger(frame)||frame<0||frame>=scene.frames)throw Error("Frame outside scene");
   const t=scene.frames===1?1:frame/(scene.frames-1);
-  // One readable reveal, not a series of redundant returns.
-  const x=Math.max(0,Math.min(1,(t-.15)/.70));
-  const ease=x*x*(3-2*x);
-  const split=scene.kind==="hook"||scene.kind==="final"?.5:.92-.84*ease;
+  // Saved V1 storyboards retain their original timing.
+  if(!scene.direction){
+    const x=Math.max(0,Math.min(1,(t-.15)/.70));
+    const ease=x*x*(3-2*x);
+    return {split:scene.kind==="hook"||scene.kind==="final"?.5:.92-.84*ease,region:scene.region};
+  }
+  const seconds=scene.frames/FORMAT.fps;
+  const start=scene.kind==="hook"?Math.min(.12,seconds*.06):Math.min(.5,seconds*.125);
+  const end=scene.kind==="hook"?Math.min(.25,seconds*.125):Math.min(.7,seconds*.175);
+  const elapsed=frame/FORMAT.fps;
+  const progress=Math.max(0,Math.min(1,(elapsed-start)/Math.max(1/FORMAT.fps,seconds-start-end)));
+  const ease=progress*progress*(3-2*progress);
+  const high=scene.kind==="hook"?.78:.92,low=scene.kind==="hook"?.22:.08;
+  const split=scene.direction==="compare"?low+(high-low)*ease:high-(high-low)*ease;
   return {split,region:scene.region};
 }
 export function cropRect(region,size,imageSize=FORMAT.imageSize){
