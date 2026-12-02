@@ -13,7 +13,7 @@
 .mp-reset,.mp-dataset-controls button,.mp-dataset-controls select{border:1px solid var(--mp-line);color:var(--mp-text);background:var(--mp-panel);padding:8px 12px;border-radius:8px;font:inherit;font-size:13px;cursor:pointer;max-width:100%}
 .mp-scatter{display:block;width:100%;height:auto;overflow:visible}.mp-scatter text{fill:var(--mp-muted);font-size:15px;font-family:inherit}.mp-grid{stroke:var(--mp-line);stroke-dasharray:3 5}.mp-axis{stroke:var(--mp-muted);fill:none}
 .mp-scatter [role=button]{cursor:pointer;outline:none}.mp-scatter [role=button]:focus-visible{outline:2px solid #fff;outline-offset:3px}
-.mp-focus-details{display:grid;gap:8px;min-height:110px;align-content:start}
+.mp-focus-details{display:grid;gap:8px;min-height:354px;grid-template-rows:repeat(3,minmax(110px,auto));align-content:start}
 .mp-focus-model{border-left:4px solid var(--mp-model);background:var(--mp-panel);padding:12px;border-radius:8px;display:grid;gap:8px}
 .mp-focus-model strong{color:var(--mp-text);font-size:clamp(15px,2.4vw,23px);overflow-wrap:anywhere}
 .mp-metric-line{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.mp-metric-line span{display:grid;gap:3px;color:var(--mp-muted);font-size:clamp(11px,1.7vw,15px)}.mp-metric-line b{color:var(--mp-text);font-size:clamp(16px,2.6vw,25px);font-variant-numeric:tabular-nums}
@@ -27,3 +27,5 @@
 .mp-mode-tabs{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}.mp-mode-tabs button{font:inherit;font-size:13px;padding:8px 10px;border:1px solid #738398;border-radius:8px;cursor:pointer;background:transparent;color:inherit}.mp-mode-tabs button[aria-pressed=true]{background:#263c52;color:white;border-color:#263c52}
 @media(max-width:480px){.mcb-presentation{padding:14px;border-radius:12px;gap:14px}.mcb-presentation-plot{padding:6px}.mp-bar-line{grid-template-columns:12px minmax(0,1fr) 40px 49px;gap:5px}.mp-datasets article,.mp-measured article{padding:10px}.mp-metric-line{gap:4px}}
 @media(prefers-reduced-motion:reduce){.mcb-presentation *,.mcb-presentation-plot *{animation:none!important;transition:none!important}}
+
+@media(max-width:480px){.mp-focus-details{min-height:330px;grid-template-rows:repeat(3,minmax(102px,auto))}}
