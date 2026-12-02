@@ -963,7 +963,8 @@ limits candidate crops. Defaults: both models, two regions, 28 seconds, 25 fps.
 The V2 eight-scene timeline (2/3/4/5/3/5/4/2 seconds) is used when both models have two
 ranked regions; otherwise the available scenes are proportionally allocated the requested
 duration. The hook starts moving within the first half second, full images are shorter,
-detail sweeps alternate directions, and the final holds the last detail at a centered split.
+all animated scenes reveal Kandinsky from right to left, with scene-specific timing and
+slider travel; the final holds the last detail at a centered split.
 
 A new directory under `../results/presentation-videos/` (or `--output NEW_DIRECTORY`)
 contains `video.mp4`, `thumbnail.png`, `storyboard.json`, `selected-regions.json` and
@@ -1010,3 +1011,20 @@ With `--revise`, the original paired artifacts and candidate coordinates are ret
 and the V2 scene plan is rebuilt. Without it, saved V1/V2 storyboard timing and crop
 edits are replayed as stored. The cover uses the chosen hook at a centered split.
 Use `--plan-only` before rendering to review all candidate PNGs and the cover.
+
+#### Reveal-only editorial motion
+
+New visual-quality storyboards use a single narrative direction: the divider moves right
+to left in every animated scene, revealing Kandinsky. Hook travel and scene durations
+vary; the closing comparison remains static at 50%. The interactive research UI and
+mouse demo remain bidirectional. Plain replay of saved V1/V2 plans is unchanged.
+
+To update only the motion of an existing V2 cut, preserving its exact artifacts, crops,
+labels, hook, order and frame counts, render into a new output directory:
+
+```bash
+npm run demo:render -- --storyboard ../results/presentation-videos/<id>/storyboard.json --reveal-only
+```
+
+This explicit conversion does not rerank regions or rebuild the timeline. For V1 use
+`--revise` to rebuild a current storyboard.
