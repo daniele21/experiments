@@ -66,6 +66,7 @@ export function createBrowserController(page:any,{speed=1,initial={x:720,y:450}}
         try{await Promise.race([Promise.all(images.map(i=>i.decode())),new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error("Image decode timeout")),10000);})]);}
         finally{clearTimeout(timer);}
       });
+      case "select":return l.selectOption({label:action.label});
       case "fill":return l.fill(action.text);
       case "press":return l.press(action.key);
       case "drag":return drag(l,action.from,action.to,action.ms);
@@ -83,7 +84,7 @@ export async function inspectPage(page:any){
       return r.width>0&&r.height>0&&s.visibility!=="hidden"&&s.display!=="none"&&r.bottom>0&&r.right>0&&r.top<innerHeight&&r.left<innerWidth;
     }).slice(0,200).map(el=>{
       const r=el.getBoundingClientRect();
-      return {tag:el.tagName.toLowerCase(),role:el.getAttribute("role"),name:(el.getAttribute("aria-label")||el.textContent||el.getAttribute("placeholder")||"").trim().slice(0,160),testId:el.getAttribute("data-testid"),bounds:{x:r.x,y:r.y,width:r.width,height:r.height}};
+      return {tag:el.tagName.toLowerCase(),role:el.getAttribute("role"),name:(el.getAttribute("aria-label")||el.textContent||el.getAttribute("placeholder")||"").trim().slice(0,160),testId:el.getAttribute("data-testid"),state:{disabled:el.matches(":disabled")||el.getAttribute("aria-disabled")==="true",pressed:el.getAttribute("aria-pressed"),expanded:el.getAttribute("aria-expanded"),checked:el.matches("input[type=checkbox],input[type=radio]")?(el as HTMLInputElement).checked:null},...(el instanceof HTMLSelectElement?{options:Array.from(el.options).slice(0,100).map(o=>({label:o.label,disabled:o.disabled,selected:o.selected}))}:{}),bounds:{x:r.x,y:r.y,width:r.width,height:r.height}};
     })};
   });
 }
