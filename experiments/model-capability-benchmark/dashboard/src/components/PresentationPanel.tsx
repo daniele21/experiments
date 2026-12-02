@@ -32,7 +32,7 @@ export function InteractiveScatter({ selected, field, metric }: { selected: Cock
   const min=metric==='memory'?0:lo-span*.1,max=hi+span*.15;
   const x=(value:number)=>74+(value-min)/Math.max(.01,max-min)*542;
   const y=(quality:number)=>294-quality/100*260;
-  const ordered=[...points].sort((a,b)=>Number(active.includes(a.model.model_signature))-Number(active.includes(b.model.model_signature)));
+  const ordered=[...points].sort((a,b)=>Number(selected.some(m=>m.model_signature===a.model.model_signature))-Number(selected.some(m=>m.model_signature===b.model.model_signature)));
   const toggle=(key:string,multi:boolean)=>setPinned(previous=>togglePinned(previous,key,multi));
   return <div className="mcb-presentation-plot" data-testid={'presentation-scatter-'+metric}>
     <div className="mp-plot-heading"><div><h3>{metric==='speed'?'Quality × Latency':'Quality × Peak process RSS'}</h3><p>{metric==='speed'?'Observed P50 · logarithmic scale':'Sampled process memory · GiB'}</p></div><button type="button" className="mp-reset" onClick={()=>{setPinned([]);setHovered(null)}}>Reset focus</button></div>
@@ -44,17 +44,17 @@ export function InteractiveScatter({ selected, field, metric }: { selected: Cock
       <text transform="translate(18 164) rotate(-90)" textAnchor="middle">Quality score ↑</text>
       {ordered.map(p=>{
         const m=p.model,key=m.model_signature,focused=active.includes(key),chosen=selected.some(s=>s.model_signature===key),c=modelColor(m,selected);
-        return <g key={key} role="button" tabIndex={0} aria-label={'Inspect '+m.model_key} aria-pressed={pinned.includes(key)} data-testid={'scatter-point-'+key}
+        return <g key={key} role="button" tabIndex={0} aria-label={'Inspect '+m.model_key} aria-pressed={pinned.includes(key)}
           onPointerEnter={()=>setHovered(key)} onPointerLeave={()=>setHovered(null)} onFocus={()=>setHovered(key)} onBlur={()=>setHovered(null)}
           onClick={e=>toggle(key,e.ctrlKey||e.metaKey||e.shiftKey)} onKeyDown={e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();toggle(key,e.ctrlKey||e.metaKey||e.shiftKey)} if(e.key==='Escape'){setHovered(null);setPinned([])}}}>
-          {focused&&<><line x1={x(p.x)} x2={x(p.x)} y1={y(p.quality)} y2="294" stroke={c} strokeDasharray="4 5"/><circle cx={x(p.x)} cy={y(p.quality)} r="15" fill={c} opacity=".2"/></>}
-          <circle cx={x(p.x)} cy={y(p.quality)} r={focused?8:chosen?7:4} fill={c} opacity={active.length && !focused ? .28 : chosen || focused ? 1 : .6} stroke={focused?'#fff':'none'} strokeWidth="2"/>
-          <circle cx={x(p.x)} cy={y(p.quality)} r="13" fill="transparent"/>
+          {focused&&<><line x1={x(p.x)} x2={x(p.x)} y1={y(p.quality)} y2="294" stroke={c} strokeDasharray="4 5" pointerEvents="none"/><circle cx={x(p.x)} cy={y(p.quality)} r="15" fill={c} opacity=".2" pointerEvents="none"/></>}
+          <circle cx={x(p.x)} cy={y(p.quality)} r={focused?8:chosen?7:4} fill={c} opacity={active.length && !focused ? .28 : chosen || focused ? 1 : .6} stroke={focused?'#fff':'none'} strokeWidth="2" pointerEvents="none"/>
+          <circle cx={x(p.x)} cy={y(p.quality)} r="13" fill="transparent" pointerEvents="all" data-testid={'scatter-point-'+key}/>
         </g>
       })}
     </svg>}
-    <div className="mp-focus-details" aria-live="polite">
-      {shown.map(m=><div key={m.model_signature} className="mp-focus-model" style={{'--mp-model':modelColor(m,selected)} as CSSProperties}>
+    <div className="mp-focus-details" aria-live="polite" data-testid="scatter-focus-details">
+      {shown.map(m=><div key={m.model_signature} data-testid={'scatter-focus-'+m.model_signature} className="mp-focus-model" style={{'--mp-model':modelColor(m,selected)} as CSSProperties}>
         <strong>{m.model_key}</strong>
         <div className="mp-metric-line"><span>Quality <b>{display(m,'quality')}</b></span><span>P50 <b>{display(m,'speed')}</b></span><span>Peak RSS <b>{display(m,'memory')}</b></span></div>
         <small>{m.quality_coverage_datasets}/{m.quality_total_datasets} scored datasets · {m.observed_case_count} observed cases</small>
@@ -74,7 +74,7 @@ export function PresentationPanel({selected,field,datasetRows,view,fixture}: {se
   return <section className="mcb-presentation" data-testid="mcb-presentation" data-view={view}>
     <header className="mp-header"><small>MODEL CAPABILITY BENCHMARK · CURRENT</small><h2>{({latency:'Quality and speed',memory:'Quality and memory',capabilities:'Different task strengths',metrics:'Measured trade-offs',resources:'Resource evidence',evidence:'Evidence coverage'})[view]}</h2></header>
     {fixture&&<div className="mp-warning" data-testid="presentation-fixture">Fixture preview · not measured data</div>}
-    <div className="mp-legend">{selected.map((m,i)=><div key={m.model_signature}><i style={{background:COLORS[i]}}/>{m.model_key}</div>)}</div>
+    <div className="mp-legend">{selected.map((m,i)=><div key={m.model_signature}><i style={{background:COLORS[i]}}/><b>{["A","B","C"][i]}</b> {m.model_key}</div>)}</div>
     {(view==='latency'||view==='memory')?<InteractiveScatter key={view} selected={selected} field={field} metric={view==='latency'?'speed':'memory'}/>:null}
     {view==='capabilities'&&<div className="mp-datasets">
       <div className="mp-dataset-controls"><button type="button" onClick={()=>setFocus(null)}>All tasks</button><select aria-label="Focus dataset" value={focus??''} onChange={e=>setFocus(e.target.value||null)}><option value="">All tasks</option>{report.datasets.map(r=><option key={r.key} value={r.key}>{capabilityLabel(r.capability)} · {r.dataset}</option>)}</select></div>
