@@ -19,7 +19,7 @@ export function buildCases(rows, manifest) {
       const spec = manifest?.parameters?.benchmark_mapping?.[row.model_key] ?? {};
       const isBaseline = spec.treatment === "lanczos" || row.provider_metadata?.interpolation?.method === "lanczos";
       const matches = families.filter(f => f.base.model_key === key && (!source || f.base.artifact_id === source));
-      if (matches.length === 1 && (!spec.efficiency || !row.valid || source)) (isBaseline ? matches[0].baselines : matches[0].refiners).push(row);
+      if (matches.length === 1 && (!(spec.efficiency || spec.highres) || !row.valid || source)) (isBaseline ? matches[0].baselines : matches[0].refiners).push(row);
       else standalone.push(row);
     }
     const order = manifest?.requested_models?.model_keys ?? [];
