@@ -1,0 +1,1135 @@
+{
+  "version": 2,
+  "application": {
+    "origin": "http://127.0.0.1:5174",
+    "path": "/"
+  },
+  "video": {
+    "width": 1080,
+    "height": 1350,
+    "fps": 25
+  },
+  "viewport": {
+    "width": 1600,
+    "height": 1200,
+    "deviceScaleFactor": 2
+  },
+  "setup": [
+    {
+      "type": "wait-visible",
+      "target": {
+        "role": "heading",
+        "name": "highres_pilot"
+      }
+    },
+    {
+      "type": "wait-visible",
+      "target": {
+        "css": ".iw-canvas"
+      }
+    },
+    {
+      "type": "click",
+      "target": {
+        "role": "button",
+        "name": "hr-curly-hair sample 1"
+      }
+    },
+    {
+      "type": "uncheck",
+      "target": {
+        "role": "checkbox",
+        "name": "Show original pixels"
+      }
+    },
+    {
+      "type": "wait-images",
+      "target": {
+        "css": ".iw-canvas"
+      }
+    }
+  ],
+  "layout": {
+    "background": "#131619",
+    "content": {
+      "x": 60,
+      "y": 222,
+      "width": 960,
+      "height": 960,
+      "fit": "contain"
+    },
+    "overlays": [
+      {
+        "text": "LOCAL AI  /  SUPER-RESOLUTION",
+        "x": 60,
+        "y": 27,
+        "width": 960,
+        "height": 48,
+        "fontSize": 24,
+        "weight": 600,
+        "color": "#b5bdc6",
+        "align": "left"
+      },
+      {
+        "text": "1024² → 4096²",
+        "x": 60,
+        "y": 77,
+        "width": 960,
+        "height": 79,
+        "fontSize": 66,
+        "weight": 700,
+        "color": "#f7f7f7",
+        "align": "left"
+      }
+    ]
+  },
+  "scenes": [
+    {
+      "id": "01-hook",
+      "title": "FLUX — Hair detail",
+      "frames": 50,
+      "setup_actions": [
+        {
+          "type": "click",
+          "target": {
+            "role": "button",
+            "name": "FLUX"
+          }
+        },
+        {
+          "type": "click",
+          "target": {
+            "role": "button",
+            "name": "Fit image"
+          }
+        },
+        {
+          "type": "wait-images",
+          "target": {
+            "css": ".iw-canvas"
+          }
+        },
+        {
+          "type": "click",
+          "target": {
+            "role": "button",
+            "name": "Detail 4×"
+          }
+        },
+        {
+          "type": "drag",
+          "target": {
+            "css": ".iw-canvas"
+          },
+          "from": [
+            0.48,
+            0.22999999999999998
+          ],
+          "to": [
+            0.52,
+            0.77
+          ],
+          "ms": 400
+        },
+        {
+          "type": "drag",
+          "target": {
+            "css": ".iw-canvas"
+          },
+          "from": [
+            0.48,
+            0.22999999999999998
+          ],
+          "to": [
+            0.52,
+            0.77
+          ],
+          "ms": 400
+        },
+        {
+          "type": "click",
+          "target": {
+            "role": "button",
+            "name": "Pan image"
+          }
+        },
+        {
+          "type": "drag",
+          "target": {
+            "css": ".iw-canvas"
+          },
+          "from": [
+            0.78,
+            0.53
+          ],
+          "to": [
+            0.78,
+            0.53
+          ],
+          "ms": 0
+        }
+      ],
+      "recorded_actions": [
+        {
+          "type": "drag",
+          "target": {
+            "css": ".iw-canvas"
+          },
+          "from": [
+            0.78,
+            0.53
+          ],
+          "to": [
+            0.22,
+            0.53
+          ],
+          "startFrame": 3,
+          "endFrame": 43,
+          "easing": "smoothstep"
+        }
+      ],
+      "camera": {
+        "type": "element",
+        "target": {
+          "css": ".iw-canvas"
+        }
+      },
+      "overlays": [
+        {
+          "text": "FLUX.3 Klein + Kandinsky",
+          "x": 60,
+          "y": 158,
+          "width": 960,
+          "height": 49,
+          "fontSize": 29,
+          "weight": 500,
+          "color": "#c6cdd5",
+          "align": "left"
+        },
+        {
+          "text": "Hair detail",
+          "x": 60,
+          "y": 1199,
+          "width": 960,
+          "height": 52,
+          "fontSize": 34,
+          "weight": 600,
+          "color": "#f7f7f7",
+          "align": "left"
+        },
+        {
+          "text": "Same region. Matched scale.",
+          "x": 60,
+          "y": 1253,
+          "width": 960,
+          "height": 48,
+          "fontSize": 27,
+          "weight": 500,
+          "color": "#b5bdc6",
+          "align": "left"
+        }
+      ]
+    },
+    {
+      "id": "02-flux-full",
+      "title": "FLUX — Full image",
+      "frames": 75,
+      "setup_actions": [
+        {
+          "type": "click",
+          "target": {
+            "role": "button",
+            "name": "FLUX"
+          }
+        },
+        {
+          "type": "click",
+          "target": {
+            "role": "button",
+            "name": "Fit image"
+          }
+        },
+        {
+          "type": "wait-images",
+          "target": {
+            "css": ".iw-canvas"
+          }
+        },
+        {
+          "type": "drag",
+          "target": {
+            "css": ".iw-canvas"
+          },
+          "from": [
+            0.92,
+            0.53
+          ],
+          "to": [
+            0.92,
+            0.53
+          ],
+          "ms": 0
+        }
+      ],
+      "recorded_actions": [
+        {
+          "type": "drag",
+          "target": {
+            "css": ".iw-canvas"
+          },
+          "from": [
+            0.92,
+            0.53
+          ],
+          "to": [
+            0.08,
+            0.53
+          ],
+          "startFrame": 9,
+          "endFrame": 61,
+          "easing": "smoothstep"
+        }
+      ],
+      "camera": {
+        "type": "element",
+        "target": {
+          "css": ".iw-canvas"
+        }
+      },
+      "overlays": [
+        {
+          "text": "FLUX.3 Klein + Kandinsky",
+          "x": 60,
+          "y": 158,
+          "width": 960,
+          "height": 49,
+          "fontSize": 29,
+          "weight": 500,
+          "color": "#c6cdd5",
+          "align": "left"
+        },
+        {
+          "text": "Full image",
+          "x": 60,
+          "y": 1199,
+          "width": 960,
+          "height": 52,
+          "fontSize": 34,
+          "weight": 600,
+          "color": "#f7f7f7",
+          "align": "left"
+        },
+        {
+          "text": "16× output pixel count",
+          "x": 60,
+          "y": 1253,
+          "width": 960,
+          "height": 48,
+          "fontSize": 27,
+          "weight": 500,
+          "color": "#b5bdc6",
+          "align": "left"
+        }
+      ]
+    },
+    {
+      "id": "03-flux-lower",
+      "title": "FLUX — Lower facial detail",
+      "frames": 100,
+      "setup_actions": [
+        {
+          "type": "click",
+          "target": {
+            "role": "button",
+            "name": "FLUX"
+          }
+        },
+        {
+          "type": "click",
+          "target": {
+            "role": "button",
+            "name": "Fit image"
+          }
+        },
+        {
+          "type": "wait-images",
+          "target": {
+            "css": ".iw-canvas"
+          }
+        },
+        {
+          "type": "click",
+          "target": {
+            "role": "button",
+            "name": "Detail 4×"
+          }
+        },
+        {
+          "type": "drag",
+          "target": {
+            "css": ".iw-canvas"
+          },
+          "from": [
+            0.72,
+            0.72
+          ],
+          "to": [
+            0.28,
+            0.28
+          ],
+          "ms": 400
+        },
+        {
+          "type": "drag",
+          "target": {
+            "css": ".iw-canvas"
+          },
+          "from": [
+            0.72,
+            0.72
+          ],
+          "to": [
+            0.28,
+            0.28
+          ],
+          "ms": 400
+        },
+        {
+          "type": "click",
+          "target": {
+            "role": "button",
+            "name": "Pan image"
+          }
+        },
+        {
+          "type": "drag",
+          "target": {
+            "css": ".iw-canvas"
+          },
+          "from": [
+            0.92,
+            0.53
+          ],
+          "to": [
+            0.92,
+            0.53
+          ],
+          "ms": 0
+        }
+      ],
+      "recorded_actions": [
+        {
+          "type": "drag",
+          "target": {
+            "css": ".iw-canvas"
+          },
+          "from": [
+            0.92,
+            0.53
+          ],
+          "to": [
+            0.08,
+            0.53
+          ],
+          "startFrame": 13,
+          "endFrame": 81,
+          "easing": "smoothstep"
+        }
+      ],
+      "camera": {
+        "type": "element",
+        "target": {
+          "css": ".iw-canvas"
+        }
+      },
+      "overlays": [
+        {
+          "text": "FLUX.3 Klein + Kandinsky",
+          "x": 60,
+          "y": 158,
+          "width": 960,
+          "height": 49,
+          "fontSize": 29,
+          "weight": 500,
+          "color": "#c6cdd5",
+          "align": "left"
+        },
+        {
+          "text": "Lower facial detail",
+          "x": 60,
+          "y": 1199,
+          "width": 960,
+          "height": 52,
+          "fontSize": 34,
+          "weight": 600,
+          "color": "#f7f7f7",
+          "align": "left"
+        },
+        {
+          "text": "Same region. Matched scale.",
+          "x": 60,
+          "y": 1253,
+          "width": 960,
+          "height": 48,
+          "fontSize": 27,
+          "weight": 500,
+          "color": "#b5bdc6",
+          "align": "left"
+        }
+      ]
+    },
+    {
+      "id": "04-flux-upper",
+      "title": "FLUX — Hair detail",
+      "frames": 125,
+      "setup_actions": [
+        {
+          "type": "click",
+          "target": {
+            "role": "button",
+            "name": "FLUX"
+          }
+        },
+        {
+          "type": "click",
+          "target": {
+            "role": "button",
+            "name": "Fit image"
+          }
+        },
+        {
+          "type": "wait-images",
+          "target": {
+            "css": ".iw-canvas"
+          }
+        },
+        {
+          "type": "click",
+          "target": {
+            "role": "button",
+            "name": "Detail 4×"
+          }
+        },
+        {
+          "type": "drag",
+          "target": {
+            "css": ".iw-canvas"
+          },
+          "from": [
+            0.48,
+            0.22999999999999998
+          ],
+          "to": [
+            0.52,
+            0.77
+          ],
+          "ms": 400
+        },
+        {
+          "type": "drag",
+          "target": {
+            "css": ".iw-canvas"
+          },
+          "from": [
+            0.48,
+            0.22999999999999998
+          ],
+          "to": [
+            0.52,
+            0.77
+          ],
+          "ms": 400
+        },
+        {
+          "type": "click",
+          "target": {
+            "role": "button",
+            "name": "Pan image"
+          }
+        },
+        {
+          "type": "drag",
+          "target": {
+            "css": ".iw-canvas"
+          },
+          "from": [
+            0.92,
+            0.53
+          ],
+          "to": [
+            0.92,
+            0.53
+          ],
+          "ms": 0
+        }
+      ],
+      "recorded_actions": [
+        {
+          "type": "drag",
+          "target": {
+            "css": ".iw-canvas"
+          },
+          "from": [
+            0.92,
+            0.53
+          ],
+          "to": [
+            0.08,
+            0.53
+          ],
+          "startFrame": 13,
+          "endFrame": 106,
+          "easing": "smoothstep"
+        }
+      ],
+      "camera": {
+        "type": "element",
+        "target": {
+          "css": ".iw-canvas"
+        }
+      },
+      "overlays": [
+        {
+          "text": "FLUX.3 Klein + Kandinsky",
+          "x": 60,
+          "y": 158,
+          "width": 960,
+          "height": 49,
+          "fontSize": 29,
+          "weight": 500,
+          "color": "#c6cdd5",
+          "align": "left"
+        },
+        {
+          "text": "Hair detail",
+          "x": 60,
+          "y": 1199,
+          "width": 960,
+          "height": 52,
+          "fontSize": 34,
+          "weight": 600,
+          "color": "#f7f7f7",
+          "align": "left"
+        },
+        {
+          "text": "Same region. Matched scale.",
+          "x": 60,
+          "y": 1253,
+          "width": 960,
+          "height": 48,
+          "fontSize": 27,
+          "weight": 500,
+          "color": "#b5bdc6",
+          "align": "left"
+        }
+      ]
+    },
+    {
+      "id": "05-qwen-full",
+      "title": "Qwen — Full image",
+      "frames": 75,
+      "setup_actions": [
+        {
+          "type": "click",
+          "target": {
+            "role": "button",
+            "name": "Qwen"
+          }
+        },
+        {
+          "type": "click",
+          "target": {
+            "role": "button",
+            "name": "Fit image"
+          }
+        },
+        {
+          "type": "wait-images",
+          "target": {
+            "css": ".iw-canvas"
+          }
+        },
+        {
+          "type": "drag",
+          "target": {
+            "css": ".iw-canvas"
+          },
+          "from": [
+            0.92,
+            0.53
+          ],
+          "to": [
+            0.92,
+            0.53
+          ],
+          "ms": 0
+        }
+      ],
+      "recorded_actions": [
+        {
+          "type": "drag",
+          "target": {
+            "css": ".iw-canvas"
+          },
+          "from": [
+            0.92,
+            0.53
+          ],
+          "to": [
+            0.08,
+            0.53
+          ],
+          "startFrame": 9,
+          "endFrame": 61,
+          "easing": "smoothstep"
+        }
+      ],
+      "camera": {
+        "type": "element",
+        "target": {
+          "css": ".iw-canvas"
+        }
+      },
+      "overlays": [
+        {
+          "text": "Qwen Image 2.1 Turbo + Kandinsky",
+          "x": 60,
+          "y": 158,
+          "width": 960,
+          "height": 49,
+          "fontSize": 29,
+          "weight": 500,
+          "color": "#c6cdd5",
+          "align": "left"
+        },
+        {
+          "text": "Full image",
+          "x": 60,
+          "y": 1199,
+          "width": 960,
+          "height": 52,
+          "fontSize": 34,
+          "weight": 600,
+          "color": "#f7f7f7",
+          "align": "left"
+        },
+        {
+          "text": "16× output pixel count",
+          "x": 60,
+          "y": 1253,
+          "width": 960,
+          "height": 48,
+          "fontSize": 27,
+          "weight": 500,
+          "color": "#b5bdc6",
+          "align": "left"
+        }
+      ]
+    },
+    {
+      "id": "06-qwen-center",
+      "title": "Qwen — Central facial detail",
+      "frames": 125,
+      "setup_actions": [
+        {
+          "type": "click",
+          "target": {
+            "role": "button",
+            "name": "Qwen"
+          }
+        },
+        {
+          "type": "click",
+          "target": {
+            "role": "button",
+            "name": "Fit image"
+          }
+        },
+        {
+          "type": "wait-images",
+          "target": {
+            "css": ".iw-canvas"
+          }
+        },
+        {
+          "type": "click",
+          "target": {
+            "role": "button",
+            "name": "Detail 4×"
+          }
+        },
+        {
+          "type": "drag",
+          "target": {
+            "css": ".iw-canvas"
+          },
+          "from": [
+            0.4,
+            0.42000000000000004
+          ],
+          "to": [
+            0.6,
+            0.58
+          ],
+          "ms": 400
+        },
+        {
+          "type": "click",
+          "target": {
+            "role": "button",
+            "name": "Pan image"
+          }
+        },
+        {
+          "type": "drag",
+          "target": {
+            "css": ".iw-canvas"
+          },
+          "from": [
+            0.92,
+            0.53
+          ],
+          "to": [
+            0.92,
+            0.53
+          ],
+          "ms": 0
+        }
+      ],
+      "recorded_actions": [
+        {
+          "type": "drag",
+          "target": {
+            "css": ".iw-canvas"
+          },
+          "from": [
+            0.92,
+            0.53
+          ],
+          "to": [
+            0.08,
+            0.53
+          ],
+          "startFrame": 13,
+          "endFrame": 106,
+          "easing": "smoothstep"
+        }
+      ],
+      "camera": {
+        "type": "element",
+        "target": {
+          "css": ".iw-canvas"
+        }
+      },
+      "overlays": [
+        {
+          "text": "Qwen Image 2.1 Turbo + Kandinsky",
+          "x": 60,
+          "y": 158,
+          "width": 960,
+          "height": 49,
+          "fontSize": 29,
+          "weight": 500,
+          "color": "#c6cdd5",
+          "align": "left"
+        },
+        {
+          "text": "Central facial detail",
+          "x": 60,
+          "y": 1199,
+          "width": 960,
+          "height": 52,
+          "fontSize": 34,
+          "weight": 600,
+          "color": "#f7f7f7",
+          "align": "left"
+        },
+        {
+          "text": "Same region. Matched scale.",
+          "x": 60,
+          "y": 1253,
+          "width": 960,
+          "height": 48,
+          "fontSize": 27,
+          "weight": 500,
+          "color": "#b5bdc6",
+          "align": "left"
+        }
+      ]
+    },
+    {
+      "id": "07-qwen-lower",
+      "title": "Qwen — Lower facial detail",
+      "frames": 100,
+      "setup_actions": [
+        {
+          "type": "click",
+          "target": {
+            "role": "button",
+            "name": "Qwen"
+          }
+        },
+        {
+          "type": "click",
+          "target": {
+            "role": "button",
+            "name": "Fit image"
+          }
+        },
+        {
+          "type": "wait-images",
+          "target": {
+            "css": ".iw-canvas"
+          }
+        },
+        {
+          "type": "click",
+          "target": {
+            "role": "button",
+            "name": "Detail 4×"
+          }
+        },
+        {
+          "type": "drag",
+          "target": {
+            "css": ".iw-canvas"
+          },
+          "from": [
+            0.5,
+            0.68
+          ],
+          "to": [
+            0.5,
+            0.31999999999999995
+          ],
+          "ms": 400
+        },
+        {
+          "type": "drag",
+          "target": {
+            "css": ".iw-canvas"
+          },
+          "from": [
+            0.5,
+            0.68
+          ],
+          "to": [
+            0.5,
+            0.31999999999999995
+          ],
+          "ms": 400
+        },
+        {
+          "type": "click",
+          "target": {
+            "role": "button",
+            "name": "Pan image"
+          }
+        },
+        {
+          "type": "drag",
+          "target": {
+            "css": ".iw-canvas"
+          },
+          "from": [
+            0.92,
+            0.53
+          ],
+          "to": [
+            0.92,
+            0.53
+          ],
+          "ms": 0
+        }
+      ],
+      "recorded_actions": [
+        {
+          "type": "drag",
+          "target": {
+            "css": ".iw-canvas"
+          },
+          "from": [
+            0.92,
+            0.53
+          ],
+          "to": [
+            0.08,
+            0.53
+          ],
+          "startFrame": 13,
+          "endFrame": 81,
+          "easing": "smoothstep"
+        }
+      ],
+      "camera": {
+        "type": "element",
+        "target": {
+          "css": ".iw-canvas"
+        }
+      },
+      "overlays": [
+        {
+          "text": "Qwen Image 2.1 Turbo + Kandinsky",
+          "x": 60,
+          "y": 158,
+          "width": 960,
+          "height": 49,
+          "fontSize": 29,
+          "weight": 500,
+          "color": "#c6cdd5",
+          "align": "left"
+        },
+        {
+          "text": "Lower facial detail",
+          "x": 60,
+          "y": 1199,
+          "width": 960,
+          "height": 52,
+          "fontSize": 34,
+          "weight": 600,
+          "color": "#f7f7f7",
+          "align": "left"
+        },
+        {
+          "text": "Same region. Matched scale.",
+          "x": 60,
+          "y": 1253,
+          "width": 960,
+          "height": 48,
+          "fontSize": 27,
+          "weight": 500,
+          "color": "#b5bdc6",
+          "align": "left"
+        }
+      ]
+    },
+    {
+      "id": "08-final",
+      "title": "Qwen — Original vs. Kandinsky",
+      "frames": 50,
+      "setup_actions": [
+        {
+          "type": "click",
+          "target": {
+            "role": "button",
+            "name": "Qwen"
+          }
+        },
+        {
+          "type": "click",
+          "target": {
+            "role": "button",
+            "name": "Fit image"
+          }
+        },
+        {
+          "type": "wait-images",
+          "target": {
+            "css": ".iw-canvas"
+          }
+        },
+        {
+          "type": "click",
+          "target": {
+            "role": "button",
+            "name": "Detail 4×"
+          }
+        },
+        {
+          "type": "drag",
+          "target": {
+            "css": ".iw-canvas"
+          },
+          "from": [
+            0.5,
+            0.68
+          ],
+          "to": [
+            0.5,
+            0.31999999999999995
+          ],
+          "ms": 400
+        },
+        {
+          "type": "drag",
+          "target": {
+            "css": ".iw-canvas"
+          },
+          "from": [
+            0.5,
+            0.68
+          ],
+          "to": [
+            0.5,
+            0.31999999999999995
+          ],
+          "ms": 400
+        },
+        {
+          "type": "click",
+          "target": {
+            "role": "button",
+            "name": "Pan image"
+          }
+        },
+        {
+          "type": "drag",
+          "target": {
+            "css": ".iw-canvas"
+          },
+          "from": [
+            0.5,
+            0.53
+          ],
+          "to": [
+            0.5,
+            0.53
+          ],
+          "ms": 0
+        }
+      ],
+      "recorded_actions": [],
+      "camera": {
+        "type": "element",
+        "target": {
+          "css": ".iw-canvas"
+        }
+      },
+      "overlays": [
+        {
+          "text": "Qwen Image 2.1 Turbo + Kandinsky",
+          "x": 60,
+          "y": 158,
+          "width": 960,
+          "height": 49,
+          "fontSize": 29,
+          "weight": 500,
+          "color": "#c6cdd5",
+          "align": "left"
+        },
+        {
+          "text": "Original vs. Kandinsky",
+          "x": 60,
+          "y": 1199,
+          "width": 960,
+          "height": 52,
+          "fontSize": 34,
+          "weight": 600,
+          "color": "#f7f7f7",
+          "align": "left"
+        },
+        {
+          "text": "Same region. Matched scale.",
+          "x": 60,
+          "y": 1253,
+          "width": 960,
+          "height": 48,
+          "fontSize": 27,
+          "weight": 500,
+          "color": "#b5bdc6",
+          "align": "left"
+        }
+      ]
+    }
+  ]
+}
