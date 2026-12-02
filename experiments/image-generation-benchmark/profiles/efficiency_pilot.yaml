@@ -1,0 +1,16 @@
+{
+  "profile": {
+    "id": "efficiency_pilot",
+    "prompt_suite": "prompt_suites/resolution_efficiency_v1.yaml",
+    "seed": 42,
+    "categories": {
+      "microtextures": 2,
+      "portraits": 2,
+      "products": 2,
+      "architecture": 2,
+      "landscapes": 2,
+      "typography_design": 2
+    },
+    "outputs_per_prompt": 2
+  }
+}

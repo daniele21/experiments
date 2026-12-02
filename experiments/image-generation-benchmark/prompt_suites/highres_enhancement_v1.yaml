@@ -1,0 +1,249 @@
+{
+  "prompt_suite": {
+    "id": "highres-enhancement-v1",
+    "version": "1",
+    "language": "en"
+  },
+  "prompts": [
+    {
+      "prompt_id": "hr-freckles",
+      "category": "portraits",
+      "difficulty": "hard",
+      "prompt": "Natural editorial close-up photograph of an adult with freckles, visible skin pores, fine eyelashes and subtle facial hairs, diffuse window light, sharp focus across both eyes. No added text, no watermark.",
+      "expectations": {
+        "visual_checks": [
+          "freckles remain in place",
+          "natural skin texture",
+          "continuous eyelashes"
+        ]
+      },
+      "negative_constraints": [
+        "watermark",
+        "added text"
+      ],
+      "evaluators": [
+        "human_pairwise"
+      ]
+    },
+    {
+      "prompt_id": "hr-curly-hair",
+      "category": "portraits",
+      "difficulty": "hard",
+      "prompt": "Natural close-up portrait of a man with dense curly hair and a short beard, side lighting reveals individual strands and subtle facial texture, neutral background. No added text, no watermark.",
+      "expectations": {
+        "visual_checks": [
+          "hair strand continuity",
+          "beard texture",
+          "unchanged facial identity"
+        ]
+      },
+      "negative_constraints": [
+        "watermark",
+        "added text"
+      ],
+      "evaluators": [
+        "human_pairwise"
+      ]
+    },
+    {
+      "prompt_id": "hr-embroidery",
+      "category": "microtextures",
+      "difficulty": "hard",
+      "prompt": "Macro photograph of richly embroidered indigo and cream fabric, crossing threads, tiny stitches and folds, raking studio light, sharp detail throughout the central fabric. No added text, no watermark.",
+      "expectations": {
+        "visual_checks": [
+          "thread continuity",
+          "stitch geometry",
+          "coherent weave"
+        ]
+      },
+      "negative_constraints": [
+        "watermark",
+        "added text"
+      ],
+      "evaluators": [
+        "human_pairwise"
+      ]
+    },
+    {
+      "prompt_id": "hr-feathers",
+      "category": "microtextures",
+      "difficulty": "hard",
+      "prompt": "Macro photograph of overlapping blue and golden feathers, fine interlocking barbs, smooth color transitions, even directional lighting. No added text, no watermark.",
+      "expectations": {
+        "visual_checks": [
+          "feather barbs",
+          "layer boundaries",
+          "no repetitive false patterns"
+        ]
+      },
+      "negative_constraints": [
+        "watermark",
+        "added text"
+      ],
+      "evaluators": [
+        "human_pairwise"
+      ]
+    },
+    {
+      "prompt_id": "hr-leaf",
+      "category": "nature",
+      "difficulty": "hard",
+      "prompt": "Macro photograph of a green leaf with branching veins and small water droplets, natural side lighting, fine surface texture, crisp focus. No added text, no watermark.",
+      "expectations": {
+        "visual_checks": [
+          "vein continuity",
+          "droplet geometry",
+          "surface texture"
+        ]
+      },
+      "negative_constraints": [
+        "watermark",
+        "added text"
+      ],
+      "evaluators": [
+        "human_pairwise"
+      ]
+    },
+    {
+      "prompt_id": "hr-butterfly",
+      "category": "nature",
+      "difficulty": "hard",
+      "prompt": "Macro photograph of a butterfly on a flower, spread wings showing delicate scales and intricate markings, natural daylight, crisp central focus. No added text, no watermark.",
+      "expectations": {
+        "visual_checks": [
+          "wing markings",
+          "scale texture",
+          "anatomical consistency"
+        ]
+      },
+      "negative_constraints": [
+        "watermark",
+        "added text"
+      ],
+      "evaluators": [
+        "human_pairwise"
+      ]
+    },
+    {
+      "prompt_id": "hr-cathedral",
+      "category": "architecture",
+      "difficulty": "hard",
+      "prompt": "Straight frontal architectural photograph of a Gothic cathedral facade, intricate stone tracery, carved figures and ornate windows, overcast light. No added text, no watermark.",
+      "expectations": {
+        "visual_checks": [
+          "stone carvings",
+          "window geometry",
+          "straight structural lines"
+        ]
+      },
+      "negative_constraints": [
+        "watermark",
+        "added text"
+      ],
+      "evaluators": [
+        "human_pairwise"
+      ]
+    },
+    {
+      "prompt_id": "hr-cityscape",
+      "category": "architecture",
+      "difficulty": "hard",
+      "prompt": "Detailed city skyline from an elevated viewpoint, many windows and balconies, brick and glass facades, clear daylight and crisp distant architecture. No added text, no watermark.",
+      "expectations": {
+        "visual_checks": [
+          "window grid continuity",
+          "building outlines",
+          "no invented structural changes"
+        ]
+      },
+      "negative_constraints": [
+        "watermark",
+        "added text"
+      ],
+      "evaluators": [
+        "human_pairwise"
+      ]
+    },
+    {
+      "prompt_id": "hr-watch",
+      "category": "products",
+      "difficulty": "hard",
+      "prompt": "Studio macro product photograph of an unbranded mechanical wristwatch with visible gears, brushed metal, engraved tick marks and glass reflections. No added text, no watermark.",
+      "expectations": {
+        "visual_checks": [
+          "gear teeth",
+          "tick mark consistency",
+          "metal finish"
+        ]
+      },
+      "negative_constraints": [
+        "watermark",
+        "added text"
+      ],
+      "evaluators": [
+        "human_pairwise"
+      ]
+    },
+    {
+      "prompt_id": "hr-leather",
+      "category": "products",
+      "difficulty": "hard",
+      "prompt": "Studio close-up product photograph of an unbranded brown leather bag, clearly visible fine grain, two neat rows of stitching and brushed metal hardware. No added text, no watermark.",
+      "expectations": {
+        "visual_checks": [
+          "leather grain",
+          "stitch count and alignment",
+          "hardware edges"
+        ]
+      },
+      "negative_constraints": [
+        "watermark",
+        "added text"
+      ],
+      "evaluators": [
+        "human_pairwise"
+      ]
+    },
+    {
+      "prompt_id": "hr-forest",
+      "category": "landscapes",
+      "difficulty": "hard",
+      "prompt": "Autumn woodland landscape with densely layered foliage, thin branches, mossy tree trunks and a narrow path, diffuse daylight, deep focus. No added text, no watermark.",
+      "expectations": {
+        "visual_checks": [
+          "leaf texture",
+          "branch continuity",
+          "depth consistency"
+        ]
+      },
+      "negative_constraints": [
+        "watermark",
+        "added text"
+      ],
+      "evaluators": [
+        "human_pairwise"
+      ]
+    },
+    {
+      "prompt_id": "hr-mountains",
+      "category": "landscapes",
+      "difficulty": "hard",
+      "prompt": "Rocky mountain landscape with layered cliffs, fine fissures, scree and sparse vegetation, crisp daylight, deep focus from foreground to distant ridge. No added text, no watermark.",
+      "expectations": {
+        "visual_checks": [
+          "rock fissures",
+          "vegetation texture",
+          "ridge outlines"
+        ]
+      },
+      "negative_constraints": [
+        "watermark",
+        "added text"
+      ],
+      "evaluators": [
+        "human_pairwise"
+      ]
+    }
+  ]
+}

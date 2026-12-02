@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Playground from "./Playground.jsx";
-import RefinementCompare from "./RefinementCompare.jsx";
-import { groupPromptFamilies, resolveUpscaleFactor } from "./family-grouping.js";
+import EfficiencyDashboard from "./EfficiencyDashboard.jsx";
+import VisualStudio from "./VisualStudio.jsx";
+import ImageWorkspace from "./ImageWorkspace.jsx";
 import { initialTheme, setTheme } from "./theme.js";
 
 const REFRESH_MS = 4000;
@@ -73,7 +74,7 @@ function downloadJson(filename, payload) {
 
 function RunSidebar({ runs, selectedRun, onSelect }) {
   return (
-    <aside className="sidebar">
+    <aside className="sidebar" id="run-sidebar">
       <div className="brand">
         <span className="brand-mark">IG</span>
         <div>
@@ -90,6 +91,7 @@ function RunSidebar({ runs, selectedRun, onSelect }) {
           <button
             type="button"
             key={run.runId}
+            data-run-id={run.runId}
             className={selectedRun === run.runId ? "run-card active" : "run-card"}
             onClick={() => onSelect(run.runId)}
           >
@@ -116,15 +118,18 @@ function RunSidebar({ runs, selectedRun, onSelect }) {
   );
 }
 
-function RunHeader({ run, summary, activeTab, setActiveTab, lastRefresh, theme, onToggleTheme }) {
+function RunHeader({ run, summary, activeTab, setActiveTab, lastRefresh, theme, onToggleTheme, sidebarOpen, onToggleSidebar }) {
   return (
     <header className="topbar">
-      <div>
+      <div className="run-heading">
+        <button type="button" className="theme-toggle run-sidebar-toggle" aria-expanded={sidebarOpen} aria-controls="run-sidebar" onClick={onToggleSidebar} title={sidebarOpen?"Hide runs":"Show runs"}><span aria-hidden="true">▥</span><span>{sidebarOpen?"Hide runs":"Runs"}</span></button>
+        <div className="run-heading-text">
         <span className="eyebrow">Image generation benchmark</span>
         <h1>{activeTab === "playground" ? "Create & experiment" : run?.manifest?.parameters?.profile || run?.manifest?.suite || "Run explorer"}</h1>
         <p>
           {activeTab === "playground" ? "Generate an image using any configured model engine" : <>{run?.runId ? `${run.runId} · ` : ""}refreshed {lastRefresh ? lastRefresh.toLocaleTimeString() : "—"}</>}
         </p>
+        </div>
       </div>
       <div className="tab-switcher" role="tablist">
         <button
@@ -141,7 +146,7 @@ function RunHeader({ run, summary, activeTab, setActiveTab, lastRefresh, theme, 
           className={activeTab === "comparison" ? "active" : ""}
           onClick={() => setActiveTab("comparison")}
         >
-          Comparison
+          Impact Studio
         </button>
         <button
           type="button"
@@ -150,6 +155,7 @@ function RunHeader({ run, summary, activeTab, setActiveTab, lastRefresh, theme, 
         >
           Blind review
         </button>
+        <button type="button" className={activeTab === "executive" ? "active" : ""} onClick={() => setActiveTab("executive")}>Executive</button>
       </div>
       <div className="header-actions">
         <button className="theme-toggle" type="button"
@@ -171,117 +177,6 @@ function RunHeader({ run, summary, activeTab, setActiveTab, lastRefresh, theme, 
         </div>
       </div>
     </header>
-  );
-}
-
-function Filters({
-  categories,
-  category,
-  setCategory,
-  models,
-  enabledModels,
-  toggleModel,
-  anyPairedFamilies,
-  layoutMode,
-  setLayoutMode,
-  refineMode,
-  setRefineMode,
-  baseSizeMode,
-  setBaseSizeMode,
-}) {
-  return (
-    <div className="filters">
-      <label>
-        Category
-        <select value={category} onChange={(event) => setCategory(event.target.value)}>
-          <option value="all">All categories</option>
-          {categories.map((value) => (
-            <option key={value} value={value}>{value}</option>
-          ))}
-        </select>
-      </label>
-      <div className="model-filter">
-        <span>Models</span>
-        <div>
-          {models.map((model) => (
-            <button
-              key={model}
-              type="button"
-              className={enabledModels.has(model) ? "model-chip active" : "model-chip"}
-              onClick={() => toggleModel(model)}
-            >
-              {model}
-            </button>
-          ))}
-        </div>
-      </div>
-      {anyPairedFamilies ? (
-        <div className="inspector-toolbar">
-          <div className="inspector-group">
-            <span>Layout</span>
-            <div className="segmented-pills">
-              <button
-                type="button"
-                className={layoutMode === "paired" ? "model-chip active" : "model-chip"}
-                onClick={() => setLayoutMode("paired")}
-              >
-                Base vs Base + Kandinsky
-              </button>
-              <button
-                type="button"
-                className={layoutMode === "grid" ? "model-chip active" : "model-chip"}
-                onClick={() => setLayoutMode("grid")}
-              >
-                Flat Grid
-              </button>
-            </div>
-          </div>
-          {layoutMode === "paired" ? (
-            <>
-              <div className="inspector-group">
-                <span>Base Image</span>
-                <div className="segmented-pills">
-                  <button
-                    type="button"
-                    className={baseSizeMode === "native" ? "model-chip active" : "model-chip"}
-                    onClick={() => setBaseSizeMode("native")}
-                  >
-                    Real Size (1:1 px)
-                  </button>
-                  <button
-                    type="button"
-                    className={baseSizeMode === "fit" ? "model-chip active" : "model-chip"}
-                    onClick={() => setBaseSizeMode("fit")}
-                  >
-                    Adapted (Fit Card)
-                  </button>
-                </div>
-              </div>
-              <div className="inspector-group">
-                <span>Kandinsky Inspector</span>
-                <div className="segmented-pills">
-                  {[
-                    ["slider", "Split Slider"],
-                    ["real_scale", "Real Scale 1:1"],
-                    ["loupe", "2.5× Loupe"],
-                    ["diff", "Diff ×8"],
-                  ].map(([value, label]) => (
-                    <button
-                      key={value}
-                      type="button"
-                      className={refineMode === value ? "model-chip active" : "model-chip"}
-                      onClick={() => setRefineMode(value)}
-                    >
-                      {label}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            </>
-          ) : null}
-        </div>
-      ) : null}
-    </div>
   );
 }
 
@@ -381,191 +276,6 @@ function OutputCard({ row, onInspect, sizeMode = "fit" }) {
         ) : null}
       </div>
     </article>
-  );
-}
-
-function ComparisonView({ run, onInspect }) {
-  const rows = run?.rows ?? [];
-  const categories = useMemo(
-    () => [...new Set(rows.map((row) => row.category))].sort(),
-    [rows],
-  );
-  const models = useMemo(
-    () => [...new Set(rows.map((row) => row.model_key))],
-    [rows],
-  );
-  const [category, setCategory] = useState("all");
-  const [enabledModels, setEnabledModels] = useState(new Set());
-  const [layoutMode, setLayoutMode] = useState("paired");
-  const [refineMode, setRefineMode] = useState("slider");
-  const [baseSizeMode, setBaseSizeMode] = useState("fit");
-  const [selectedScale, setSelectedScale] = useState(1);
-  const [focalPoint, setFocalPoint] = useState({ x: 50, y: 50 });
-
-  const allPromptFamilyViews = useMemo(() => {
-    const byPrompt = new Map();
-    for (const row of rows) {
-      if (!byPrompt.has(row.prompt_id)) byPrompt.set(row.prompt_id, []);
-      byPrompt.get(row.prompt_id).push(row);
-    }
-    return [...byPrompt.values()].map((list) => groupPromptFamilies(list, run?.manifest));
-  }, [rows, run?.manifest]);
-
-  const runHasUpscaling = useMemo(
-    () => allPromptFamilyViews.some((view) => view.hasUpscaling),
-    [allPromptFamilyViews],
-  );
-
-  const maxRunScale = useMemo(() => {
-    let maxScale = 1;
-    for (const view of allPromptFamilyViews) {
-      for (const family of view.families) {
-        for (const refiner of family.refiners) {
-          maxScale = Math.max(maxScale, resolveUpscaleFactor(refiner, run?.manifest));
-        }
-      }
-    }
-    return maxScale;
-  }, [allPromptFamilyViews, run?.manifest]);
-
-  useEffect(() => {
-    setEnabledModels(new Set(models));
-    setCategory("all");
-    setBaseSizeMode(runHasUpscaling ? "native" : "fit");
-    setSelectedScale(maxRunScale);
-  }, [run?.runId, models.join("|"), runHasUpscaling, maxRunScale]);
-
-  const toggleModel = (model) => {
-    setEnabledModels((current) => {
-      const next = new Set(current);
-      if (next.has(model)) {
-        if (next.size > 1) next.delete(model);
-      } else next.add(model);
-      return next;
-    });
-  };
-
-  const groups = useMemo(() => {
-    const byPrompt = new Map();
-    for (const row of rows) {
-      if (category !== "all" && row.category !== category) continue;
-      if (!enabledModels.has(row.model_key)) continue;
-      if (!byPrompt.has(row.prompt_id)) byPrompt.set(row.prompt_id, []);
-      byPrompt.get(row.prompt_id).push(row);
-    }
-    return [...byPrompt.entries()].map(([promptId, promptRows]) => {
-      const sortedRows = promptRows.slice().sort((a, b) => a.model_key.localeCompare(b.model_key));
-      return {
-        promptId,
-        prompt: sortedRows[0]?.prompt ?? "",
-        category: sortedRows[0]?.category ?? "",
-        rows: sortedRows,
-        familyView: groupPromptFamilies(sortedRows, run?.manifest),
-      };
-    });
-  }, [rows, category, enabledModels, run?.manifest]);
-
-  const anyPairedFamilies = useMemo(
-    () => groups.some((group) => group.familyView.hasPairedFamilies),
-    [groups],
-  );
-
-  return (
-    <>
-      <Filters
-        categories={categories}
-        category={category}
-        setCategory={setCategory}
-        models={models}
-        enabledModels={enabledModels}
-        toggleModel={toggleModel}
-        anyPairedFamilies={anyPairedFamilies}
-        layoutMode={layoutMode}
-        setLayoutMode={setLayoutMode}
-        refineMode={refineMode}
-        setRefineMode={setRefineMode}
-        baseSizeMode={baseSizeMode}
-        setBaseSizeMode={setBaseSizeMode}
-      />
-      <div className="prompt-list">
-        {groups.map((group) => (
-          <section className="prompt-panel" key={group.promptId}>
-            <div className="prompt-head">
-              <div>
-                <span className="eyebrow">{group.category}</span>
-                <h2>{group.promptId}</h2>
-              </div>
-              <span className="model-count">{group.rows.length} outputs</span>
-            </div>
-            <p className="prompt-copy">{group.prompt}</p>
-            {layoutMode === "paired" && group.familyView.hasPairedFamilies ? (
-              <div
-                className="family-comparison-grid"
-                style={{
-                  "--family-cols": Math.min(Math.max(group.familyView.families.length, 1), 3),
-                }}
-              >
-                {group.familyView.families.map((family) => (
-                  <div className="family-column" key={family.baseKey}>
-                    <div className="family-column-header">
-                      <strong>{family.label}</strong>
-                      <div className="segmented-pills">
-                        <button
-                          type="button"
-                          className={baseSizeMode === "native" ? "model-chip active" : "model-chip"}
-                          onClick={() =>
-                            setBaseSizeMode((mode) => (mode === "native" ? "fit" : "native"))
-                          }
-                          title="Toggle between real unstretched pixel size and adapted card fit"
-                        >
-                          {baseSizeMode === "native" ? "1:1 Real Size" : "Fit Card"}
-                        </button>
-                      </div>
-                    </div>
-                    <OutputCard
-                      row={family.baseRow}
-                      onInspect={onInspect}
-                      sizeMode={baseSizeMode}
-                    />
-                    {family.refiners.length ? (
-                      <>
-                        <div className="family-connector">
-                          <span>↓ Post-processing · Kandinsky ImageSR 2.0</span>
-                        </div>
-                        <RefinementCompare
-                          baseRow={family.baseRow}
-                          refiners={family.refiners}
-                          manifest={run?.manifest}
-                          mode={refineMode}
-                          selectedScale={selectedScale}
-                          onSelectScale={setSelectedScale}
-                          focalPoint={focalPoint}
-                          onFocalPointChange={setFocalPoint}
-                          onInspect={onInspect}
-                        />
-                      </>
-                    ) : null}
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <div
-                className="output-grid"
-                style={{ "--columns": Math.min(Math.max(group.rows.length, 1), 4) }}
-              >
-                {group.rows.map((row) => (
-                  <OutputCard
-                    key={`${row.model_key}-${row.prompt_id}-${row.sample_index ?? 0}`}
-                    row={row}
-                    onInspect={onInspect}
-                  />
-                ))}
-              </div>
-            )}
-          </section>
-        ))}
-      </div>
-    </>
   );
 }
 
@@ -751,15 +461,16 @@ function MacMemoryTelemetry({ telemetry }) {
 }
 
 function ImageLightbox({ item, onClose }) {
-  const [actualSize, setActualSize] = useState(false);
+  const [sizeMode, setSizeMode] = useState("fit");
+  const actualSize = sizeMode !== "fit";
   const [showBase, setShowBase] = useState(false);
-  const [basePixelated, setBasePixelated] = useState(false);
+  const [basePixelated, setBasePixelated] = useState(true);
 
   useEffect(() => {
-    setActualSize(false);
+    setSizeMode("fit");
     setShowBase(false);
-    setBasePixelated(false);
-  }, [item?.src, item?.baseSrc]);
+    setBasePixelated(item?.baseRawPixels ?? true);
+  }, [item?.src, item?.baseSrc, item?.baseRawPixels]);
 
   useEffect(() => {
     if (!item) return undefined;
@@ -780,13 +491,13 @@ function ImageLightbox({ item, onClose }) {
   const activeSrc = hasBase && showBase ? item.baseSrc : item.src;
   const activeTitle = hasBase && showBase ? (item.baseTitle || item.title) : item.title;
   const matchedStyle =
-    actualSize && hasBase && item.srDims?.w && item.srDims?.h
+    sizeMode === "matched" && hasBase && item.srDims?.w && item.srDims?.h
       ? {
           width: `${item.srDims.w}px`,
           height: `${item.srDims.h}px`,
           imageRendering: showBase && basePixelated ? "pixelated" : "auto",
         }
-      : showBase && basePixelated
+      : ((hasBase && showBase && basePixelated) || (!hasBase && item.rawPixels))
         ? { imageRendering: "pixelated" }
         : undefined;
 
@@ -812,23 +523,23 @@ function ImageLightbox({ item, onClose }) {
                   className={showBase ? "model-chip" : "model-chip active"}
                   onClick={() => setShowBase((value) => !value)}
                 >
-                  {showBase ? "Showing: Base (Space → +Kandinsky)" : "Showing: +Kandinsky (Space → Base)"}
+                  {showBase ? `Showing: ${item.beforeLabel??"Base"} (Space → ${item.afterLabel??"Kandinsky"})` : `Showing: ${item.afterLabel??"Kandinsky"} (Space → ${item.beforeLabel??"Base"})`}
                 </button>
                 <button
                   type="button"
                   className={basePixelated ? "model-chip active" : "model-chip"}
                   onClick={() => setBasePixelated((value) => !value)}
                 >
-                  {basePixelated ? "Base: Raw Pixels" : "Base: Smooth"}
+                  {basePixelated ? `${item.beforeLabel??"Base"}: Raw Pixels` : `${item.beforeLabel??"Base"}: Smooth`}
                 </button>
               </>
             ) : null}
             <button
               type="button"
               className={actualSize ? "model-chip active" : "model-chip"}
-              onClick={() => setActualSize((value) => !value)}
+              onClick={() => setSizeMode(value => value === "fit" ? "native" : value === "native" && hasBase && item.srDims ? "matched" : "fit")}
             >
-              {actualSize ? (hasBase && item.srDims ? "Matched 1:1" : "1:1 Pixels") : "Fit screen"}
+              {sizeMode === "matched" ? "Matched Zoom" : sizeMode === "native" ? "Native 1:1" : "Fit screen"}
             </button>
             <button type="button" className="model-chip" onClick={onClose}>
               Close
@@ -848,6 +559,7 @@ export default function App() {
   const [selectedRun, setSelectedRun] = useState(null);
   const [run, setRun] = useState(null);
   const [activeTab, setActiveTab] = useState("comparison");
+  const [sidebarOpen, setSidebarOpen] = useState(false);
   const [inspectedImage, setInspectedImage] = useState(null);
   const [theme, setActiveTheme] = useState(() => {
     if (typeof document !== "undefined") {
@@ -924,8 +636,8 @@ export default function App() {
   }, [run]);
 
   return (
-    <div className="app-shell">
-      <RunSidebar runs={runs} selectedRun={selectedRun} onSelect={setSelectedRun} />
+    <div className={"app-shell"+(sidebarOpen?" runs-open":" runs-closed")}>
+      {sidebarOpen&&<RunSidebar runs={runs} selectedRun={selectedRun} onSelect={id=>{setSelectedRun(id);setSidebarOpen(false);}} />}
       <main className="workspace">
         <RunHeader
           run={run}
@@ -934,6 +646,8 @@ export default function App() {
           setActiveTab={setActiveTab}
           lastRefresh={lastRefresh}
           theme={theme}
+          sidebarOpen={sidebarOpen}
+          onToggleSidebar={()=>setSidebarOpen(v=>!v)}
           onToggleTheme={() => setActiveTheme((value) => value === "dark" ? "light" : "dark")}
         />
         {error && activeTab !== "playground" ? <div className="error-banner">{error}</div> : null}
@@ -951,7 +665,9 @@ export default function App() {
             <span>Run the benchmark; this React UI refreshes automatically.</span>
           </div>
         ) : activeTab === "comparison" ? (
-          <ComparisonView run={run} onInspect={setInspectedImage} />
+          Object.values(run.manifest?.parameters?.benchmark_mapping??{}).some(m=>m.efficiency||m.highres) ? <ImageWorkspace key={run.runId} run={run} onInspect={setInspectedImage} renderOutput={row => <OutputCard row={row} onInspect={setInspectedImage} />} /> : <VisualStudio run={run} onInspect={setInspectedImage} renderOutput={row => <OutputCard row={row} onInspect={setInspectedImage} />} />
+        ) : activeTab === "executive" ? (
+          <EfficiencyDashboard run={run} onInspect={setInspectedImage} />
         ) : (
           <BlindReview runId={run.runId} onInspect={setInspectedImage} />
         )}

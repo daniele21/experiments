@@ -38,6 +38,11 @@ comparison and hides identity in blind review.
 
 See `IMPLEMENTATION_PLAN.md` for the full workstream.
 
+For the proposed native-resolution vs hybrid pipeline experiment, quality/latency Pareto
+frontier, resource telemetry, blind evaluation and executive dashboard, see
+[`EFFICIENCY_PARETO_PLAN.md`](EFFICIENCY_PARETO_PLAN.md). This is a roadmap, not a
+completed experiment.
+
 ## Dry-run the first comparison
 
 Resolve the exact model/prompt matrix without making provider calls:
@@ -645,3 +650,381 @@ uv run python scripts/showcase_imagesr.py \
 
 Click any image in the React UI's **Comparison** or **Blind review** tab to
 open the full-resolution lightbox with a **1:1 Pixels** toggle.
+
+
+### Impact Studio (Comparison)
+
+The default view is synchronized Before / after when paired refinements exist. Efficiency runs default to Lanczos vs Kandinsky at ×2/×4 (same source, same output resolution); Original vs SR remains available, including pixelated display. At ×1 the comparison is Original vs SR. Missing controls are shown explicitly, never substituted. The shared zoom and X/Y controls inspect normalized regions, and Focus hides the surrounding workspace. The Runs button reopens the collapsed run drawer.
+
+Pipeline comparison shows two generator rows with native 1024, 512 → 1024 and 256 → 1024. Toggle Kandinsky/Lanczos and optionally 1024 + SR ×1. Stage sums and percentage time differences use recorded per-case evidence, not independent pipeline wall time; native pixel fractions are not quality metrics. Click to inspect an artifact at full resolution. All stages and advanced provenance remain available.
+
+#### Other comparison views
+
+- **Matrix**: compare base models horizontally and their selected Kandinsky outputs vertically, with Raw Pixels enabled by default. Matched view uses the same display frame; Native 1:1 displays each artifact at its own pixel dimensions.
+- **Kandinsky Impact**: move one split slider to update every matched family; Space switches between before and after (outside focused controls).
+- **Detail Inspector**: adjust zoom and normalized X/Y across the base/refined outputs. Regions are geometrically synchronized, not semantically registered across independent generators.
+- **Gallery**: browse prompt/sample thumbnails and open an individual case.
+- Select an exact upscale factor; unavailable variants are shown as missing rather than substituted. Same-scale variants can be selected individually. Pairing uses prompt, sample, base key, and source artifact ID when present; legacy rows without a source ID pair only when the base is unique.
+- Recorded stage latencies and measured image dimensions are displayed separately. Derived inputs are labeled; summed stage timings are not independent end-to-end measurements. Pixel count and difference maps are not quality metrics.
+- Advanced inspection retains runtime provenance, all outputs and difference maps. No source images or benchmark results are rewritten.
+
+Efficiency runs additionally expose separate Lanczos control rows and a **Final pipelines** view at equal final resolution. The Executive tab uses independent timings and actual blind-review evidence.
+
+Run `npm test` and `npm run build` inside `ui/` to validate the UI.
+
+## Local efficiency experiment (first implementation)
+
+This branch includes the prompt suite, three profiles, a resolution-aware source/treatment plan,
+local Lanczos and decoded-size/SHA-256 verification. Run the existing Korgis service and install
+the optional Kandinsky runtime and Pillow (see above). First inspect the plan; this does not
+make provider calls:
+
+```bash
+cd experiments/image-generation-benchmark
+uv run python scripts/run_efficiency.py --profile efficiency_smoke --dry-run
+```
+
+Then explicitly run a one-prompt capability experiment (16 planned rows: six native, six SR,
+four Lanczos). This makes real local inference calls and can take significant memory/time.
+The Korgis endpoint must be loopback. Keep the memory admission guard enabled.
+
+```bash
+export KORGIS_BASE_URL=http://127.0.0.1:1235
+uv run python scripts/run_efficiency.py --profile efficiency_smoke --preflight \
+  --output-dir results --capability-report results/efficiency-capabilities.json
+```
+
+Inspect the report, including rejected sizes/arms. A partially successful probe exits nonzero
+but writes its report; if at least one final arm is verified, execution can explicitly reuse
+that report (only matching resolved configuration is accepted):
+
+```bash
+uv run python scripts/run_efficiency.py --profile efficiency_smoke --execute \
+  --output-dir results --capability-report results/efficiency-capabilities.json
+```
+
+Use a new report when changing runtime, hardware, installed weights or model options.
+The report verifies decoded dimensions and artifact integrity, not the backend's internal
+latent resolution or memory fit across a workload. The current execution uses batched
+source caching, and its stage latencies are **not** measured cold/warm E2E latency.
+Independent timing, blind evaluation and the Executive dashboard are described below.
+Quality generation now uses atomic row checkpoints and an ETA. Do not rank using raw size.
+
+
+### Independent measurements and executive review
+
+The evaluation branch also supports a real, evidence-bound review and independent wall-time
+trials. The run directory must be a completed efficiency quality run (not the preflight).
+
+```bash
+RUN=results/<run_id>
+uv run python scripts/evaluate_efficiency.py --run-dir "$RUN" --prepare
+open "$RUN/efficiency_review/index.html"
+```
+
+Share only the `efficiency_review/` directory for blinded review; the private mapping remains
+in `blind_schedule.json`. Enter a different pseudonymous reviewer ID per person, evaluate the
+four criteria, and export one JSON file per reviewer. Do not mix the legacy Blind Review votes
+with these schedule-bound votes.
+
+For independent timing, explicitly opt in to further local inference (not a dry run):
+
+```bash
+uv run python scripts/measure_efficiency.py --run-dir "$RUN" --repeats 3 --execute
+uv run python scripts/evaluate_efficiency.py --run-dir "$RUN" --evaluate \
+  --votes /path/reviewer1.json /path/reviewer2.json
+```
+
+The timing script performs independent source generation per pipeline, with randomized execution
+order, progress and an ETA. It writes incremental timing records and preserves trial artifacts.
+This is **runner wall time with uncontrolled residency**, not cold/warm or isolated GPU time.
+The memory and energy fields are explicitly null. Do not use partial timing files for ranking.
+The evaluation can be run before timing with empty/missing evidence; unavailable points stay
+excluded. The default fixed quality anchor is `eff-flux-native-1024`; use `--anchor` if it is
+unsupported, keeping the anchor consistent within a reported cohort.
+
+Open the dashboard's **Executive** tab to see actual artifact previews, criterion-specific
+relative preference, confidence intervals, latency frontier, latency budget and same-source
+Kandinsky uplift. Minimum coverage: 12 common prompt/sample cases, two reviewers, two opponents
+per arm, connected observations and complete timing trials for the same cohort. Smoke is
+therefore a plumbing test, not a basis for a quality frontier. A 90% reliability threshold is
+applied to quality generation. The bootstrap is case-clustered, not reviewer-clustered.
+
+Still pending: controlled cold/warm residency, attributable memory/energy collection,
+controlled cold/warm residency and real-device/browser validation.
+The Visual Studio changes from PR #143 are incorporated, with separate Lanczos control rows
+and a Final pipelines view. Use --sd-server-port with the actual native listener port for
+optional trial-scoped Mac RSS/swap diagnostics; these are not unified-memory or energy estimates.
+
+
+### Resume quality generation
+
+On new efficiency runs the CLI prints the actual run directory, checkpoint count and an
+estimated time remaining. After an interruption resume with the same profile and capability
+report. Only new checkpoint-enabled runs are resumable; old runs are not migrated.
+
+```bash
+uv run python scripts/run_efficiency.py --profile efficiency_smoke --execute \
+  --capability-report results/efficiency-capabilities.json --resume results/<run_id>
+```
+
+The runner takes an exclusive advisory lock, verifies the plan fingerprint and every successful
+artifact's hash, decoded size and source lineage, and skips already recorded rows (including
+failures). It never silently retries completed failures or rewrites their status. A corrupted
+checkpoint is rejected; retain it for diagnosis. Atomic CSV replacement protects committed
+rows, not uncommitted in-flight inference; a crash before a row is saved can repeat that
+inference. Use the same hardware, weights, environment and local service when resuming;
+the plan fingerprint does not prove that the loaded weights or hardware are unchanged.
+The timing runner requires a complete timing session, but now supports atomic trial checkpoints
+and resume for new timing sessions.
+
+### Category analysis and failure gallery
+
+Re-run the evaluator against existing compatible votes and timing files to emit category
+cohorts. Each category is fitted independently with the same fixed anchor and coverage gates
+as the overall report (at least 12 common cases and two reviewers). Pilot categories have
+only four prompt/sample cases, so will normally show descriptive paired preferences rather
+than an eligible category frontier. Robust has up to 12 per category.
+Failure Gallery shows real matched source pairs where Kandinsky loses more votes than it wins
+and separately lists invalid final outputs. This is descriptive evidence, not proof of
+statistical significance. The old executive payload remains readable.
+
+### Creativity sweep
+
+Use a completed efficiency run with both generators and valid native sources at the selected
+factor. The sweep is isolated from the efficiency frontier; it does not regenerate the bases.
+Default: eight common cases selected round-robin by category, factors x2 (configurable x1/x2/x4),
+creativity 0/2/4/6/8, 80 SR calls. Smaller runs require an explicit smaller case count.
+
+```bash
+uv run python scripts/run_creativity_sweep.py --run-dir "$RUN" --factor 2 --dry-run
+uv run python scripts/run_creativity_sweep.py --run-dir "$RUN" --factor 2 --execute
+```
+
+Outputs are saved in `creativity-x2/` (or selected factor) with the source hash, level,
+latency, validity and output hash. Existing sweep directories are protected from overwrite.
+The SR runtime does not promise deterministic seeds. No automatic fidelity score, blind
+sensitivity evaluation, sweep resume or dashboard is implemented yet. Do not combine this
+data with the main efficiency frontier.
+
+
+### Stabilized local execution and timing resume
+
+Use the existing imagegen CI on PR #148 to validate Python, JavaScript and Vite. Pillow is
+now an explicit base dependency, so integrity tests cannot be silently skipped. Run
+`uv sync --locked --extra dev` to install the committed dependency resolution. Install the optional Kandinsky runtime after
+sync, and use `uv run --no-sync` for inference if those packages were installed via
+`uv pip install`.
+
+Before any generation, check prerequisites without loading models:
+
+```bash
+export KORGIS_BASE_URL=http://127.0.0.1:1235
+uv run --no-sync python scripts/run_efficiency.py --profile efficiency_smoke --check-local
+```
+
+Add `--manage-local-models` to the check if using a dedicated admin-enabled instance. The check
+reports missing modules/weights, residency, registry and free disk space. It does not establish
+GPU memory fit or support for x2/x4.
+
+If both benchmark generators cannot stay loaded, start a **dedicated** loopback Korgis
+instance with `--enable-admin-api --no-download`. Use `--manage-local-models` explicitly
+with preflight, execute and independent timing. It only switches configured installed
+benchmark generators, rejects unrelated or busy residents, and never enables downloads
+or bypasses server admission. Do not use the option on a shared server. A refused switch
+is a failed attempt; the previous model is restored when possible. This is not validated
+on a real Mac yet, and does not guarantee simultaneous Kandinsky fit. In timing runs any
+model switch is inside measured wall time, so this is not controlled cold/warm execution.
+
+```bash
+export KORGIS_BASE_URL=http://127.0.0.1:1235
+uv run --no-sync python scripts/run_efficiency.py --profile efficiency_smoke \
+  --preflight --capability-report results/efficiency-capabilities.json --manage-local-models
+uv run --no-sync python scripts/run_efficiency.py --profile efficiency_smoke \
+  --execute --capability-report results/efficiency-capabilities.json --manage-local-models
+# use the exact printed run directory
+uv run --no-sync python scripts/measure_efficiency.py --run-dir "$RUN" \
+  --repeats 1 --execute --manage-local-models
+# only after interruption, same arguments:
+uv run --no-sync python scripts/measure_efficiency.py --run-dir "$RUN" \
+  --repeats 1 --execute --manage-local-models --resume
+```
+
+Timing checkpoints verify the evidence hash, repeat count, order, platform and telemetry/
+residency policy. Committed successes and failures are retained; in-flight work may repeat
+after a crash. Resume only with the same machine and runtime/weights. Older timing files
+without the new header are not automatically migrated. Use one repeat only for Smoke plumbing;
+not a scientific performance estimate. No quality frontier is expected from three cases.
+
+
+### Canvas-first Image Workspace (efficiency runs)
+
+Inspired by the interaction patterns in [Squoosh](https://github.com/GoogleChromeLabs/squoosh), [Upscayl](https://github.com/upscayl/upscayl), and [Upscaler Model Comparison](https://github.com/JAfonsoS0pas/upscaler-comparison). No third-party implementation copied. Efficiency runs open one viewport-fitted image pair: Original vs Kandinsky by default, with Standard resize (Lanczos) as the same-resolution control. Select generator, starting size and comparison reference in the contextual inspector. Drag the divider; Space toggles sides, zoom and pan share the same transform. The bottom filmstrip browses exact prompt/sample cases, and Compare pipelines shows the six final images. Technical views remain in Advanced. Browser acceptance uses synthetic artifacts and checks geometry and interactions on desktop and mobile; actual Pilot images stay local.
+
+
+## High-resolution enhancement (no Lanczos)
+
+The independent `highres_pilot` profile contains 12 fixed detail-focused prompts (two each in
+portraits, microtextures, nature, architecture, products and landscapes). Each FLUX/Qwen
+generator produces one native 1024² image per prompt, then Kandinsky ×4 at creativity 4
+creates a 4096² output from that exact artifact. 24 native + 24 SR outputs, no Lanczos.
+The `hr-*` arms and capability report are distinct from the efficiency experiment.
+
+On a dedicated admin-enabled loopback Korgis instance, with the existing Kandinsky Python
+runtime installed:
+
+```bash
+export KORGIS_BASE_URL=http://127.0.0.1:1235
+uv run --no-sync python scripts/run_efficiency.py --profile highres_pilot --check-local --manage-local-models
+uv run --no-sync python scripts/run_efficiency.py --profile highres_pilot --preflight \
+  --manage-local-models --capability-report results/highres-capabilities.json
+# Only after all four preflight arms are verified:
+uv run --no-sync python scripts/run_efficiency.py --profile highres_pilot --execute \
+  --manage-local-models --capability-report results/highres-capabilities.json
+```
+
+Live highres runs require managed mode: after native generation, the runner releases
+only idle allowlisted Korgis generators before loading Kandinsky to reduce overlapping
+memory usage. Korgis may be left without a resident generator after SR; reload through
+its existing UI or admin mechanism when needed. This is not a GPU memory admission
+guarantee; the 4096² preflight must succeed on the actual device. Resume an interrupted
+run with the same arguments and `--resume results/<run-id>`. Keep the prior efficiency
+capability report unchanged.
+
+The workspace automatically detects highres runs. The slider compares the same region
+of Original 1024 and Kandinsky 4096. Detail 4× magnifies the fitted frame; Output 1:1
+sets one output pixel per CSS pixel for the current canvas width (not physical display
+pixels). Pan both images together; switch back to Fit at any time. The filmstrip uses
+the original images to avoid decoding every 4K output. Without a conventional control,
+this is an exploratory visual enhancement experiment, not evidence that AI outperforms
+interpolation or recovers ground-truth detail.
+
+
+### Automated highres showcase
+
+With saved highres results available, install the optional
+Playwright demo dependency (does not change the checked-in lockfile):
+
+```bash
+cd ui
+npm install --no-save --package-lock=false playwright@1.56.1
+npx playwright install chromium
+npm run demo:highres
+```
+
+The script reuses a running benchmark UI or starts a temporary loopback Vite server automatically. The temporary server is closed at the end (also on errors or interruptions); an existing server is left running. No separate terminal is required. If the port is occupied by a different service, use `--url http://127.0.0.1:5174` rather than stopping that service.
+
+The script opens a separate Chromium window, selects the latest complete highres run
+and first valid pair, sweeps the original/enhanced slider, selects output 1:1, automatically ranks candidate detail regions for the chosen image pair,
+pans to up to two distinct regions and repeats the reveal. It never runs inference or edits results.
+
+```bash
+npm run demo:highres -- --model flux --both --case hr-freckles \
+  --roi "0.5,0.5;0.35,0.45" --speed 1 --record ../results/demo-videos
+```
+
+Use `--run <id>` to pin the smoke or pilot run, `--model qwen` to show Qwen,
+`--case <prompt-id>` to select an existing case, `--roi auto` (default) for automatic
+region selection, `--regions 1..5` for the maximum number of automatic crops,
+and `--roi "x,y;x,y"` to override with
+normalized regions (0 = left/top, 1 = right/bottom), and `--speed 0.7` for slower
+motion. `--headless` is useful for recorded automation without a visible window.
+Optional recordings are WebM at 1440 × 900. The script prints the video path after
+closing the browser. The highlighted cursor is rendered in the page for the video,
+not an operating-system cursor. Automatic selection reads the original and actual 4× artifact in Chromium and ranks
+crop-sized windows by additional subpixel contrast, source texture and coarse color/
+structure consistency. This is a deterministic exploratory heuristic, not semantic
+saliency, perceptual quality or ground-truth recovery; it can still select artifacts.
+The script logs candidate coordinates and diagnostic scores, and uses a labeled center
+fallback when no strong candidate is found. Original rendering uses normal display
+smoothing by default to avoid exaggerating differences through pixelation; `--raw`
+opts into visible original pixels. Neither mode creates an interpolation benchmark arm.
+Review the actual crops before publishing any claim about improvements.
+
+
+### Editorial presentation export (visual-quality)
+
+The mouse demo remains available as `demo:highres`. For a publication-ready comparison,
+render the original saved artifacts directly into a 1080 × 1350 (4:5) canvas, without
+recording the research UI. Install the optional browser and FFmpeg tools once:
+
+```bash
+cd ui
+npm install --no-save --package-lock=false playwright@1.56.1
+npx playwright install chromium
+brew install ffmpeg  # macOS; ffmpeg and ffprobe must be on PATH
+npm run demo:render -- --both --duration 28 --auto-roi
+```
+
+The director checks complete matching pairs, ranks regions for each model, and chooses
+the matching case with the highest mean top-region heuristic. `--run ID` pins a saved
+run; `--case hr-freckles` pins a prompt; `--model flux` uses one generator; `--regions 1..5`
+limits candidate crops. Defaults: both models, two regions, 28 seconds, 25 fps.
+The V2 eight-scene timeline (2/3/4/5/3/5/4/2 seconds) is used when both models have two
+ranked regions; otherwise the available scenes are proportionally allocated the requested
+duration. The hook starts moving within the first half second, full images are shorter,
+all animated scenes reveal Kandinsky from right to left, with scene-specific timing and
+slider travel; the final holds the last detail at a centered split.
+
+A new directory under `../results/presentation-videos/` (or `--output NEW_DIRECTORY`)
+contains `video.mp4`, `thumbnail.png`, `storyboard.json`, `selected-regions.json` and
+`metadata.json`, plus `region-previews/` with named comparison PNGs for editorial review.
+MP4 is silent H.264, yuv420p, SDR BT.709, 25 fps, fast start, CRF 16 / slow by default.
+Set `--crf 17 --preset fast` to compare against the earlier encoding settings from fresh frames.
+The encoder's dimensions, codec, frame count and rate are verified before publishing the
+file. Use `--plan-only` to produce the cover and JSON without FFmpeg. Edit the
+storyboard scene regions, titles and frame counts, then replay into a new output directory:
+
+```bash
+npm run demo:render -- --storyboard ../results/presentation-videos/<id>/storyboard.json
+```
+
+Replaying checks run, exact artifact IDs and SHA-256; it does not rerank regions.
+Both original and enhanced images use normal display smoothing and identical normalized
+crop geometry. The output crop spans 960 output pixels at 1:1 canvas scale. No grading,
+sharpening, model calls or inference are added. The ROI ranking is an exploratory detail
+heuristic, not a quality or fidelity score; inspect the cover and final crops before
+publication. The current preset is visual-quality, not the engineering trade-off or
+research-tool presentation. Those presets can be added independently.
+
+
+#### V2 editorial review and revision
+
+Technical ROI ranking is unchanged; the hook now has an independent mobile-scale edge
+difference proxy computed on aligned 240-pixel crops. This is not semantic saliency,
+visual appeal or evidence of improved fidelity. Review `region-previews/flux-1.png`,
+`qwen-1.png`, etc. for recognizable subjects. `--hook qwen:1` selects a region explicitly;
+repeat `--label "qwen:1=Eye and hair"` to provide human-reviewed descriptions. Never
+infer a semantic label from the technical ranking alone.
+
+To apply the reviewed portrait feedback to the exact earlier 33-second video, use its
+saved storyboard (assuming the original region ordering matches the review):
+
+```bash
+npm run demo:render -- --storyboard ../results/presentation-videos/<id>/storyboard.json \
+  --revise --duration 28 --hook qwen:1 \
+  --label "flux:1=Facial hair and lips" --label "flux:2=Curly hair" \
+  --label "qwen:1=Eye and hair" --label "qwen:2=Facial hair"
+```
+
+With `--revise`, the original paired artifacts and candidate coordinates are retained
+and the V2 scene plan is rebuilt. Without it, saved V1/V2 storyboard timing and crop
+edits are replayed as stored. The cover uses the chosen hook at a centered split.
+Use `--plan-only` before rendering to review all candidate PNGs and the cover.
+
+#### Reveal-only editorial motion
+
+New visual-quality storyboards use a single narrative direction: the divider moves right
+to left in every animated scene, revealing Kandinsky. Hook travel and scene durations
+vary; the closing comparison remains static at 50%. The interactive research UI and
+mouse demo remain bidirectional. Plain replay of saved V1/V2 plans is unchanged.
+
+To update only the motion of an existing V2 cut, preserving its exact artifacts, crops,
+labels, hook, order and frame counts, render into a new output directory:
+
+```bash
+npm run demo:render -- --storyboard ../results/presentation-videos/<id>/storyboard.json --reveal-only
+```
+
+This explicit conversion does not rerank regions or rebuild the timeline. For V1 use
+`--revise` to rebuild a current storyboard.
