@@ -19,13 +19,12 @@ export function makeStoryboard({runId,caseId,promptId,sample,pairs,duration=28,h
   const title=c=>labels[c.key]??c.region.label??(c.region.kind==="fallback"?"Center detail":c.region.kind==="manual"?"Selected detail":"Detail "+c.key.split(":")[1]);
   const detail=(c,kind="detail",weight=4)=>({model:c.model,kind,region:c.region,title:kind==="final"?"Original vs. Kandinsky":title(c),weight, ...(kind==="final"?{}:{direction:"reveal"})});
   const scenes=[detail(best,"hook",2)];
-  let lastDetail,detailIndex=0;
+  let lastDetail;
   pairs.forEach((p,i)=>{
-    scenes.push({model:p.model,kind:"full",region:null,title:"Full image",weight:3,direction:i%2?"compare":"reveal"});
+    scenes.push({model:p.model,kind:"full",region:null,title:"Full image",weight:3,direction:"reveal"});
     for(const [j,region] of p.regions.entries()){
       const c={model:p.model,region,key:p.model+":"+(j+1)};
       const scene=detail(c,"detail",p.regions.length===2?(j===(i%2?0:1)?5:4):4);
-      scene.direction=detailIndex++%2?"compare":"reveal";
       scenes.push(scene);lastDetail=c;
     }
   });
@@ -41,8 +40,17 @@ export function makeStoryboard({runId,caseId,promptId,sample,pairs,duration=28,h
     allocated=end;
     delete s.weight;
   }
-  const plan={version:2,profile:"visual-quality",format:"4:5",...FORMAT,runId,caseId,promptId,sample,pairs,editorial:{hook:best.key,hookSelection:hook?"manual":"mobile-contrast-proxy",labels},scenes};
+  const plan={version:2,profile:"visual-quality",format:"4:5",...FORMAT,runId,caseId,promptId,sample,pairs,editorial:{hook:best.key,hookSelection:hook?"manual":"mobile-contrast-proxy",motion:"reveal-only",labels},scenes};
   return validateStoryboard(plan);
+}
+
+// Explicitly revise an existing V2 plan without changing its cut, labels or assets.
+// Plain replay of an older plan continues to respect its saved directions.
+export function withRevealOnly(plan){
+  validateStoryboard(plan);
+  if(plan.version!==2)throw Error("--reveal-only requires a V2 storyboard; use --revise for V1");
+  return validateStoryboard({...plan,editorial:{...plan.editorial,motion:"reveal-only"},
+    scenes:plan.scenes.map(({direction,...scene})=>scene.kind==="final"?scene:{...scene,direction:"reveal"})});
 }
 
 export function validateStoryboard(p){
@@ -69,6 +77,7 @@ export function validateStoryboard(p){
       !Number.isInteger(s.frames)||s.frames<1||typeof s.title!=="string"||s.title.length>60)
       throw Error("Invalid scene");
     if(p.version===2&&s.kind!=="final"&&!["reveal","compare"].includes(s.direction))throw Error("Invalid scene direction");
+    if(p.editorial?.motion==="reveal-only"&&(s.kind==="final"?s.direction!==undefined:s.direction!=="reveal"))throw Error("Reveal-only plan requires forward reveals and a static final");
     if(s.kind==="full"){if(s.region!==null)throw Error("Full scene cannot have crop");}
     else validateRegion(s.region);
     frames+=s.frames;
