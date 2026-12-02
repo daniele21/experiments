@@ -29,3 +29,9 @@
 @media(prefers-reduced-motion:reduce){.mcb-presentation *,.mcb-presentation-plot *{animation:none!important;transition:none!important}}
 
 @media(max-width:480px){.mp-focus-details{min-height:330px;grid-template-rows:repeat(3,minmax(102px,auto))}}
+
+/* Release dashboard viewport constraints only for the presentation variant. */
+.compare-v2.cmp-cockpit-view:has(.dc-presentation-mode){height:auto;min-height:0}
+.compare-v2 .dc-cockpit.dc-presentation-mode{height:auto;min-height:0;grid-template-rows:auto auto auto auto;align-content:start}
+.compare-v2 .dc-expanded-chart:has(.mcb-presentation-plot){height:auto;display:block;border:0;padding:0;flex-shrink:0}
+.compare-v2 .dc-expanded-chart .mp-focus-details{min-height:0;grid-template-rows:none;grid-auto-rows:auto}
