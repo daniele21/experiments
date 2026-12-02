@@ -3,6 +3,7 @@ import { parseArgs } from "node:util";
 import { mkdir } from "node:fs/promises";
 import { chromium } from "playwright";
 import { acquireDemoUi, localDemoUrl } from "./demo-server.mjs";
+import { createBrowserController } from "../../../packages/demo-director/src/browser.ts";
 
 const {values:args}=parseArgs({options:{
   url:{type:"string",default:"http://127.0.0.1:5173"},
@@ -19,7 +20,7 @@ const regionCount=Number(args.regions);
 if(!Number.isInteger(regionCount)||regionCount<1||regionCount>5)throw Error("--regions must be an integer from 1 to 5");
 const manualRois=args.roi==="auto"?null:args.roi.split(";").map(s=>s.split(",").map(Number));
 if(manualRois?.some(p=>p.length!==2||p.some(x=>!Number.isFinite(x)||x<0||x>1)))throw Error("--roi expects auto or normalized x,y pairs in [0,1]");
-const pause=ms=>new Promise(r=>setTimeout(r,ms/speed));
+
 const ui=await acquireDemoUi(url.href);
 let browser, context, video, cleaning;
 const cleanup=()=>cleaning??=(async()=>{
@@ -54,7 +55,7 @@ browser=await chromium.launch({headless:args.headless});
 context=await browser.newContext({viewport:{width:1440,height:900},...(args.record?{recordVideo:{dir:args.record,size:{width:1440,height:900}}}:{})});
 const page=await context.newPage();
 video=page.video();
-let position={x:720,y:450};
+const {pause,move,click}=createBrowserController(page,{speed,initial:{x:720,y:450}});
   // A browser video does not reliably include the OS cursor. Render our own
   // cursor indicator and scene title, without intercepting any real input.
   await page.addInitScript(()=>{
@@ -73,24 +74,6 @@ let position={x:720,y:450};
     });
   });
   const caption=async text=>page.locator("#demo-caption").evaluate((el,t)=>{el.textContent=t;el.hidden=!t;},text);
-  async function move(x,y,ms=650){
-    const from={...position}, steps=Math.max(2,Math.round(ms/16/speed));
-    for(let i=1;i<=steps;i++){
-      const t=i/steps,u=t*t*(3-2*t);
-      await page.mouse.move(from.x+(x-from.x)*u,from.y+(y-from.y)*u);
-      await pause(ms/steps);
-    }
-    position={x,y};
-  }
-  async function click(locator){
-    await locator.waitFor({state:"visible"});
-    await locator.scrollIntoViewIfNeeded();
-    const b=await locator.boundingBox();
-    if(!b)throw Error("Missing control");
-    await move(b.x+b.width/2,b.y+b.height/2);
-    await page.mouse.click(position.x,position.y);
-    await pause(250);
-  }
   const button=name=>page.getByRole("button",{name,exact:true});
   const canvas=page.locator(".iw-canvas");
   async function loaded(){
