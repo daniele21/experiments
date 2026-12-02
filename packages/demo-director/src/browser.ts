@@ -1,5 +1,5 @@
 import type {Action,Camera,Target} from "./contract.ts";
-import {validateTarget} from "./contract.ts";
+import {validateTarget,localPage} from "./contract.ts";
 
 // Duck-typed Playwright boundary; callers own the browser and context.
 export function resolveTarget(page:any,target:Target){
@@ -42,10 +42,18 @@ export function createBrowserController(page:any,{speed=1,initial={x:720,y:450}}
     try{await move(b.x+b.width*to[0],b.y+b.height*to[1],ms);}finally{await page.mouse.up();}
   }
   async function execute(action:Action){
+    if(action.type==="navigate"){
+      const origin=new URL(page.url()).origin;
+      await page.goto(localPage(origin,action.path).href,{waitUntil:"domcontentloaded",timeout:15000});
+      if(new URL(page.url()).origin!==origin)throw Error("Cross-origin navigation");return;
+    }
     if(action.type==="wait")return pause(action.ms);
     if(action.type==="scroll"){await page.mouse.wheel(action.dx,action.dy);return pause(250);}
     const l=resolveTarget(page,action.target);
     switch(action.type){
+      case "reject-visible":{
+        for(const target of await l.all())if(await target.isVisible())throw Error("Rejected visible evidence");return;
+      }
       case "click":return click(l);
       case "hover":{const b=await box(l);return move(b.x+b.width/2,b.y+b.height/2);}
       case "wait-visible":return l.waitFor({state:"visible"});
