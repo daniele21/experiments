@@ -20,6 +20,7 @@ export function workspaceGenerators(cases) {
 }
 
 export function clampPan(point, zoom) {
-  const edge = Math.max(0, (zoom - 1) / 2);
+  if (zoom <= 1) return { x: 0, y: 0 };
+  const edge = (zoom - 1) / 2;
   return { x: Math.max(-edge, Math.min(edge, point.x)), y: Math.max(-edge, Math.min(edge, point.y)) };
 }
