@@ -179,7 +179,7 @@ export function CompareCockpit({ selected, field, datasetRows, onModeChange, onM
       setDetail('share');
     }
   };
-  return <div className="dc-cockpit">
+  return <div className={"dc-cockpit"+(presentation?" dc-presentation-mode":"")}>
     <header className="dc-topbar">
       <div className="dc-heading"><span className="dc-logo">M</span><h1>Compare <span>/ Decision Cockpit</span></h1></div>
       <div className="dc-header-actions">
