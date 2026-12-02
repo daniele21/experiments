@@ -953,20 +953,23 @@ cd ui
 npm install --no-save --package-lock=false playwright@1.56.1
 npx playwright install chromium
 brew install ffmpeg  # macOS; ffmpeg and ffprobe must be on PATH
-npm run demo:render -- --both --duration 33 --auto-roi
+npm run demo:render -- --both --duration 28 --auto-roi
 ```
 
 The director checks complete matching pairs, ranks regions for each model, and chooses
 the matching case with the highest mean top-region heuristic. `--run ID` pins a saved
 run; `--case hr-freckles` pins a prompt; `--model flux` uses one generator; `--regions 1..5`
-limits candidate crops. Defaults: both models, two regions, 33 seconds, 25 fps.
-The 33-second eight-scene timeline is used when both models have two ranked regions;
-otherwise the available scenes are proportionally allocated the requested duration.
-The hook and final frame are split-screen holds; other scenes perform one smooth reveal.
+limits candidate crops. Defaults: both models, two regions, 28 seconds, 25 fps.
+The V2 eight-scene timeline (2/3/4/5/3/5/4/2 seconds) is used when both models have two
+ranked regions; otherwise the available scenes are proportionally allocated the requested
+duration. The hook starts moving within the first half second, full images are shorter,
+detail sweeps alternate directions, and the final holds the last detail at a centered split.
 
 A new directory under `../results/presentation-videos/` (or `--output NEW_DIRECTORY`)
 contains `video.mp4`, `thumbnail.png`, `storyboard.json`, `selected-regions.json` and
-`metadata.json`. MP4 is silent H.264, yuv420p, SDR BT.709, 25 fps, fast start.
+`metadata.json`, plus `region-previews/` with named comparison PNGs for editorial review.
+MP4 is silent H.264, yuv420p, SDR BT.709, 25 fps, fast start, CRF 16 / slow by default.
+Set `--crf 17 --preset fast` to compare against the earlier encoding settings from fresh frames.
 The encoder's dimensions, codec, frame count and rate are verified before publishing the
 file. Use `--plan-only` to produce the cover and JSON without FFmpeg. Edit the
 storyboard scene regions, titles and frame counts, then replay into a new output directory:
@@ -982,3 +985,28 @@ sharpening, model calls or inference are added. The ROI ranking is an explorator
 heuristic, not a quality or fidelity score; inspect the cover and final crops before
 publication. The current preset is visual-quality, not the engineering trade-off or
 research-tool presentation. Those presets can be added independently.
+
+
+#### V2 editorial review and revision
+
+Technical ROI ranking is unchanged; the hook now has an independent mobile-scale edge
+difference proxy computed on aligned 240-pixel crops. This is not semantic saliency,
+visual appeal or evidence of improved fidelity. Review `region-previews/flux-1.png`,
+`qwen-1.png`, etc. for recognizable subjects. `--hook qwen:1` selects a region explicitly;
+repeat `--label "qwen:1=Eye and hair"` to provide human-reviewed descriptions. Never
+infer a semantic label from the technical ranking alone.
+
+To apply the reviewed portrait feedback to the exact earlier 33-second video, use its
+saved storyboard (assuming the original region ordering matches the review):
+
+```bash
+npm run demo:render -- --storyboard ../results/presentation-videos/<id>/storyboard.json \
+  --revise --duration 28 --hook qwen:1 \
+  --label "flux:1=Facial hair and lips" --label "flux:2=Curly hair" \
+  --label "qwen:1=Eye and hair" --label "qwen:2=Facial hair"
+```
+
+With `--revise`, the original paired artifacts and candidate coordinates are retained
+and the V2 scene plan is rebuilt. Without it, saved V1/V2 storyboard timing and crop
+edits are replayed as stored. The cover uses the chosen hook at a centered split.
+Use `--plan-only` before rendering to review all candidate PNGs and the cover.
