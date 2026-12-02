@@ -2,6 +2,7 @@
 import { parseArgs } from "node:util";
 import { mkdir } from "node:fs/promises";
 import { chromium } from "playwright";
+import { acquireDemoUi, localDemoUrl } from "./demo-server.mjs";
 
 const {values:args}=parseArgs({options:{
   url:{type:"string",default:"http://127.0.0.1:5173"},
@@ -10,15 +11,31 @@ const {values:args}=parseArgs({options:{
   speed:{type:"string",default:"1"}, record:{type:"string"},
   both:{type:"boolean",default:false}, headless:{type:"boolean",default:false}
 }});
-const url=new URL(args.url);
-if(!["127.0.0.1","localhost","[::1]"].includes(url.hostname))throw Error("Use a local benchmark UI");
+const url=localDemoUrl(args.url);
 const speed=Number(args.speed);
 if(!Number.isFinite(speed)||speed<=0)throw Error("--speed must be positive");
 if(!["flux","qwen"].includes(args.model))throw Error("--model must be flux or qwen");
 const rois=args.roi.split(";").map(s=>s.split(",").map(Number));
 if(rois.some(p=>p.length!==2||p.some(x=>!Number.isFinite(x)||x<0||x>1)))throw Error("--roi expects normalized x,y pairs in [0,1]");
 const pause=ms=>new Promise(r=>setTimeout(r,ms/speed));
-const runs=await fetch(new URL("/api/runs",url)).then(r=>{if(!r.ok)throw Error("Start the UI with npm run dev");return r.json();});
+const ui=await acquireDemoUi(url.href);
+let browser, context, video, cleaning;
+const cleanup=()=>cleaning??=(async()=>{
+  try {
+    try { if(context)await context.close(); }
+    finally { if(browser)await browser.close(); }
+    if(video)console.log("Video:",await video.path());
+  } finally {
+    await ui.close();
+    if(ui.owned)console.log("Temporary benchmark UI stopped.");
+  }
+})();
+const interrupt=code=>{cleanup().catch(error=>console.error(error.message)).finally(()=>process.exit(code));};
+const onInt=()=>interrupt(130), onTerm=()=>interrupt(143);
+process.once("SIGINT",onInt);
+process.once("SIGTERM",onTerm);
+try {
+const runs=ui.runs;
 const run=(runs.runs??[]).find(r=>args.run?r.runId===args.run:r.profile==="highres_pilot"&&r.valid===r.total&&r.total>0);
 if(!run)throw Error("No matching complete highres run. Pass --run with a run ID.");
 const data=await fetch(new URL("/api/run?run="+encodeURIComponent(run.runId),url)).then(r=>r.json());
@@ -31,12 +48,11 @@ const ready=p=>p.before?.valid&&p.refined?.valid&&p.before.artifact_url&&p.refin
 const current=cases.find(c=>(!args.case||c.promptId===args.case||c.id===args.case)&&models.every(m=>ready(workspacePair(c,data.manifest,m,1024,"original"))));
 if(!current)throw Error("No complete matching image pair for requested model(s)/case");
 if(args.record)await mkdir(args.record,{recursive:true});
-const browser=await chromium.launch({headless:args.headless});
-const context=await browser.newContext({viewport:{width:1440,height:900},...(args.record?{recordVideo:{dir:args.record,size:{width:1440,height:900}}}:{})});
+browser=await chromium.launch({headless:args.headless});
+context=await browser.newContext({viewport:{width:1440,height:900},...(args.record?{recordVideo:{dir:args.record,size:{width:1440,height:900}}}:{})});
 const page=await context.newPage();
-const video=page.video();
+video=page.video();
 let position={x:720,y:450};
-try{
   // A browser video does not reliably include the OS cursor. Render our own
   // cursor indicator and scene title, without intercepting any real input.
   await page.addInitScript(()=>{
@@ -147,7 +163,7 @@ try{
   await pause(500);
   console.log("Demo complete:",run.runId,current.promptId,models.join(", "));
 }finally{
-  await context.close();
-  if(video)console.log("Video:",await video.path());
-  await browser.close();
+  process.removeListener("SIGINT",onInt);
+  process.removeListener("SIGTERM",onTerm);
+  await cleanup();
 }
