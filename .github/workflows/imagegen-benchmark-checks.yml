@@ -90,3 +90,32 @@ jobs:
         run: npm run test:browser
       - name: Editorial rendering acceptance
         run: npm run test:editorial
+
+  mcb-director:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install MCB dashboard dependencies
+        working-directory: experiments/model-capability-benchmark/dashboard
+        run: npm ci --no-audit --no-fund
+      - name: Install Director dependencies
+        working-directory: packages/demo-director
+        run: |
+          command -v ffmpeg >/dev/null && command -v ffprobe >/dev/null || (sudo apt-get update && sudo apt-get install -y ffmpeg)
+          npm install --no-audit --no-fund
+          npx playwright install --with-deps chromium
+      - name: MCB real UI acceptance (fixture data only)
+        run: |
+          cd experiments/model-capability-benchmark/dashboard
+          npm run dev -- --host 127.0.0.1 --port 5175 --strictPort > /tmp/mcb-director-vite.log 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:5175 >/dev/null; then break; fi
+            sleep 1
+          done
+          cd ../../../packages/demo-director
+          node test/mcb-browser.mjs
