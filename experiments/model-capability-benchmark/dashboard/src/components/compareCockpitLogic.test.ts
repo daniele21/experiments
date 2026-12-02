@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import type { DecisionDatasetSummary, DecisionModelSummary } from '../types';
 import { cockpitDatasets, cockpitDecision, cockpitMetricLeader, cockpitMetricValue } from './compareCockpitLogic.ts';
 
+import { observedDifferences, presentationName } from './presentationLogic.ts';
+
 function model(key: string, quality: number | null, speed: number | null, rss: number | null): DecisionModelSummary {
   return {
     model_key: key, quality_policy_id: 'shared', quality_coverage_complete: true,
@@ -69,5 +71,24 @@ describe('responsive cockpit evidence — 2 and 3 models', () => {
     const summary = cockpitDatasets([a,b],rows);
     assert.deepEqual(summary.datasets.map(row=>row.dataset),['aaa-new-task','zebra-task']);
     assert.deepEqual(summary.wins,[1,1]);
+  });
+});
+
+describe('clean presentation differences',()=>{
+  it('uses the reference as denominator and retains signed observed deltas',()=>{
+    const a=model('qwen3.8-27b-ud-q4km-thinking',88.7,17390,17*1024**3);
+    const b=model('inkling-2-mini-ud-q4km',87.8,10490,17.2*1024**3);
+    const d=observedDifferences(b,a);
+    assert.ok(Math.abs(d.qualityPoints!+0.9)<1e-8);
+    assert.equal(d.latencyMs,-6900);
+    assert.ok(Math.abs(d.latencyPercent!+39.678)<0.001);
+    assert.ok(Math.abs(d.memoryGiB!-.2)<1e-8);
+    assert.equal(presentationName(a),'Qwen 27B Thinking');
+    assert.equal(presentationName(b),'Inkling 2 Mini');
+  });
+  it('preserves unknown identities and missing or invalid observations',()=>{
+    const missing=model('custom-model',null,0,null);
+    assert.equal(presentationName(missing),'custom-model');
+    assert.deepEqual(observedDifferences(model('observed',80,100,1e9),missing),{qualityPoints:null,latencyPercent:null,latencyMs:null,memoryGiB:null});
   });
 });
