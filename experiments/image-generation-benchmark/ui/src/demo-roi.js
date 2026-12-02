@@ -13,7 +13,7 @@ export function rankDetailRegions(source, output, {count=2, cropFraction=.16}={}
   // Work on a grid of native pixels, sampling actual output quadrants rather
   // than an enlarged rendering of the source. Compare both at native scale
   // to discourage large color or structural changes.
-  const stride=Math.max(1,Math.floor(Math.min(w,h)/256));
+  const stride=Math.max(1,Math.floor(Math.min(w,h)/512));
   const gw=Math.floor((w-2)/stride),gh=Math.floor((h-2)/stride);
   const fields=Array.from({length:4},()=>new Float64Array((gw+1)*(gh+1)));
   const pitch=gw+1;
@@ -33,10 +33,13 @@ export function rankDetailRegions(source, output, {count=2, cropFraction=.16}={}
       const fx=(q[1]+q[3]-q[0]-q[2])/2,fy=(q[2]+q[3]-q[0]-q[1])/2;
       // Subpixel contrast beyond the native local gradient. Cap extreme
       // values so that one anomalous edge cannot dominate a whole crop.
-      const extra=clamp(Math.hypot(fx-dx/2,fy-dy/2),0,30);
+      const qMean=(q[0]+q[1]+q[2]+q[3])/4;
+      const fine=2*Math.sqrt(q.reduce((sum,v)=>sum+(v-qMean)**2,0)/4);
+      const extra=clamp(fine-texture/2,0,30);
       const chroma=(Math.abs(r/16-a[i])+Math.abs(g/16-a[i+1])+Math.abs(bl/16-a[i+2]))/3;
       const weight=.15+.85*texture/(texture+6);
-      const signal=extra*weight*Math.exp(-chroma/16);
+      const orientation=texture>3&&Math.hypot(fx,fy)>2?clamp((dx*fx+dy*fy)/(texture*Math.hypot(fx,fy)),0,1):1;
+      const signal=extra*weight*(.5+.5*orientation)*Math.exp(-chroma/16);
       const values=[signal,texture,chroma,extra];
       const k=(gy+1)*pitch+gx+1;
       for(let f=0;f<fields.length;f++){
