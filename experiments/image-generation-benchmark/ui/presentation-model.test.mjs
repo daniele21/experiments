@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import {makeStoryboard,validateStoryboard,frameState,cropRect} from "./src/presentation-model.js";
+import {makeStoryboard,validateStoryboard,frameState,cropRect,withRevealOnly} from "./src/presentation-model.js";
 
 const region=(x,y,score)=>({x,y,score,kind:"ranked"});
 const pair=(model,score)=>({model,original:{id:model+"-native",sha256:"a".repeat(64)},refined:{id:model+"-sr",sha256:"b".repeat(64)},regions:[region(.3,.4,score),region(.7,.6,score/2)]});
@@ -22,20 +22,45 @@ test("matched normalized crop and exact output scale at center and edge",()=>{
   }
   assert.deepEqual(cropRect(null,1024),{x:0,y:0,w:1024,h:1024});
 });
-test("dynamic hook, varied direction and fixed closing comparison",()=>{
+test("all animated scenes monotonically reveal Kandinsky; final stays centered",()=>{
   const p=makeStoryboard(input);
+  assert.equal(p.editorial.motion,"reveal-only");
   const hook=p.scenes[0];
   assert.equal(frameState(hook,0).split,.78);
   assert.ok(frameState(hook,8).split<.78);
-  assert.ok(Math.abs(frameState(hook,hook.frames-1).split-.22)<1e-8);
-  assert.equal(frameState(p.scenes.at(-1),0).split,.5);
-  const first=p.scenes[2],second=p.scenes[3];
-  assert.equal(frameState(first,0).split,.92);
-  assert.ok(Math.abs(frameState(first,first.frames-1).split-.08)<1e-8);
-  assert.equal(frameState(second,0).split,.08);
-  assert.ok(Math.abs(frameState(second,second.frames-1).split-.92)<1e-8);
+  for(const scene of p.scenes){
+    const splits=Array.from({length:scene.frames},(_,i)=>frameState(scene,i).split);
+    if(scene.kind==="final"){
+      assert.equal(scene.direction,undefined);
+      assert.ok(splits.every(x=>x===.5));
+    }else{
+      assert.equal(scene.direction,"reveal");
+      assert.ok(splits.every((x,i)=>i===0||x<=splits[i-1]+1e-12));
+      assert.ok(Math.abs(splits[0]-(scene.kind==="hook"?.78:.92))<1e-8);
+      assert.ok(Math.abs(splits.at(-1)-(scene.kind==="hook"?.22:.08))<1e-8);
+    }
+  }
   assert.equal(frameState(p.scenes[1],0).region,null);
   assert.deepEqual(p.scenes.at(-1).region,p.scenes.at(-2).region);
+});
+test("explicit reveal-only revision preserves the cut and legacy alternating replay",()=>{
+  const old=makeStoryboard(input);
+  delete old.editorial.motion;
+  old.scenes[3].direction="compare";
+  old.scenes[3].title="Reviewed hair";
+  old.scenes[3].region={...old.scenes[3].region,x:.61};
+  assert.equal(validateStoryboard(old),old);
+  assert.equal(frameState(old.scenes[3],0).split,.08);
+  const updated=withRevealOnly(old);
+  assert.equal(updated.editorial.motion,"reveal-only");
+  assert.deepEqual(updated.pairs,old.pairs);
+  assert.deepEqual(updated.scenes.map(({direction,...s})=>s),old.scenes.map(({direction,...s})=>s));
+  assert.equal(old.scenes[3].direction,"compare");
+  assert.equal(updated.scenes[3].direction,"reveal");
+  assert.equal(frameState(updated.scenes[3],0).split,.92);
+  assert.deepEqual(withRevealOnly(updated),updated);
+  const bad=structuredClone(updated);bad.scenes[3].direction="compare";
+  assert.throws(()=>validateStoryboard(bad),/Reveal-only/);
 });
 test("mobile visibility can outrank the technical score; manual hook and labels override it",()=>{
   const args=structuredClone(input);
@@ -53,6 +78,7 @@ test("mobile visibility can outrank the technical score; manual hook and labels 
 test("V1 storyboard replay retains the static hook and legacy sweep",()=>{
   const plan=makeStoryboard({...input,duration:33});
   plan.version=1;
+  delete plan.editorial.motion;
   for(const scene of plan.scenes)delete scene.direction;
   assert.equal(validateStoryboard(plan).version,1);
   assert.equal(frameState(plan.scenes[0],10).split,.5);
