@@ -47,6 +47,7 @@ function Canvas({ pair, split, setSplit, zoom, setZoom, pan, setPan, raw, panMod
   };
   const down=e=>{
     if(e.button!==0)return;
+    e.preventDefault();
     const mode=zoom>1&&(panMode||e.shiftKey)?"pan":"split";
     drag.current={mode,x:e.clientX,y:e.clientY,pan};
     e.currentTarget.setPointerCapture?.(e.pointerId);
@@ -65,7 +66,7 @@ function Canvas({ pair, split, setSplit, zoom, setZoom, pan, setPan, raw, panMod
         {split>4&&<span className="iw-image-label iw-before">{before}</span>}
         {split<96&&<span className="iw-image-label iw-after">Kandinsky</span>}
         {split>0&&split<100&&<div className="iw-wipe" style={{left:split+"%"}}><span><Glyph name="split" size={20}/></span></div>}
-        <input className="iw-keyboard-range" type="range" min="0" max="100" step="1" value={split} aria-label="Original and enhanced image reveal" onChange={e=>setSplit(Number(e.target.value))}/>
+        <input className="iw-keyboard-range" type="range" min="0" max="100" step="1" value={split} aria-label={before+" and Kandinsky image reveal"} onChange={e=>setSplit(Number(e.target.value))}/>
       </div>:<div className="iw-no-image">This comparison was not available for the selected case.<small>Choose another source size or case.</small></div>}
     </div>
     <div className="iw-canvas-controls">
@@ -128,7 +129,7 @@ export default function ImageWorkspace({ run, onInspect, renderOutput }) {
     };
     window.addEventListener("keydown",key);return()=>window.removeEventListener("keydown",key);
   },[index,visible,view,focus]);
-  const inspect=row=>{if(valid(row))onInspect?.({src:row.artifact_url,title:NAMES[activeGenerator]??row.model_key,subtitle:row.model_key+" · "+sizeText(row),rawPixels:false});};
+  const inspect=row=>{if(valid(row))onInspect?.({src:row.artifact_url,title:NAMES[row.model_key.split("-")[1]]??row.model_key,subtitle:row.model_key+" · "+sizeText(row),rawPixels:false});};
   const inspectPair=()=>{if(valid(pair.refined))onInspect?.({src:pair.refined.artifact_url,title:NAMES[activeGenerator]+" · Kandinsky",subtitle:sizeText(pair.refined),...(valid(pair.before)?{baseSrc:pair.before.artifact_url,baseTitle:pair.standard?"Standard resize":"Original",beforeLabel:pair.standard?"Standard resize":"Original",afterLabel:"Kandinsky",baseRawPixels:raw&&!pair.standard,baseDims:dimensions(pair.before),srDims:dimensions(pair.refined)}:{})});};
   if(!current)return <div className="empty">No benchmark images available.</div>;
   if(view==="advanced")return <div className="iw-advanced"><button className="iw-back" onClick={()=>setView("enhance")}><Glyph name="left"/> Back to image workspace</button><VisualStudio run={run} onInspect={onInspect} renderOutput={renderOutput}/></div>;
