@@ -148,3 +148,81 @@ On success the output includes `video.mp4` (unless sample-only), `thumbnail.png`
 capture dimensions and encoder settings. A sibling ZIP is created automatically.
 No arbitrary JavaScript from the plan, no new model inference, no upload.
 Use trusted local apps and plans only. V1 preview continues to work unchanged.
+
+
+## Interactive discovery and cross-application review
+
+Use `inspect` for one state; it now includes `visuals` (images, canvas, SVG,
+visible sections and possible drag surfaces), unique candidate selectors,
+dimensions, interaction hints, and control state/option labels. Hints are not
+proof that a drag or click is supported. Input values and image URLs are not
+exported by the inventory, but visible content can still be sensitive.
+
+For several known states, use an exploration plan (version 1, distinct from
+the V1/V2 storyboard schema). It has a local application origin, browser
+viewport, and up to 20 explicit states. Each state navigates to its same-origin
+path, executes reviewed actions, checks `rejectVisible`, captures the page and
+inventory, and saves up to eight named candidate cameras. It does not randomly
+click controls or automatically rank aesthetic quality. Fresh navigation does
+not isolate server state or browser storage; use read-only demo applications.
+
+```bash
+npm run director -- validate --exploration examples/image-benchmark-exploration.json
+npm run director -- explore \
+  --exploration examples/image-benchmark-exploration.json \
+  --output ./results/image-explore-01
+```
+
+With the same highres portrait and Image Benchmark running on port 5174, this
+produces six explicitly staged states (full view and two estimated crops for
+each generator) with a 50% slider for review. Send the sibling ZIP, containing
+the plan, manifest, per-state screenshots, visual inventories and candidate
+PNGs. The separate `examples/image-benchmark-editorial-v3.json` is a
+configuration-only revision with Qwen's eye detail as the hook; V2 remains
+unchanged as the accepted reference.
+
+### Second application: Model Capability Benchmark
+
+From the repository root, start the **existing** MCB dashboard (no inference):
+
+```bash
+cd experiments/model-capability-benchmark/dashboard
+npm ci
+npm run dev -- --host 127.0.0.1 --port 5175 --strictPort
+```
+
+It reads the previously projected dashboard files under
+`../results/analytics/dashboard/`. If missing, use the MCB runbook's
+`uv run model-bench project --rebuild --export-dashboard` from the MCB root
+to project existing runs. This does not run models. Review that the dashboard
+shows real CURRENT evidence, not fixtures, and that at least two comparable
+models exist. Consolidation, hardware and coverage caveats still apply.
+
+In a second terminal:
+
+```bash
+cd packages/demo-director
+npm run director -- explore \
+  --exploration examples/mcb-exploration.json \
+  --output ./results/mcb-explore-01
+npm run director -- render \
+  --storyboard examples/mcb-editorial.json \
+  --samples-only --output ./results/mcb-review-01
+```
+
+The exploration visits Overview, Compare, its dataset-detail dialog, and Pareto
+Frontier. The draft editorial storyboard is 28 seconds / 700 frames, and
+captures real panels without adding invented numbers or model winners. The
+first overview state rejects the visible "Fixture preview" banner; the
+editorial recipe checks it before rendering. This UI guard is not a full
+provenance audit. Missing required panels fail rather than silently
+substituting invented evidence. Review the discovery ZIP and revise the
+storyboard for actual models, data, legibility, and a specific evidence-based
+message before using a full `render`.
+
+The separate CI MCB acceptance uses repository **fixtures only**, explicitly
+tests that the normal recipe rejects them, then relaxes the guard for a
+test-only labeled video. Its outcome is engine compatibility, not a result on
+real measured model performance. The generic renderer does not import MCB
+or Image Benchmark code.
+
