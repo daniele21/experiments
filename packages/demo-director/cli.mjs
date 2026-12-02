@@ -2,6 +2,7 @@ import {parseArgs} from "node:util";
 import {readFile,mkdir,writeFile,rename} from "node:fs/promises";
 import {resolve,join} from "node:path";
 import {chromium} from "playwright";
+import {archiveOutput} from "./src/archive.mjs";
 import {CAPABILITIES,validateStoryboard,localPage,localOrigin} from "./src/contract.ts";
 import {createBrowserController,inspectPage,captureCamera} from "./src/browser.ts";
 
@@ -68,3 +69,5 @@ try{
   finally{await browser.close();}
 }
 console.log("Director output:",output);
+const archive=await archiveOutput(output);
+console.log("ZIP:",archive);
