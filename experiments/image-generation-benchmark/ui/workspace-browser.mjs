@@ -1,5 +1,9 @@
 // Browser acceptance check using deterministic, synthetic image evidence only.
 import assert from "node:assert/strict";
+import {createHash} from "node:crypto";
+import {mkdtemp,readFile,rm,writeFile} from "node:fs/promises";
+import {tmpdir} from "node:os";
+import {join} from "node:path";
 import { chromium } from "playwright";
 import { createServer } from "node:http";
 import { execFile } from "node:child_process";
@@ -108,9 +112,24 @@ try{
   console.log("Highres browser acceptance passed: exact pair, no resize control, matched detail zoom, output 1:1 and mobile width.");
   // Run the real demo CLI against a read-only synthetic API, proxying Vite modules.
   const upstream=new URL(process.env.IMAGEGEN_TEST_URL||"http://127.0.0.1:5173");
+  const artifactBytes=new Map();
+  for(const row of highRows){
+    const encoded=row.artifact_url.split(",")[1];
+    // Synthetic images are actual SVG bytes served at a local artifact route.
+    const bytes=Buffer.from(decodeURIComponent(encoded));
+    artifactBytes.set(row.artifact_id,bytes);
+    row.artifact_sha256=createHash("sha256").update(bytes).digest("hex");
+    row.artifact_url="/api/artifact?run=highres&path="+encodeURIComponent(row.artifact_id);
+  }
+
   const fixture=createServer(async(req,res)=>{
     try{
       const path=new URL(req.url,"http://127.0.0.1").pathname;
+      if(path==="/api/artifact"){
+        const bytes=artifactBytes.get(new URL(req.url,"http://127.0.0.1").searchParams.get("path"));
+        if(!bytes){res.statusCode=404;res.end();return;}
+        res.setHeader("Content-Type","image/svg+xml");res.end(bytes);return;
+      }
       if(path==="/api/runs"||path==="/api/run"){
         res.setHeader("Content-Type","application/json");
         res.end(JSON.stringify(path==="/api/runs"?{runs:[{runId:"highres",profile:"highres_pilot",createdAt:"2026-01-01",models:Object.keys(highMapping),prompts:1,valid:highRows.length,total:highRows.length}]}:{runId:"highres",manifest:highManifest,rows:highRows}));
@@ -131,6 +150,32 @@ try{
     assert.match(automatic.stdout,/Detail regions: flux p/);
     assert.match(automatic.stdout,/Demo complete: highres p flux/);
     console.log("Automatic detail selection CLI acceptance passed.");
+    const tmp=await mkdtemp(join(tmpdir(),"imagegen-presentation-"));
+    try{
+      const out=join(tmp,"plan");
+      const args=["render-presentation.mjs","--url","http://127.0.0.1:"+fixture.address().port,"--run","highres","--duration","1","--regions","1"];
+      const planned=await promisify(execFile)(process.execPath,[...args,"--plan-only","--output",out],{timeout:60000});
+      assert.match(planned.stdout,/Presentation plan complete:/);
+      const storyboard=JSON.parse(await readFile(join(out,"storyboard.json"),"utf8"));
+      assert.equal(storyboard.scenes.reduce((n,s)=>n+s.frames,0),25);
+      const cover=await readFile(join(out,"thumbnail.png"));
+      assert.equal(cover.readUInt32BE(16),1080);assert.equal(cover.readUInt32BE(20),1350);
+      // Re-render the edited/saved plan, without reranking any regions.
+      const videoDir=join(tmp,"video");
+      const rendered=await promisify(execFile)(process.execPath,[...args,"--storyboard",join(out,"storyboard.json"),"--output",videoDir],{timeout:120000});
+      assert.match(rendered.stdout,/Presentation complete:/);
+      const metadata=JSON.parse(await readFile(join(videoDir,"metadata.json"),"utf8"));
+      assert.equal(metadata.status,"complete");assert.equal(metadata.frames,25);
+      assert.equal(metadata.media.codec_name,"h264");
+      assert.equal(Number(metadata.media.nb_read_frames),25);
+      assert.ok((await readFile(join(videoDir,"video.mp4"))).length>1000);
+      assert.deepEqual(JSON.parse(await readFile(join(videoDir,"storyboard.json"),"utf8")),storyboard);
+      const bad=structuredClone(storyboard);bad.pairs[0].original.sha256="0".repeat(64);
+      await writeFile(join(tmp,"bad.json"),JSON.stringify(bad));
+      await assert.rejects(promisify(execFile)(process.execPath,[...args,"--storyboard",join(tmp,"bad.json"),"--plan-only","--output",join(tmp,"bad")],{timeout:60000}),/Storyboard artifact identity changed/);
+      console.log("Presentation CLI acceptance passed: decoded artifacts, plan, cover, verified MP4 and replay identity.");
+    }finally{await rm(tmp,{recursive:true,force:true});}
+
 
   }finally{await new Promise(resolve=>fixture.close(resolve));}
 
