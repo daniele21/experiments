@@ -652,7 +652,13 @@ Click any image in the React UI's **Comparison** or **Blind review** tab to
 open the full-resolution lightbox with a **1:1 Pixels** toggle.
 
 
-### Visual Benchmark Studio (Comparison)
+### Impact Studio (Comparison)
+
+The default view is synchronized Before / after when paired refinements exist. Efficiency runs default to Lanczos vs Kandinsky at ×2/×4 (same source, same output resolution); Original vs SR remains available, including pixelated display. At ×1 the comparison is Original vs SR. Missing controls are shown explicitly, never substituted. The shared zoom and X/Y controls inspect normalized regions, and Focus hides the surrounding workspace. The Runs button reopens the collapsed run drawer.
+
+Pipeline comparison shows two generator rows with native 1024, 512 → 1024 and 256 → 1024. Toggle Kandinsky/Lanczos and optionally 1024 + SR ×1. Stage sums and percentage time differences use recorded per-case evidence, not independent pipeline wall time; native pixel fractions are not quality metrics. Click to inspect an artifact at full resolution. All stages and advanced provenance remain available.
+
+#### Other comparison views
 
 - **Matrix**: compare base models horizontally and their selected Kandinsky outputs vertically, with Raw Pixels enabled by default. Matched view uses the same display frame; Native 1:1 displays each artifact at its own pixel dimensions.
 - **Kandinsky Impact**: move one split slider to update every matched family; Space switches between before and after (outside focused controls).
