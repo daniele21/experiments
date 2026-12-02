@@ -81,9 +81,12 @@ jobs:
           node-version: "22"
       - name: Install browser dependencies
         run: |
+          command -v ffmpeg >/dev/null && command -v ffprobe >/dev/null || (sudo apt-get update && sudo apt-get install -y ffmpeg)
           npm install --no-audit --no-fund
           npx playwright install --with-deps chromium
       - name: Director contracts
         run: npm test
       - name: Independent app acceptance
         run: npm run test:browser
+      - name: Editorial rendering acceptance
+        run: npm run test:editorial
