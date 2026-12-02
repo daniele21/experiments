@@ -898,3 +898,34 @@ pixels). Pan both images together; switch back to Fit at any time. The filmstrip
 the original images to avoid decoding every 4K output. Without a conventional control,
 this is an exploratory visual enhancement experiment, not evidence that AI outperforms
 interpolation or recovers ground-truth detail.
+
+
+### Automated highres showcase
+
+With the UI already running and saved highres results available, install the optional
+Playwright demo dependency (does not change the checked-in lockfile):
+
+```bash
+cd ui
+npm install --no-save --package-lock=false playwright@1.56.1
+npx playwright install chromium
+npm run demo:highres
+```
+
+The script opens a separate Chromium window, selects the latest complete highres run
+and first valid pair, sweeps the original/enhanced slider, selects output 1:1, pans to
+two matching regions and repeats the reveal. It never runs inference or edits results.
+
+```bash
+npm run demo:highres -- --model flux --both --case hr-freckles \
+  --roi "0.5,0.5;0.35,0.45" --speed 1 --record ../results/demo-videos
+```
+
+Use `--run <id>` to pin the smoke or pilot run, `--model qwen` to show Qwen,
+`--case <prompt-id>` to select an existing case, `--roi "x,y;x,y"` to specify
+normalized regions (0 = left/top, 1 = right/bottom), and `--speed 0.7` for slower
+motion. `--headless` is useful for recorded automation without a visible window.
+Optional recordings are WebM at 1440 × 900. The script prints the video path after
+closing the browser. The highlighted cursor is rendered in the page for the video,
+not an operating-system cursor. Choose meaningful regions after inspecting the real
+images; no automatic quality scoring or claim of improved fidelity is made.
