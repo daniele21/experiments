@@ -5,6 +5,7 @@ on:
     paths:
       - "experiments/image-generation-benchmark/**"
       - "packages/benchmark-core/**"
+      - "packages/demo-director/**"
       - ".github/workflows/imagegen-benchmark-checks.yml"
   workflow_dispatch:
 
@@ -67,3 +68,22 @@ jobs:
             sleep 1
           done
           node workspace-browser.mjs
+
+  demo-director:
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: packages/demo-director
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install browser dependencies
+        run: |
+          npm install --no-audit --no-fund
+          npx playwright install --with-deps chromium
+      - name: Director contracts
+        run: npm test
+      - name: Independent app acceptance
+        run: npm run test:browser
