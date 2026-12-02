@@ -1,0 +1,294 @@
+{
+  "version": 2,
+  "application": {
+    "origin": "http://127.0.0.1:5175",
+    "path": "/overview"
+  },
+  "viewport": {
+    "width": 1600,
+    "height": 1200,
+    "deviceScaleFactor": 2
+  },
+  "video": {
+    "width": 1080,
+    "height": 1350,
+    "fps": 25
+  },
+  "setup": [
+    {
+      "type": "wait-visible",
+      "target": {
+        "css": ".overview-quality-row"
+      }
+    },
+    {
+      "type": "reject-visible",
+      "target": {
+        "css": ".fixture-banner:has-text(\"Fixture preview\")"
+      }
+    }
+  ],
+  "layout": {
+    "background": "#111820",
+    "content": {
+      "x": 40,
+      "y": 224,
+      "width": 1000,
+      "height": 928,
+      "fit": "contain"
+    },
+    "overlays": [
+      {
+        "text": "LOCAL AI  /  MODEL CAPABILITY BENCHMARK",
+        "x": 60,
+        "y": 24,
+        "width": 960,
+        "height": 46,
+        "fontSize": 24,
+        "weight": 600,
+        "color": "#b5bdc6",
+        "align": "left"
+      },
+      {
+        "text": "Beyond a single score",
+        "x": 60,
+        "y": 73,
+        "width": 960,
+        "height": 76,
+        "fontSize": 58,
+        "weight": 700,
+        "color": "#f7f7f7",
+        "align": "left"
+      },
+      {
+        "text": "Measured results · inspect execution context",
+        "x": 60,
+        "y": 1252,
+        "width": 960,
+        "height": 45,
+        "fontSize": 24,
+        "weight": 500,
+        "color": "#b5bdc6",
+        "align": "left"
+      }
+    ]
+  },
+  "scenes": [
+    {
+      "id": "01-quality",
+      "title": "Capability quality",
+      "frames": 150,
+      "setup_actions": [
+        {
+          "type": "navigate",
+          "path": "/overview"
+        },
+        {
+          "type": "wait-visible",
+          "target": {
+            "css": ".overview-quality-row"
+          }
+        },
+        {
+          "type": "reject-visible",
+          "target": {
+            "css": ".fixture-banner:has-text(\"Fixture preview\")"
+          }
+        }
+      ],
+      "recorded_actions": [],
+      "camera": {
+        "type": "element",
+        "target": {
+          "css": ".overview-quality-row"
+        }
+      },
+      "overlays": [
+        {
+          "text": "Capability quality",
+          "x": 60,
+          "y": 152,
+          "width": 960,
+          "height": 56,
+          "fontSize": 35,
+          "weight": 600,
+          "color": "#f7f7f7",
+          "align": "left"
+        },
+        {
+          "text": "Quality depends on the selected tasks and evidence.",
+          "x": 60,
+          "y": 1176,
+          "width": 960,
+          "height": 70,
+          "fontSize": 26,
+          "weight": 500,
+          "color": "#c6cdd5",
+          "align": "left"
+        }
+      ]
+    },
+    {
+      "id": "02-tradeoffs",
+      "title": "Quality versus latency",
+      "frames": 175,
+      "setup_actions": [
+        {
+          "type": "navigate",
+          "path": "/overview"
+        },
+        {
+          "type": "wait-visible",
+          "target": {
+            "css": ".overview-tradeoff-grid"
+          }
+        },
+        {
+          "type": "reject-visible",
+          "target": {
+            "css": ".fixture-banner:has-text(\"Fixture preview\")"
+          }
+        }
+      ],
+      "recorded_actions": [],
+      "camera": {
+        "type": "element",
+        "target": {
+          "css": ".overview-tradeoff-grid"
+        }
+      },
+      "overlays": [
+        {
+          "text": "Quality versus latency",
+          "x": 60,
+          "y": 152,
+          "width": 960,
+          "height": 56,
+          "fontSize": 35,
+          "weight": 600,
+          "color": "#f7f7f7",
+          "align": "left"
+        },
+        {
+          "text": "Observed latency and provider cost are context dependent.",
+          "x": 60,
+          "y": 1176,
+          "width": 960,
+          "height": 70,
+          "fontSize": 26,
+          "weight": 500,
+          "color": "#c6cdd5",
+          "align": "left"
+        }
+      ]
+    },
+    {
+      "id": "03-compare",
+      "title": "Compare models",
+      "frames": 200,
+      "setup_actions": [
+        {
+          "type": "navigate",
+          "path": "/compare"
+        },
+        {
+          "type": "wait-visible",
+          "target": {
+            "css": ".compare-v2"
+          }
+        },
+        {
+          "type": "reject-visible",
+          "target": {
+            "css": ".fixture-banner:has-text(\"Fixture preview\")"
+          }
+        }
+      ],
+      "recorded_actions": [],
+      "camera": {
+        "type": "element",
+        "target": {
+          "css": ".compare-v2"
+        }
+      },
+      "overlays": [
+        {
+          "text": "Compare models",
+          "x": 60,
+          "y": 152,
+          "width": 960,
+          "height": 56,
+          "fontSize": 35,
+          "weight": 600,
+          "color": "#f7f7f7",
+          "align": "left"
+        },
+        {
+          "text": "Check paired datasets and runtime comparability.",
+          "x": 60,
+          "y": 1176,
+          "width": 960,
+          "height": 70,
+          "fontSize": 26,
+          "weight": 500,
+          "color": "#c6cdd5",
+          "align": "left"
+        }
+      ]
+    },
+    {
+      "id": "04-frontier",
+      "title": "Deployment trade-offs",
+      "frames": 175,
+      "setup_actions": [
+        {
+          "type": "navigate",
+          "path": "/frontier"
+        },
+        {
+          "type": "wait-visible",
+          "target": {
+            "css": ".frontier-chart-card"
+          }
+        },
+        {
+          "type": "reject-visible",
+          "target": {
+            "css": ".fixture-banner:has-text(\"Fixture preview\")"
+          }
+        }
+      ],
+      "recorded_actions": [],
+      "camera": {
+        "type": "element",
+        "target": {
+          "css": ".frontier-chart-card"
+        }
+      },
+      "overlays": [
+        {
+          "text": "Deployment trade-offs",
+          "x": 60,
+          "y": 152,
+          "width": 960,
+          "height": 56,
+          "fontSize": 35,
+          "weight": 600,
+          "color": "#f7f7f7",
+          "align": "left"
+        },
+        {
+          "text": "Pareto efficiency depends on the measured cohort.",
+          "x": 60,
+          "y": 1176,
+          "width": 960,
+          "height": 70,
+          "fontSize": 26,
+          "weight": 500,
+          "color": "#c6cdd5",
+          "align": "left"
+        }
+      ]
+    }
+  ]
+}
