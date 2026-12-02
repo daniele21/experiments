@@ -45,6 +45,13 @@ the PNGs, not the WebM. Scene frames specify editorial hold duration; real brows
 recordings also include setup and action time. They are **not** frame-accurate
 finished editorial videos. Each output directory must be new.
 
+Every successful `inspect` and `preview` also creates a sibling ZIP automatically,
+for example `results/discovery-01.zip` or `results/preview-01.zip`. The original
+folder stays in place. The archive contains the output files at its root, including
+the finished WebM when recorded. Failed captures do not publish a ZIP; existing
+archives are never replaced. Requires the system `zip` command (included in macOS;
+install `zip` on Linux if missing). Review sensitive contents before sharing.
+
 Modify the storyboard and run another preview; no application code changes needed.
 Do not infer model performance from fixture numbers.
 
