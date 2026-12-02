@@ -10,7 +10,7 @@ const MODEL_LABELS = {
 const REFINER_SUFFIX_RE = /\+kandinsky-sr-x\d+$/;
 
 export function humanModelLabel(modelKey, manifest) {
-  const efficiency = /^eff-(flux|qwen)-native-(256|512|1024)(?:-(sr[124]|lanczos))?$/.exec(String(modelKey||""));
+  const efficiency = /^(?:eff|hr)-(flux|qwen)-native-(256|512|1024)(?:-(sr[124]|lanczos))?$/.exec(String(modelKey||""));
   if (efficiency) {
     const [, generator, size, method] = efficiency;
     const model = generator === "flux" ? "FLUX.3 Klein" : "Qwen Image 2.1 Turbo";
