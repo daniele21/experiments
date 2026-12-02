@@ -29,10 +29,11 @@ export function createBrowserController(page:any,{speed=1,initial={x:720,y:450}}
   async function click(locator:any){
     const b=await box(locator);
     await move(b.x+b.width/2,b.y+b.height/2);
-    // trial checks visibility, stability and hit target; the real pointer is
-    // then used for the visible interaction.
-    await locator.click({trial:true,timeout:5000});
-    await page.mouse.click(position.x,position.y);
+    // Layout can shift during the animated approach (e.g. delayed hydration).
+    // Let Playwright resolve the current actionable hit point at click time.
+    await locator.click({timeout:5000});
+    const current=await locator.boundingBox();
+    if(current)position={x:current.x+current.width/2,y:current.y+current.height/2};
     await pause(250);
   }
   async function drag(locator:any,from:[number,number],to:[number,number],ms=650){
