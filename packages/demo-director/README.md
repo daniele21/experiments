@@ -16,7 +16,11 @@ npm run director -- capabilities
 npm run director -- inspect --url http://127.0.0.1:5173 --output ./results/discovery-01
 ```
 
-The application must already be running. Inspect produces a PNG and visible DOM
+The application must already be running. For asynchronously loaded dashboards, use
+`--ready-css ".loaded-workspace"` with the actual application-specific visible
+selector and optionally `--ready-timeout 30000` (milliseconds). A missing readiness
+selector fails explicitly instead of treating a loading screenshot as ready.
+Inspect produces a PNG and visible DOM
 labels/bounds in JSON. Only loopback URLs are supported. No cookies or input values
 are included in the discovery JSON, but screenshots and visible page text may
 contain sensitive information; review before sharing. Only run plans you trust:
