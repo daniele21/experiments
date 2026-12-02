@@ -1,22 +1,24 @@
 import { selectBaseline, selectVariant, pipelineMetrics } from "./studio-model.js";
 
 export function workspacePair(current, manifest, generator, size, reference) {
-  const family = current?.families.find(f => f.base.model_key === `eff-${generator}-native-${size}`);
-  const scale = 1024 / size;
+  const highres = Object.values(manifest?.parameters?.benchmark_mapping ?? {}).some(m => m.highres);
+  const prefix = highres ? "hr" : "eff";
+  const family = current?.families.find(f => f.base.model_key === `${prefix}-${generator}-native-${size}`);
+  const scale = highres ? 4 : 1024 / size;
   const original = family?.base ?? null;
   const refined = family ? selectVariant(family, scale, manifest) : null;
-  const control = family && scale !== 1 ? selectBaseline(family, scale, manifest) : null;
-  const standard = reference === "standard" && scale !== 1;
+  const control = !highres && family && scale !== 1 ? selectBaseline(family, scale, manifest) : null;
+  const standard = !highres && reference === "standard" && scale !== 1;
   const before = standard ? control : original;
-  const anchor = current?.families.find(f => f.base.model_key === `eff-${generator}-native-1024`)?.base;
+  const anchor = current?.families.find(f => f.base.model_key === `${prefix}-${generator}-native-1024`)?.base;
   const timings = pipelineMetrics(original, refined, null, null, manifest);
   const nativeMs = pipelineMetrics(anchor, null, null, null, manifest).generation;
-  return {original, refined, control, before, standard, scale, timings, nativeMs,
-    delta: timings.total != null && nativeMs > 0 ? (1 - timings.total / nativeMs) * 100 : null};
+  return {original, refined, control, before, standard, scale, highres, timings, nativeMs,
+    delta: !highres && timings.total != null && nativeMs > 0 ? (1 - timings.total / nativeMs) * 100 : null};
 }
 
 export function workspaceGenerators(cases) {
-  return ["flux", "qwen"].filter(g => cases.some(c => c.families.some(f => f.base.model_key.startsWith(`eff-${g}-native-`))));
+  return ["flux", "qwen"].filter(g => cases.some(c => c.families.some(f => ["eff","hr"].some(prefix => f.base.model_key.startsWith(`${prefix}-${g}-native-`)))));
 }
 
 export function clampPan(point, zoom) {
