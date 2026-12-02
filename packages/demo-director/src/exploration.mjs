@@ -84,7 +84,7 @@ export async function explore({page,controller,plan,output,readyCss,readyTimeout
     if(readyCss)await page.locator("css="+readyCss).waitFor({state:"visible",timeout:readyTimeout});
     for(const a of s.actions){await controller.execute(a);if(new URL(page.url()).origin!==url.origin)throw Error("Cross-origin action");}
     await ready(page);
-    for(const target of s.rejectVisible)if(await resolveTarget(page,target).first().isVisible())throw Error("State "+s.id+" contains rejected visible evidence");
+    for(const target of s.rejectVisible)for(const match of await resolveTarget(page,target).all())if(await match.isVisible())throw Error("State "+s.id+" contains rejected visible evidence");
     const dir=join(output,s.id);await mkdir(dir);
     await writeFile(join(dir,"page.png"),await captureCamera(page,{type:"viewport"}),{flag:"wx"});
     const inspection=await inspectPage(page),visuals=await inspectVisuals(page);
