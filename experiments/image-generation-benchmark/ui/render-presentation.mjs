@@ -13,9 +13,11 @@ import {makeStoryboard,validateStoryboard,FORMAT} from "./src/presentation-model
 const {values:a}=parseArgs({options:{
   url:{type:"string",default:"http://127.0.0.1:5173"},
   profile:{type:"string",default:"visual-quality"},format:{type:"string",default:"4:5"},
-  duration:{type:"string",default:"33"},run:{type:"string"},case:{type:"string"},
+  duration:{type:"string",default:"28"},run:{type:"string"},case:{type:"string"},
   model:{type:"string"},both:{type:"boolean"},regions:{type:"string",default:"2"},
   "auto-roi":{type:"boolean",default:true},storyboard:{type:"string"},
+  revise:{type:"boolean",default:false},hook:{type:"string"},label:{type:"string",multiple:true},
+  crf:{type:"string",default:"16"},preset:{type:"string",default:"slow"},
   output:{type:"string"},"plan-only":{type:"boolean",default:false},
 }});
 if(a.profile!=="visual-quality"||a.format!=="4:5")throw Error("Supported preset: visual-quality, format 4:5");
@@ -25,6 +27,17 @@ const duration=Number(a.duration),count=Number(a.regions);
 if(!Number.isFinite(duration)||duration<1||duration>120||!Number.isInteger(count)||count<1||count>5)throw Error("Invalid duration or region count");
 const saved=a.storyboard?validateStoryboard(JSON.parse(await readFile(a.storyboard,"utf8"))):null;
 if(saved&&a.run&&saved.runId!==a.run)throw Error("Storyboard and requested run differ");
+if(a.revise&&!saved)throw Error("--revise requires --storyboard");
+if(saved&&!a.revise&&(a.hook||a.label?.length))throw Error("Use --revise to change a saved storyboard's editorial choices");
+const crf=Number(a.crf);
+if(!Number.isInteger(crf)||crf<0||crf>51||!["fast","medium","slow","slower"].includes(a.preset))throw Error("Invalid encoder CRF or preset");
+const labels=Object.create(null);
+for(const entry of a.label??[]){
+  const pos=entry.indexOf("=");
+  const key=entry.slice(0,pos);
+  if(pos<0||!/^(flux|qwen):[1-5]$/.test(key)||Object.hasOwn(labels,key))throw Error("Use --label model:region=Title");
+  labels[key]=entry.slice(pos+1);
+}
 const exec=promisify(execFile);
 if(!a["plan-only"]){
   try{await exec("ffmpeg",["-version"]);await exec("ffprobe",["-version"]);}
@@ -76,7 +89,7 @@ try{
       }
       p.regions=recorded.regions;
     }
-    plan=saved;
+    plan=a.revise?makeStoryboard({runId:saved.runId,caseId:saved.caseId,promptId:saved.promptId,sample:saved.sample,pairs:items.map(bare),duration,hook:a.hook,labels:{...saved.editorial?.labels,...labels}}):saved;
   }else{
     let best=-Infinity;
     for(const c of cases){
@@ -88,7 +101,7 @@ try{
       console.log("Analyzed",c.promptId,"sample",c.sample+1,"detail candidate score",score.toFixed(3));
       if(score>best){best=score;chosen=c;items=candidates;}
     }
-    plan=makeStoryboard({runId:run.runId,caseId:chosen.id,promptId:chosen.promptId,sample:chosen.sample,pairs:items.map(bare),duration});
+    plan=makeStoryboard({runId:run.runId,caseId:chosen.id,promptId:chosen.promptId,sample:chosen.sample,pairs:items.map(bare),duration,hook:a.hook,labels});
   }
   await page.evaluate(items=>window.presentation.prepare(items),items);
   const frames=plan.scenes.reduce((n,s)=>n+s.frames,0);
@@ -100,13 +113,13 @@ try{
   await saveJson("storyboard.json",plan);
   await saveJson("selected-regions.json",{runId:plan.runId,caseId:plan.caseId,ranking:"heuristic, not a quality score",pairs:plan.pairs.map(p=>({model:p.model,regions:p.regions}))});
   const cover=plan.scenes.find(s=>s.kind==="hook")??plan.scenes[0];
-  const draw=async(scene,frame)=>Buffer.from(await page.evaluate(({scene,frame})=>window.presentation.draw(scene,frame),{scene,frame}),"base64");
-  await writeFile(join(output,"thumbnail.png"),await draw(cover,Math.floor(cover.frames/2)),{flag:"wx"});
+  const draw=async(scene,frame,cover=false)=>Buffer.from(await page.evaluate(({scene,frame,cover})=>window.presentation.draw(scene,frame,cover),{scene,frame,cover}),"base64");
+  await writeFile(join(output,"thumbnail.png"),await draw(cover,Math.floor(cover.frames/2),true),{flag:"wx"});
   console.log("Storyboard:",join(output,"storyboard.json"),"frames:",frames);
   let media=null;
   if(!a["plan-only"]){
     partial=join(output,"video.partial.mp4");
-    encoder=spawn("ffmpeg",["-hide_banner","-loglevel","error","-nostdin","-n","-f","image2pipe","-framerate",String(plan.fps),"-vcodec","png","-i","pipe:0","-an","-c:v","libx264","-preset","fast","-crf","17","-vf","scale=out_color_matrix=bt709","-pix_fmt","yuv420p","-color_primaries","bt709","-color_trc","bt709","-colorspace","bt709","-movflags","+faststart",partial],{stdio:["pipe","ignore","pipe"]});
+    encoder=spawn("ffmpeg",["-hide_banner","-loglevel","error","-nostdin","-n","-f","image2pipe","-framerate",String(plan.fps),"-vcodec","png","-i","pipe:0","-an","-c:v","libx264","-preset",a.preset,"-crf",String(crf),"-vf","scale=out_color_matrix=bt709","-pix_fmt","yuv420p","-color_primaries","bt709","-color_trc","bt709","-colorspace","bt709","-movflags","+faststart",partial],{stdio:["pipe","ignore","pipe"]});
     let stderr="";
     encoder.stderr.on("data",chunk=>{stderr=(stderr+chunk.toString()).slice(-8000);});
     encoder.stdin.on("error",()=>{});
@@ -131,7 +144,7 @@ try{
     await rename(partial,join(output,"video.mp4"));partial=null;
     media=probe;
   }
-  await saveJson("metadata.json",{status:a["plan-only"]?"plan-only":"complete",runId:plan.runId,caseId:plan.caseId,frames,durationSeconds:frames/plan.fps,format:plan.format,media,notes:["same normalized crop and normal display smoothing on both images","ROI ranking is not quality or fidelity evidence","video duration is not inference latency","no sharpening, grading or additional inference"]});
+  await saveJson("metadata.json",{status:a["plan-only"]?"plan-only":"complete",runId:plan.runId,caseId:plan.caseId,frames,durationSeconds:frames/plan.fps,format:plan.format,encoder:{preset:a.preset,crf},media,notes:["same normalized crop and normal display smoothing on both images","ROI ranking is not quality or fidelity evidence","video duration is not inference latency","no sharpening, grading or additional inference"]});
   console.log(a["plan-only"]?"Presentation plan complete:":"Presentation complete:",output);
 }finally{
   process.removeListener("SIGINT",onInt);process.removeListener("SIGTERM",onTerm);
