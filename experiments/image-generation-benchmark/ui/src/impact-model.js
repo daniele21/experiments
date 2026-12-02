@@ -11,7 +11,7 @@ export function nativePixelShare(input, output) {
   return input.w * input.h / (output.w * output.h) * 100;
 }
 
-export function efficiencyMatrix(current, manifest, hidden = [], control = "kandinsky", variants = {}) {
+export function efficiencyMatrix(current, manifest, hidden = [], control = "kandinsky", variants = {}, enhance1k = false) {
   const mapping = manifest?.parameters?.benchmark_mapping ?? {};
   const groups = new Map();
   for (const f of current?.families ?? []) {
@@ -28,11 +28,12 @@ export function efficiencyMatrix(current, manifest, hidden = [], control = "kand
       const f = g.sources.get(size);
       if (!f || hidden.includes(f.base.model_key)) return {size, row: null, reason: f ? "Hidden by model filter" : "Source not run"};
       const scale = 1024/size;
-      const row = size === 1024 ? f.base : control === "lanczos"
+      const refined = size !== 1024 || control === "kandinsky" && enhance1k;
+      const row = !refined ? f.base : control === "lanczos"
         ? f.baselines?.find(r => mapping[r.model_key]?.upscale_factor === scale)
         : selectVariant(f, scale, manifest, variants[current.id+":"+f.id+":"+scale]);
-      const metrics = pipelineMetrics(f.base, size === 1024 ? null : row, null, null, manifest);
-      const total = size === 1024 ? metrics.generation : metrics.total;
+      const metrics = pipelineMetrics(f.base, refined ? row : null, null, null, manifest);
+      const total = refined ? metrics.total : metrics.generation;
       return { size, row: row ?? null, total, pixelShare: size*size/1024**2*100,
         delta: total != null && anchorMs > 0 ? (1-total/anchorMs)*100 : null };
     });
