@@ -15,6 +15,9 @@ try{
   const inspect=join(temp,"inspect");
   await exec(process.execPath,["cli.mjs","inspect","--url",origin,"--output",inspect,"--ready-css","#ready"],{timeout:30000});
   const data=JSON.parse(await readFile(join(inspect,"inspection.json"),"utf8"));
+  const inspectionZip=await exec("unzip",["-Z1",inspect+".zip"]);
+  assert.deepEqual(inspectionZip.stdout.trim().split("\n").sort(),["inspection.json","page.png"]);
+  await exec("unzip",["-tq",inspect+".zip"]);
   assert.ok(data.elements.some(e=>e.name==="Show results"));
   // Readiness must wait for delayed hydration, not just DOMContentLoaded.
   assert.ok(data.elements.some(e=>e.name==="Dashboard ready"));
@@ -28,6 +31,9 @@ try{
   const result=JSON.parse(await readFile(join(output,"preview.json"),"utf8"));
   assert.equal(result.editorialDurationSeconds,1);assert.ok(result.scenes[0].inspection.elements.some(e=>e.name==="Latency: 12 ms"));
   assert.ok((await readFile(join(output,"raw-browser.webm"))).length>1000);
+  const previewZip=await exec("unzip",["-Z1",output+".zip"]);
+  assert.deepEqual(previewZip.stdout.trim().split("\n").sort(),["metrics.png","preview.json","raw-browser.webm","storyboard.json"]);
+  await exec("unzip",["-tq",output+".zip"]);
   // New editorial cut, same app and engine, no code changes.
   plan.scenes[0].frames=50;plan.scenes[0].camera={type:"region",x:0,y:0,width:.5,height:.5};await writeFile(storyboard,JSON.stringify(plan));
   const next=join(temp,"revision");
