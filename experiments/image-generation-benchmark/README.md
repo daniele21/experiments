@@ -860,3 +860,41 @@ not a scientific performance estimate. No quality frontier is expected from thre
 ### Canvas-first Image Workspace (efficiency runs)
 
 Inspired by the interaction patterns in [Squoosh](https://github.com/GoogleChromeLabs/squoosh), [Upscayl](https://github.com/upscayl/upscayl), and [Upscaler Model Comparison](https://github.com/JAfonsoS0pas/upscaler-comparison). No third-party implementation copied. Efficiency runs open one viewport-fitted image pair: Original vs Kandinsky by default, with Standard resize (Lanczos) as the same-resolution control. Select generator, starting size and comparison reference in the contextual inspector. Drag the divider; Space toggles sides, zoom and pan share the same transform. The bottom filmstrip browses exact prompt/sample cases, and Compare pipelines shows the six final images. Technical views remain in Advanced. Browser acceptance uses synthetic artifacts and checks geometry and interactions on desktop and mobile; actual Pilot images stay local.
+
+
+## High-resolution enhancement (no Lanczos)
+
+The independent `highres_pilot` profile contains 12 fixed detail-focused prompts (two each in
+portraits, microtextures, nature, architecture, products and landscapes). Each FLUX/Qwen
+generator produces one native 1024² image per prompt, then Kandinsky ×4 at creativity 4
+creates a 4096² output from that exact artifact. 24 native + 24 SR outputs, no Lanczos.
+The `hr-*` arms and capability report are distinct from the efficiency experiment.
+
+On a dedicated admin-enabled loopback Korgis instance, with the existing Kandinsky Python
+runtime installed:
+
+```bash
+export KORGIS_BASE_URL=http://127.0.0.1:1235
+uv run --no-sync python scripts/run_efficiency.py --profile highres_pilot --check-local --manage-local-models
+uv run --no-sync python scripts/run_efficiency.py --profile highres_pilot --preflight \
+  --manage-local-models --capability-report results/highres-capabilities.json
+# Only after all four preflight arms are verified:
+uv run --no-sync python scripts/run_efficiency.py --profile highres_pilot --execute \
+  --manage-local-models --capability-report results/highres-capabilities.json
+```
+
+Live highres runs require managed mode: after native generation, the runner releases
+only idle allowlisted Korgis generators before loading Kandinsky to reduce overlapping
+memory usage. Korgis may be left without a resident generator after SR; reload through
+its existing UI or admin mechanism when needed. This is not a GPU memory admission
+guarantee; the 4096² preflight must succeed on the actual device. Resume an interrupted
+run with the same arguments and `--resume results/<run-id>`. Keep the prior efficiency
+capability report unchanged.
+
+The workspace automatically detects highres runs. The slider compares the same region
+of Original 1024 and Kandinsky 4096. Detail 4× magnifies the fitted frame; Output 1:1
+sets one output pixel per CSS pixel for the current canvas width (not physical display
+pixels). Pan both images together; switch back to Fit at any time. The filmstrip uses
+the original images to avoid decoding every 4K output. Without a conventional control,
+this is an exploratory visual enhancement experiment, not evidence that AI outperforms
+interpolation or recovers ground-truth detail.
