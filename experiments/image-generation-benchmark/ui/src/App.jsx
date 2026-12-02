@@ -467,8 +467,8 @@ function ImageLightbox({ item, onClose }) {
   useEffect(() => {
     setSizeMode("fit");
     setShowBase(false);
-    setBasePixelated(true);
-  }, [item?.src, item?.baseSrc]);
+    setBasePixelated(item?.baseRawPixels ?? true);
+  }, [item?.src, item?.baseSrc, item?.baseRawPixels]);
 
   useEffect(() => {
     if (!item) return undefined;
@@ -521,14 +521,14 @@ function ImageLightbox({ item, onClose }) {
                   className={showBase ? "model-chip" : "model-chip active"}
                   onClick={() => setShowBase((value) => !value)}
                 >
-                  {showBase ? "Showing: Base (Space → +Kandinsky)" : "Showing: +Kandinsky (Space → Base)"}
+                  {showBase ? `Showing: ${item.beforeLabel??"Base"} (Space → ${item.afterLabel??"Kandinsky"})` : `Showing: ${item.afterLabel??"Kandinsky"} (Space → ${item.beforeLabel??"Base"})`}
                 </button>
                 <button
                   type="button"
                   className={basePixelated ? "model-chip active" : "model-chip"}
                   onClick={() => setBasePixelated((value) => !value)}
                 >
-                  {basePixelated ? "Base: Raw Pixels" : "Base: Smooth"}
+                  {basePixelated ? `${item.beforeLabel??"Base"}: Raw Pixels` : `${item.beforeLabel??"Base"}: Smooth`}
                 </button>
               </>
             ) : null}
