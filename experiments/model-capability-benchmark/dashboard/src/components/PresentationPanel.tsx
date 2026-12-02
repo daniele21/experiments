@@ -43,13 +43,13 @@ export function InteractiveScatter({ selected, field, metric }: { selected: Cock
       <text x="345" y="344" textAnchor="middle">{metric==='speed'?'Observed P50 latency →':'Peak process RSS (GiB) →'}</text>
       <text transform="translate(18 164) rotate(-90)" textAnchor="middle">Quality score ↑</text>
       {ordered.map(p=>{
-        const m=p.model,key=m.model_signature,focused=active.includes(key),chosen=selected.some(s=>s.model_signature===key),c=modelColor(m,selected);
+        const m=p.model,key=m.model_signature,focused=active.includes(key),slot=selected.findIndex(s=>s.model_signature===key),chosen=slot>=0,c=modelColor(m,selected);
         return <g key={key} role="button" tabIndex={0} aria-label={'Inspect '+m.model_key} aria-pressed={pinned.includes(key)}
           onPointerEnter={()=>setHovered(key)} onPointerLeave={()=>setHovered(null)} onFocus={()=>setHovered(key)} onBlur={()=>setHovered(null)}
           onClick={e=>toggle(key,e.ctrlKey||e.metaKey||e.shiftKey)} onKeyDown={e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();toggle(key,e.ctrlKey||e.metaKey||e.shiftKey)} if(e.key==='Escape'){setHovered(null);setPinned([])}}}>
           {focused&&<><line x1={x(p.x)} x2={x(p.x)} y1={y(p.quality)} y2="294" stroke={c} strokeDasharray="4 5" pointerEvents="none"/><circle cx={x(p.x)} cy={y(p.quality)} r="15" fill={c} opacity=".2" pointerEvents="none"/></>}
           <circle cx={x(p.x)} cy={y(p.quality)} r={focused?8:chosen?7:4} fill={c} opacity={active.length && !focused ? .28 : chosen || focused ? 1 : .6} stroke={focused?'#fff':'none'} strokeWidth="2" pointerEvents="none"/>
-          <circle cx={x(p.x)} cy={y(p.quality)} r="13" fill="transparent" pointerEvents="all" data-testid={'scatter-point-'+key}/>
+          <circle cx={x(p.x)} cy={y(p.quality)} r="13" fill="transparent" pointerEvents="all" data-testid={'scatter-point-'+key} data-model-key={m.model_key} data-selected-slot={chosen?['A','B','C'][slot]:undefined}/>
         </g>
       })}
     </svg>}
@@ -60,6 +60,7 @@ export function InteractiveScatter({ selected, field, metric }: { selected: Cock
         <small>{m.quality_coverage_datasets}/{m.quality_total_datasets} scored datasets · {m.observed_case_count} observed cases</small>
       </div>)}
     </div>
+    <div className="mp-point-shortcuts" aria-label="Selected model focus">{selected.map(m=>{const key=m.model_signature,available=points.some(p=>p.model.model_signature===key);return <button key={key} type="button" disabled={!available} aria-pressed={pinned.includes(key)} style={{borderColor:modelColor(m,selected)}} onPointerEnter={()=>available&&setHovered(key)} onPointerLeave={()=>setHovered(null)} onFocus={()=>available&&setHovered(key)} onBlur={()=>setHovered(null)} onClick={e=>toggle(key,e.ctrlKey||e.metaKey||e.shiftKey)}>{m.model_key}</button>})}</div>
     <p className="mp-foot">Hover or keyboard focus to inspect. Click to pin; Ctrl/⌘/Shift-click to compare up to three. Latency and RSS are observational, not hardware-normalized.</p>
   </div>;
 }
