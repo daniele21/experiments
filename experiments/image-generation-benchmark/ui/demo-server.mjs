@@ -1,18 +1,12 @@
 // Own only the Vite instance started by this demo. Existing servers are untouched.
 import { fileURLToPath } from "node:url";
+import { localOrigin } from "../../../packages/demo-director/src/contract.ts";
+import { acquireApplication } from "../../../packages/demo-director/src/runtime.ts";
 
 const UI_ROOT = fileURLToPath(new URL(".", import.meta.url));
 const CONFIG = fileURLToPath(new URL("./vite.config.js", import.meta.url));
 
-export function localDemoUrl(value) {
-  const url = new URL(value);
-  if (!["http:", "https:"].includes(url.protocol)
-      || !["127.0.0.1", "localhost", "[::1]"].includes(url.hostname)
-      || url.username || url.password || url.pathname !== "/" || url.search || url.hash) {
-    throw Error("Use a loopback UI origin, for example http://127.0.0.1:5173");
-  }
-  return url;
-}
+export const localDemoUrl = localOrigin;
 
 export async function probeUi(url, fetcher = fetch) {
   let response;
@@ -40,29 +34,16 @@ export async function acquireDemoUi(value, {
   createVite = async options => (await import("vite")).createServer(options),
   log = console.log,
 } = {}) {
-  const url = localDemoUrl(value);
-  const existing = await probeUi(url, fetcher);
-  if (existing !== null) {
-    log("Reusing benchmark UI:", url.origin);
-    return { url, runs: existing, owned: false, close: async () => {} };
-  }
-  if (url.protocol !== "http:") throw Error("Automatic Vite startup supports HTTP only");
-  const port = Number(url.port || 80);
-  const host = url.hostname.replace(/^\[|\]$/g, "");
-  log("Starting temporary benchmark UI:", url.origin);
-  const server = await createVite({
-    root: UI_ROOT, configFile: CONFIG, logLevel: "warn",
-    server: { host, port, strictPort: true, open: false, watch: null },
+  const acquired = await acquireApplication(value, {
+    probe: url => probeUi(url, fetcher),
+    start: async url => {
+      log("Starting temporary benchmark UI:", url.origin);
+      return createVite({
+        root: UI_ROOT, configFile: CONFIG, logLevel: "warn",
+        server: { host: url.hostname.replace(/^\[|\]$/g, ""), port: Number(url.port || 80), strictPort: true, open: false, watch: null },
+      });
+    },
   });
-  let closing;
-  const close = () => closing ??= Promise.resolve().then(() => server.close());
-  try {
-    await server.listen();
-    const runs = await probeUi(url, fetcher);
-    if (runs === null) throw Error("Temporary benchmark UI did not become reachable");
-    return { url, runs, owned: true, close };
-  } catch (error) {
-    await close();
-    throw error;
-  }
+  if(!acquired.owned)log("Reusing benchmark UI:",acquired.url.origin);
+  return {url:acquired.url,runs:acquired.data,owned:acquired.owned,close:acquired.close};
 }
