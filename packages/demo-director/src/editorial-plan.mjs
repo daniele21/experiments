@@ -23,8 +23,9 @@ export function validateEditorialPlan(p){
   validateStoryboard({...p,version:1,scenes:p.scenes.map(s=>({...s,actions:s.setup_actions}))});
   keys(p.viewport,["width","height","deviceScaleFactor"],"viewport");
   check(int(p.viewport.width,320,1920)&&int(p.viewport.height,320,1920)&&[1,2].includes(p.viewport.deviceScaleFactor),"Invalid browser viewport");
-  keys(p.layout,["background","content","overlays"],"layout");
+  keys(p.layout,["background","content","overlays","showCursor"],"layout");
   check(color(p.layout.background),"Invalid background color");
+  check(p.layout.showCursor===undefined||typeof p.layout.showCursor==="boolean","Invalid cursor option");
   keys(p.layout.content,["x","y","width","height","fit"],"content");
   rect(p.layout.content,p.video,"content");
   check(["contain","cover"].includes(p.layout.content.fit),"Invalid content fit");
@@ -45,8 +46,12 @@ export function validateEditorialPlan(p){
         check(point(a.from)&&point(a.to)&&int(a.endFrame,a.startFrame+1,s.frames-1)&&["linear","smoothstep"].includes(a.easing),"Invalid timed drag");
         previousEnd=a.endFrame;
       }else if(a.type==="hover"){
-        keys(a,["type","target","startFrame"],"recorded hover");
-        previousEnd=a.startFrame;
+        keys(a,["type","target","startFrame","endFrame","from"],"recorded hover");
+        if(a.endFrame!==undefined||a.from!==undefined){
+          validateTarget(a.from);
+          check(int(a.endFrame,a.startFrame+1,s.frames-1),"Invalid timed hover");
+          previousEnd=a.endFrame;
+        }else previousEnd=a.startFrame;
       }else{
         keys(a,["type","target","startFrame"],"recorded click");
         previousEnd=a.startFrame;
