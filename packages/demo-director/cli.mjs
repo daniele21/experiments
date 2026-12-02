@@ -1,0 +1,64 @@
+import {parseArgs} from "node:util";
+import {readFile,mkdir,writeFile,rename} from "node:fs/promises";
+import {resolve,join} from "node:path";
+import {chromium} from "playwright";
+import {CAPABILITIES,validateStoryboard,localPage,localOrigin} from "./src/contract.ts";
+import {createBrowserController,inspectPage,captureCamera} from "./src/browser.ts";
+
+const {values:a,positionals}=parseArgs({allowPositionals:true,options:{
+  url:{type:"string"},storyboard:{type:"string"},output:{type:"string"},record:{type:"boolean"},headed:{type:"boolean"}
+}});
+const [command]=positionals;
+if(command==="capabilities"){console.log(JSON.stringify(CAPABILITIES,null,2));process.exit(0);}
+if(command==="validate"){
+  const plan=validateStoryboard(JSON.parse(await readFile(a.storyboard,"utf8")));
+  console.log(JSON.stringify({valid:true,frames:plan.scenes.reduce((n,s)=>n+s.frames,0)},null,2));process.exit(0);
+}
+if(!["inspect","preview"].includes(command))throw Error("Use capabilities, validate --storyboard FILE, inspect --url URL --output DIR, or preview --storyboard FILE --output DIR [--record]");
+if(!a.output)throw Error("--output requires a new directory");
+const plan=command==="preview"?validateStoryboard(JSON.parse(await readFile(a.storyboard,"utf8"))):null;
+const url=plan?localPage(plan.application.origin,plan.application.path):new URL(a.url);
+localOrigin(url.origin);
+if(url.username||url.password)throw Error("Credentials not permitted");
+const output=resolve(a.output);
+await mkdir(resolve(output,".."),{recursive:true});await mkdir(output);
+const save=(name,data)=>writeFile(join(output,name),JSON.stringify(data,null,2)+"\n",{flag:"wx"});
+const browser=await chromium.launch({headless:!a.headed});
+let context,video;
+try{
+  const viewport=plan?{width:plan.video.width,height:plan.video.height}:{width:1440,height:900};
+  context=await browser.newContext({viewport,deviceScaleFactor:1,serviceWorkers:"block",acceptDownloads:false,...(a.record?{recordVideo:{dir:output,size:viewport}}:{})});
+  context.setDefaultTimeout(10000);
+  // A fresh browser with no profile or cookies; block external HTTP resources.
+  // This is a local, reviewed demo runner, not an isolation sandbox.
+  await context.route("**/*",route=>{
+    const target=new URL(route.request().url());
+    return target.origin===url.origin?route.continue():route.abort();
+  });
+  const page=await context.newPage();video=page.video();
+  context.on("page",p=>{if(p!==page)p.close().catch(()=>{});});
+  await page.goto(url.href,{waitUntil:"domcontentloaded",timeout:15000});
+  if(new URL(page.url()).origin!==url.origin)throw Error("Application navigation escaped origin");
+  const controller=createBrowserController(page,{initial:{x:viewport.width/2,y:viewport.height/2}});
+  if(command==="inspect"){
+    await save("inspection.json",await inspectPage(page));
+    await writeFile(join(output,"page.png"),await captureCamera(page,{type:"viewport"}),{flag:"wx"});
+  }else{
+    await save("storyboard.json",plan);
+    for(const action of plan.setup)await controller.execute(action);
+    const scenes=[];
+    for(const scene of plan.scenes){
+      for(const action of scene.actions)await controller.execute(action);
+      if(new URL(page.url()).origin!==url.origin)throw Error("Application navigation escaped origin");
+      await writeFile(join(output,scene.id+".png"),await captureCamera(page,scene.camera),{flag:"wx"});
+      scenes.push({id:scene.id,title:scene.title,frames:scene.frames,camera:scene.camera,image:scene.id+".png",inspection:await inspectPage(page)});
+      if(a.record)await controller.pause(scene.frames/plan.video.fps*1000);
+      console.log("Captured",scene.id);
+    }
+    await save("preview.json",{status:"complete",mode:"scene-snapshots",editorialDurationSeconds:plan.scenes.reduce((n,s)=>n+s.frames,0)/plan.video.fps,scenes,rawRecording:Boolean(a.record)});
+  }
+}finally{
+  try{if(context)await context.close();if(video)await rename(await video.path(),join(output,"raw-browser.webm"));}
+  finally{await browser.close();}
+}
+console.log("Director output:",output);
