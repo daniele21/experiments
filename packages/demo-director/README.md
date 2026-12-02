@@ -128,14 +128,15 @@ ffmpeg); defaults CRF 16 / slow, configurable via `--crf 17 --preset fast`.
 - `camera`: viewport, element or normalized viewport region, captured while
   the action executes. Output fit contains or crops without stretching.
 - `layout`: background, content rectangle in output pixels, global text overlays.
-  Scene overlays add model/metric/caption text. Text overflow fails explicitly.
+  Scene overlays add model/metric/caption text. Optional background, padding and
+  radius create reusable label chips. Text overflow fails explicitly.
 - `frames`: exact editorial frames; idle holds freeze the last composed frame.
   Wall-clock setup, screenshot, animation and encoding time do not affect output
   length. CSS or autonomous asynchronous animation is not time-controlled;
   recorded clicks show the resulting painted state, not the entire transition.
 
 The example uses a square 960 × 960 capture area (~63% of the output), a 2× browser
-device scale, hard cuts and one reveal direction. Its region coordinates are
+device scale, hard cuts, mobile-readable label chips and one reveal direction. Its region coordinates are
 editorial estimates, not the original ROI ranking. Inspect samples and adjust
 them before publishing. The camera records actual UI pixels, not original PNG
 bytes; this may introduce resampling or UI decoration and is not equivalent to
