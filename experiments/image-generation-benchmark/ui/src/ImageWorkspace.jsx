@@ -99,7 +99,7 @@ export default function ImageWorkspace({ run, onInspect, renderOutput }) {
   const categories=useMemo(()=>[...new Set(cases.map(c=>c.category))],[cases]);
   const [generator,setGenerator]=useState("flux");
   const [size,setSize]=useState(256);
-  const [reference,setReference]=useState("standard");
+  const [reference,setReference]=useState("original");
   const [category,setCategory]=useState("all");
   const [caseId,setCaseId]=useState(null);
   const [view,setView]=useState("enhance");
@@ -135,7 +135,7 @@ export default function ImageWorkspace({ run, onInspect, renderOutput }) {
   if(view==="advanced")return <div className="iw-advanced"><button className="iw-back" onClick={()=>setView("enhance")}><Glyph name="left"/> Back to image workspace</button><VisualStudio run={run} onInspect={onInspect} renderOutput={renderOutput}/></div>;
   return <div className={"iw-shell"+(focus?" iw-focus":"")} data-view={view}>
     <header className="iw-header">
-      <div className="iw-view-switch"><button className={view==="enhance"?"selected":""} onClick={()=>setView("enhance")}><Glyph name="split"/> Enhance</button><button className={view==="pipelines"?"selected":""} onClick={()=>setView("pipelines")}><Glyph name="grid"/> Compare pipelines</button></div>
+      <div className="iw-view-switch"><button className={view==="enhance"?"selected":""} onClick={()=>setView("enhance")}><Glyph name="split"/> Before / after</button><button className={view==="pipelines"?"selected":""} onClick={()=>setView("pipelines")}><Glyph name="grid"/> Compare pipelines</button></div>
       <div className="iw-case-nav"><button className="iw-icon" disabled={index===0} onClick={()=>navigate(index-1)} aria-label="Previous image"><Glyph name="left"/></button><strong>{index+1} <span>/ {visible.length}</span></strong><button className="iw-icon" disabled={index===visible.length-1} onClick={()=>navigate(index+1)} aria-label="Next image"><Glyph name="right"/></button></div>
       <div className="iw-header-actions"><button className="iw-text-button" onClick={()=>{setFocus(false);setView("advanced");}} title="All stages, original gallery and advanced analysis"><Glyph name="sliders"/> Advanced</button><button className="iw-icon" aria-label={focus?"Exit focus":"Focus mode"} title={focus?"Exit focus":"Focus mode"} onClick={()=>setFocus(v=>!v)}><Glyph name={focus?"close":"expand"}/></button></div>
     </header>
