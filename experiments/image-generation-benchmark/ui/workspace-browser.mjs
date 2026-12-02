@@ -178,6 +178,18 @@ try{
       assert.equal(revised.editorial.hookSelection,"manual");
       assert.equal(revised.scenes[0].title,"Reviewed detail");
       assert.equal(revised.scenes[0].direction,"reveal");
+      assert.ok(revised.scenes.filter(s=>s.kind!=="final").every(s=>s.direction==="reveal"));
+      const legacy=structuredClone(storyboard);
+      delete legacy.editorial.motion;
+      legacy.scenes.find(s=>s.kind==="detail").direction="compare";
+      await writeFile(join(tmp,"legacy-motion.json"),JSON.stringify(legacy));
+      const forwardDir=join(tmp,"forward");
+      await promisify(execFile)(process.execPath,[...args,"--storyboard",join(tmp,"legacy-motion.json"),"--reveal-only","--plan-only","--output",forwardDir],{timeout:60000});
+      const forward=JSON.parse(await readFile(join(forwardDir,"storyboard.json"),"utf8"));
+      assert.equal(forward.editorial.motion,"reveal-only");
+      assert.deepEqual(forward.pairs,legacy.pairs);
+      assert.deepEqual(forward.scenes.map(({direction,...s})=>s),legacy.scenes.map(({direction,...s})=>s));
+      assert.ok(forward.scenes.filter(s=>s.kind!=="final").every(s=>s.direction==="reveal"));
       assert.deepEqual(revised.pairs,storyboard.pairs);
       assert.equal(metadata.encoder.crf,16);
       assert.equal(metadata.encoder.preset,"slow");
