@@ -72,3 +72,23 @@ def test_loopback_only():
     for value in ("https://example.com", "http://user@localhost", "http://localhost/path"):
         with pytest.raises(ValueError):
             local_origin(value)
+
+
+def test_release_generators_before_highres_sr():
+    fake = FakeKorgis()
+    manager = ResidencyManager(fake.request, {"flux", "qwen"})
+    manager.release_generators()
+    assert fake.residents == set()
+    assert fake.mutations == [("DELETE", "/api/v1/models/flux", None)]
+    manager.release_generators()
+    assert len(fake.mutations) == 1
+    manager.ensure("qwen")
+    assert fake.residents == {"qwen"}
+
+
+def test_release_refuses_busy_generator():
+    fake = FakeKorgis()
+    fake.active = 1
+    with pytest.raises(RuntimeError, match="busy"):
+        ResidencyManager(fake.request, {"flux", "qwen"}).release_generators()
+    assert not fake.mutations
