@@ -73,7 +73,7 @@ function downloadJson(filename, payload) {
 
 function RunSidebar({ runs, selectedRun, onSelect }) {
   return (
-    <aside className="sidebar">
+    <aside className="sidebar" id="run-sidebar">
       <div className="brand">
         <span className="brand-mark">IG</span>
         <div>
@@ -116,15 +116,18 @@ function RunSidebar({ runs, selectedRun, onSelect }) {
   );
 }
 
-function RunHeader({ run, summary, activeTab, setActiveTab, lastRefresh, theme, onToggleTheme }) {
+function RunHeader({ run, summary, activeTab, setActiveTab, lastRefresh, theme, onToggleTheme, sidebarOpen, onToggleSidebar }) {
   return (
     <header className="topbar">
-      <div>
+      <div className="run-heading">
+        <button type="button" className="theme-toggle run-sidebar-toggle" aria-expanded={sidebarOpen} aria-controls="run-sidebar" onClick={onToggleSidebar} title={sidebarOpen?"Hide runs":"Show runs"}><span aria-hidden="true">▥</span><span>{sidebarOpen?"Hide runs":"Runs"}</span></button>
+        <div className="run-heading-text">
         <span className="eyebrow">Image generation benchmark</span>
         <h1>{activeTab === "playground" ? "Create & experiment" : run?.manifest?.parameters?.profile || run?.manifest?.suite || "Run explorer"}</h1>
         <p>
           {activeTab === "playground" ? "Generate an image using any configured model engine" : <>{run?.runId ? `${run.runId} · ` : ""}refreshed {lastRefresh ? lastRefresh.toLocaleTimeString() : "—"}</>}
         </p>
+        </div>
       </div>
       <div className="tab-switcher" role="tablist">
         <button
@@ -141,7 +144,7 @@ function RunHeader({ run, summary, activeTab, setActiveTab, lastRefresh, theme, 
           className={activeTab === "comparison" ? "active" : ""}
           onClick={() => setActiveTab("comparison")}
         >
-          Comparison
+          Impact Studio
         </button>
         <button
           type="button"
@@ -554,6 +557,7 @@ export default function App() {
   const [selectedRun, setSelectedRun] = useState(null);
   const [run, setRun] = useState(null);
   const [activeTab, setActiveTab] = useState("comparison");
+  const [sidebarOpen, setSidebarOpen] = useState(false);
   const [inspectedImage, setInspectedImage] = useState(null);
   const [theme, setActiveTheme] = useState(() => {
     if (typeof document !== "undefined") {
@@ -630,8 +634,8 @@ export default function App() {
   }, [run]);
 
   return (
-    <div className="app-shell">
-      <RunSidebar runs={runs} selectedRun={selectedRun} onSelect={setSelectedRun} />
+    <div className={"app-shell"+(sidebarOpen?" runs-open":" runs-closed")}>
+      {sidebarOpen&&<RunSidebar runs={runs} selectedRun={selectedRun} onSelect={id=>{setSelectedRun(id);setSidebarOpen(false);}} />}
       <main className="workspace">
         <RunHeader
           run={run}
@@ -640,6 +644,8 @@ export default function App() {
           setActiveTab={setActiveTab}
           lastRefresh={lastRefresh}
           theme={theme}
+          sidebarOpen={sidebarOpen}
+          onToggleSidebar={()=>setSidebarOpen(v=>!v)}
           onToggleTheme={() => setActiveTheme((value) => value === "dark" ? "light" : "dark")}
         />
         {error && activeTab !== "playground" ? <div className="error-banner">{error}</div> : null}
