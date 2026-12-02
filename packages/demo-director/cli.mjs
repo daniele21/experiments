@@ -3,23 +3,33 @@ import {readFile,mkdir,writeFile,rename} from "node:fs/promises";
 import {resolve,join} from "node:path";
 import {chromium} from "playwright";
 import {archiveOutput} from "./src/archive.mjs";
+import {validateEditorialPlan} from "./src/editorial-plan.mjs";
+import {renderEditorial} from "./src/editorial-renderer.mjs";
+import {checkEncoder} from "./src/encoder.mjs";
 import {CAPABILITIES,validateStoryboard,localPage,localOrigin} from "./src/contract.ts";
 import {createBrowserController,inspectPage,captureCamera} from "./src/browser.ts";
 
 const {values:a,positionals}=parseArgs({allowPositionals:true,options:{
-  url:{type:"string"},storyboard:{type:"string"},output:{type:"string"},record:{type:"boolean"},headed:{type:"boolean"},"ready-css":{type:"string"},"ready-timeout":{type:"string",default:"15000"}
+  url:{type:"string"},storyboard:{type:"string"},output:{type:"string"},record:{type:"boolean"},headed:{type:"boolean"},"samples-only":{type:"boolean"},crf:{type:"string",default:"16"},preset:{type:"string",default:"slow"},"ready-css":{type:"string"},"ready-timeout":{type:"string",default:"15000"}
 }});
 const [command]=positionals;
 if(command==="capabilities"){console.log(JSON.stringify(CAPABILITIES,null,2));process.exit(0);}
 if(command==="validate"){
-  const plan=validateStoryboard(JSON.parse(await readFile(a.storyboard,"utf8")));
+  const input=JSON.parse(await readFile(a.storyboard,"utf8"));
+  const plan=input.version===2?validateEditorialPlan(input):validateStoryboard(input);
   console.log(JSON.stringify({valid:true,frames:plan.scenes.reduce((n,s)=>n+s.frames,0)},null,2));process.exit(0);
 }
-if(!["inspect","preview"].includes(command))throw Error("Use capabilities, validate --storyboard FILE, inspect --url URL --output DIR, or preview --storyboard FILE --output DIR [--record]");
+if(!["inspect","preview","render"].includes(command))throw Error("Use capabilities, validate --storyboard FILE, inspect --url URL --output DIR, preview --storyboard FILE --output DIR [--record], or render --storyboard V2.json --output DIR [--samples-only]");
+if(command!=="render"&&a["samples-only"])throw Error("--samples-only requires render");
+if(command==="render"&&a.record)throw Error("Use render for editorial MP4 or preview --record for raw WebM");
 if(!a.output)throw Error("--output requires a new directory");
 const readyTimeout=Number(a["ready-timeout"]);
 if(!Number.isInteger(readyTimeout)||readyTimeout<100||readyTimeout>60000)throw Error("--ready-timeout must be 100–60000 ms");
-const plan=command==="preview"?validateStoryboard(JSON.parse(await readFile(a.storyboard,"utf8"))):null;
+const input=command==="inspect"?null:JSON.parse(await readFile(a.storyboard,"utf8"));
+const plan=command==="render"?validateEditorialPlan(input):input?validateStoryboard(input):null;
+const crf=Number(a.crf);
+if(command==="render"&&(!Number.isInteger(crf)||crf<0||crf>51||!["fast","medium","slow","slower"].includes(a.preset)))throw Error("Invalid encoder settings");
+if(command==="render"&&!a["samples-only"])await checkEncoder();
 const url=plan?localPage(plan.application.origin,plan.application.path):new URL(a.url);
 localOrigin(url.origin);
 if(url.username||url.password)throw Error("Credentials not permitted");
@@ -29,8 +39,8 @@ const save=(name,data)=>writeFile(join(output,name),JSON.stringify(data,null,2)+
 const browser=await chromium.launch({headless:!a.headed});
 let context,video;
 try{
-  const viewport=plan?{width:plan.video.width,height:plan.video.height}:{width:1440,height:900};
-  context=await browser.newContext({viewport,deviceScaleFactor:1,serviceWorkers:"block",acceptDownloads:false,...(a.record?{recordVideo:{dir:output,size:viewport}}:{})});
+  const viewport=command==="render"?{width:plan.viewport.width,height:plan.viewport.height}:plan?{width:plan.video.width,height:plan.video.height}:{width:1440,height:900};
+  context=await browser.newContext({viewport,deviceScaleFactor:command==="render"?plan.viewport.deviceScaleFactor:1,serviceWorkers:"block",acceptDownloads:false,...(a.record?{recordVideo:{dir:output,size:viewport}}:{})});
   context.setDefaultTimeout(10000);
   // A fresh browser with no profile or cookies; block external HTTP resources.
   // This is a local, reviewed demo runner, not an isolation sandbox.
@@ -46,10 +56,12 @@ try{
     console.log("Waiting for application readiness:",a["ready-css"]);
     await page.locator("css="+a["ready-css"]).waitFor({state:"visible",timeout:readyTimeout});
   }
-  const controller=createBrowserController(page,{initial:{x:viewport.width/2,y:viewport.height/2}});
+  const controller=createBrowserController(page,{speed:command==="render"?4:1,initial:{x:viewport.width/2,y:viewport.height/2}});
   if(command==="inspect"){
     await save("inspection.json",await inspectPage(page));
     await writeFile(join(output,"page.png"),await captureCamera(page,{type:"viewport"}),{flag:"wx"});
+  }else if(command==="render"){
+    await renderEditorial({browser,page,controller,plan,output,samplesOnly:Boolean(a["samples-only"]),crf,preset:a.preset});
   }else{
     await save("storyboard.json",plan);
     for(const action of plan.setup)await controller.execute(action);
