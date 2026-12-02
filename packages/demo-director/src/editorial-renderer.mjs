@@ -92,8 +92,10 @@ export async function renderEditorial({browser,page,controller,plan,output,sampl
         let changed=f===0;
         const action=scene.recorded_actions[actionIndex];
         if(action&&f>=action.startFrame){
-          if(action.type==="click"){
-            await resolveTarget(page,action.target).click({timeout:10000});
+          if(action.type==="click"||action.type==="hover"){
+            const target=resolveTarget(page,action.target);
+            if(action.type==="hover")await target.hover({timeout:10000});
+            else await target.click({timeout:10000});
             changed=true;actionIndex++;
           }else{
             if(f===action.startFrame)active=await startDrag(page,action);
