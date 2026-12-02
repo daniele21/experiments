@@ -32,8 +32,7 @@ export function createBrowserController(page:any,{speed=1,initial={x:720,y:450}}
     // Layout can shift during the animated approach (e.g. delayed hydration).
     // Let Playwright resolve the current actionable hit point at click time.
     await locator.click({timeout:5000});
-    const current=await locator.boundingBox();
-    if(current)position={x:current.x+current.width/2,y:current.y+current.height/2};
+    // The target may be removed by its own click. Never wait for it again.
     await pause(250);
   }
   async function drag(locator:any,from:[number,number],to:[number,number],ms=650){
@@ -50,6 +49,15 @@ export function createBrowserController(page:any,{speed=1,initial={x:720,y:450}}
       case "click":return click(l);
       case "hover":{const b=await box(l);return move(b.x+b.width/2,b.y+b.height/2);}
       case "wait-visible":return l.waitFor({state:"visible"});
+      case "check":return l.setChecked(true);
+      case "uncheck":return l.setChecked(false);
+      case "wait-images":return l.evaluate(async (el:Element)=>{
+        const images=el instanceof HTMLImageElement?[el]:Array.from(el.querySelectorAll("img"));
+        if(!images.length)throw Error("No images in readiness target");
+        let timer:ReturnType<typeof setTimeout>|undefined;
+        try{await Promise.race([Promise.all(images.map(i=>i.decode())),new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error("Image decode timeout")),10000);})]);}
+        finally{clearTimeout(timer);}
+      });
       case "fill":return l.fill(action.text);
       case "press":return l.press(action.key);
       case "drag":return drag(l,action.from,action.to,action.ms);
