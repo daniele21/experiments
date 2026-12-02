@@ -1,4 +1,4 @@
-"""Plan or explicitly run the local image-generation efficiency experiment."""
+"""Plan or explicitly run the local efficiency or high-resolution experiment."""
 from __future__ import annotations
 
 import argparse
@@ -8,12 +8,12 @@ from dataclasses import replace
 from pathlib import Path
 from urllib.parse import urlparse
 
-from imagegen_bench.pipelines import PROFILES, build_efficiency_plan, describe_plan
+from imagegen_bench.pipelines import HIGHRES_PROFILE, LOCAL_PROFILES, build_local_plan, describe_plan
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--profile", choices=PROFILES, default="efficiency_smoke")
+    parser.add_argument("--profile", choices=LOCAL_PROFILES, default="efficiency_smoke")
     modes = parser.add_mutually_exclusive_group(required=True)
     modes.add_argument("--dry-run", action="store_true")
     modes.add_argument("--check-local", action="store_true",
@@ -30,7 +30,7 @@ def main() -> int:
     if args.resume and not args.execute:
         parser.error("--resume requires --execute")
     root = Path(__file__).resolve().parents[1]
-    plan = build_efficiency_plan(root, args.profile)
+    plan = build_local_plan(root, args.profile)
     description = describe_plan(plan)
     allowed_generators = {m.model_id for m in plan.models if m.provider_type == "korgis-image"}
     if args.dry_run:
@@ -73,6 +73,8 @@ def main() -> int:
         valid = set(report.get("verified_arms", []))
         if not valid <= {m.model_key for m in plan.models}:
             parser.error("capability report contains unknown arms")
+        if args.profile == HIGHRES_PROFILE and valid != {m.model_key for m in plan.models}:
+            parser.error("highres requires all four verified arms; inspect the preflight failures")
         original = plan.models
         plan = replace(plan, models=tuple(
             m for m in original if m.model_key in valid
