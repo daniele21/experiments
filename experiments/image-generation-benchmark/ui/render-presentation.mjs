@@ -1,9 +1,8 @@
 // Render a finished visual-quality video from existing highres evidence only.
 import {parseArgs} from "node:util";
-import {mkdir,readFile,writeFile,rename,rm} from "node:fs/promises";
+import {mkdir,readFile,writeFile} from "node:fs/promises";
 import {resolve,join} from "node:path";
-import {spawn,execFile} from "node:child_process";
-import {promisify} from "node:util";
+import {checkEncoder,createFrameEncoder} from "../../../packages/demo-director/src/encoder.mjs";
 import {chromium} from "playwright";
 import {acquireDemoUi} from "./demo-server.mjs";
 import {buildCases} from "./src/studio-model.js";
@@ -39,19 +38,12 @@ for(const entry of a.label??[]){
   if(pos<0||!/^(flux|qwen):[1-5]$/.test(key)||Object.hasOwn(labels,key))throw Error("Use --label model:region=Title");
   labels[key]=entry.slice(pos+1);
 }
-const exec=promisify(execFile);
-if(!a["plan-only"]){
-  try{await exec("ffmpeg",["-version"]);await exec("ffprobe",["-version"]);}
-  catch{throw Error("Install FFmpeg first (macOS: brew install ffmpeg), or use --plan-only");}
-}
+if(!a["plan-only"])await checkEncoder();
 const ui=await acquireDemoUi(a.url);
-let browser,encoder,partial,output,closing;
-let encoderDone;
+let browser,encoder,output,closing;
 const cleanup=()=>closing??=(async()=>{
-  if(encoder&&encoder.exitCode===null&&encoder.signalCode===null)encoder.kill("SIGTERM");
-  if(encoderDone)await encoderDone.catch(()=>{});
-  if(partial)await rm(partial,{force:true});
-  try{if(browser)await browser.close();}finally{await ui.close();}
+  try{if(encoder)await encoder.close();}
+  finally{try{if(browser)await browser.close();}finally{await ui.close();}}
 })();
 const interrupt=code=>cleanup().catch(e=>console.error(e.message)).finally(()=>process.exit(code));
 const onInt=()=>interrupt(130),onTerm=()=>interrupt(143);
@@ -128,31 +120,17 @@ try{
   console.log("Storyboard:",join(output,"storyboard.json"),"frames:",frames);
   let media=null;
   if(!a["plan-only"]){
-    partial=join(output,"video.partial.mp4");
-    encoder=spawn("ffmpeg",["-hide_banner","-loglevel","error","-nostdin","-n","-f","image2pipe","-framerate",String(plan.fps),"-vcodec","png","-i","pipe:0","-an","-c:v","libx264","-preset",a.preset,"-crf",String(crf),"-vf","scale=out_color_matrix=bt709","-pix_fmt","yuv420p","-color_primaries","bt709","-color_trc","bt709","-colorspace","bt709","-movflags","+faststart",partial],{stdio:["pipe","ignore","pipe"]});
-    let stderr="";
-    encoder.stderr.on("data",chunk=>{stderr=(stderr+chunk.toString()).slice(-8000);});
-    encoder.stdin.on("error",()=>{});
-    encoderDone=new Promise((res,rej)=>{
-      encoder.once("error",rej);
-      encoder.once("close",code=>code===0?res():rej(Error("FFmpeg failed ("+code+"): "+stderr)));
-    });
-    encoderDone.catch(()=>{});
+    encoder=createFrameEncoder({output,width:plan.width,height:plan.height,fps:plan.fps,frames,preset:a.preset,crf});
     let rendered=0;
     for(const scene of plan.scenes){
       for(let f=0;f<scene.frames;f++){
         const png=await draw(scene,f);
-        await new Promise((res,rej)=>encoder.stdin.write(png,e=>e?rej(e):res()));
+        await encoder.write(png);
         rendered++;
       }
       console.log("Rendered",rendered+"/"+frames,scene.model,scene.kind);
     }
-    encoder.stdin.end();
-    await encoderDone;
-    const probe=JSON.parse((await exec("ffprobe",["-v","error","-count_frames","-select_streams","v:0","-show_entries","stream=width,height,codec_name,pix_fmt,nb_read_frames,r_frame_rate","-of","json",partial])).stdout).streams[0];
-    if(probe.width!==plan.width||probe.height!==plan.height||probe.codec_name!=="h264"||probe.pix_fmt!=="yuv420p"||Number(probe.nb_read_frames)!==frames||probe.r_frame_rate!==plan.fps+"/1")throw Error("Encoded video failed output validation");
-    await rename(partial,join(output,"video.mp4"));partial=null;
-    media=probe;
+    media=await encoder.finish();
   }
   await saveJson("metadata.json",{status:a["plan-only"]?"plan-only":"complete",runId:plan.runId,caseId:plan.caseId,frames,durationSeconds:frames/plan.fps,format:plan.format,encoder:{preset:a.preset,crf},media,notes:["same normalized crop and normal display smoothing on both images","ROI ranking is not quality or fidelity evidence","video duration is not inference latency","no sharpening, grading or additional inference"]});
   console.log(a["plan-only"]?"Presentation plan complete:":"Presentation complete:",output);
