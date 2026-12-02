@@ -5,12 +5,12 @@ import {makeStoryboard,validateStoryboard,frameState,cropRect} from "./src/prese
 const region=(x,y,score)=>({x,y,score,kind:"ranked"});
 const pair=(model,score)=>({model,original:{id:model+"-native",sha256:"a".repeat(64)},refined:{id:model+"-sr",sha256:"b".repeat(64)},regions:[region(.3,.4,score),region(.7,.6,score/2)]});
 const input={runId:"run",caseId:'["p",0]',promptId:"p",sample:0,pairs:[pair("flux",1),pair("qwen",2)]};
-test("33 second preset starts with best detail and has exactly 825 frames",()=>{
+test("28 second preset uses independent editorial hook and has exactly 700 frames",()=>{
   const plan=makeStoryboard(input);
-  assert.deepEqual(plan.scenes.map(s=>s.frames),[50,100,125,125,125,125,125,50]);
+  assert.deepEqual(plan.scenes.map(s=>s.frames),[50,75,100,125,75,125,100,50]);
   assert.equal(plan.scenes[0].model,"qwen");
   assert.equal(plan.scenes.at(-1).kind,"final");
-  assert.equal(plan.scenes.reduce((n,s)=>n+s.frames,0),825);
+  assert.equal(plan.scenes.reduce((n,s)=>n+s.frames,0),700);
   assert.deepEqual(validateStoryboard(JSON.parse(JSON.stringify(plan))),plan);
 });
 test("matched normalized crop and exact output scale at center and edge",()=>{
@@ -22,13 +22,41 @@ test("matched normalized crop and exact output scale at center and edge",()=>{
   }
   assert.deepEqual(cropRect(null,1024),{x:0,y:0,w:1024,h:1024});
 });
-test("single sweep and fixed hook and closing comparisons",()=>{
+test("dynamic hook, varied direction and fixed closing comparison",()=>{
   const p=makeStoryboard(input);
-  for(const scene of [p.scenes[0],p.scenes.at(-1)])assert.equal(frameState(scene,0).split,.5);
-  const scene=p.scenes[1];
-  assert.equal(frameState(scene,0).split,.92);
-  assert.ok(Math.abs(frameState(scene,scene.frames-1).split-.08)<1e-8);
-  assert.equal(frameState(scene,0).region,null);
+  const hook=p.scenes[0];
+  assert.equal(frameState(hook,0).split,.78);
+  assert.ok(frameState(hook,8).split<.78);
+  assert.ok(Math.abs(frameState(hook,hook.frames-1).split-.22)<1e-8);
+  assert.equal(frameState(p.scenes.at(-1),0).split,.5);
+  const first=p.scenes[2],second=p.scenes[3];
+  assert.equal(frameState(first,0).split,.92);
+  assert.ok(Math.abs(frameState(first,first.frames-1).split-.08)<1e-8);
+  assert.equal(frameState(second,0).split,.08);
+  assert.ok(Math.abs(frameState(second,second.frames-1).split-.92)<1e-8);
+  assert.equal(frameState(p.scenes[1],0).region,null);
+  assert.deepEqual(p.scenes.at(-1).region,p.scenes.at(-2).region);
+});
+test("mobile visibility can outrank the technical score; manual hook and labels override it",()=>{
+  const args=structuredClone(input);
+  args.pairs[0].regions[0].editorial={mobileDifference:8};
+  args.pairs[1].regions[0].editorial={mobileDifference:1};
+  assert.equal(makeStoryboard(args).editorial.hook,"flux:1");
+  const p=makeStoryboard({...args,hook:"qwen:1",labels:{"qwen:1":"Eye and hair","flux:2":"Curly hair"}});
+  assert.equal(p.editorial.hookSelection,"manual");
+  assert.equal(p.scenes[0].title,"Eye and hair");
+  assert.equal(p.scenes[3].title,"Curly hair");
+  assert.equal(p.scenes[5].title,"Eye and hair");
+  assert.throws(()=>makeStoryboard({...args,hook:"qwen:3"}),/Hook region not found/);
+  assert.throws(()=>makeStoryboard({...args,labels:{"flux:3":"Hair"}}),/Invalid label/);
+});
+test("V1 storyboard replay retains the static hook and legacy sweep",()=>{
+  const plan=makeStoryboard({...input,duration:33});
+  plan.version=1;
+  for(const scene of plan.scenes)delete scene.direction;
+  assert.equal(validateStoryboard(plan).version,1);
+  assert.equal(frameState(plan.scenes[0],10).split,.5);
+  assert.equal(frameState(plan.scenes[1],0).split,.92);
 });
 test("one model and fallback regions do not invent extra details",()=>{
   const p=makeStoryboard({...input,pairs:[{...pair("flux",1),regions:[{x:.5,y:.5,score:0,kind:"fallback"}]}],duration:2});
