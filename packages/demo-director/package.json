@@ -9,7 +9,8 @@
   "scripts": {
     "test": "node --test test/*.test.mjs",
     "director": "node cli.mjs",
-    "test:browser": "node test/browser.mjs"
+    "test:browser": "node test/browser.mjs",
+    "test:editorial": "node test/editorial-browser.mjs"
   },
   "devDependencies": {
     "playwright": "1.56.1"
