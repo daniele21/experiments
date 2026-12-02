@@ -56,6 +56,8 @@ function currentQuery(name: string): string | null {
 function compareHref(a: string, b: string, c?: string) {
   const params = new URLSearchParams({ modelA: a, modelB: b });
   if (c) params.set('modelC', c);
+  const presentation=currentQuery('presentation');
+  if(presentation)params.set('presentation',presentation);
   return '/compare?' + params.toString();
 }
 
