@@ -80,6 +80,34 @@
         "weight": 700,
         "color": "#f7f7f7",
         "align": "left"
+      },
+      {
+        "text": "Original · 1024²",
+        "x": 68,
+        "y": 230,
+        "width": 260,
+        "height": 52,
+        "fontSize": 25,
+        "weight": 600,
+        "color": "#ffffff",
+        "align": "left",
+        "background": "#101216",
+        "padding": 12,
+        "radius": 8
+      },
+      {
+        "text": "Kandinsky · 4096²",
+        "x": 712,
+        "y": 230,
+        "width": 300,
+        "height": 52,
+        "fontSize": 25,
+        "weight": 600,
+        "color": "#ffffff",
+        "align": "right",
+        "background": "#101216",
+        "padding": 12,
+        "radius": 8
       }
     ]
   },
