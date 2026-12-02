@@ -79,12 +79,12 @@ export async function inspectPage(page:any){
     })};
   });
 }
-export async function captureCamera(page:any,camera:Camera){
-  if(camera.type==="element")return resolveTarget(page,camera.target).screenshot({animations:"disabled",timeout:10000});
+export async function captureCamera(page:any,camera:Camera,{animations="disabled"}:{animations?:"disabled"|"allow"}={}){
+  if(camera.type==="element")return resolveTarget(page,camera.target).screenshot({animations,timeout:10000});
   if(camera.type==="region"){
     const v=page.viewportSize();if(!v)throw Error("Camera requires a fixed viewport");
     const x=Math.floor(camera.x*v.width),y=Math.floor(camera.y*v.height);
-    return page.screenshot({clip:{x,y,width:Math.floor(camera.width*v.width),height:Math.floor(camera.height*v.height)},animations:"disabled"});
+    return page.screenshot({clip:{x,y,width:Math.floor(camera.width*v.width),height:Math.floor(camera.height*v.height)},animations});
   }
-  return page.screenshot({animations:"disabled"});
+  return page.screenshot({animations});
 }
