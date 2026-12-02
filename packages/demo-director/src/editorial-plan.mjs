@@ -37,13 +37,16 @@ export function validateEditorialPlan(p){
     check(Array.isArray(s.recorded_actions)&&s.recorded_actions.length<=20,"Invalid recorded actions");
     let previousEnd=-1;
     for(const a of s.recorded_actions){
-      check(obj(a)&&["drag","click"].includes(a.type),"Unsupported recorded action");
+      check(obj(a)&&["drag","click","hover"].includes(a.type),"Unsupported recorded action");
       validateTarget(a.target);
       check(int(a.startFrame,0,s.frames-1)&&a.startFrame>previousEnd,"Recorded actions must be ordered and non-overlapping");
       if(a.type==="drag"){
         keys(a,["type","target","from","to","startFrame","endFrame","easing"],"recorded drag");
         check(point(a.from)&&point(a.to)&&int(a.endFrame,a.startFrame+1,s.frames-1)&&["linear","smoothstep"].includes(a.easing),"Invalid timed drag");
         previousEnd=a.endFrame;
+      }else if(a.type==="hover"){
+        keys(a,["type","target","startFrame"],"recorded hover");
+        previousEnd=a.startFrame;
       }else{
         keys(a,["type","target","startFrame"],"recorded click");
         previousEnd=a.startFrame;
