@@ -1,0 +1,131 @@
+{
+  "version": 1,
+  "application": {
+    "origin": "http://127.0.0.1:5175",
+    "path": "/overview"
+  },
+  "viewport": {
+    "width": 1600,
+    "height": 1200,
+    "deviceScaleFactor": 2
+  },
+  "states": [
+    {
+      "id": "overview",
+      "path": "/overview",
+      "actions": [
+        {
+          "type": "wait-visible",
+          "target": {
+            "css": ".overview-quality-row"
+          }
+        },
+        {
+          "type": "wait-visible",
+          "target": {
+            "css": ".leaderboard-card"
+          }
+        }
+      ],
+      "rejectVisible": [
+        {
+          "css": ".fixture-banner:has-text(\"Fixture preview\")"
+        }
+      ],
+      "candidates": [
+        {
+          "id": "quality",
+          "camera": {
+            "type": "element",
+            "target": {
+              "css": ".overview-quality-row"
+            }
+          }
+        },
+        {
+          "id": "summary",
+          "camera": {
+            "type": "element",
+            "target": {
+              "css": ".kpi-grid"
+            }
+          }
+        },
+        {
+          "id": "latency-cost",
+          "camera": {
+            "type": "element",
+            "target": {
+              "css": ".overview-tradeoff-grid"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "compare",
+      "path": "/compare",
+      "actions": [
+        {
+          "type": "wait-visible",
+          "target": {
+            "css": ".compare-v2"
+          }
+        }
+      ],
+      "rejectVisible": [
+        {
+          "css": ".fixture-banner:has-text(\"Fixture preview\")"
+        }
+      ],
+      "candidates": [
+        {
+          "id": "cockpit",
+          "camera": {
+            "type": "element",
+            "target": {
+              "css": ".compare-v2"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "frontier",
+      "path": "/frontier",
+      "actions": [
+        {
+          "type": "wait-visible",
+          "target": {
+            "css": ".frontier-chart-card"
+          }
+        }
+      ],
+      "rejectVisible": [
+        {
+          "css": ".fixture-banner:has-text(\"Fixture preview\")"
+        }
+      ],
+      "candidates": [
+        {
+          "id": "pareto",
+          "camera": {
+            "type": "element",
+            "target": {
+              "css": ".frontier-chart-card"
+            }
+          }
+        },
+        {
+          "id": "context",
+          "camera": {
+            "type": "element",
+            "target": {
+              "css": ".frontier-insights-card"
+            }
+          }
+        }
+      ]
+    }
+  ]
+}
