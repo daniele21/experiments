@@ -140,7 +140,7 @@
         {
           "type": "wait-visible",
           "target": {
-            "css": ".overview-tradeoff-grid"
+            "css": ".overview-tradeoff-grid .scatter-card:first-child"
           }
         },
         {
@@ -154,7 +154,7 @@
       "camera": {
         "type": "element",
         "target": {
-          "css": ".overview-tradeoff-grid"
+          "css": ".overview-tradeoff-grid .scatter-card:first-child"
         }
       },
       "overlays": [
@@ -194,7 +194,7 @@
         {
           "type": "wait-visible",
           "target": {
-            "css": ".compare-v2"
+            "css": ".dc-cockpit"
           }
         },
         {
@@ -208,7 +208,7 @@
       "camera": {
         "type": "element",
         "target": {
-          "css": ".compare-v2"
+          "css": ".dc-cockpit"
         }
       },
       "overlays": [
