@@ -56,6 +56,8 @@ def main() -> int:
         )
         print(json.dumps(report, indent=2))
         return 0 if report["ready_for_probe"] else 1
+    if args.profile == HIGHRES_PROFILE and not args.manage_local_models:
+        parser.error("highres live runs require a dedicated managed Korgis instance to release generators before 4K SR")
     # Require explicit live capability results before any full experiment.
     arm_specs = description["arms"]
     if args.preflight:
@@ -96,6 +98,8 @@ def main() -> int:
         def provider_factory(model, store, environ):
             if model.provider_type == "korgis-image":
                 manager.ensure(model.model_id)
+            elif args.profile == HIGHRES_PROFILE:
+                manager.release_generators()
             return efficiency_provider_factory(model, store, environ)
 
     # No claim of measured cold/warm E2E: this is cached quality-generation mode.
