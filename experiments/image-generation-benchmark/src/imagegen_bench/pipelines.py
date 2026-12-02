@@ -11,6 +11,8 @@ from imagegen_bench.config import ResolvedImageModel, resolve_image_models
 from imagegen_bench.planning import ImageRunPlan, build_run_plan
 
 PROFILES = ("efficiency_smoke", "efficiency_pilot", "efficiency_robust")
+HIGHRES_PROFILE = "highres_pilot"
+LOCAL_PROFILES = (*PROFILES, HIGHRES_PROFILE)
 
 
 def build_efficiency_plan(root: Path, profile: str) -> ImageRunPlan:
@@ -93,6 +95,53 @@ def build_efficiency_plan(root: Path, profile: str) -> ImageRunPlan:
     if len({a.model_key for a in arms}) != len(arms):
         raise ValueError("duplicate resolved arm ID")
     return replace(template, models=tuple(arms))
+
+
+def build_highres_plan(root: Path, profile: str = HIGHRES_PROFILE) -> ImageRunPlan:
+    """Independent 1024 → 4096 enhancement; no interpolation arms."""
+    if profile != HIGHRES_PROFILE:
+        raise ValueError(f"unknown highres profile: {profile}")
+    specs = yaml.safe_load((root / "pipelines.yaml").read_text())
+    generators = specs["generators"]
+    template = build_run_plan(
+        root, model_keys=[g["model_key"] for g in generators], profile_id=profile,
+    )
+    arms: list[ResolvedImageModel] = []
+    for g, model in zip(generators, template.models, strict=True):
+        if model.provider_type != "korgis-image" or model.base_model is not None:
+            raise ValueError("highres generator must be standalone Korgis")
+        key = f'hr-{g["id"]}-native-1024'
+        source = replace(
+            model, model_key=key,
+            generation={**model.generation, "size": "1024x1024"},
+            benchmark_mapping={
+                **model.benchmark_mapping, "highres": True, "native_size": 1024,
+                "resolution": "1024x1024", "treatment": "native",
+                "target_size": 1024, "final_candidate": False,
+            },
+        )
+        ref, = resolve_image_models(root, [f'{g["refiner_prefix"]}-x4'])
+        if ref.provider_type != "kandinsky-imagesr":
+            raise ValueError("unexpected highres SR provider")
+        arms.extend((source, replace(
+            ref, model_key=key + "-sr4", base_model_key=key, base_model=source,
+            generation={**ref.generation, "upscale_factor": 4, "creativity": 4},
+            benchmark_mapping={
+                **ref.benchmark_mapping, "highres": True, "native_size": 1024,
+                "resolution": "4096x4096", "treatment": "kandinsky",
+                "target_size": 4096, "upscale_factor": 4, "creativity": 4,
+                "base_model": key, "final_candidate": True,
+            },
+        )))
+    if len({a.model_key for a in arms}) != len(arms):
+        raise ValueError("duplicate resolved highres arm ID")
+    return replace(template, models=tuple(arms))
+
+
+def build_local_plan(root: Path, profile: str) -> ImageRunPlan:
+    if profile == HIGHRES_PROFILE:
+        return build_highres_plan(root, profile)
+    return build_efficiency_plan(root, profile)
 
 
 def describe_plan(plan: ImageRunPlan) -> dict[str, Any]:
