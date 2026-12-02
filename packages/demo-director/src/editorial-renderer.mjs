@@ -125,7 +125,7 @@ export async function renderEditorial({browser,page,controller,plan,output,sampl
             await writeFile(join(output,"thumbnail.png"),previous,{flag:"wx"});thumbnail=true;
           }
         }
-        if(encoder){await encoder.write(previous);rendered++;}
+        if(encoder){await encoder.write(previous);rendered++;if(rendered%plan.video.fps===0)console.log("Frames",rendered+"/"+total,scene.id);}
       }
       metadata.push({id:scene.id,startFrame:sceneOffset,frames:scene.frames,capturedFrames:captured,previews});
       sceneOffset+=scene.frames;
