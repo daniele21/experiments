@@ -6,7 +6,7 @@ import {join} from "node:path";
 import {execFile} from "node:child_process";
 import {promisify} from "node:util";
 const exec=promisify(execFile);
-const html='<!doctype html><title>Independent metrics dashboard</title><h1>Model performance</h1><h2 id="ready" hidden>Dashboard ready</h2><button id="show">Show results</button><section data-testid="results" hidden style="width:300px;height:200px;background:#d3d5da"><h2>Latency: 12 ms</h2></section><script>setTimeout(()=>document.querySelector("#ready").hidden=false,500);document.querySelector("#show").onclick=()=>document.querySelector("section").hidden=false</script>';
+const html='<!doctype html><title>Independent metrics dashboard</title><h1>Model performance</h1><h2 id="ready" hidden>Dashboard ready</h2><button id="show">Show results</button><section data-testid="results" hidden style="width:300px;height:200px;background:#d3d5da"><h2>Latency: 12 ms</h2><canvas id="chart" width="100" height="80" style="touch-action:none;cursor:grab"></canvas><select aria-label="Model"><option>Model A</option><option>Model B</option></select></section><script>setTimeout(()=>document.querySelector("#ready").hidden=false,500);document.querySelector("#show").onclick=()=>document.querySelector("section").hidden=false</script>';
 const server=createServer((req,res)=>{res.setHeader("Content-Type","text/html");res.end(html);});
 await new Promise(r=>server.listen(0,"127.0.0.1",r));
 const origin="http://127.0.0.1:"+server.address().port;
@@ -41,5 +41,25 @@ try{
   const revised=JSON.parse(await readFile(join(next,"preview.json"),"utf8"));
   assert.equal(revised.editorialDurationSeconds,2);
   const crop=await readFile(join(next,"metrics.png"));assert.equal(crop.readUInt32BE(16),540);assert.equal(crop.readUInt32BE(20),675);
+  const exploration={version:1,application:{origin,path:"/"},viewport:{width:1080,height:1350,deviceScaleFactor:1},states:[
+    {id:"initial",actions:[{type:"wait-visible",target:{css:"#ready"}}],rejectVisible:[],candidates:[]},
+    {id:"detail",actions:[{type:"click",target:{role:"button",name:"Show results"}},{type:"wait-visible",target:{testId:"results"}},{type:"select",target:{role:"combobox",name:"Model"},label:"Model B"}],rejectVisible:[],candidates:[{id:"chart",camera:{type:"element",target:{css:"#chart"}}}]}
+  ]};
+  const explorationFile=join(temp,"exploration.json");await writeFile(explorationFile,JSON.stringify(exploration));
+  const explored=join(temp,"explored");
+  await exec(process.execPath,["cli.mjs","explore","--exploration",explorationFile,"--output",explored],{timeout:60000});
+  const manifest=JSON.parse(await readFile(join(explored,"manifest.json"),"utf8"));
+  assert.equal(manifest.states.length,2);
+  const initial=JSON.parse(await readFile(join(explored,"initial","inspection.json"),"utf8"));
+  assert.ok(!initial.visuals.some(x=>x.target.css==="#chart"));
+  const detail=JSON.parse(await readFile(join(explored,"detail","inspection.json"),"utf8"));
+  assert.ok(detail.visuals.some(x=>x.target.css==="#chart"&&x.kind==="interaction-candidate"&&x.canvas.width===100));
+  assert.ok(detail.elements.some(x=>x.name==="Model"&&x.options.some(o=>o.label==="Model B"&&o.selected)));
+  assert.equal(manifest.states[1].candidates[0].width,100);
+  await exec("unzip",["-tq",explored+".zip"]);
+  // Reject a fixture/status selector before publishing evidence.
+  exploration.states[0].rejectVisible=[{css:"#ready"}];await writeFile(explorationFile,JSON.stringify(exploration));
+  await assert.rejects(exec(process.execPath,["cli.mjs","explore","--exploration",explorationFile,"--output",join(temp,"rejected")],{timeout:30000}),/rejected visible evidence/);
+  console.log("Interactive discovery acceptance passed: explicit states, canvas, drag hints, options, candidate crop and evidence rejection.");
   console.log("Generic director browser acceptance passed: discovery, action, crop, raw recording and config-only revision.");
 }finally{await new Promise(r=>server.close(r));await rm(temp,{recursive:true,force:true});}
