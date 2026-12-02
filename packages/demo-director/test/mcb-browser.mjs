@@ -81,6 +81,44 @@ try{
     const hm=JSON.parse(await readFile(join(hoverOutput,"metadata.json"),"utf8"));
     assert.equal(hm.encodedFrames,12);assert.ok(hm.scenes[0].capturedFrames>=7);
     assert.notDeepEqual(await readFile(join(hoverOutput,"scene-previews/hover-0000.png")),await readFile(join(hoverOutput,"scene-previews/hover-0011.png")));
+    // Clean mode is a fixed 4:5 capture, even when the data panel changes.
+    await page.setViewportSize({width:1280,height:1350});
+    await page.goto("http://127.0.0.1:5175/compare?presentation=latency&clean=1");
+    await panel.waitFor();assert.equal(await panel.getAttribute("data-clean"),"true");
+    assert.equal(await panel.locator("button").count(),0);
+    const geometry=async()=>({panel:await panel.boundingBox(),plot:await panel.locator(".mp-scatter").boundingBox(),detail:await panel.getByTestId("scatter-focus-details").boundingBox()});
+    const initial=await geometry();
+    assert.ok(Math.abs(initial.panel.height/initial.panel.width-1.25)<.003,JSON.stringify(initial));
+    const same=async()=>{const current=await geometry();for(const key of ["panel","plot","detail"])for(const dimension of ["x","y","width","height"])assert.ok(Math.abs(current[key][dimension]-initial[key][dimension])<1.1,key+" "+dimension+" changed: "+JSON.stringify(current));};
+    const cleanPoints=[];
+    for(const point of await panel.locator('[data-testid^="scatter-point-"]').all()){
+      const id=await point.getAttribute("data-testid");
+      if(await point.evaluate(el=>{const r=el.getBoundingClientRect();return document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)===el}))cleanPoints.push(id);
+    }
+    assert.ok(cleanPoints.length>=2);
+    const [ca,cb]=cleanPoints;
+    await page.getByTestId(ca).hover();await panel.getByTestId(ca.replace("scatter-point-","scatter-focus-")).waitFor();await same();
+    await page.mouse.move(10,10);
+    assert.equal(await panel.getByTestId(ca.replace("scatter-point-","scatter-focus-")).count(),1,"clean hover must persist");
+    await same();
+    await page.getByTestId(cb).hover();await panel.getByTestId(cb.replace("scatter-point-","scatter-focus-")).waitFor();await same();
+    assert.equal(await panel.locator(".mp-axis-badge").count(),2);
+    await page.setViewportSize({width:360,height:800});
+    const mobile=await panel.boundingBox();assert.ok(Math.abs(mobile.height/mobile.width-1.25)<.01,JSON.stringify(mobile));
+    assert.ok(await panel.evaluate(el=>el.scrollWidth<=el.clientWidth+2&&el.scrollHeight<=el.clientHeight+2),"Clean panel overflows");
+    await page.setViewportSize({width:1280,height:1350});
+    hoverPlan.application.path="/compare?presentation=latency&clean=1";
+    hoverPlan.viewport={width:1280,height:1350,deviceScaleFactor:1};
+    hoverPlan.layout.overlays=[];
+    hoverPlan.scenes[0].recorded_actions=[{type:"hover",target:{testId:ca},startFrame:1},{type:"hover",from:{testId:ca},target:{testId:cb},startFrame:5,endFrame:9}];
+    await writeFile(file,JSON.stringify(hoverPlan));const cleanOutput=join(temp,"clean");
+    await run("render",["--storyboard",file,"--output",cleanOutput,"--preset","fast"]);
+    const cm=JSON.parse(await readFile(join(cleanOutput,"metadata.json"),"utf8"));
+    assert.equal(cm.encodedFrames,12);
+    const crops=cm.scenes[0].previews.map(p=>p.capture);
+    assert.ok(crops.every(p=>p.width===crops[0].width&&p.height===crops[0].height&&p.scale===crops[0].scale),"Camera resized during clean hover");
+    assert.notDeepEqual(await readFile(join(cleanOutput,"scene-previews/hover-0000.png")),await readFile(join(cleanOutput,"scene-previews/hover-0011.png")));
+    console.log("MCB clean acceptance passed: persistent hover, crosshairs, fixed 4:5 geometry, mobile and invariant encoded camera.");
     console.log("MCB presentation acceptance passed: six views, mobile fit, real hover, pin/multiselect/reset and recorded hover MP4.");
   }finally{await browser.close();}
   console.log("MCB Director acceptance passed: real React UI, fixture guard, compare dialog, same compositor, 9 exact frames (fixture only).");
