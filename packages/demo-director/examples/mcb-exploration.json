@@ -59,6 +59,15 @@
               "css": ".overview-tradeoff-grid"
             }
           }
+        },
+        {
+          "id": "latency",
+          "camera": {
+            "type": "element",
+            "target": {
+              "css": ".overview-tradeoff-grid .scatter-card:first-child"
+            }
+          }
         }
       ]
     },
@@ -69,7 +78,7 @@
         {
           "type": "wait-visible",
           "target": {
-            "css": ".compare-v2"
+            "css": ".dc-cockpit"
           }
         }
       ],
@@ -84,7 +93,74 @@
           "camera": {
             "type": "element",
             "target": {
-              "css": ".compare-v2"
+              "css": ".dc-cockpit"
+            }
+          }
+        },
+        {
+          "id": "datasets",
+          "camera": {
+            "type": "element",
+            "target": {
+              "css": ".dc-task-panel"
+            }
+          }
+        },
+        {
+          "id": "quality-latency",
+          "camera": {
+            "type": "element",
+            "target": {
+              "css": ".dc-chart-card:first-child"
+            }
+          }
+        },
+        {
+          "id": "hardware",
+          "camera": {
+            "type": "element",
+            "target": {
+              "css": ".dc-hardware"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "compare-dataset-detail",
+      "path": "/compare",
+      "actions": [
+        {
+          "type": "wait-visible",
+          "target": {
+            "css": ".dc-cockpit"
+          }
+        },
+        {
+          "type": "click",
+          "target": {
+            "css": ".dc-task-panel .dc-panel-heading"
+          }
+        },
+        {
+          "type": "wait-visible",
+          "target": {
+            "css": ".dc-detail"
+          }
+        }
+      ],
+      "rejectVisible": [
+        {
+          "css": ".fixture-banner:has-text(\"Fixture preview\")"
+        }
+      ],
+      "candidates": [
+        {
+          "id": "dataset-detail",
+          "camera": {
+            "type": "element",
+            "target": {
+              "css": ".dc-detail"
             }
           }
         }
