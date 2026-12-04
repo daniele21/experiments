@@ -1,6 +1,6 @@
 // MCB adapter imports the same pure evidence logic as the dashboard.
 import {cockpitDatasets,cockpitMetricValue} from "../../../../experiments/model-capability-benchmark/dashboard/src/components/compareCockpitLogic.ts";
-import {editorialTasks,scatterContext,contextStatus,contextNeighbor,observedDifferences,chartLabel} from "../../../../experiments/model-capability-benchmark/dashboard/src/components/presentationLogic.ts";
+import {editorialTasks,scatterContext,contextStatus,contextNeighbor,observedDifferences,chartLabel,taskPresentationLabel,taskPresentationHeadline} from "../../../../experiments/model-capability-benchmark/dashboard/src/components/presentationLogic.ts";
 import {getHardwareComparability,peakAttribution} from "../../../../experiments/model-capability-benchmark/dashboard/src/components/hardwareEvidence.ts";
 import {check,keys,digest} from "../editorial-compiler.mjs";
 
@@ -8,7 +8,7 @@ const VIEWS={
   latency:{purpose:"Observed quality versus P50 latency",minSeconds:5,weight:3,interactions:["model hover"],requires:"quality and latency for selected models"},
   frontier:{purpose:"Observed local deployment context",minSeconds:9,weight:5,interactions:["model hover","efficient points","connect frontier","optional zoom and adjacent point"],requires:"same reported quality/result policy and measured local points"},
   memory:{purpose:"Quality versus peak process RSS",minSeconds:5,weight:3,interactions:["model hover"],requires:"quality and RSS for selected models"},
-  capabilities:{purpose:"Task-specific observed contrasts",minSeconds:3,weight:2,interactions:["task focus"],requires:"shared same-metric scores, aligned signatures and equal positive counts"},
+  capabilities:{purpose:"Task-specific observed contrasts",minSeconds:3,weight:2,interactions:["task spotlight","optional task list focus"],requires:"shared same-metric scores, aligned signatures and equal positive counts"},
   metrics:{purpose:"Aggregate metrics, including failures",minSeconds:4,weight:2,interactions:[],requires:"at least one measured metric across all selected models"},
   resources:{purpose:"Sampled peak process RSS and host provenance",minSeconds:4,weight:2,interactions:[],requires:"RSS for all selected models"},
   evidence:{purpose:"Coverage and comparison limitations",minSeconds:3,weight:1,interactions:[],requires:"task evidence; explicit opt-in"}
@@ -41,7 +41,7 @@ function sourceDigest(source){return digest({decision:payload(source),result_vie
 function modelInfo(m){
   const peak=peakAttribution(m);
   const generation=Object.fromEntries(["temperature","top_p","top_k","max_tokens","max_output_tokens","reasoning_effort","thinking","enable_thinking","seed"].flatMap(key=>{const value=m.generation_parameters?.[key];return ["number","boolean","string"].includes(typeof value)?[[key,value]]:[]}));
-  return {key:m.model_key,signature:m.model_signature,family:m.family??null,parametersB:m.parameters_b??null,quantization:m.quantization??null,runtime:m.runtime_key??null,deployment:m.deployment,qualityPolicy:m.quality_policy_id,resultPolicy:m.result_policy??"standard",quality:cockpitMetricValue(m,"quality"),latencyP50Ms:cockpitMetricValue(m,"speed"),peakRssBytes:cockpitMetricValue(m,"memory"),failureRate:cockpitMetricValue(m,"reliability"),observedCases:m.observed_case_count,capabilityCoverage:[m.quality_coverage_capabilities,m.quality_total_capabilities],observedDatasetIds:[m.quality_coverage_datasets,m.quality_total_datasets],currentRunIds:m.current_run_ids??[],latestCompletedAt:m.latest_completed_at_utc??null,tags:Array.isArray(m.tags)?m.tags.filter(t=>typeof t==="string"):[],generation,peakHardware:{cpu:peak.environment?.cpu_model??null,machine:peak.environment?.machine??null,totalMemoryBytes:peak.environment?.total_memory_bytes??null,scope:m.resource_summary?.scope??null,provenance:peak.provenance}};
+  return {key:m.model_key,editorialLabel:chartLabel(m),signature:m.model_signature,family:m.family??null,parametersB:m.parameters_b??null,quantization:m.quantization??null,runtime:m.runtime_key??null,deployment:m.deployment,qualityPolicy:m.quality_policy_id,resultPolicy:m.result_policy??"standard",quality:cockpitMetricValue(m,"quality"),latencyP50Ms:cockpitMetricValue(m,"speed"),peakRssBytes:cockpitMetricValue(m,"memory"),failureRate:cockpitMetricValue(m,"reliability"),observedCases:m.observed_case_count,capabilityCoverage:[m.quality_coverage_capabilities,m.quality_total_capabilities],observedDatasetIds:[m.quality_coverage_datasets,m.quality_total_datasets],currentRunIds:m.current_run_ids??[],latestCompletedAt:m.latest_completed_at_utc??null,tags:Array.isArray(m.tags)?m.tags.filter(t=>typeof t==="string"):[],generation,peakHardware:{cpu:peak.environment?.cpu_model??null,machine:peak.environment?.machine??null,totalMemoryBytes:peak.environment?.total_memory_bytes??null,scope:m.resource_summary?.scope??null,provenance:peak.provenance}};
 }
 function catalog(source){
   const d=payload(source);
@@ -54,10 +54,11 @@ function validateBrief(b){
   if(b.scenes!==undefined){
     check(Array.isArray(b.scenes)&&b.scenes.length>0&&b.scenes.length<=8,"Specify 1–8 semantic scenes");
     for(const s of b.scenes){
-      keys(s,["view","weight","tasks","neighbor","zoom"],"semantic scene");
+      keys(s,["view","weight","tasks","neighbor","zoom","detail"],"semantic scene");
       check(Object.hasOwn(VIEWS,s.view),"Unknown visual: "+s.view);
       check(s.weight===undefined||(Number.isFinite(s.weight)&&s.weight>=.1&&s.weight<=20),"Invalid scene weight");
       check(s.tasks===undefined||(s.view==="capabilities"&&Array.isArray(s.tasks)&&s.tasks.length>0&&s.tasks.length<=4&&new Set(s.tasks).size===s.tasks.length&&s.tasks.every(t=>typeof t==="string"&&t.length<=180)),"Invalid task selection");
+      check(s.detail===undefined||(s.view==="capabilities"&&["spotlight","list"].includes(s.detail)),"Invalid task detail mode");
       check(["neighbor","zoom"].every(k=>s[k]===undefined||(s.view==="frontier"&&typeof s[k]==="boolean")),"Invalid frontier option");
     }
   }else check(b.editorial_angle!=="custom","Custom angle requires scenes");
@@ -108,10 +109,11 @@ function plan(brief,source,catalog){
       }
       for(const row of tasks){
         const index=ranked.findIndex(r=>r.key===row.key);
-        const label=row.capability.split("-").map(s=>s.charAt(0).toUpperCase()+s.slice(1)).join(" ");
-        const headline=(label+" · observed scores").slice(0,56);
-        const url=path("capabilities",{page:String(Math.floor(index/4)),task:row.key,headline});
-        add(view,url,"Observed "+row.capability.slice(0,65)+" contrast",3,weight/tasks.length,[wait(taskTarget(row)),{type:"hover",target:taskTarget(row)}],()=>[],{task:row,claim:"Observed same-metric scores, equal counts; case IDs and lineage not verified."});
+        const spotlight=(spec.detail??"spotlight")==="spotlight";
+        const headline=taskPresentationHeadline(row,selected).slice(0,80);
+        const url=path("capabilities",{page:String(Math.floor(index/4)),task:row.key,headline,...(spotlight?{spotlight:"1"}:{})});
+        const guards=[wait(taskTarget(row)),...(spotlight?[wait({css:'[data-testid="clean-capabilities"][data-spotlight="true"]'})]:[{type:"hover",target:taskTarget(row)}])];
+        add(view,url,taskPresentationLabel(row)+" · observed contrast",3,weight/tasks.length,guards,()=>[],{task:row,detail:spotlight?"spotlight":"list",claim:"Observed same-metric scores, equal counts; case IDs and lineage not verified."});
       }
     }else if(view==="latency"||view==="memory"||view==="frontier"){
       const frontier=view==="frontier",chart=frontier?"latency":view;
