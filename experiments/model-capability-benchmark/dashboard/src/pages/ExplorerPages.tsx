@@ -729,6 +729,28 @@ export function RunPage({ runId }: { runId: string }) {
               </div>
             ))}
           </div>
+          {!!payload?.native_timings?.length && (
+            <details className="timeline-details">
+              <summary>Native llama.cpp timings</summary>
+              <p className="muted">Mean of backend-reported per-case rates (not end-to-end throughput). Cached and processed prompt tokens remain separate; TTFT is not inferred.</p>
+              <div className="table-scroll">
+                <table>
+                  <thead><tr><th>Model / capability</th><th>Prefill tok/s</th><th>Decode tok/s</th><th>Cached / processed tokens</th><th>Cases with prefill / decode</th></tr></thead>
+                  <tbody>
+                    {payload.native_timings.map((row) => (
+                      <tr key={row.model_key + row.capability_id + row.source}>
+                        <td>{row.model_key} · {capabilityLabel(row.capability_id)}</td>
+                        <td>{row.prefill_tokens_per_second_avg?.toFixed(1) ?? '—'}</td>
+                        <td>{row.decode_tokens_per_second_avg?.toFixed(1) ?? '—'}</td>
+                        <td>{row.cached_prompt_tokens ?? '—'} / {row.processed_prompt_tokens ?? '—'}</td>
+                        <td>{row.prefill_rate_case_count} / {row.decode_rate_case_count}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </details>
+          )}
           <details className="timeline-details">
             <summary>Out-of-core · host memory evidence</summary>
             <p className="muted">Host-wide sampled values, not model-attributed RAM or SSD throughput. Swap delta is the largest signed change within a sampled case; deltas are not summed across cases.</p>

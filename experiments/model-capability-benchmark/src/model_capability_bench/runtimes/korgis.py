@@ -165,6 +165,13 @@ class KorgisManagedRuntime:
             raise RuntimeError(
                 f"Korgis runtime {model.runtime.runtime_key!r} is not healthy"
             )
+        artifact = model.model.artifact
+        requirements = artifact.metadata if artifact is not None else {}
+        if requirements.get("required_response_cache_disabled") and (
+            type(health.get("inference_cache_max_entries")) is not int
+            or health["inference_cache_max_entries"] != 0
+        ):
+            raise RuntimeError("Korgis response cache must be disabled for this benchmark")
         activation = control.activate(
             model.effective_model_id,
             self._runtime_config,
@@ -192,8 +199,6 @@ class KorgisManagedRuntime:
                     f"Korgis runtime override {key!r} was not applied: "
                     f"requested={requested!r}, actual={actual!r}"
                 )
-        artifact = model.model.artifact
-        requirements = artifact.metadata if artifact is not None else {}
         if requirements.get("required_artifact_digest_kind"):
             try:
                 public = self._verify_runtime_identity(control, model, activation)

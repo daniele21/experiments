@@ -415,6 +415,7 @@ models:
         resolved_by: korgis-model-registry
         source_repo: unsloth/Qwen4-35B-A3B-GGUF
         required_artifact_digest_kind: gguf-numbered-shards-v1
+        required_response_cache_disabled: true
         required_shard_count: 2
         required_backend_commit: 1579b02545274244eb159d204218d8dfab37baf0
         required_runtime_config:

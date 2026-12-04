@@ -371,6 +371,23 @@ def _create_schema(connection: Any) -> None:
             sampling_error_count BIGINT
         );
 
+        CREATE TABLE IF NOT EXISTS native_llama_timings (
+            run_id VARCHAR,
+            case_id VARCHAR,
+            attempt BIGINT,
+            model_key VARCHAR,
+            capability_id VARCHAR,
+            source VARCHAR,
+            prefill_ms DOUBLE,
+            decode_ms DOUBLE,
+            prefill_tokens_per_second DOUBLE,
+            decode_tokens_per_second DOUBLE,
+            cached_prompt_tokens BIGINT,
+            processed_prompt_tokens BIGINT,
+            generated_tokens BIGINT,
+            PRIMARY KEY (run_id, case_id, attempt)
+        );
+
         CREATE TABLE IF NOT EXISTS events (
             run_id VARCHAR,
             event_id VARCHAR,
@@ -517,6 +534,7 @@ def _clear_run(connection: Any, run_id: str) -> None:
     for table in (
         "events",
         "resource_summaries",
+        "native_llama_timings",
         "case_metrics",
         "cases",
         "aggregates",
@@ -842,6 +860,7 @@ def _project_one(connection: Any, run_dir: Path) -> tuple[bool, str]:
 
     case_rows = []
     case_metric_rows = []
+    timing_rows = []
     for raw_item, evaluation_item in _read_case_records(run_dir, run_id):
         raw_record = _mapping(raw_item.get("record"))
         evaluation_record = _mapping(evaluation_item.get("record"))
@@ -912,6 +931,15 @@ def _project_one(connection: Any, run_dir: Path) -> tuple[bool, str]:
                 "evaluation.jsonl",
             ]
         )
+        native = _mapping(_mapping(raw_record.get("metadata")).get("native_llama_timings"))
+        if native.get("source") == "llama.cpp:response.timings":
+            timing_rows.append([
+                run_id, case_id, attempt, model_key, capability_id, native["source"],
+                native.get("prefill_ms"), native.get("decode_ms"),
+                native.get("prefill_tokens_per_second"), native.get("decode_tokens_per_second"),
+                native.get("cached_prompt_tokens"), native.get("processed_prompt_tokens"),
+                native.get("generated_tokens"),
+            ])
         for metric in evaluation_record.get("metrics") or []:
             if not isinstance(metric, Mapping):
                 continue
@@ -941,6 +969,12 @@ def _project_one(connection: Any, run_dir: Path) -> tuple[bool, str]:
         connection.executemany(
             "INSERT INTO case_metrics VALUES (?, ?, ?, ?, ?, ?)",
             case_metric_rows,
+        )
+
+    if timing_rows:
+        connection.executemany(
+            "INSERT INTO native_llama_timings VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            timing_rows,
         )
 
     resource_rows = []

@@ -443,6 +443,9 @@ def test_korgis_runtime_manages_model_residency_without_server_process_logic() -
 class _VerifiedQwen4Control(_FakeControl):
     identity_mutation = None
 
+    def health(self):
+        return {**super().health(), "inference_cache_max_entries": 0}
+
     def activate(self, model_key, runtime_config=None):
         data = super().activate(model_key, runtime_config)
         data["loaded"] = True
@@ -507,3 +510,48 @@ def test_qwen4_rejects_mismatched_runtime_before_inference(section, key, value):
     with pytest.raises(RuntimeError, match="Korgis"):
         runtime.prepare(model)
     assert _FakeControl.instances[-1].calls[-1] == ("unload", model.effective_model_id)
+
+
+def test_qwen4_rejects_response_cache_before_activation():
+    class CacheControl(_VerifiedQwen4Control):
+        def health(self):
+            return {**super().health(), "inference_cache_max_entries": 256}
+
+    runtime = _qwen4_runtime(CacheControl)
+    model = load_capability_suite(ROOT).models.resolve("qwen4-35b-a3b-ud-q4km")
+    with pytest.raises(RuntimeError, match="response cache"):
+        runtime.prepare(model)
+    assert _FakeControl.instances[-1].calls == [("health", None)]
+
+
+def test_native_timing_normalization_preserves_cache_and_unknown():
+    from model_capability_bench.telemetry.native_timings import native_llama_timings
+
+    response = SimpleNamespace(model_extra={"timings": {
+        "prompt_n": 12, "cache_n": 3, "prompt_ms": 100.0,
+        "prompt_per_second": 120.0, "predicted_n": 5,
+        "predicted_per_second": 20.0, "predicted_ms": float("nan"),
+    }})
+    timings = native_llama_timings(response)
+    assert timings == {
+        "source": "llama.cpp:response.timings", "prefill_ms": 100.0,
+        "prefill_tokens_per_second": 120.0, "decode_tokens_per_second": 20.0,
+        "cached_prompt_tokens": 3, "processed_prompt_tokens": 12, "generated_tokens": 5,
+    }
+    assert native_llama_timings(SimpleNamespace()) == {}
+
+
+def test_qwen4_provider_keeps_backend_timing_metadata(monkeypatch):
+    from model_capability_bench.providers.openai_json import OpenAICompatibleJsonProvider
+
+    model = load_capability_suite(ROOT).models.resolve("qwen4-35b-a3b-ud-q4km")
+    provider = OpenAICompatibleJsonProvider(
+        model, base_url="http://korgis.test/v1", api_key="local", environ={},
+    )
+    response = SimpleNamespace(
+        choices=[SimpleNamespace(message=SimpleNamespace(content='{"label":"fixture"}'))],
+        usage=SimpleNamespace(prompt_tokens=5, completion_tokens=2),
+        model_extra={"timings": {"predicted_per_second": 4.0, "predicted_n": 2}},
+    )
+    result = provider._parse_chat_result(response, 0.0)
+    assert result.metadata["native_llama_timings"]["decode_tokens_per_second"] == 4.0

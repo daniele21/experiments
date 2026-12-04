@@ -571,3 +571,27 @@ def test_out_of_core_projection_preserves_host_scope_and_negative_delta(tmp_path
     project_results(results_root=results, rebuild=False)
     with duckdb.connect(summary.database_path, read_only=True) as db:
         assert db.execute("SELECT COUNT(*) FROM resource_summaries").fetchone()[0] == 1
+
+
+def test_native_timing_projection_is_separate_from_quality(tmp_path: Path) -> None:
+    results = tmp_path / "results"
+    run_dir = _write_run(results, run_id="run-native", completed_at="2026-10-05T09:00:00+00:00",
+                         score=0.8)
+    path = run_dir / "raw.jsonl"
+    rows = [json.loads(line) for line in path.read_text().splitlines()]
+    rows[0]["record"].setdefault("metadata", {})["native_llama_timings"] = {
+        "source": "llama.cpp:response.timings", "prefill_tokens_per_second": 100.0,
+        "decode_tokens_per_second": 20.0, "cached_prompt_tokens": 4,
+        "processed_prompt_tokens": 12, "generated_tokens": 3,
+    }
+    path.write_text("".join(json.dumps(row) + "\n" for row in rows))
+    summary = project_results(results_root=results, rebuild=True)
+    output = results / "analytics" / "dashboard"
+    exported = export_dashboard_data(database_path=Path(summary.database_path), output_dir=output)
+    payload = json.loads((output / "runs" / "run-native.json").read_text())
+    timing = payload["native_timings"][0]
+    assert timing["prefill_tokens_per_second_avg"] == 100.0
+    assert timing["decode_tokens_per_second_avg"] == 20.0
+    assert timing["cached_prompt_tokens"] == 4
+    assert timing["decode_ms_avg"] is None
+    assert json.loads(Path(exported["overview"]).read_text())["cells"][0]["primary_value"] == 0.8

@@ -415,6 +415,21 @@ export interface RunPayload {
     capability_id: string;
     execution_signature?: string | null;
   }>;
+  native_timings?: Array<{
+    model_key: string;
+    capability_id: string;
+    source: string;
+    case_count: number;
+    prefill_ms_avg: number | null;
+    decode_ms_avg: number | null;
+    prefill_tokens_per_second_avg: number | null;
+    decode_tokens_per_second_avg: number | null;
+    prefill_rate_case_count: number;
+    decode_rate_case_count: number;
+    cached_prompt_tokens: number | null;
+    processed_prompt_tokens: number | null;
+    generated_tokens: number | null;
+  }>;
   timeline: Array<{
     event_type: string;
     timestamp_utc: string;

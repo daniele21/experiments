@@ -553,6 +553,26 @@ def export_dashboard_data(
                 """,
                 [run_id],
             )
+            native_timings = _rows(
+                connection,
+                """
+                SELECT model_key, capability_id, source,
+                    COUNT(*) AS case_count,
+                    AVG(prefill_ms) AS prefill_ms_avg,
+                    AVG(decode_ms) AS decode_ms_avg,
+                    AVG(prefill_tokens_per_second) AS prefill_tokens_per_second_avg,
+                    AVG(decode_tokens_per_second) AS decode_tokens_per_second_avg,
+                    COUNT(prefill_tokens_per_second) AS prefill_rate_case_count,
+                    COUNT(decode_tokens_per_second) AS decode_rate_case_count,
+                    SUM(cached_prompt_tokens) AS cached_prompt_tokens,
+                    SUM(processed_prompt_tokens) AS processed_prompt_tokens,
+                    SUM(generated_tokens) AS generated_tokens
+                FROM native_llama_timings
+                WHERE run_id = ?
+                GROUP BY model_key, capability_id, source
+                ORDER BY model_key, capability_id, source
+                """, [run_id],
+            )
             failures = _rows(
                 connection,
                 """
@@ -584,6 +604,7 @@ def export_dashboard_data(
                         "cells": run_cells,
                         "timeline": lifecycle_events,
                         "resources": run_resources,
+                        "native_timings": native_timings,
                         "failure_summary": failures,
                     },
                     indent=2,
