@@ -15,3 +15,13 @@ test("rejects foreign navigation, unsupported actions, unbounded and duplicate s
     const p=structuredClone(base);mutate(p);assert.throws(()=>validateExploration(p),undefined,String(mutate));
   }
 });
+
+test("clean MCB suite covers seven views, with a 700-frame cross-panel edit",async()=>{
+  const exploration=validateExploration(await read("mcb-clean-suite-exploration"));
+  assert.equal(exploration.states.length,7);
+  assert.ok(exploration.states.every(s=>s.rejectVisible.some(t=>t.testId==="presentation-fixture")));
+  const p=validateEditorialPlan(await read("mcb-clean-suite"));
+  assert.equal(p.scenes.reduce((n,s)=>n+s.frames,0),700);
+  assert.equal(p.scenes.length,6);
+  assert.ok(p.scenes.some(s=>s.camera.target.testId==="mcb-frontier-presentation"));
+});
