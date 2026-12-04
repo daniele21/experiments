@@ -14,7 +14,7 @@ const metricValue=(m:DecisionModelSummary,key:'quality'|'speed'|'memory'|'reliab
 };
 const signed=(v:number|null,unit:string)=>v==null?'—':(v>0?'+':'')+v.toFixed(1)+unit;
 export function CleanModelLegend({selected}:{selected:CockpitModels}){
-  return <div className="mp-clean-legend">{selected.map((m,i)=><div key={m.model_signature} title={m.model_key}><i style={{background:colors[i]}}/><span>{letters[i]} · {presentationName(m)}</span></div>)}</div>;
+  return <div className="mp-clean-legend">{selected.map((m,i)=><div key={m.model_signature} title={m.model_key}><i style={{background:colors[i]}}/><span data-director-fit="legend-model-name">{letters[i]} · {presentationName(m)}</span></div>)}</div>;
 }
 
 export function CleanEvidencePanels({selected,datasetRows,view,page,initialTask,spotlight=false}:{
@@ -31,14 +31,15 @@ export function CleanEvidencePanels({selected,datasetRows,view,page,initialTask,
   const samePolicy=selected.every(m=>m.quality_policy_id===selected[0].quality_policy_id);
   const sameCounts=report.sharedSameMetricEqualCounts;
   const task=spotlight&&view==='capabilities'?report.datasets.find(r=>r.key===initialTask):undefined;
+  const accuracyCount=(v:number|null,count:number,metric:string|null)=>{const correct=v==null?NaN:v*count/100;return metric==='final_answer_accuracy'&&Number.isInteger(count)&&count>0&&Math.abs(correct-Math.round(correct))<1e-8?Math.round(correct):null};
   if(spotlight&&view==='capabilities')return <div className="mp-clean-spotlight" data-testid="clean-capabilities" data-spotlight="true">
     {task?<section data-testid={'clean-task-'+task.key} data-dataset-key={task.key} className="mp-spotlight-card">
       <div className="mp-spotlight-caption"><h3 data-director-fit="task-label">{taskPresentationLabel(task)}</h3><span data-director-fit="dataset-id">{task.dataset}</span></div>
       <div className="mp-spotlight-models" data-model-count={selected.length}>
         {selected.map((m,i)=><div className="mp-spotlight-model" key={m.model_signature} title={m.model_key}>
-          <div className="mp-spotlight-model-heading"><strong data-director-fit="model-name" style={{color:colors[i]}}>{letters[i]} · {presentationName(m)}</strong><b data-director-fit="task-score" style={{color:colors[i]}}>{task.values[i]==null?'—':score(task.values[i])+'%'}</b></div>
+          <div className="mp-spotlight-model-heading"><strong data-director-fit="model-name" style={{color:colors[i]}}>{letters[i]} · {presentationName(m)}</strong><b data-director-fit="task-score" style={{color:colors[i]}}>{task.values[i]==null?'—':score(task.values[i])+(task.metrics[i]==='final_answer_accuracy'?'%':'')}</b></div>
           <div className="mp-spotlight-track"><i style={{background:colors[i],width:Math.max(0,Math.min(100,task.values[i]??0))+'%'}}/></div>
-          <p data-director-fit="task-count">{task.samples[i]} cases · {task.metrics[i]?.replace(/_/g,' ')??'Metric unavailable'}</p>
+          <p data-director-fit="task-count">{accuracyCount(task.values[i],task.samples[i],task.metrics[i])!==null?accuracyCount(task.values[i],task.samples[i],task.metrics[i])+'/'+task.samples[i]+' correct':task.samples[i]+' cases · normalized score / 100'}</p>
         </div>)}
       </div>
       <div className="mp-spotlight-conclusion"><strong data-director-fit="task-delta">{selected.length===2&&task.sameMetric&&task.equalSampleCounts&&task.signatureAligned?'B − A: '+signed(task.values[1]!-task.values[0]!,' pts'):'Observed scores'}</strong><p data-director-fit="task-caveat">{task.sameMetric&&task.equalSampleCounts&&task.signatureAligned?'Same metric and case counts; matched case IDs not verified.':'Missing or mismatched evidence; compare cautiously.'}</p></div>
@@ -66,7 +67,7 @@ export function CleanEvidencePanels({selected,datasetRows,view,page,initialTask,
     </>}
     {view==='metrics'&&<div className="mp-clean-metric-list">{(['quality','speed','reliability'] as const).map(metric=><section className="mp-clean-metric-section" key={metric} data-testid={'clean-metric-'+metric}><h3>{metric==='quality'?'Aggregate quality':metric==='speed'?'Observed P50 latency':'Observed failure rate'}</h3><div className="mp-clean-task-values" style={{gridTemplateColumns:'repeat('+selected.length+', minmax(0,1fr))'}}>{selected.map((m,i)=><div key={m.model_signature}><span>{letters[i]}</span><strong style={{color:colors[i]}}>{metricValue(m,metric)}</strong></div>)}</div>{pair&&metric!=='reliability'&&<p>B − A: {metric==='quality'?signed(pair.qualityPoints,' pts'):signed(pair.latencyPercent,'% relative to A')}</p>}</section>)}</div>}
     {view==='resources'&&<div className="mp-clean-resource-body">
-      <section className="mp-clean-resource-values"><h3>Sampled peak process RSS</h3>{selected.map((m,i)=>{const v=cockpitMetricValue(m,'memory'),max=Math.max(1,...selected.map(s=>cockpitMetricValue(s,'memory')??0));return <div className="mp-clean-resource-row" key={m.model_signature}><div><span>{letters[i]} · {presentationName(m)}</span><strong style={{color:colors[i]}}>{metricValue(m,'memory')}</strong></div><div className="mp-clean-track"><i style={{background:colors[i],width:v==null?'0%':100*v/max+'%'}}/></div></div>})}{pair&&<p>B − A: {signed(pair.memoryGiB,' GiB')}</p>}</section>
+      <section className="mp-clean-resource-values"><h3>Sampled peak process RSS</h3>{selected.map((m,i)=>{const v=cockpitMetricValue(m,'memory'),max=Math.max(1,...selected.map(s=>cockpitMetricValue(s,'memory')??0));return <div className="mp-clean-resource-row" key={m.model_signature}><div><span data-director-fit="resource-model-name" title={m.model_key}>{letters[i]} · {presentationName(m)}</span><strong style={{color:colors[i]}}>{metricValue(m,'memory')}</strong></div><div className="mp-clean-track"><i style={{background:colors[i],width:v==null?'0%':100*v/max+'%'}}/></div></div>})}{pair&&<p>B − A: {signed(pair.memoryGiB,' GiB')}</p>}</section>
       <section className="mp-clean-hosts"><h3>Host & measurement scope</h3>{selected.map((m,i)=>{const at=peakAttribution(m);return <div key={m.model_signature}><b style={{color:colors[i]}}>{letters[i]} · {at.environment?.cpu_model??'Host unknown'}</b><span>{at.provenance} · {m.resource_summary?.scope??'Scope unknown'}</span></div>})}<p>{host.status==='matched'?'Reported peak-run host specifications match. Runtime and load may still differ.':host.status==='mismatch'?'Different reported peak-run hosts; descriptive comparison only.':'Peak-run hardware or measurement scope not fully comparable.'}</p></section>
     </div>}
     {view==='evidence'&&<div className="mp-clean-coverage-body">
