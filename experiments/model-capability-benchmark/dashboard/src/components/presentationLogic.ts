@@ -1,4 +1,5 @@
 import type { DecisionModelSummary } from '../types';
+import { observedDominates } from './frontierSelection.ts';
 import { cockpitMetricValue } from './compareCockpitLogic.ts';
 export type PlotMetric = 'speed' | 'memory';
 
@@ -54,4 +55,41 @@ export function chartLabel(model: Pick<DecisionModelSummary,'model_key'>): strin
 export function presentationPage(value:string|null,count:number,size=4):number {
   const n=Number(value??0);
   return Number.isInteger(n)&&n>=0?Math.min(n,Math.max(0,Math.ceil(count/size)-1)):0;
+}
+
+
+export type ScatterPoint = ReturnType<typeof plotPoints>[number];
+export type ContextEvidence = {
+  points: ScatterPoint[];
+  efficient: ScatterPoint[];
+  excluded: number;
+  eligible: boolean;
+  reason: string;
+};
+/** Context and frontier use the SAME CURRENT decision snapshot and points.
+ * Restrict to local configurations with the selected quality/result policy.
+ * Equal policy is not proof of matched cases or controlled hardware.
+ */
+export function scatterContext(field:DecisionModelSummary[],selected:DecisionModelSummary[],metric:PlotMetric):ContextEvidence {
+  const policy=selected[0]?.quality_policy_id;
+  const resultPolicy=selected[0]?.result_policy??'standard';
+  const samePolicy=(m:DecisionModelSummary)=>m.deployment==='local'&&Boolean(policy)&&m.quality_policy_id===policy&&(m.result_policy??'standard')===resultPolicy;
+  const measured=plotPoints(field,metric);
+  const local=measured.filter(p=>samePolicy(p.model));
+  const eligible=selected.length>=2&&selected.every(m=>samePolicy(m)&&local.some(p=>p.model.model_signature===m.model_signature));
+  // Do not silently drop a selected model when a coherent cohort is impossible.
+  const points=eligible?local:measured;
+  const efficient=eligible?points.filter(p=>!points.some(other=>observedDominates(other.value,other.quality,p.value,p.quality))).sort((a,b)=>a.value-b.value||a.quality-b.quality||a.model.model_signature.localeCompare(b.model.model_signature)):[];
+  return {points,efficient,eligible,excluded:measured.length-points.length,reason:eligible?'Current local configurations · same reported quality/result policy':'Frontier unavailable: selected models require measured local results and the same reported quality/result policy.'};
+}
+export function contextStatus(context:ContextEvidence,signature:string):'efficient'|'dominated'|'unavailable' {
+  if(!context.eligible||!context.points.some(p=>p.model.model_signature===signature))return 'unavailable';
+  return context.efficient.some(p=>p.model.model_signature===signature)?'efficient':'dominated';
+}
+export function contextDominator(context:ContextEvidence,signature:string):ScatterPoint|undefined {
+  const target=context.points.find(p=>p.model.model_signature===signature);
+  if(!target||!context.eligible)return undefined;
+  // Choose only an actual non-dominated configuration that dominates the target.
+  // Stable order is by observed resource, not a recommendation score.
+  return context.efficient.find(p=>observedDominates(p.value,p.quality,target.value,target.quality));
 }
