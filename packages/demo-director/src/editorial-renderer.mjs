@@ -114,7 +114,7 @@ export async function renderEditorial({browser,page,controller,plan,output,sampl
       await controller.park();
       for(const action of scene.setup_actions){await controller.execute(action);assertOrigin(page,origin);}
       await settle(page);
-      if(verifyEvidence)await verifyEvidence();
+      if(verifyEvidence)await verifyEvidence(scene);
       const samples=sampleFrames(scene),previews=[];
       let previous=null,capture=null,captured=0,actionIndex=0,pointer=null,hoverPath=null,layoutChecks=0;
       for(let f=0;f<scene.frames;f++){
