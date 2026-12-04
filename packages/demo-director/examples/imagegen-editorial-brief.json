@@ -1,0 +1,66 @@
+{
+  "version": 1,
+  "experiment": "imagegen",
+  "run_id": "REPLACE_WITH_RUN_ID",
+  "case_id": "[\"hr-curly-hair\",0]",
+  "models": [
+    "flux",
+    "qwen"
+  ],
+  "editorial_angle": "custom",
+  "duration_seconds": "auto",
+  "format": "4:5",
+  "style": "clean",
+  "scenes": [
+    {
+      "view": "detail",
+      "model": "qwen",
+      "region": [
+        0.45,
+        0.46
+      ],
+      "role": "hook"
+    },
+    {
+      "view": "full",
+      "model": "flux",
+      "role": "context",
+      "message": {
+        "claim": "pixel_gain",
+        "expected": 16
+      }
+    },
+    {
+      "view": "detail",
+      "model": "flux",
+      "region": [
+        0.48,
+        0.23
+      ],
+      "role": "contrast"
+    },
+    {
+      "view": "full",
+      "model": "qwen",
+      "role": "context"
+    },
+    {
+      "view": "detail",
+      "model": "qwen",
+      "region": [
+        0.5,
+        0.68
+      ],
+      "role": "contrast"
+    },
+    {
+      "view": "hold",
+      "model": "qwen",
+      "region": [
+        0.5,
+        0.68
+      ],
+      "role": "takeaway"
+    }
+  ]
+}
