@@ -438,3 +438,72 @@ def test_korgis_runtime_manages_model_residency_without_server_process_logic() -
         ("health", None),
         ("unload", "qwen3.5-2b-q4km"),
     ]
+
+
+class _VerifiedQwen4Control(_FakeControl):
+    identity_mutation = None
+
+    def activate(self, model_key, runtime_config=None):
+        data = super().activate(model_key, runtime_config)
+        data["loaded"] = True
+        data["cfg"]["model_path"] = "/private/model-00001-of-00002.gguf"
+        return data
+
+    def identity(self):
+        public = {
+            "model": {
+                "id": "unsloth/Qwen4-35B-A3B-GGUF", "quantization": "UD-Q4_K_M",
+                "verification": "verified", "artifact_digest_kind": "gguf-numbered-shards-v1",
+                "artifact_digest": "sha256:" + "e" * 64, "artifact_size_bytes": 35184587040,
+                "shard_count": 2,
+            },
+            "runtime": {
+                "name": "llama_server", "evidence_grade": "verified", "fingerprint": "a" * 64,
+                "version": "build-1@1579b0254527",
+                "config": {"llama_server_load_mode": "mmap", "llama_server_lazy_mode": "on"},
+            },
+        }
+        if self.identity_mutation is not None:
+            self.identity_mutation(public)
+        return {"models": {"qwen4-35b-a3b-ud-q4km": public}}
+
+
+def _qwen4_runtime(control_factory):
+    return KorgisManagedRuntime(
+        environ={"KORGIS_BASE_URL": "http://127.0.0.1:1235/v1", "MCB_RESOURCE_TELEMETRY": "off"},
+        provider_builder=lambda *_: _FakeProvider(),
+        control_factory=control_factory,
+    )
+
+
+def test_qwen4_consumes_server_verified_full_bundle():
+    model = load_capability_suite(ROOT).models.resolve("qwen4-35b-a3b-ud-q4km")
+    runtime = _qwen4_runtime(_VerifiedQwen4Control)
+    runtime.prepare(model)
+    evidence = runtime.execution_metadata(model)
+    assert evidence["artifact_size_bytes"] == 35184587040
+    assert evidence["artifact_digest_kind"] == "gguf-numbered-shards-v1"
+    assert evidence["artifact_shard_count"] == 2
+    assert evidence["runtime_config"]["llama_server_lazy_mode"] == "on"
+    assert "/private" not in repr(evidence)
+    runtime.release(model)
+
+
+@pytest.mark.parametrize("section,key,value", [
+    ("model", "artifact_size_bytes", 23664328800),
+    ("model", "artifact_digest_kind", "file"),
+    ("model", "verification", "available_unverified"),
+    ("runtime", "version", "build-1@deadbeef"),
+    ("runtime", "config", {"llama_server_lazy_mode": "off"}),
+    ("runtime", "fingerprint", None),
+])
+def test_qwen4_rejects_mismatched_runtime_before_inference(section, key, value):
+    class BadControl(_VerifiedQwen4Control):
+        def identity_mutation(self, public):
+            public[section][key] = value
+
+    runtime = _qwen4_runtime(BadControl)
+    model = load_capability_suite(ROOT).models.resolve("qwen4-35b-a3b-ud-q4km")
+    with pytest.raises(RuntimeError, match="Korgis"):
+        runtime.prepare(model)
+    assert _FakeControl.instances[-1].calls[-1] == ("unload", model.effective_model_id)

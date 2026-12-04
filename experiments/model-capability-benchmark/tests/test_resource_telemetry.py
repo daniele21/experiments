@@ -153,3 +153,23 @@ def test_resource_sampling_provider_never_fails_inference_when_telemetry_is_unav
     assert result.valid is True
     assert summary["sample_count"] == 0
     assert summary["sampling_error_count"] == 2
+
+
+def test_out_of_core_swap_and_pressure_keep_observed_semantics():
+    samples = []
+    for captured, swap, pressure in [(1, 200, "normal"), (3, 500, "elevated")]:
+        payload = _payload(captured=captured, rss=1000, cpu=2)
+        payload["observation"]["system"]["swap_used_bytes"] = {
+            "value": swap, "source": "measured", "unit": "bytes",
+        }
+        payload["host_memory"] = {"pressure": pressure, "source": "derived_available_fraction"}
+        samples.append(parse_korgis_resource_sample(payload, runtime_aliases=("qwen-runtime",)))
+    summary = summarize_resource_samples(samples)
+    assert summary.system_swap_delta_bytes == 300
+    assert summary.system_swap_used_bytes_peak == 500
+    assert summary.host_memory_pressure_max == "elevated"
+    assert samples[1].sources["host_memory_pressure"] == "derived_available_fraction"
+    missing = parse_korgis_resource_sample(_payload(captured=4, rss=1000, cpu=2),
+                                          runtime_aliases=("qwen-runtime",))
+    assert summarize_resource_samples([samples[0], missing]).system_swap_delta_bytes is None
+    assert summarize_resource_samples([missing]).host_memory_pressure_max is None

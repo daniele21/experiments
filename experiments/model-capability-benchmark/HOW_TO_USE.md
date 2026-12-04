@@ -1229,3 +1229,6 @@ SHARE   = freeze one result story for publication
 ~~~
 
 This keeps model-by-model testing efficient, debuggable and publishable.
+
+
+For the experimental numbered Qwen4 GGUF and PLE lazy runtime, see [Qwen4 out-of-core benchmark](QWEN4_OUT_OF_CORE.md). Admission and verified runtime identity are hard prerequisites.

@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Mapping
 from pathlib import Path
+import re
 from typing import Any
 
 from benchmark_core import (
@@ -59,6 +60,12 @@ class KorgisControlClient:
             raise TypeError("Korgis health response must be an object")
         return payload
 
+    def identity(self) -> dict[str, Any]:
+        payload = self.transport.request("GET", f"{self.api_base}/runtime/identity").body
+        if not isinstance(payload, dict):
+            raise TypeError("Korgis runtime identity response must be an object")
+        return payload
+
     def resources(self) -> dict[str, Any]:
         payload = self.resource_transport.request(
             "GET",
@@ -109,6 +116,7 @@ class KorgisManagedRuntime:
         self._control_by_runtime: dict[str, KorgisControlClient] = {}
         self._activation_by_model: dict[str, dict[str, Any]] = {}
         self._runtime_config: dict[str, Any] = {}
+        self._verified_model_by_key: dict[str, dict[str, Any]] = {}
         self._effective_runtime_config_by_model: dict[str, dict[str, Any]] = {}
 
     def _control(self, model: ResolvedModel) -> KorgisControlClient:
@@ -184,6 +192,19 @@ class KorgisManagedRuntime:
                     f"Korgis runtime override {key!r} was not applied: "
                     f"requested={requested!r}, actual={actual!r}"
                 )
+        artifact = model.model.artifact
+        requirements = artifact.metadata if artifact is not None else {}
+        if requirements.get("required_artifact_digest_kind"):
+            try:
+                public = self._verify_runtime_identity(control, model, activation)
+            except Exception:
+                # A failed identity check must not leak a runtime this call loaded.
+                # Do not unload a pre-existing runtime owned by another caller.
+                if activation.get("loaded") is True:
+                    control.unload(model.effective_model_id)
+                raise
+            self._verified_model_by_key[model.model.model_key] = public["model"]
+            effective_runtime_config.update(public["runtime"]["config"])
         self._activation_by_model[model.model.model_key] = dict(activation)
         self._effective_runtime_config_by_model[model.model.model_key] = (
             effective_runtime_config
@@ -212,6 +233,53 @@ class KorgisManagedRuntime:
             interval_seconds=interval_ms / 1000.0,
         )
 
+    def _verify_runtime_identity(
+        self, control: KorgisControlClient, model: ResolvedModel,
+        activation: Mapping[str, Any],
+    ) -> dict[str, Any]:
+        artifact = model.model.artifact
+        if artifact is None:
+            raise RuntimeError("Korgis artifact requirements unavailable")
+        requirements = artifact.metadata
+        identity = control.identity()
+        key = activation.get("key")
+        records = identity.get("models")
+        public = records.get(key) if isinstance(records, Mapping) and isinstance(key, str) else None
+        if not isinstance(public, dict):
+            raise RuntimeError("Korgis verified identity unavailable")
+        item, runtime = public.get("model"), public.get("runtime")
+        if not isinstance(item, dict) or not isinstance(runtime, dict):
+            raise RuntimeError("Korgis verified identity incomplete")
+        digest = item.get("artifact_digest")
+        fingerprint = runtime.get("fingerprint")
+        snapshot = activation.get("runtime_identity")
+        size = item.get("artifact_size_bytes")
+        if (
+            item.get("verification") != "verified"
+            or item.get("artifact_digest_kind") != requirements["required_artifact_digest_kind"]
+            or item.get("shard_count") != requirements.get("required_shard_count")
+            or not isinstance(digest, str) or re.fullmatch(r"sha256:[0-9a-f]{64}", digest) is None
+            or type(size) is not int or size <= 0
+            or (artifact.size_bytes is not None and size != artifact.size_bytes)
+            or item.get("quantization") != artifact.quantization
+            or item.get("id") != model.model.model_id
+            or runtime.get("name") != "llama_server"
+            or runtime.get("evidence_grade") != "verified"
+            or not isinstance(fingerprint, str)
+            or re.fullmatch(r"[0-9a-f]{64}", fingerprint) is None
+            or not isinstance(snapshot, Mapping) or snapshot.get("fingerprint") != fingerprint
+        ):
+            raise RuntimeError("Korgis verified bundle identity mismatch")
+        version = runtime.get("version")
+        match = re.fullmatch(r"build-[1-9][0-9]*@([0-9a-f]{7,40})", version or "")
+        if not match or not str(requirements["required_backend_commit"]).startswith(match[1]):
+            raise RuntimeError("Korgis required backend revision mismatch")
+        cfg = runtime.get("config")
+        expected = requirements.get("required_runtime_config", {})
+        if not isinstance(cfg, dict) or any(cfg.get(k) != v for k, v in expected.items()):
+            raise RuntimeError("Korgis required runtime configuration mismatch")
+        return public
+
     def execution_metadata(self, model: ResolvedModel) -> dict[str, Any]:
         activation = self._activation_by_model.get(model.model.model_key) or {}
         metadata: dict[str, Any] = {"runtime_source": "korgis"}
@@ -235,6 +303,13 @@ class KorgisManagedRuntime:
         )
         if effective:
             metadata["runtime_config"] = dict(effective)
+        verified = self._verified_model_by_key.get(model.model.model_key)
+        if verified is not None:
+            metadata["artifact_size_bytes"] = verified["artifact_size_bytes"]
+            metadata["artifact_digest"] = verified["artifact_digest"]
+            metadata["artifact_digest_kind"] = verified["artifact_digest_kind"]
+            metadata["artifact_shard_count"] = verified["shard_count"]
+            return metadata
         model_path = activation.get("cfg", {}).get("model_path")
         if not model_path:
             control = self._control_by_runtime.get(model.runtime.runtime_key)
@@ -243,7 +318,8 @@ class KorgisManagedRuntime:
                     model_path = control.health().get("model_path")
                 except Exception:  # noqa: BLE001 - optional evidence only
                     model_path = None
-        if model_path:
+        # Legacy single-file fallback only; a numbered GGUF path is not a size.
+        if model_path and not re.search(r"-\d{5}-of-\d{5}\.gguf$", str(model_path), re.IGNORECASE):
             try:
                 metadata["artifact_size_bytes"] = Path(str(model_path)).stat().st_size
             except OSError:
@@ -258,5 +334,6 @@ class KorgisManagedRuntime:
                 f"Korgis failed to unload {model.effective_model_id!r}: {unloaded}"
             )
         self._activation_by_model.pop(model.model.model_key, None)
+        self._verified_model_by_key.pop(model.model.model_key, None)
         self._effective_runtime_config_by_model.pop(model.model.model_key, None)
         self._runtime_config = {}

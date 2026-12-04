@@ -38,6 +38,8 @@ class ResourceSample:
     accelerator_memory_bytes: float | None
     sources: Mapping[str, str]
     platform: str | None = None
+    system_swap_used_bytes: float | None = None
+    host_memory_pressure: str | None = None
 
     def to_record(self) -> dict[str, Any]:
         return dataclasses.asdict(self)
@@ -55,6 +57,9 @@ class ResourceSummary:
     system_available_memory_bytes_min: float | None
     accelerator_memory_bytes_peak: float | None
     sampling_error_count: int = 0
+    system_swap_used_bytes_peak: float | None = None
+    system_swap_delta_bytes: float | None = None
+    host_memory_pressure_max: str | None = None
 
     def to_record(self) -> dict[str, Any]:
         return dataclasses.asdict(self)
@@ -97,6 +102,13 @@ def parse_korgis_resource_sample(
     accelerator, accelerator_source = _metric_value(
         system.get("accelerator_memory_bytes")
     )
+    swap, swap_source = _metric_value(system.get("swap_used_bytes"))
+    # Pressure is the host guard's own classification, not a Metal metric.
+    host = payload.get("host_memory")
+    pressure = host.get("pressure") if isinstance(host, Mapping) else None
+    if pressure not in ("normal", "elevated", "critical"):
+        pressure = None
+    pressure_source = str(host.get("source") or "unavailable") if pressure is not None else "unavailable"
     captured_monotonic = _number(observation.get("captured_at_monotonic"))
     if captured_monotonic is None:
         return None
@@ -119,8 +131,12 @@ def parse_korgis_resource_sample(
             "system_total_memory_bytes": total_source,
             "system_available_memory_bytes": available_source,
             "accelerator_memory_bytes": accelerator_source,
+            "system_swap_used_bytes": swap_source,
+            "host_memory_pressure": pressure_source,
         },
         platform=str(observation["platform"]) if observation.get("platform") else None,
+        system_swap_used_bytes=swap,
+        host_memory_pressure=pressure,
     )
 
 
@@ -174,6 +190,12 @@ def summarize_resource_samples(
         if len(ordered) > 1 and duration_seconds >= 0
         else None
     )
+    swap = [s.system_swap_used_bytes for s in ordered if s.system_swap_used_bytes is not None]
+    first_swap, last_swap = ordered[0].system_swap_used_bytes, ordered[-1].system_swap_used_bytes
+    swap_delta = (last_swap - first_swap if duration_seconds > 0
+                  and first_swap is not None and last_swap is not None else None)
+    levels = {"normal": 0, "elevated": 1, "critical": 2}
+    pressure = [s.host_memory_pressure for s in ordered if s.host_memory_pressure in levels]
     scopes = {sample.scope for sample in ordered}
     return ResourceSummary(
         source=_RESOURCE_SOURCE,
@@ -186,6 +208,9 @@ def summarize_resource_samples(
         system_available_memory_bytes_min=min(available) if available else None,
         accelerator_memory_bytes_peak=max(accelerator) if accelerator else None,
         sampling_error_count=sampling_error_count,
+        system_swap_used_bytes_peak=max(swap) if swap else None,
+        system_swap_delta_bytes=swap_delta,
+        host_memory_pressure_max=max(pressure, key=levels.__getitem__) if pressure else None,
     )
 
 
