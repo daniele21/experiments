@@ -58,7 +58,7 @@ export function InteractiveScatter({ selected, field, metric, clean=false, conte
     const cx=x(point.x),cy=y(point.quality),label=chartLabel(m),w=label.length*8.6+10,h=21;
     const boxes=[{x:cx-w/2,y:cy-35},{x:cx-w/2,y:cy+16},{x:cx-w-16,y:cy-10},{x:cx+16,y:cy-10},
       ...[cy+42,cy-62,cy+74,cy-94].flatMap(yy=>[Math.max(76,Math.min(626-w,cx-w/2)),Math.max(76,cx-w-35),Math.min(626-w,cx+35)].map(xx=>({x:xx,y:yy})))].map(r=>({...r,w,h}));
-    const box=boxes.find(r=>r.x>=76&&r.x+r.w<=626&&r.y>=4&&r.y+r.h<=291&&
+    const box=boxes.find(r=>r.x>=76&&r.x+r.w<=626&&r.y>=(context?35:4)&&r.y+r.h<=291&&
       labelRects.every(b=>r.x+r.w+3<=b.x||b.x+b.w+3<=r.x||r.y+r.h+3<=b.y||b.y+b.h+3<=r.y)&&
       visiblePoints.every(p=>x(p.x)<r.x-10||x(p.x)>r.x+r.w+10||y(p.quality)<r.y-10||y(p.quality)>r.y+r.h+10));
     if(!box){
@@ -126,8 +126,9 @@ export function PresentationPanel({selected,field,datasetRows,view,fixture,clean
   const metricRows = view==='resources'?(['memory'] as const):(['quality','speed','reliability'] as const);
   const contextual=clean&&contextMode&&(view==='latency'||view==='memory');
   const contextEvidence=contextual?scatterContext(field,selected,view==='memory'?'memory':'speed'):null;
+  const bothOnFrontier=Boolean(contextEvidence?.eligible&&selected.length===2&&selected.every(m=>contextStatus(contextEvidence!,m.model_signature)==='efficient'));
   if(clean)return <section className="mcb-presentation mp-clean" data-testid="mcb-presentation" data-view={view} data-clean="true">
-    <header className="mp-clean-header"><small>{fixture?'FIXTURE PREVIEW · NOT MEASURED DATA':'MODEL CAPABILITY BENCHMARK · CURRENT'}</small><h2>{headline?.trim().slice(0,56)||(contextual?(showFrontier&&contextEvidence?.eligible?(frontierPointsOnly?'Non-dominated configurations':'Observed Pareto frontier'):'Where do these models stand?'):null)||({latency:'Quality × Latency',memory:'Quality × Peak RSS',capabilities:'Task performance',metrics:'Measured trade-offs',resources:'Resource evidence',evidence:'Evidence coverage'})[view]}</h2>{fixture&&<span data-testid="presentation-fixture" className="mp-warning">Fixture preview</span>}</header>
+    <header className="mp-clean-header"><small>{fixture?'FIXTURE PREVIEW · NOT MEASURED DATA':'MODEL CAPABILITY BENCHMARK · CURRENT'}</small><h2>{headline?.trim().slice(0,56)||(contextual?(showFrontier&&contextEvidence?.eligible?(frontierPointsOnly?'Non-dominated configurations':bothOnFrontier?'Both models are on the frontier':'Observed Pareto frontier'):'Where do these models stand?'):null)||({latency:'Quality × Latency',memory:'Quality × Peak RSS',capabilities:'Task performance',metrics:'Measured trade-offs',resources:'Resource evidence',evidence:'Evidence coverage'})[view]}</h2>{fixture&&<span data-testid="presentation-fixture" className="mp-warning">Fixture preview</span>}</header>
     {view==='latency'||view==='memory'?<InteractiveScatter key={view} selected={selected} field={field} metric={view==='latency'?'speed':'memory'} clean contextMode={contextual} showFrontier={showFrontier} frontierPointsOnly={frontierPointsOnly} zoomRegion={zoomRegion}/>:<CleanEvidencePanels key={view+'|'+page+'|'+initialTask} selected={selected} datasetRows={datasetRows} view={view} page={page} initialTask={initialTask}/>}
     <footer className="mp-clean-footer"><b>{report.shared}/{report.union} shared scored task pairs · {samePolicy?'Same reported policy':'Different policies'}</b><span>{contextual?(contextEvidence?.eligible?'Same CURRENT snapshot and reported quality/result policy. Coverage and hardware may differ; frontier is descriptive.':'Frontier unavailable: selected models must have measured local results and the same reported quality/result policy.'):'Coverage and case counts may differ; scores are not equivalence evidence. Latency and RSS are observed, not hardware-normalized.'}</span></footer>
   </section>;
