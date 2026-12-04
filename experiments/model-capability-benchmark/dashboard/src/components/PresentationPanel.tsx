@@ -4,8 +4,9 @@ import type { DecisionModelSummary, DecisionDatasetSummary } from '../types';
 import { bytes, capabilityLabel, milliseconds, percent, score } from '../utils';
 import { cockpitDatasets, cockpitMetricValue, type CockpitModels } from './compareCockpitLogic';
 import { getHardwareComparability, peakAttribution } from './hardwareEvidence';
+import { CleanEvidencePanels } from './CleanEvidencePanels';
 import { CleanScatterDetails } from './CleanScatterDetails';
-import { activeKeys, plotPoints, togglePinned, type PlotMetric } from './presentationLogic';
+import { activeKeys, chartLabel, plotPoints, togglePinned, type PlotMetric } from './presentationLogic';
 import './presentation.css';
 
 export const PRESENTATION_VIEWS = ['latency','memory','capabilities','metrics','resources','evidence'] as const;
@@ -39,6 +40,20 @@ export function InteractiveScatter({ selected, field, metric, clean=false }: { s
   const crossColor=cross?modelColor(cross.model,selected):'#fff';
   const reset=()=>{setPinned([]);setHovered(null)};
   const xBadge=cross?Math.max(112,Math.min(570,x(cross.x))):0;
+  // Place short labels in deterministic, non-overlapping slots, leaving hit
+  // circles untouched. When no slot fits, keep the letter and full detail.
+  const labelRects:{x:number;y:number;w:number;h:number}[]=[];
+  const labels=clean?selected.flatMap(m=>{
+    const point=points.find(p=>p.model.model_signature===m.model_signature);
+    if(!point)return [];
+    const cx=x(point.x),cy=y(point.quality),label=chartLabel(m),w=label.length*8.6+10,h=21;
+    const boxes=[{x:cx-w/2,y:cy-35},{x:cx-w/2,y:cy+16},{x:cx-w-16,y:cy-10},{x:cx+16,y:cy-10}].map(r=>({...r,w,h}));
+    const box=boxes.find(r=>r.x>=76&&r.x+r.w<=626&&r.y>=4&&r.y+r.h<=291&&
+      labelRects.every(b=>r.x+r.w+3<=b.x||b.x+b.w+3<=r.x||r.y+r.h+3<=b.y||b.y+b.h+3<=r.y)&&
+      points.every(p=>x(p.x)<r.x-10||x(p.x)>r.x+r.w+10||y(p.quality)<r.y-10||y(p.quality)>r.y+r.h+10));
+    if(!box)return [];
+    labelRects.push(box);return [{model:m,box,cx,cy,label}];
+  }):[];
   return <div className={"mcb-presentation-plot"+(clean?" mp-clean-plot":"")} data-testid={'presentation-scatter-'+metric} onKeyDown={e=>{if(e.key==="Escape")reset()}}>
     <div className="mp-plot-heading"><div>{!clean&&<h3>{metric==='speed'?'Quality × Latency':'Quality × Peak process RSS'}</h3>}<p>{metric==='speed'?'Observed P50 · logarithmic scale':'Sampled process memory · GiB'}</p></div>{!clean&&<button type="button" className="mp-reset" onClick={reset}>Reset focus</button>}</div>
     {points.length<2?<p className="mp-empty">Not enough measured points.</p>:<svg className="mp-scatter" viewBox="0 0 640 352" role="group" aria-label="Interactive model scatterplot">
@@ -59,6 +74,7 @@ export function InteractiveScatter({ selected, field, metric, clean=false }: { s
           <circle cx={x(p.x)} cy={y(p.quality)} r="13" fill="transparent" pointerEvents="all" data-testid={'scatter-point-'+key} data-model-key={m.model_key} data-selected-slot={chosen?['A','B','C'][slot]:undefined}/>
         </g>
       })}
+      {labels.map(({model,box,cx,cy,label})=><g key={model.model_signature} pointerEvents="none"><line x1={cx} y1={cy} x2={box.x+box.w/2} y2={box.y+box.h/2} stroke={modelColor(model,selected)} opacity=".65"/><rect x={box.x} y={box.y} width={box.w} height={box.h} rx="4" fill="#111820" stroke={modelColor(model,selected)} opacity=".95"/><text x={box.x+box.w/2} y={box.y+15} textAnchor="middle" className="mp-selected-label" style={{fill:modelColor(model,selected)}}>{label}</text></g>)}
     </svg>}
     {clean?<CleanScatterDetails shown={shown} selected={selected} metric={metric} color={m=>modelColor(m,selected)}/>:<><div className="mp-focus-details" aria-live="polite" data-testid="scatter-focus-details">
       {shown.map(m=><div key={m.model_signature} data-testid={'scatter-focus-'+m.model_signature} className="mp-focus-model" style={{'--mp-model':modelColor(m,selected)} as CSSProperties}>
@@ -72,16 +88,16 @@ export function InteractiveScatter({ selected, field, metric, clean=false }: { s
   </div>;
 }
 
-export function PresentationPanel({selected,field,datasetRows,view,fixture,clean=false}: {selected:CockpitModels;field:DecisionModelSummary[];datasetRows:DecisionDatasetSummary[];view:PresentationView;fixture:boolean;clean?:boolean}) {
+export function PresentationPanel({selected,field,datasetRows,view,fixture,clean=false,page=null,initialTask=null,headline=null}: {selected:CockpitModels;field:DecisionModelSummary[];datasetRows:DecisionDatasetSummary[];view:PresentationView;fixture:boolean;clean?:boolean;page?:string|null;initialTask?:string|null;headline?:string|null}) {
   const report=cockpitDatasets(selected,datasetRows);
   const hardware=getHardwareComparability(selected);
   const samePolicy=selected.every(m=>m.quality_policy_id===selected[0].quality_policy_id);
   const [focus,setFocus]=useState<string|null>(null);
   const rows=focus?report.datasets.filter(r=>r.key===focus):report.datasets;
   const metricRows = view==='resources'?(['memory'] as const):(['quality','speed','reliability'] as const);
-  if(clean&&(view==='latency'||view==='memory'))return <section className="mcb-presentation mp-clean" data-testid="mcb-presentation" data-view={view} data-clean="true">
-    <header className="mp-clean-header"><small>{fixture?'FIXTURE PREVIEW · NOT MEASURED DATA':'MODEL CAPABILITY BENCHMARK · CURRENT'}</small><h2>{view==='latency'?'Quality × Latency':'Quality × Peak RSS'}</h2>{fixture&&<span data-testid="presentation-fixture" className="mp-warning">Fixture preview</span>}</header>
-    <InteractiveScatter key={view} selected={selected} field={field} metric={view==='latency'?'speed':'memory'} clean/>
+  if(clean)return <section className="mcb-presentation mp-clean" data-testid="mcb-presentation" data-view={view} data-clean="true">
+    <header className="mp-clean-header"><small>{fixture?'FIXTURE PREVIEW · NOT MEASURED DATA':'MODEL CAPABILITY BENCHMARK · CURRENT'}</small><h2>{headline?.trim().slice(0,56)||({latency:'Quality × Latency',memory:'Quality × Peak RSS',capabilities:'Task performance',metrics:'Measured trade-offs',resources:'Resource evidence',evidence:'Evidence coverage'})[view]}</h2>{fixture&&<span data-testid="presentation-fixture" className="mp-warning">Fixture preview</span>}</header>
+    {view==='latency'||view==='memory'?<InteractiveScatter key={view} selected={selected} field={field} metric={view==='latency'?'speed':'memory'} clean/>:<CleanEvidencePanels key={view+'|'+page+'|'+initialTask} selected={selected} datasetRows={datasetRows} view={view} page={page} initialTask={initialTask}/>}
     <footer className="mp-clean-footer"><b>{report.shared}/{report.union} shared scored datasets · {samePolicy?'Same reported policy':'Different policies'}</b><span>Coverage and case counts may differ; scores are not equivalence evidence. Latency and RSS are observed, not hardware-normalized.</span></footer>
   </section>;
   return <section className="mcb-presentation" data-testid="mcb-presentation" data-view={view}>
