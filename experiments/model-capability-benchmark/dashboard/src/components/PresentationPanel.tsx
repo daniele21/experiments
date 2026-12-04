@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { CSSProperties } from 'react';
 import type { DecisionModelSummary, DecisionDatasetSummary } from '../types';
 import { bytes, capabilityLabel, milliseconds, percent, score } from '../utils';
@@ -6,7 +6,7 @@ import { cockpitDatasets, cockpitMetricValue, type CockpitModels } from './compa
 import { getHardwareComparability, peakAttribution } from './hardwareEvidence';
 import { CleanEvidencePanels } from './CleanEvidencePanels';
 import { CleanScatterDetails } from './CleanScatterDetails';
-import { activeKeys, chartLabel, plotPoints, togglePinned, type PlotMetric } from './presentationLogic';
+import { activeKeys, chartLabel, plotPoints, togglePinned, scatterContext, contextStatus, type PlotMetric } from './presentationLogic';
 import './presentation.css';
 
 export const PRESENTATION_VIEWS = ['latency','memory','capabilities','metrics','resources','evidence'] as const;
@@ -21,10 +21,14 @@ const display = (model: DecisionModelSummary, metric: 'quality'|'speed'|'memory'
   return value == null ? '—' : metric === 'quality' ? score(value) : metric === 'speed' ? milliseconds(value) : metric === 'memory' ? bytes(value) : percent(value);
 };
 
-export function InteractiveScatter({ selected, field, metric, clean=false }: { selected: CockpitModels; field: DecisionModelSummary[]; metric: PlotMetric; clean?:boolean }) {
-  const points = plotPoints(field,metric);
+export function InteractiveScatter({ selected, field, metric, clean=false, contextMode=false, showFrontier=false }: { selected: CockpitModels; field: DecisionModelSummary[]; metric: PlotMetric; clean?:boolean; contextMode?:boolean; showFrontier?:boolean }) {
+  const context=contextMode?scatterContext(field,selected,metric):null;
+  const points = context?.points??plotPoints(field,metric);
+  const revealed=Boolean(context?.eligible&&showFrontier);
   const [hovered,setHovered] = useState<string|null>(null);
   const [pinned,setPinned] = useState<string[]>([]);
+  // Reveal the comparison without rebuilding the chart or changing the axes.
+  useEffect(()=>{setHovered(null);setPinned([])},[contextMode,showFrontier]);
   const active = activeKeys(hovered,pinned,points.map(p=>p.model.model_signature));
   const shown = active.length ? active.map(key=>points.find(p=>p.model.model_signature===key)!.model) : selected;
   const xs=points.map(p=>p.x);
@@ -54,29 +58,36 @@ export function InteractiveScatter({ selected, field, metric, clean=false }: { s
     if(!box)return [];
     labelRects.push(box);return [{model:m,box,cx,cy,label}];
   }):[];
-  return <div className={"mcb-presentation-plot"+(clean?" mp-clean-plot":"")} data-testid={'presentation-scatter-'+metric} onKeyDown={e=>{if(e.key==="Escape")reset()}}>
-    <div className="mp-plot-heading"><div>{!clean&&<h3>{metric==='speed'?'Quality × Latency':'Quality × Peak process RSS'}</h3>}<p>{metric==='speed'?'Observed P50 · logarithmic scale':'Sampled process memory · GiB'}</p></div>{!clean&&<button type="button" className="mp-reset" onClick={reset}>Reset focus</button>}</div>
+  return <div className={"mcb-presentation-plot"+(clean?" mp-clean-plot":"")} data-testid={'presentation-scatter-'+metric} data-context-eligible={context?String(context.eligible):undefined} data-frontier-visible={String(revealed)} data-cohort-size={points.length} onKeyDown={e=>{if(e.key==="Escape")reset()}}>
+    <div className="mp-plot-heading"><div>{!clean&&<h3>{metric==='speed'?'Quality × Latency':'Quality × Peak process RSS'}</h3>}<p>{context?points.length+' measured '+(context.eligible?'local configs · same reported policy':'configs · frontier unavailable')+' · '+(metric==='speed'?'log P50':'RSS GiB'):metric==='speed'?'Observed P50 · logarithmic scale':'Sampled process memory · GiB'}</p></div>{!clean&&<button type="button" className="mp-reset" onClick={reset}>Reset focus</button>}</div>
     {points.length<2?<p className="mp-empty">Not enough measured points.</p>:<svg className="mp-scatter" viewBox="0 0 640 352" role="group" aria-label="Interactive model scatterplot">
       {[0,25,50,75,100].map(v=><g key={v}><line x1="74" x2="616" y1={y(v)} y2={y(v)} className="mp-grid"/>{(!clean||!cross||Math.abs(y(v)-y(cross.quality))>18)&&<text x="64" y={y(v)+5} textAnchor="end">{v}</text>}</g>)}
       {[0,1,2,3,4].map(i=>{const v=min+(max-min)*i/4;return <g key={i}><line x1={x(v)} x2={x(v)} y1="34" y2="294" className="mp-grid"/>{(!clean||!cross||Math.abs(x(v)-xBadge)>65)&&<text x={x(v)} y="316" textAnchor="middle">{metric==='speed'?milliseconds(10**v):v.toFixed(1)}</text>}</g>})}
       <path d="M74 34V294H616" className="mp-axis"/>
+      {context&&<g className="mp-context-legend" pointerEvents="none">
+        {selected.map((m,i)=><g key={m.model_signature} transform={'translate('+(76+i*(selected.length===3?178:210))+' 14)'}><circle r="5" fill={modelColor(m,selected)}/><text x="10" y="4" style={{fill:modelColor(m,selected)}}>{['A','B','C'][i]} · {chartLabel(m)}</text></g>)}
+        {selected.length===2&&<text x="616" y="18" textAnchor="end">{revealed?'Ring = efficient':'Gray = others'}</text>}
+      </g>}
+      {revealed&&context&&context.efficient.length>1&&<polyline data-testid="context-frontier-line" points={context.efficient.map(p=>x(p.x)+','+y(p.quality)).join(' ')} stroke="#b8c5d6" strokeWidth="2" strokeDasharray="5 5" fill="none" pointerEvents="none"/>}
       {clean&&cross&&<g pointerEvents="none"><path d={"M74 "+y(cross.quality)+"H"+x(cross.x)+"V294"} stroke={crossColor} strokeDasharray="4 5" fill="none"/><rect x="26" y={y(cross.quality)-11} width="46" height="22" rx="4" fill={crossColor}/><text x="49" y={y(cross.quality)+5} textAnchor="middle" className="mp-axis-badge">{score(cross.quality)}</text><rect x={xBadge-45} y="300" width="90" height="22" rx="4" fill={crossColor}/><text x={xBadge} y="316" textAnchor="middle" className="mp-axis-badge">{metric==="speed"?milliseconds(cross.value):cross.x.toFixed(1)+" GiB"}</text></g>}
       <text x="345" y="344" textAnchor="middle">{metric==='speed'?'Observed P50 latency →':'Peak process RSS (GiB) →'}</text>
       <text transform="translate(18 164) rotate(-90)" textAnchor="middle">Quality score ↑</text>
       {ordered.map(p=>{
         const m=p.model,key=m.model_signature,focused=active.includes(key),slot=selected.findIndex(s=>s.model_signature===key),chosen=slot>=0,c=modelColor(m,selected);
+        const status=revealed&&context?contextStatus(context,key):null;
         return <g key={key} role="button" tabIndex={0} aria-label={'Inspect '+m.model_key} aria-pressed={pinned.includes(key)}
           onPointerEnter={()=>setHovered(key)} onPointerLeave={()=>{if(!clean)setHovered(null)}} onFocus={()=>setHovered(key)} onBlur={()=>{if(!clean)setHovered(null)}}
           onClick={e=>toggle(key,e.ctrlKey||e.metaKey||e.shiftKey)} onKeyDown={e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();toggle(key,e.ctrlKey||e.metaKey||e.shiftKey)} if(e.key==='Escape'){setHovered(null);setPinned([])}}}>
           {focused&&<>{!clean&&<line x1={x(p.x)} x2={x(p.x)} y1={y(p.quality)} y2="294" stroke={c} strokeDasharray="4 5" pointerEvents="none"/>}<circle cx={x(p.x)} cy={y(p.quality)} r="15" fill={c} opacity=".2" pointerEvents="none"/></>}
-          <circle cx={x(p.x)} cy={y(p.quality)} r={clean&&chosen?10:focused?8:chosen?7:4} fill={c} opacity={active.length && !focused ? .28 : chosen || focused ? 1 : .6} stroke={focused?'#fff':'none'} strokeWidth="2" pointerEvents="none"/>
+          {status==='efficient'&&<circle cx={x(p.x)} cy={y(p.quality)} r={chosen?14:9} stroke="#b8c5d6" strokeWidth="1.5" fill="none" pointerEvents="none"/>}
+          <circle cx={x(p.x)} cy={y(p.quality)} r={clean&&chosen?10:focused?8:chosen?7:4} fill={c} opacity={contextMode?(chosen||focused?1:status==="efficient" ? .9 : .45):active.length && !focused ? .28 : chosen || focused ? 1 : .6} stroke={focused?'#fff':'none'} strokeWidth="2" pointerEvents="none"/>
           {clean&&chosen&&<text x={x(p.x)} y={y(p.quality)+4} textAnchor="middle" className="mp-point-letter" pointerEvents="none">{["A","B","C"][slot]}</text>}
-          <circle cx={x(p.x)} cy={y(p.quality)} r="13" fill="transparent" pointerEvents="all" data-testid={'scatter-point-'+key} data-model-key={m.model_key} data-selected-slot={chosen?['A','B','C'][slot]:undefined}/>
+          <circle cx={x(p.x)} cy={y(p.quality)} r="13" fill="transparent" pointerEvents="all" data-testid={'scatter-point-'+key} data-model-key={m.model_key} data-context-status={status??undefined} data-selected-slot={chosen?['A','B','C'][slot]:undefined}/>
         </g>
       })}
       {labels.map(({model,box,cx,cy,label})=><g key={model.model_signature} pointerEvents="none"><line x1={cx} y1={cy} x2={box.x+box.w/2} y2={box.y+box.h/2} stroke={modelColor(model,selected)} opacity=".65"/><rect x={box.x} y={box.y} width={box.w} height={box.h} rx="4" fill="#111820" stroke={modelColor(model,selected)} opacity=".95"/><text x={box.x+box.w/2} y={box.y+15} textAnchor="middle" className="mp-selected-label" style={{fill:modelColor(model,selected)}}>{label}</text></g>)}
     </svg>}
-    {clean?<CleanScatterDetails shown={shown} selected={selected} metric={metric} color={m=>modelColor(m,selected)}/>:<><div className="mp-focus-details" aria-live="polite" data-testid="scatter-focus-details">
+    {clean?<CleanScatterDetails shown={shown} selected={selected} metric={metric} color={m=>modelColor(m,selected)} context={context} revealed={revealed}/>:<><div className="mp-focus-details" aria-live="polite" data-testid="scatter-focus-details">
       {shown.map(m=><div key={m.model_signature} data-testid={'scatter-focus-'+m.model_signature} className="mp-focus-model" style={{'--mp-model':modelColor(m,selected)} as CSSProperties}>
         <strong>{m.model_key}</strong>
         <div className="mp-metric-line"><span>Quality <b>{display(m,'quality')}</b></span><span>P50 <b>{display(m,'speed')}</b></span><span>Peak RSS <b>{display(m,'memory')}</b></span></div>
@@ -88,17 +99,18 @@ export function InteractiveScatter({ selected, field, metric, clean=false }: { s
   </div>;
 }
 
-export function PresentationPanel({selected,field,datasetRows,view,fixture,clean=false,page=null,initialTask=null,headline=null}: {selected:CockpitModels;field:DecisionModelSummary[];datasetRows:DecisionDatasetSummary[];view:PresentationView;fixture:boolean;clean?:boolean;page?:string|null;initialTask?:string|null;headline?:string|null}) {
+export function PresentationPanel({selected,field,datasetRows,view,fixture,clean=false,page=null,initialTask=null,headline=null,contextMode=false,showFrontier=false}: {selected:CockpitModels;field:DecisionModelSummary[];datasetRows:DecisionDatasetSummary[];view:PresentationView;fixture:boolean;clean?:boolean;page?:string|null;initialTask?:string|null;headline?:string|null;contextMode?:boolean;showFrontier?:boolean}) {
   const report=cockpitDatasets(selected,datasetRows);
   const hardware=getHardwareComparability(selected);
   const samePolicy=selected.every(m=>m.quality_policy_id===selected[0].quality_policy_id);
   const [focus,setFocus]=useState<string|null>(null);
   const rows=focus?report.datasets.filter(r=>r.key===focus):report.datasets;
   const metricRows = view==='resources'?(['memory'] as const):(['quality','speed','reliability'] as const);
+  const contextual=clean&&contextMode&&(view==='latency'||view==='memory');
   if(clean)return <section className="mcb-presentation mp-clean" data-testid="mcb-presentation" data-view={view} data-clean="true">
-    <header className="mp-clean-header"><small>{fixture?'FIXTURE PREVIEW · NOT MEASURED DATA':'MODEL CAPABILITY BENCHMARK · CURRENT'}</small><h2>{headline?.trim().slice(0,56)||({latency:'Quality × Latency',memory:'Quality × Peak RSS',capabilities:'Task performance',metrics:'Measured trade-offs',resources:'Resource evidence',evidence:'Evidence coverage'})[view]}</h2>{fixture&&<span data-testid="presentation-fixture" className="mp-warning">Fixture preview</span>}</header>
-    {view==='latency'||view==='memory'?<InteractiveScatter key={view} selected={selected} field={field} metric={view==='latency'?'speed':'memory'} clean/>:<CleanEvidencePanels key={view+'|'+page+'|'+initialTask} selected={selected} datasetRows={datasetRows} view={view} page={page} initialTask={initialTask}/>}
-    <footer className="mp-clean-footer"><b>{report.shared}/{report.union} shared scored datasets · {samePolicy?'Same reported policy':'Different policies'}</b><span>Coverage and case counts may differ; scores are not equivalence evidence. Latency and RSS are observed, not hardware-normalized.</span></footer>
+    <header className="mp-clean-header"><small>{fixture?'FIXTURE PREVIEW · NOT MEASURED DATA':'MODEL CAPABILITY BENCHMARK · CURRENT'}</small><h2>{headline?.trim().slice(0,56)||(contextual?(showFrontier?'Observed Pareto frontier':'Where do these models stand?'):null)||({latency:'Quality × Latency',memory:'Quality × Peak RSS',capabilities:'Task performance',metrics:'Measured trade-offs',resources:'Resource evidence',evidence:'Evidence coverage'})[view]}</h2>{fixture&&<span data-testid="presentation-fixture" className="mp-warning">Fixture preview</span>}</header>
+    {view==='latency'||view==='memory'?<InteractiveScatter key={view} selected={selected} field={field} metric={view==='latency'?'speed':'memory'} clean contextMode={contextual} showFrontier={showFrontier}/>:<CleanEvidencePanels key={view+'|'+page+'|'+initialTask} selected={selected} datasetRows={datasetRows} view={view} page={page} initialTask={initialTask}/>}
+    <footer className="mp-clean-footer"><b>{report.shared}/{report.union} shared scored datasets · {samePolicy?'Same reported policy':'Different policies'}</b><span>{contextual?'Same CURRENT decision snapshot. Equal policy does not prove matched cases or hardware. Frontier is descriptive, not a deployment ranking.':'Coverage and case counts may differ; scores are not equivalence evidence. Latency and RSS are observed, not hardware-normalized.'}</span></footer>
   </section>;
   return <section className="mcb-presentation" data-testid="mcb-presentation" data-view={view}>
     <header className="mp-header"><small>MODEL CAPABILITY BENCHMARK · CURRENT</small><h2>{({latency:'Quality and speed',memory:'Quality and memory',capabilities:'Different task strengths',metrics:'Measured trade-offs',resources:'Resource evidence',evidence:'Evidence coverage'})[view]}</h2></header>
