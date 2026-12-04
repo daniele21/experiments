@@ -5,6 +5,7 @@ import math
 import threading
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
+from itertools import pairwise
 from typing import Any
 
 from benchmark_core import InferenceProvider, InferenceRequest, InferenceResult
@@ -246,7 +247,7 @@ def summarize_resource_samples(
         values = [getattr(sample, field) for sample in ordered]
         if any(value is None for value in values):
             return None
-        if any(right < left for left, right in zip(values, values[1:], strict=False)):
+        if any(right < left for left, right in pairwise(values)):
             return None
         return values[-1] - values[0]
 
