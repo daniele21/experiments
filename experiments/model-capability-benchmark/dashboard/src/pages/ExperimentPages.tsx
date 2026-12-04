@@ -16,6 +16,8 @@ import type {
 import { bytes, milliseconds, points, score } from '../utils';
 import { PageHeader } from '../components/Shell';
 import { FrontierModelPicker } from '../components/FrontierModelPicker';
+import { CleanFrontier, cleanFrontierMetric } from '../components/CleanFrontier';
+import { currentQuery, updateQuery } from '../queryState';
 import { filterFrontierSelection, recalculateFrontier } from '../components/frontierSelection';
 
 type FrontierMetric =
@@ -399,9 +401,11 @@ function downloadFrontierCsv(points: FrontierPoint[], metric: FrontierMetric) {
 
 export function FrontierPage() {
   const payload = overview.frontier;
-  const [metric, setMetric] = useState<FrontierMetric>('parameters_b');
+  const [clean,setClean]=useState(()=>currentQuery().get('clean')==='1');
+  const [headline,setHeadline]=useState(()=>currentQuery().get('headline')??'');
+  const [metric, setMetric] = useState<FrontierMetric>(()=>cleanFrontierMetric(currentQuery().get('metric'))??'parameters_b');
   const [mode, setMode] = useState<FrontierMode>('family');
-  const [family, setFamily] = useState('all');
+  const [family, setFamily] = useState(()=>{const requested=currentQuery().get('family');return requested&&payload?.families.includes(requested)?requested:'all'});
   const [selectedModelSignatures, setSelectedModelSignatures] = useState<string[] | null>(null);
   const [query, setQuery] = useState('');
   const [sort, setSort] = useState<FrontierSort>('parameters');
@@ -475,6 +479,17 @@ export function FrontierPage() {
     ? (family === 'all' ? 'all local families' : family)
     : 'the selected models';
 
+  if(clean)return <div className="frontier-page">
+    <PageHeader eyebrow="Local deployment frontier" title="Pareto Frontier" description="Presentation Clean · observed deployment evidence" actions={<button type="button" className="frontier-download" onClick={()=>{setClean(false);updateQuery({clean:null})}}>Explore</button>}/>
+    <div className="frontier-filter-bar">
+      <label><span>X axis</span><select aria-label="Frontier metric" value={metric} onChange={e=>{const next=e.target.value as FrontierMetric;setMetric(next);updateQuery({metric:next})}}>{Object.entries(FRONTIER_METRICS).map(([key,config])=><option key={key} value={key}>{config.label}</option>)}</select></label>
+      <label><span>Family</span><select aria-label="Frontier family" value={family} onChange={e=>{setFamily(e.target.value);setSelectedModelSignatures(null);updateQuery({family:e.target.value==='all'?null:e.target.value})}}><option value="all">All families</option>{(payload?.families??[]).map(value=><option key={value} value={value}>{value}</option>)}</select></label>
+      <FrontierModelPicker models={familyPoints} selectedSignatures={selectedModelSignatures} onChange={setSelectedModelSignatures}/>
+      <label><span>Headline</span><input aria-label="Frontier headline" maxLength={56} value={headline} onChange={e=>{setHeadline(e.target.value);updateQuery({headline:e.target.value||null})}}/></label>
+    </div>
+    <CleanFrontier key={metric+'|'+family+'|'+localPoints.map(p=>p.model_signature).join('|')} points={localPoints} metric={metric} fixture={Boolean(overview.fixture)} cohort={selectedFamilyLabel} headline={headline}/>
+  </div>;
+
   return (
     <div className="frontier-page">
       <PageHeader
@@ -483,6 +498,7 @@ export function FrontierPage() {
         description="Explore where model scale and compression buy real quality — and where extra parameters, memory or latency stop paying back."
         actions={
           <div className="frontier-header-kpis">
+            <button type="button" className="frontier-download" onClick={()=>{setClean(true);updateQuery({clean:"1",metric,family:family==="all"?null:family})}}>Clean 4:5</button>
             <div className="frontier-header-kpi">
               <span className="frontier-header-kpi-icon"><Boxes size={16} /></span>
               <div><strong>{localPoints.length}</strong><small>Local configs</small></div>
