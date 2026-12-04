@@ -93,7 +93,7 @@ try{
   }else if(command==="explore"){
     await explore({page,controller,plan:exploration,output,readyCss:a["ready-css"],readyTimeout});
   }else if(command==="render"){
-    const verifyEvidence=compilation?()=>adapter.verifyLive(page,compilation.sourceDigest):undefined;
+    const verifyEvidence=compilation?scene=>adapter.verifyLive(page,compilation.sourceDigest,compilation,scene):undefined;
     if(compilation){await verifyEvidence();await save("compilation.json",compilation);await save("editorial-decision.json",compilation.decision);}
     await renderEditorial({browser,page,controller,plan,output,samplesOnly:Boolean(a["samples-only"]),crf,preset:a.preset,verifyEvidence});
   }else{
