@@ -159,3 +159,5 @@
 .mp-spotlight-conclusion p{font-size:2.15cqw}
 
 .mp-clean-model-title strong,.mp-clean-legend span{display:block;-webkit-line-clamp:unset;overflow:visible;overflow-wrap:anywhere;min-width:0}.mp-clean-resource-row>div:first-child>span{min-width:0;overflow-wrap:anywhere}.mp-spotlight-model-heading strong{font-size:clamp(10px,3.5cqw,29px)}
+
+.mp-spotlight-conclusion[data-emphasis=true]{border:1px solid #72859b}.mp-clean[data-emphasis=latency_ratio] .mp-clean-delta{border:1px solid #72859b}.mp-clean-resource-values .mp-rss-emphasis{font-size:3.1cqw;font-weight:750;color:#f3f6fa;background:#111820;padding:.7cqw;border-radius:.6cqw;line-height:1.15}
