@@ -1,9 +1,9 @@
 import { useState } from 'react';
 import type { DecisionModelSummary, DecisionDatasetSummary } from '../types';
 import { cockpitDatasets, cockpitMetricValue, type CockpitModels } from './compareCockpitLogic';
-import { observedDifferences, presentationName, presentationPage, editorialTasks } from './presentationLogic';
+import { observedDifferences, presentationName, presentationPage, editorialTasks, taskPresentationLabel } from './presentationLogic';
 import { peakAttribution, getHardwareComparability } from './hardwareEvidence';
-import { capabilityLabel, milliseconds, percent, score } from '../utils';
+import { milliseconds, percent, score } from '../utils';
 
 type CleanView='capabilities'|'metrics'|'resources'|'evidence';
 const colors=['#818cf8','#39bfa3','#f6b85f'];
@@ -17,8 +17,8 @@ export function CleanModelLegend({selected}:{selected:CockpitModels}){
   return <div className="mp-clean-legend">{selected.map((m,i)=><div key={m.model_signature} title={m.model_key}><i style={{background:colors[i]}}/><span>{letters[i]} · {presentationName(m)}</span></div>)}</div>;
 }
 
-export function CleanEvidencePanels({selected,datasetRows,view,page,initialTask}:{
-  selected:CockpitModels;datasetRows:DecisionDatasetSummary[];view:CleanView;page:string|null;initialTask:string|null;
+export function CleanEvidencePanels({selected,datasetRows,view,page,initialTask,spotlight=false}:{
+  selected:CockpitModels;datasetRows:DecisionDatasetSummary[];view:CleanView;page:string|null;initialTask:string|null;spotlight?:boolean;
 }){
   const report=cockpitDatasets(selected,datasetRows);
   const perPage=4;
@@ -30,21 +30,35 @@ export function CleanEvidencePanels({selected,datasetRows,view,page,initialTask}
   const host=getHardwareComparability(selected);
   const samePolicy=selected.every(m=>m.quality_policy_id===selected[0].quality_policy_id);
   const sameCounts=report.sharedSameMetricEqualCounts;
+  const task=spotlight&&view==='capabilities'?report.datasets.find(r=>r.key===initialTask):undefined;
+  if(spotlight&&view==='capabilities')return <div className="mp-clean-spotlight" data-testid="clean-capabilities" data-spotlight="true">
+    {task?<section data-testid={'clean-task-'+task.key} data-dataset-key={task.key} className="mp-spotlight-card">
+      <div className="mp-spotlight-caption"><h3 data-director-fit="task-label">{taskPresentationLabel(task)}</h3><span data-director-fit="dataset-id">{task.dataset}</span></div>
+      <div className="mp-spotlight-models" data-model-count={selected.length}>
+        {selected.map((m,i)=><div className="mp-spotlight-model" key={m.model_signature} title={m.model_key}>
+          <div className="mp-spotlight-model-heading"><strong data-director-fit="model-name" style={{color:colors[i]}}>{letters[i]} · {presentationName(m)}</strong><b data-director-fit="task-score" style={{color:colors[i]}}>{task.values[i]==null?'—':score(task.values[i])+'%'}</b></div>
+          <div className="mp-spotlight-track"><i style={{background:colors[i],width:Math.max(0,Math.min(100,task.values[i]??0))+'%'}}/></div>
+          <p data-director-fit="task-count">{task.samples[i]} cases · {task.metrics[i]?.replace(/_/g,' ')??'Metric unavailable'}</p>
+        </div>)}
+      </div>
+      <div className="mp-spotlight-conclusion"><strong data-director-fit="task-delta">{selected.length===2&&task.sameMetric&&task.equalSampleCounts&&task.signatureAligned?'B − A: '+signed(task.values[1]!-task.values[0]!,' pts'):'Observed scores'}</strong><p data-director-fit="task-caveat">{task.sameMetric&&task.equalSampleCounts&&task.signatureAligned?'Same metric and case counts; matched case IDs not verified.':'Missing or mismatched evidence; compare cautiously.'}</p></div>
+    </section>:<p data-testid="spotlight-unavailable">Requested task unavailable.</p>}
+  </div>;
   return <div className={'mp-clean-evidence-body mp-clean-'+view} data-testid={'clean-'+view}>
     <CleanModelLegend selected={selected}/>
     {view==='capabilities'&&<>
       <div className="mp-clean-task-list" data-model-count={selected.length} role="group" aria-label="Dataset comparisons">
         {visible.map(row=><div key={row.key} className={'mp-clean-task'+(active?.key===row.key?' focused':'')} data-testid={'clean-task-'+row.key} data-dataset-key={row.key} data-same-metric={String(row.sameMetric)} data-equal-counts={String(row.equalSampleCounts)}
-          role="button" tabIndex={0} aria-pressed={active?.key===row.key} aria-label={'Inspect '+capabilityLabel(row.capability)+' · '+row.dataset}
+          role="button" tabIndex={0} aria-pressed={active?.key===row.key} aria-label={'Inspect '+taskPresentationLabel(row)+' · '+row.dataset}
           onPointerEnter={()=>setFocus(row.key)} onFocus={()=>setFocus(row.key)} onClick={()=>setFocus(row.key)}
           onKeyDown={e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();setFocus(row.key)}if(e.key==='Escape')setFocus(null)}}>
-          <div className="mp-clean-task-heading"><strong>{capabilityLabel(row.capability)}</strong><small>{row.dataset}</small></div>
+          <div className="mp-clean-task-heading"><strong>{taskPresentationLabel(row)}</strong><small>{row.dataset}</small></div>
           <div className="mp-clean-task-bars">{row.values.map((v,i)=><div key={i} className="mp-clean-bar-row"><span>{letters[i]}</span><div className="mp-clean-track"><i style={{background:colors[i],width:v==null?'0%':Math.max(0,Math.min(100,v))+'%'}}/></div><b>{v==null?'—':score(v)}</b></div>)}</div>
         </div>)}
         {!visible.length&&<p>No scored dataset evidence available.</p>}
       </div>
       <section className="mp-clean-task-detail" data-testid="clean-task-detail" aria-live="polite">
-        {active?<><div className="mp-clean-task-caption"><b>{capabilityLabel(active.capability)}</b><span>{active.dataset}</span></div>
+        {active?<><div className="mp-clean-task-caption"><b>{taskPresentationLabel(active)}</b><span>{active.dataset}</span></div>
           <div className="mp-clean-task-values" style={{gridTemplateColumns:'repeat('+selected.length+', minmax(0,1fr))'}}>{active.values.map((v,i)=><div key={i}><span>{letters[i]} · {active.samples[i]} cases</span><strong style={{color:colors[i]}}>{v==null?'—':score(v)}</strong></div>)}</div>
           <p>{selected.length===2&&active.sameMetric&&active.signatureAligned?'B − A: '+signed(active.values[1]!-active.values[0]!,' pts'):'Scores as reported; no matched metric delta'} · {!active.signatureAligned?'Selected cells include a different model signature.':active.sameMetric&&active.equalSampleCounts?'Same metric, equal counts; case IDs not verified.':'Missing scores, metric mismatch or unequal counts; compare cautiously.'}</p>
         </>:<><div className="mp-clean-task-caption"><b>{report.shared}/{report.union} shared scored task pairs</b><span>One task = capability × dataset. Stronger evidence first.</span></div><p>Page {pageIndex+1}/{Math.max(1,Math.ceil(report.datasets.length/perPage))} · {visible.length} displayed datasets · common 0–100 bar scale</p></>}
