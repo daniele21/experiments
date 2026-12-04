@@ -57,7 +57,7 @@ function compareHref(a: string, b: string, c?: string) {
   const params = new URLSearchParams({ modelA: a, modelB: b });
   if (c) params.set('modelC', c);
   const presentation=currentQuery('presentation');
-  if(presentation){params.set('presentation',presentation);if(currentQuery('clean')==='1')params.set('clean','1');for(const key of ['page','task','headline','context','frontier','frontierStage']){const value=currentQuery(key);if(value)params.set(key,value)}}
+  if(presentation){params.set('presentation',presentation);if(currentQuery('clean')==='1')params.set('clean','1');for(const key of ['page','task','headline','context','frontier','frontierStage','zoom']){const value=currentQuery(key);if(value)params.set(key,value)}}
   return '/compare?' + params.toString();
 }
 
