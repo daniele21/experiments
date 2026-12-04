@@ -155,10 +155,10 @@ export function CompareCockpit({ selected, field, datasetRows, onModeChange, onM
   const [copied, setCopied] = useState(false);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
   const report = cockpitDatasets(selected,datasetRows);
-  const insight = cockpitDecision(selected,report.sharedSameMetricEqualCounts,report.union);
+  const insight = cockpitDecision(selected,report.sharedAligned,report.union);
   const hardware = getHardwareComparability(selected);
   const samePolicy = selected.every(m=>m.quality_policy_id===selected[0].quality_policy_id);
-  const qualityAligned = report.sharedSameMetricEqualCounts>0 && report.sharedSameMetricEqualCounts===report.union && samePolicy && selected.every(m=>m.quality_coverage_complete);
+  const qualityAligned = report.sharedAligned>0 && report.sharedAligned===report.union && samePolicy && selected.every(m=>m.quality_coverage_complete);
   const maxRSS = Math.max(1,...selected.map(m=>peakRss(m)??0));
   useEffect(()=>{
     if (!detail) return;
