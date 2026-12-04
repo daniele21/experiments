@@ -126,3 +126,6 @@
 .mp-clean-coverage-row{display:grid;grid-template-columns:1fr auto;gap:.5cqw 1cqw;align-items:center;font-size:2.4cqw;line-height:1.1}
 .mp-clean-coverage-row small{grid-column:1/-1;color:#bdc9d6;font-size:1.9cqw}.mp-clean-coverage-row b{font-size:4cqw}
 .mp-clean-evidence-body [role=button]:focus-visible{outline:2px solid #fff;outline-offset:-3px}
+
+.mp-clean-task-list[data-model-count="3"] .mp-clean-task-bars{gap:.3cqw}.mp-clean-task-list[data-model-count="3"] .mp-clean-track{height:1.45cqw}.mp-clean-task-list[data-model-count="3"] .mp-clean-bar-row b{font-size:2.1cqw}
+.mp-clean-task-detail:not(:has(.mp-clean-task-values)){grid-template-rows:minmax(0,1fr) auto;align-content:center}
