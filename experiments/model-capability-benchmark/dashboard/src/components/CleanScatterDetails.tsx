@@ -16,9 +16,9 @@ export function CleanScatterDetails({shown,selected,metric,color,context=null,re
   shown:DecisionModelSummary[];selected:CockpitModels;metric:PlotMetric;color:(model:DecisionModelSummary)=>string;context?:ContextEvidence|null;revealed?:boolean;
 }){
   const single=shown.length===1;
-  const label=(m:DecisionModelSummary)=>{const slot=selected.findIndex(s=>s.model_signature===m.model_signature);return (slot>=0?['A','B','C'][slot]+' · ':neighbor?.model.model_signature===m.model_signature?'Adjacent · ':'')+presentationName(m)};
   const model=shown[0];
   const neighbor=revealed&&context?contextNeighbor(context,selected[1].model_signature,'lower'):undefined;
+  const label=(m:DecisionModelSummary)=>{const slot=selected.findIndex(s=>s.model_signature===m.model_signature);return (slot>=0?['A','B','C'][slot]+' · ':neighbor?.model.model_signature===m.model_signature?'Adjacent · ':'')+presentationName(m)};
   const isNeighbor=single&&neighbor?.model.model_signature===model.model_signature&&!selected.some(m=>m.model_signature===model.model_signature);
   const pair=isNeighbor?{reference:selected[1],compared:model}:presentationPair(selected,shown);
   const reference=pair?.reference;
