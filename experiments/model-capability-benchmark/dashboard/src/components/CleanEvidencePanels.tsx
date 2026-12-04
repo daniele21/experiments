@@ -46,7 +46,7 @@ export function CleanEvidencePanels({selected,datasetRows,view,page,initialTask}
       <section className="mp-clean-task-detail" data-testid="clean-task-detail" aria-live="polite">
         {active?<><div className="mp-clean-task-caption"><b>{capabilityLabel(active.capability)}</b><span>{active.dataset}</span></div>
           <div className="mp-clean-task-values" style={{gridTemplateColumns:'repeat('+selected.length+', minmax(0,1fr))'}}>{active.values.map((v,i)=><div key={i}><span>{letters[i]} · {active.samples[i]} cases</span><strong style={{color:colors[i]}}>{v==null?'—':score(v)}</strong></div>)}</div>
-          <p>{selected.length===2&&active.sameMetric?'B − A: '+signed(active.values[1]!-active.values[0]!,' pts'):'Scores as reported; no matched metric delta'} · {active.sameMetric&&active.equalSampleCounts?'Same metric, equal counts; case IDs not verified.':'Missing scores, metric mismatch or unequal counts; compare cautiously.'}</p>
+          <p>{selected.length===2&&active.sameMetric&&active.signatureAligned?'B − A: '+signed(active.values[1]!-active.values[0]!,' pts'):'Scores as reported; no matched metric delta'} · {!active.signatureAligned?'Selected cells include a different model signature.':active.sameMetric&&active.equalSampleCounts?'Same metric, equal counts; case IDs not verified.':'Missing scores, metric mismatch or unequal counts; compare cautiously.'}</p>
         </>:<><div className="mp-clean-task-caption"><b>{report.shared}/{report.union} shared scored task pairs</b><span>One task = capability × dataset. Stronger evidence first.</span></div><p>Page {pageIndex+1}/{Math.max(1,Math.ceil(report.datasets.length/perPage))} · {visible.length} displayed datasets · common 0–100 bar scale</p></>}
       </section>
     </>}
@@ -58,7 +58,7 @@ export function CleanEvidencePanels({selected,datasetRows,view,page,initialTask}
     {view==='evidence'&&<div className="mp-clean-coverage-body">
       <section><strong>{report.shared}/{report.union}</strong><h3>Shared scored task pairs</h3><div className="mp-clean-coverage-track"><i style={{width:report.union?report.shared/report.union*100+'%':'0%'}}/></div><p>One task = capability × dataset. {sameCounts} pairs share the same metric and equal positive case counts; case IDs not verified.</p></section>
       <section><h3>Scored task pairs by model</h3>{selected.map((m,i)=><div className="mp-clean-coverage-row" key={m.model_signature}><span>{letters[i]} · {presentationName(m)}</span><b data-testid={"scored-task-count-"+i} style={{color:colors[i]}}>{report.scoredByModel[i]}/{report.union}</b><small>{m.quality_coverage_datasets}/{m.quality_total_datasets} observed dataset IDs · {m.observed_case_count} cases</small></div>)}</section>
-      <p>{samePolicy?'Same reported quality policy.':'Different reported quality policies.'} {selected.every(m=>m.quality_coverage_complete)?'Complete capability score coverage.':'Incomplete capability score coverage.'} No equivalence or universal winner is inferred.</p>
+      <p>{samePolicy?'Same reported quality policy.':'Different reported quality policies.'} {selected.every(m=>m.quality_coverage_complete)?'Complete capability score coverage.':'Incomplete capability score coverage.'} {report.signatureMismatchCount>0?report.signatureMismatchCount+' task pairs include a different model signature. ':''}No equivalence or universal winner is inferred.</p>
     </div>}
   </div>;
 }
