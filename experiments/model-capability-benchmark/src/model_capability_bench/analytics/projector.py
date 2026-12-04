@@ -371,6 +371,23 @@ def _create_schema(connection: Any) -> None:
             sampling_error_count BIGINT
         );
 
+        CREATE TABLE IF NOT EXISTS native_llama_timings (
+            run_id VARCHAR,
+            case_id VARCHAR,
+            attempt BIGINT,
+            model_key VARCHAR,
+            capability_id VARCHAR,
+            source VARCHAR,
+            prefill_ms DOUBLE,
+            decode_ms DOUBLE,
+            prefill_tokens_per_second DOUBLE,
+            decode_tokens_per_second DOUBLE,
+            cached_prompt_tokens BIGINT,
+            processed_prompt_tokens BIGINT,
+            generated_tokens BIGINT,
+            PRIMARY KEY (run_id, case_id, attempt)
+        );
+
         CREATE TABLE IF NOT EXISTS events (
             run_id VARCHAR,
             event_id VARCHAR,
@@ -456,6 +473,18 @@ def _create_schema(connection: Any) -> None:
          AND q.capability_id = b.capability_id;
 
 
+        """
+    )
+    # Existing analytics databases remain valid; old evidence stays NULL.
+    connection.execute("ALTER TABLE resource_summaries ADD COLUMN IF NOT EXISTS system_swap_used_bytes_peak DOUBLE")
+    connection.execute("ALTER TABLE resource_summaries ADD COLUMN IF NOT EXISTS system_swap_delta_bytes DOUBLE")
+    connection.execute("ALTER TABLE resource_summaries ADD COLUMN IF NOT EXISTS host_memory_pressure_max VARCHAR")
+    connection.execute("ALTER TABLE resource_summaries ADD COLUMN IF NOT EXISTS process_physical_footprint_bytes_peak DOUBLE")
+    connection.execute("ALTER TABLE resource_summaries ADD COLUMN IF NOT EXISTS process_disk_read_bytes_delta DOUBLE")
+    connection.execute("ALTER TABLE resource_summaries ADD COLUMN IF NOT EXISTS process_disk_read_bytes_per_second DOUBLE")
+    connection.execute("ALTER TABLE resource_summaries ADD COLUMN IF NOT EXISTS process_pageins_delta DOUBLE")
+    connection.execute(
+        """
         CREATE OR REPLACE VIEW v_current_resource_results AS
         SELECT
             r.run_id,
@@ -473,6 +502,19 @@ def _create_schema(connection: Any) -> None:
             MAX(r.process_rss_bytes_peak) AS process_rss_bytes_peak,
             MIN(r.system_available_memory_bytes_min) AS system_available_memory_bytes_min,
             MAX(r.accelerator_memory_bytes_peak) AS accelerator_memory_bytes_peak,
+            MAX(r.system_swap_used_bytes_peak) AS system_swap_used_bytes_peak,
+            MAX(r.system_swap_delta_bytes) AS system_swap_delta_bytes_max_per_case,
+            CASE MAX(CASE r.host_memory_pressure_max
+                WHEN 'normal' THEN 1 WHEN 'elevated' THEN 2 WHEN 'critical' THEN 3 END)
+                WHEN 1 THEN 'normal' WHEN 2 THEN 'elevated' WHEN 3 THEN 'critical'
+            END AS host_memory_pressure_max,
+            COUNT(r.system_swap_delta_bytes) AS swap_delta_case_count,
+            COUNT(r.host_memory_pressure_max) AS pressure_case_count,
+            MAX(r.process_physical_footprint_bytes_peak) AS process_physical_footprint_bytes_peak,
+            AVG(r.process_disk_read_bytes_per_second) AS process_disk_read_bytes_per_second_avg,
+            MAX(r.process_disk_read_bytes_delta) AS process_disk_read_bytes_delta_max_per_case,
+            MAX(r.process_pageins_delta) AS process_pageins_delta_max_per_case,
+            COUNT(r.process_disk_read_bytes_delta) AS disk_read_case_count,
             SUM(r.sampling_error_count) AS sampling_error_count
         FROM resource_summaries r
         JOIN v_current_performance_results p
@@ -501,6 +543,7 @@ def _clear_run(connection: Any, run_id: str) -> None:
     for table in (
         "events",
         "resource_summaries",
+        "native_llama_timings",
         "case_metrics",
         "cases",
         "aggregates",
@@ -826,6 +869,7 @@ def _project_one(connection: Any, run_dir: Path) -> tuple[bool, str]:
 
     case_rows = []
     case_metric_rows = []
+    timing_rows = []
     for raw_item, evaluation_item in _read_case_records(run_dir, run_id):
         raw_record = _mapping(raw_item.get("record"))
         evaluation_record = _mapping(evaluation_item.get("record"))
@@ -896,6 +940,15 @@ def _project_one(connection: Any, run_dir: Path) -> tuple[bool, str]:
                 "evaluation.jsonl",
             ]
         )
+        native = _mapping(_mapping(raw_record.get("metadata")).get("native_llama_timings"))
+        if native.get("source") == "llama.cpp:response.timings":
+            timing_rows.append([
+                run_id, case_id, attempt, model_key, capability_id, native["source"],
+                native.get("prefill_ms"), native.get("decode_ms"),
+                native.get("prefill_tokens_per_second"), native.get("decode_tokens_per_second"),
+                native.get("cached_prompt_tokens"), native.get("processed_prompt_tokens"),
+                native.get("generated_tokens"),
+            ])
         for metric in evaluation_record.get("metrics") or []:
             if not isinstance(metric, Mapping):
                 continue
@@ -927,6 +980,12 @@ def _project_one(connection: Any, run_dir: Path) -> tuple[bool, str]:
             case_metric_rows,
         )
 
+    if timing_rows:
+        connection.executemany(
+            "INSERT INTO native_llama_timings VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            timing_rows,
+        )
+
     resource_rows = []
     for item in _read_resource_summaries(run_dir, run_id):
         metadata = _mapping(item.get("metadata"))
@@ -954,13 +1013,32 @@ def _project_one(connection: Any, run_dir: Path) -> tuple[bool, str]:
                 summary.get("system_available_memory_bytes_min"),
                 summary.get("accelerator_memory_bytes_peak"),
                 int(summary.get("sampling_error_count") or 0),
+                summary.get("system_swap_used_bytes_peak"),
+                summary.get("system_swap_delta_bytes"),
+                summary.get("host_memory_pressure_max")
+                if summary.get("host_memory_pressure_max") in ("normal", "elevated", "critical")
+                else None,
+                summary.get("process_physical_footprint_bytes_peak"),
+                summary.get("process_disk_read_bytes_delta"),
+                summary.get("process_disk_read_bytes_per_second"),
+                summary.get("process_pageins_delta"),
             ]
         )
     if resource_rows:
         connection.executemany(
             """
-            INSERT INTO resource_summaries VALUES (
-                ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
+            INSERT INTO resource_summaries (
+                run_id, case_id, attempt, model_key, model_signature,
+                execution_signature, capability_id, runtime_key, source, scope,
+                sample_count, sample_interval_ms, process_cpu_percent_avg,
+                process_rss_bytes_avg, process_rss_bytes_peak,
+                system_available_memory_bytes_min, accelerator_memory_bytes_peak,
+                sampling_error_count, system_swap_used_bytes_peak,
+                system_swap_delta_bytes, host_memory_pressure_max,
+                process_physical_footprint_bytes_peak, process_disk_read_bytes_delta,
+                process_disk_read_bytes_per_second, process_pageins_delta
+            ) VALUES (
+                ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
             )
             """,
             resource_rows,

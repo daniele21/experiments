@@ -45,6 +45,16 @@ export interface ResourceSummary {
   system_available_memory_bytes_min: number | null;
   accelerator_memory_bytes_peak: number | null;
   sampling_error_count: number;
+  system_swap_used_bytes_peak?: number | null;
+  system_swap_delta_bytes_max_per_case?: number | null;
+  host_memory_pressure_max?: 'normal' | 'elevated' | 'critical' | null;
+  swap_delta_case_count?: number;
+  pressure_case_count?: number;
+  process_physical_footprint_bytes_peak?: number | null;
+  process_disk_read_bytes_per_second_avg?: number | null;
+  process_disk_read_bytes_delta_max_per_case?: number | null;
+  process_pageins_delta_max_per_case?: number | null;
+  disk_read_case_count?: number;
 }
 
 export interface CapabilityCell {
@@ -409,6 +419,21 @@ export interface RunPayload {
     model_key: string;
     capability_id: string;
     execution_signature?: string | null;
+  }>;
+  native_timings?: Array<{
+    model_key: string;
+    capability_id: string;
+    source: string;
+    case_count: number;
+    prefill_ms_avg: number | null;
+    decode_ms_avg: number | null;
+    prefill_tokens_per_second_avg: number | null;
+    decode_tokens_per_second_avg: number | null;
+    prefill_rate_case_count: number;
+    decode_rate_case_count: number;
+    cached_prompt_tokens: number | null;
+    processed_prompt_tokens: number | null;
+    generated_tokens: number | null;
   }>;
   timeline: Array<{
     event_type: string;

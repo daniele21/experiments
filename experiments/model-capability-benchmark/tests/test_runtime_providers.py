@@ -438,3 +438,145 @@ def test_korgis_runtime_manages_model_residency_without_server_process_logic() -
         ("health", None),
         ("unload", "qwen3.5-2b-q4km"),
     ]
+
+
+class _VerifiedQwen4Control(_FakeControl):
+    identity_mutation = None
+
+    def health(self):
+        return {**super().health(), "inference_cache_max_entries": 0}
+
+    def activate(self, model_key, runtime_config=None):
+        data = super().activate(model_key, runtime_config)
+        data["loaded"] = True
+        data["cfg"]["model_path"] = "/private/model-00001-of-00002.gguf"
+        return data
+
+    def identity(self):
+        public = {
+            "model": {
+                "id": "unsloth/Qwen4-35B-A3B-GGUF", "quantization": "UD-Q4_K_M",
+                "verification": "verified", "artifact_digest_kind": "gguf-numbered-shards-v1",
+                "artifact_digest": "sha256:ec0f689348a300bad004fb50feccb67914a5ca1263111c33d544a2f2d82e250c",
+                "artifact_size_bytes": 35184587040,
+                "shard_count": 2,
+            },
+            "runtime": {
+                "name": "llama_server", "evidence_grade": "verified", "fingerprint": "a" * 64,
+                "version": "build-1@1579b0254527",
+                "config": {
+                    "llama_server_load_mode": "mmap", "llama_server_lazy_mode": "on",
+                    "llama_server_expert_placement": "auto", "ctx_size": 8192,
+                    "n_batch": 128, "n_ubatch": 128, "max_concurrent_requests": 1,
+                    "enable_thinking": False,
+                },
+            },
+        }
+        if self.identity_mutation is not None:
+            self.identity_mutation(public)
+        return {"models": {"qwen4-35b-a3b-ud-q4km": public}}
+
+
+def _qwen4_runtime(control_factory):
+    return KorgisManagedRuntime(
+        environ={"KORGIS_BASE_URL": "http://127.0.0.1:1235/v1", "MCB_RESOURCE_TELEMETRY": "off"},
+        provider_builder=lambda *_: _FakeProvider(),
+        control_factory=control_factory,
+    )
+
+
+def test_qwen4_consumes_server_verified_full_bundle():
+    model = load_capability_suite(ROOT).models.resolve("qwen4-35b-a3b-ud-q4km")
+    runtime = _qwen4_runtime(_VerifiedQwen4Control)
+    runtime.prepare(model)
+    evidence = runtime.execution_metadata(model)
+    assert evidence["artifact_size_bytes"] == 35184587040
+    assert evidence["artifact_digest_kind"] == "gguf-numbered-shards-v1"
+    assert evidence["artifact_shard_count"] == 2
+    assert evidence["runtime_config"]["llama_server_lazy_mode"] == "on"
+    assert evidence["runtime_config"]["llama_server_expert_placement"] == "auto"
+    assert evidence["runtime_config"]["ctx_size"] == 8192
+    assert "/private" not in repr(evidence)
+    runtime.release(model)
+
+
+@pytest.mark.parametrize("section,key,value", [
+    ("model", "artifact_size_bytes", 23664328800),
+    ("model", "artifact_digest_kind", "file"),
+    ("model", "artifact_digest", "sha256:" + "f" * 64),
+    ("model", "verification", "available_unverified"),
+    ("runtime", "version", "build-1@deadbeef"),
+    ("runtime", "config", {"llama_server_lazy_mode": "off"}),
+    ("runtime", "fingerprint", None),
+])
+def test_qwen4_rejects_mismatched_runtime_before_inference(section, key, value):
+    class BadControl(_VerifiedQwen4Control):
+        def identity_mutation(self, public):
+            public[section][key] = value
+
+    runtime = _qwen4_runtime(BadControl)
+    model = load_capability_suite(ROOT).models.resolve("qwen4-35b-a3b-ud-q4km")
+    with pytest.raises(RuntimeError, match="Korgis"):
+        runtime.prepare(model)
+    assert _FakeControl.instances[-1].calls[-1] == ("unload", model.effective_model_id)
+
+
+def test_qwen4_rejects_response_cache_before_activation():
+    class CacheControl(_VerifiedQwen4Control):
+        def health(self):
+            return {**super().health(), "inference_cache_max_entries": 256}
+
+    runtime = _qwen4_runtime(CacheControl)
+    model = load_capability_suite(ROOT).models.resolve("qwen4-35b-a3b-ud-q4km")
+    with pytest.raises(RuntimeError, match="response cache"):
+        runtime.prepare(model)
+    assert _FakeControl.instances[-1].calls == [("health", None)]
+
+
+def test_native_timing_normalization_preserves_cache_and_unknown():
+    from model_capability_bench.telemetry.native_timings import native_llama_timings
+
+    response = SimpleNamespace(model_extra={"timings": {
+        "prompt_n": 12, "cache_n": 3, "prompt_ms": 100.0,
+        "prompt_per_second": 120.0, "predicted_n": 5,
+        "predicted_per_second": 20.0, "predicted_ms": float("nan"),
+    }})
+    timings = native_llama_timings(response)
+    assert timings == {
+        "source": "llama.cpp:response.timings", "prefill_ms": 100.0,
+        "prefill_tokens_per_second": 120.0, "decode_tokens_per_second": 20.0,
+        "cached_prompt_tokens": 3, "processed_prompt_tokens": 12, "generated_tokens": 5,
+    }
+    assert native_llama_timings(SimpleNamespace()) == {}
+
+
+def test_qwen4_provider_keeps_backend_timing_metadata(monkeypatch):
+    from model_capability_bench.providers.openai_json import OpenAICompatibleJsonProvider
+
+    model = load_capability_suite(ROOT).models.resolve("qwen4-35b-a3b-ud-q4km")
+    provider = OpenAICompatibleJsonProvider(
+        model, base_url="http://korgis.test/v1", api_key="local", environ={},
+    )
+    response = SimpleNamespace(
+        choices=[SimpleNamespace(message=SimpleNamespace(content='{"label":"fixture"}'))],
+        usage=SimpleNamespace(prompt_tokens=5, completion_tokens=2),
+        model_extra={"timings": {"predicted_per_second": 4.0, "predicted_n": 2}},
+    )
+    result = provider._parse_chat_result(response, 0.0)
+    assert result.metadata["native_llama_timings"]["decode_tokens_per_second"] == 4.0
+
+
+@pytest.mark.parametrize("key,value", [
+    ("llama_server_expert_placement", "cpu"), ("ctx_size", 1024),
+    ("n_batch", 256), ("enable_thinking", True),
+])
+def test_qwen4_canonical_runtime_config_cannot_be_mixed(key, value):
+    class BadControl(_VerifiedQwen4Control):
+        def identity_mutation(self, public):
+            public["runtime"]["config"][key] = value
+
+    runtime = _qwen4_runtime(BadControl)
+    model = load_capability_suite(ROOT).models.resolve("qwen4-35b-a3b-ud-q4km")
+    with pytest.raises(RuntimeError, match="required runtime configuration"):
+        runtime.prepare(model)
+    assert _FakeControl.instances[-1].calls[-1] == ("unload", model.effective_model_id)

@@ -153,3 +153,52 @@ def test_resource_sampling_provider_never_fails_inference_when_telemetry_is_unav
     assert result.valid is True
     assert summary["sample_count"] == 0
     assert summary["sampling_error_count"] == 2
+
+
+def test_out_of_core_swap_and_pressure_keep_observed_semantics():
+    samples = []
+    for captured, swap, pressure in [(1, 200, "normal"), (3, 500, "elevated")]:
+        payload = _payload(captured=captured, rss=1000, cpu=2)
+        payload["observation"]["system"]["swap_used_bytes"] = {
+            "value": swap, "source": "measured", "unit": "bytes",
+        }
+        payload["host_memory"] = {"pressure": pressure, "source": "derived_available_fraction"}
+        samples.append(parse_korgis_resource_sample(payload, runtime_aliases=("qwen-runtime",)))
+    summary = summarize_resource_samples(samples)
+    assert summary.system_swap_delta_bytes == 300
+    assert summary.system_swap_used_bytes_peak == 500
+    assert summary.host_memory_pressure_max == "elevated"
+    assert samples[1].sources["host_memory_pressure"] == "derived_available_fraction"
+    missing = parse_korgis_resource_sample(_payload(captured=4, rss=1000, cpu=2),
+                                          runtime_aliases=("qwen-runtime",))
+    assert summarize_resource_samples([samples[0], missing]).system_swap_delta_bytes is None
+    assert summarize_resource_samples([missing]).host_memory_pressure_max is None
+
+
+def test_native_process_counters_require_same_epoch_and_non_decreasing_values():
+    def sample(at, epoch, reads, footprint, pageins, scope="owned_backend_process"):
+        payload = _payload(captured=at, rss=1000, cpu=2)
+        runtime = payload["observation"]["runtimes"][0]
+        runtime["scope"] = scope
+        for key, value in {
+            "process_counter_epoch": epoch, "process_disk_read_bytes": reads,
+            "process_physical_footprint_bytes": footprint, "process_pageins": pageins,
+        }.items():
+            runtime[key] = {"value": value, "source": "measured"}
+        return parse_korgis_resource_sample(payload, runtime_aliases=("qwen-runtime",))
+
+    first = sample(1, 123, 100, 800, 4)
+    last = sample(3, 123, 500, 900, 12)
+    summary = summarize_resource_samples([first, last])
+    assert summary.process_physical_footprint_bytes_peak == 900
+    assert summary.process_disk_read_bytes_delta == 400
+    assert summary.process_disk_read_bytes_per_second == 200
+    assert summary.process_pageins_delta == 8
+    for invalid in [
+        sample(3, 124, 500, 900, 12),
+        sample(3, 123, 50, 900, 2),
+        sample(3, 123, 500, 900, 12, scope="server_process"),
+    ]:
+        invalid_summary = summarize_resource_samples([first, invalid])
+        assert invalid_summary.process_disk_read_bytes_delta is None
+        assert invalid_summary.process_pageins_delta is None
