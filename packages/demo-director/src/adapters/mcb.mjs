@@ -21,7 +21,7 @@ const ANGLES={
   reliability:["metrics","capabilities","latency"],
   memory_efficiency:["memory","resources","capabilities"],
 };
-const FOCUS={quality:"latency",latency:"latency",memory:"resources",capabilities:"capabilities",reliability:"metrics",frontier:"frontier"};
+const FOCUS={quality:"metrics",latency:"latency",memory:"resources",capabilities:"capabilities",reliability:"metrics",frontier:"frontier"};
 const modelKey=k=>typeof k==="string"&&/^[A-Za-z0-9_.:/@+\-]{1,160}$/.test(k);
 const panel={testId:"mcb-presentation"};
 const wait=target=>({type:"wait-visible",target});
@@ -100,14 +100,14 @@ function plan(brief,source,catalog){
       for(const row of tasks){
         const index=ranked.findIndex(r=>r.key===row.key);
         const url=path("capabilities",{page:String(Math.floor(index/4)),task:row.key});
-        add(view,url,"Observed "+row.capability.slice(0,65)+" contrast",3,weight/tasks.length,[wait(taskTarget(row))],()=>[],{task:row,claim:"Observed same-metric scores, equal counts; case IDs and lineage not verified."});
+        add(view,url,"Observed "+row.capability.slice(0,65)+" contrast",3,weight/tasks.length,[wait(taskTarget(row)),{type:"hover",target:taskTarget(row)}],()=>[],{task:row,claim:"Observed same-metric scores, equal counts; case IDs and lineage not verified."});
       }
     }else if(view==="latency"||view==="memory"||view==="frontier"){
       const frontier=view==="frontier",chart=frontier?"latency":view;
       const useNeighbor=frontier&&(spec.neighbor??true)&&Boolean(neighbor);
       const zoom=frontier&&(spec.zoom??useNeighbor);
       if(frontier&&spec.neighbor===true&&!neighbor)throw Error("Requested adjacent frontier configuration is unavailable");
-      if(frontier&&!neighbor)skipped.push({view:"frontier-neighbor",reason:"No distinct lower-latency non-dominated neighbor for B."});
+      if(frontier&&(spec.neighbor??true)&&!neighbor)skipped.push({view:"frontier-neighbor",reason:"No distinct lower-latency non-dominated neighbor for B."});
       const min=frontier?(useNeighbor?13:zoom?11:9):selected.length===3?7:5;
       const url=path(chart,frontier?{context:"1"}:{});
       const guards=selected.map((m,i)=>wait(point(m,i)));
@@ -134,7 +134,7 @@ function plan(brief,source,catalog){
   }
   check(scenes.length>0,"No supported visuals for this brief");
   check(scenes.length<=20,"Too many compiled scenes");
-  return {scenes,path:path("latency"),decision:{angle:brief.editorial_angle,models:selected.map(modelInfo),observedDifferences:selected.length===2?observedDifferences(selected[1],selected[0]):null,coverage:{union:report.union,shared:report.shared,aligned:report.sharedAligned,scoredByModel:report.scoredByModel},selectedScenes:decisions,skipped,limitations:catalog.limitations}};
+  return {scenes,path:path("latency"),decision:{angle:brief.editorial_angle,editorialNote:brief.editorial_note??null,models:selected.map(modelInfo),observedDifferences:selected.length===2?observedDifferences(selected[1],selected[0]):null,coverage:{union:report.union,shared:report.shared,aligned:report.sharedAligned,scoredByModel:report.scoredByModel},selectedScenes:decisions,skipped,limitations:[...catalog.limitations,...(["reasoning_cost","architecture_tradeoff"].includes(brief.editorial_angle)?["The editorial angle does not establish a causal reasoning or architecture effect; validate configuration metadata and controlled conditions separately."]:[])]}};
 }
 async function verifyLive(page,expected){
   const source=await page.evaluate(()=>window.__MCB_DASHBOARD_DATA__?.overview??window.__MCB_OVERVIEW__??null);
