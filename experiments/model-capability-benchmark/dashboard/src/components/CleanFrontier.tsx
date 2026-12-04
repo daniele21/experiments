@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import type { FrontierPoint } from '../types';
+import { recalculateFrontier } from './frontierSelection';
 import { chartLabel } from './presentationLogic';
 import { milliseconds, score } from '../utils';
 import './presentation.css';
@@ -11,7 +12,7 @@ export function cleanFrontierMetric(value:string|null):CleanFrontierMetric|null 
   return value!==null&&Object.prototype.hasOwnProperty.call(metricLabels,value)?value as CleanFrontierMetric:null;
 }
 export function CleanFrontier({points,metric,fixture,cohort,headline}:{points:FrontierPoint[];metric:CleanFrontierMetric;fixture:boolean;cohort:string;headline?:string|null}){
-  const valid=points.filter(p=>typeof p[metric]==='number'&&Number.isFinite(p[metric])&&p[metric]!>0&&typeof p.quality==='number'&&Number.isFinite(p.quality)&&p.quality!>=0&&p.quality!<=100);
+  const valid=recalculateFrontier(points.filter(p=>typeof p[metric]==='number'&&Number.isFinite(p[metric])&&p[metric]!>0&&typeof p.quality==='number'&&Number.isFinite(p.quality)&&p.quality!>=0&&p.quality!<=100));
   const [focus,setFocus]=useState<string|null>(null);
   const active=valid.find(p=>p.model_signature===focus);
   const efficient=valid.filter(p=>p[flags[metric]]).sort((a,b)=>a[metric]!-b[metric]!||a.quality!-b.quality!);
