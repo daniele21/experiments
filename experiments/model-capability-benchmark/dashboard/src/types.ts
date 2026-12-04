@@ -45,6 +45,11 @@ export interface ResourceSummary {
   system_available_memory_bytes_min: number | null;
   accelerator_memory_bytes_peak: number | null;
   sampling_error_count: number;
+  system_swap_used_bytes_peak?: number | null;
+  system_swap_delta_bytes_max_per_case?: number | null;
+  host_memory_pressure_max?: 'normal' | 'elevated' | 'critical' | null;
+  swap_delta_case_count?: number;
+  pressure_case_count?: number;
 }
 
 export interface CapabilityCell {

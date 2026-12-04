@@ -57,5 +57,8 @@ Per-case raw telemetry now preserves observed swap peak/delta and host guard
 pressure/source when available. They are host-wide, sampled, not model-attributed
 SSD I/O; no extrapolation of RAM savings from RSS. TTFT, prefill/decode speed,
 SSD I/O, native Metal peak and expert cache hit rate remain unqualified or
-unavailable. The initial telemetry addition is raw evidence only; analytics
-and dashboard extension requires its own compatible schema work.
+unavailable. DuckDB projects nullable host metrics into current cells and run audit.
+The run detail exposes the sampled swap peak, maximum signed per-case delta,
+worst observed pressure and evidence case counts. Never sum case swap deltas.
+Older projections are migrated additively; use the standard rebuild to reproject
+existing JSONL evidence. No changes to quality or Pareto scoring.

@@ -456,6 +456,14 @@ def _create_schema(connection: Any) -> None:
          AND q.capability_id = b.capability_id;
 
 
+        """
+    )
+    # Existing analytics databases remain valid; old evidence stays NULL.
+    connection.execute("ALTER TABLE resource_summaries ADD COLUMN IF NOT EXISTS system_swap_used_bytes_peak DOUBLE")
+    connection.execute("ALTER TABLE resource_summaries ADD COLUMN IF NOT EXISTS system_swap_delta_bytes DOUBLE")
+    connection.execute("ALTER TABLE resource_summaries ADD COLUMN IF NOT EXISTS host_memory_pressure_max VARCHAR")
+    connection.execute(
+        """
         CREATE OR REPLACE VIEW v_current_resource_results AS
         SELECT
             r.run_id,
@@ -473,6 +481,14 @@ def _create_schema(connection: Any) -> None:
             MAX(r.process_rss_bytes_peak) AS process_rss_bytes_peak,
             MIN(r.system_available_memory_bytes_min) AS system_available_memory_bytes_min,
             MAX(r.accelerator_memory_bytes_peak) AS accelerator_memory_bytes_peak,
+            MAX(r.system_swap_used_bytes_peak) AS system_swap_used_bytes_peak,
+            MAX(r.system_swap_delta_bytes) AS system_swap_delta_bytes_max_per_case,
+            CASE MAX(CASE r.host_memory_pressure_max
+                WHEN 'normal' THEN 1 WHEN 'elevated' THEN 2 WHEN 'critical' THEN 3 END)
+                WHEN 1 THEN 'normal' WHEN 2 THEN 'elevated' WHEN 3 THEN 'critical'
+            END AS host_memory_pressure_max,
+            COUNT(r.system_swap_delta_bytes) AS swap_delta_case_count,
+            COUNT(r.host_memory_pressure_max) AS pressure_case_count,
             SUM(r.sampling_error_count) AS sampling_error_count
         FROM resource_summaries r
         JOIN v_current_performance_results p
@@ -954,13 +970,26 @@ def _project_one(connection: Any, run_dir: Path) -> tuple[bool, str]:
                 summary.get("system_available_memory_bytes_min"),
                 summary.get("accelerator_memory_bytes_peak"),
                 int(summary.get("sampling_error_count") or 0),
+                summary.get("system_swap_used_bytes_peak"),
+                summary.get("system_swap_delta_bytes"),
+                summary.get("host_memory_pressure_max")
+                if summary.get("host_memory_pressure_max") in ("normal", "elevated", "critical")
+                else None,
             ]
         )
     if resource_rows:
         connection.executemany(
             """
-            INSERT INTO resource_summaries VALUES (
-                ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
+            INSERT INTO resource_summaries (
+                run_id, case_id, attempt, model_key, model_signature,
+                execution_signature, capability_id, runtime_key, source, scope,
+                sample_count, sample_interval_ms, process_cpu_percent_avg,
+                process_rss_bytes_avg, process_rss_bytes_peak,
+                system_available_memory_bytes_min, accelerator_memory_bytes_peak,
+                sampling_error_count, system_swap_used_bytes_peak,
+                system_swap_delta_bytes, host_memory_pressure_max
+            ) VALUES (
+                ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
             )
             """,
             resource_rows,

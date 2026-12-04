@@ -537,6 +537,14 @@ def export_dashboard_data(
                         AS system_available_memory_bytes_min,
                     MAX(accelerator_memory_bytes_peak)
                         AS accelerator_memory_bytes_peak,
+                    MAX(system_swap_used_bytes_peak) AS system_swap_used_bytes_peak,
+                    MAX(system_swap_delta_bytes) AS system_swap_delta_bytes_max_per_case,
+                    CASE MAX(CASE host_memory_pressure_max
+                        WHEN 'normal' THEN 1 WHEN 'elevated' THEN 2 WHEN 'critical' THEN 3 END)
+                        WHEN 1 THEN 'normal' WHEN 2 THEN 'elevated' WHEN 3 THEN 'critical'
+                    END AS host_memory_pressure_max,
+                    COUNT(system_swap_delta_bytes) AS swap_delta_case_count,
+                    COUNT(host_memory_pressure_max) AS pressure_case_count,
                     SUM(sampling_error_count) AS sampling_error_count
                 FROM resource_summaries
                 WHERE run_id = ?

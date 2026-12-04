@@ -729,6 +729,29 @@ export function RunPage({ runId }: { runId: string }) {
               </div>
             ))}
           </div>
+          <details className="timeline-details">
+            <summary>Out-of-core · host memory evidence</summary>
+            <p className="muted">Host-wide sampled values, not model-attributed RAM or SSD throughput. Swap delta is the largest signed change within a sampled case; deltas are not summed across cases.</p>
+            <div className="table-scroll">
+              <table>
+                <thead><tr><th>Model / capability</th><th>Swap peak</th><th>Max case delta</th><th>Worst pressure</th><th>Cases with delta / pressure</th></tr></thead>
+                <tbody>
+                  {payload?.resources.map((resource) => {
+                    const delta = resource.system_swap_delta_bytes_max_per_case;
+                    return (
+                      <tr key={resource.model_key + resource.capability_id}>
+                        <td>{resource.model_key} · {capabilityLabel(resource.capability_id)}</td>
+                        <td>{bytes(resource.system_swap_used_bytes_peak)}</td>
+                        <td>{delta == null ? '—' : `${delta < 0 ? '−' : '+'}${bytes(Math.abs(delta))}`}</td>
+                        <td>{resource.host_memory_pressure_max ?? '—'}</td>
+                        <td>{resource.swap_delta_case_count ?? '—'} / {resource.pressure_case_count ?? '—'}</td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </details>
         </div>
       </section>
       <section className="analysis-card">
