@@ -275,8 +275,8 @@ for point overlap, mobile readability and evidence before publication.
 
 ### Presentation Clean (MCB scatterplots)
 
-The clean variant is available via **Clean 4:5** in the Presentation latency
-and memory views, or `&clean=1` on their shareable URLs. It uses the same
+The clean variant is available via **Clean 4:5** in all six Compare
+Presentation views, or `&clean=1` on their shareable URLs. It uses the same
 plot points and underlying measured values as the interactive variant.
 The capture target remains `mcb-presentation`, now with
 `data-clean="true"` for the fixed 4:5 panel. Its chart and details stage
@@ -293,8 +293,7 @@ Missing or invalid observations remain unavailable. RSS in the clean
 view is labeled GiB (bytes / 2^30). The caveat on unequal coverage and
 case counts remains visible; these are not hardware-normalized or
 matched-case claims. Metric content updates immediately rather than
-using wall-clock CSS animations. Only latency and RSS scatter views
-have the new clean variant; the other presentation panels are unchanged.
+using wall-clock CSS animations. The same fixed-aspect shell is also used for task, metric, resource and evidence panels.
 
 ```bash
 npm run director -- render --storyboard examples/mcb-presentation-clean.json \
@@ -311,3 +310,53 @@ data is rejected. The output fills the 1080 × 1350 video with the clean
 panel. Browser acceptance checks the panel, plot and detail geometry
 before/after hover, persistence when leaving the chart, 360 px width,
 and capture dimensions/scale on actual encoded preview frames.
+
+
+### Multi-panel Clean suite
+
+The clean redesign extends to all six Compare views, plus the separate local
+Pareto Frontier. Compare uses the current decision snapshot; Frontier uses
+the existing frontier payload and filtered cohort (not necessarily the same
+population or benchmark result policy). No model rankings are inferred from
+incomplete evidence. A/B deltas consistently use A as the reference when both
+selected models are the relevant pair. Short scatter labels are placed only
+when a non-overlapping slot is available; full model identifiers are retained
+in the DOM and hover details. The operator headline is configurable, bounded
+to 56 characters, and outside the capture. Review long headlines for clipping.
+
+Capabilities shows at most four datasets per page on a common 0–100 bar
+scale. Hover or keyboard focus keeps the selected task's scores and case
+counts visible. The page selector is outside the capture. The URL supports
+zero-based `page`, optional `task` (the capability::dataset key on that page),
+and `headline`. Resources labels RSS in GiB and retains provenance and scope
+warnings. Metrics and Evidence show observed values and incomplete coverage
+rather than inventing a winner.
+
+Frontier: `/frontier?clean=1&metric=latency_p50_ms` (also supports
+`parameters_b`, `artifact_size_bytes`, `peak_rss_bytes`). Use the existing
+family and model filters to choose a cohort. The capture target is
+`mcb-frontier-presentation`; hit circles expose
+`frontier-clean-point-<model_signature>`. The same Pareto computation
+recalculates the flags for the valid measured points in the filtered cohort;
+hover persists and Escape resets focus. All local models remain visible
+unless filtered by the operator.
+
+With MCB on port 5175:
+
+```bash
+npm run director -- explore \
+  --exploration examples/mcb-clean-suite-exploration.json \
+  --output ./results/mcb-clean-suite-review-01
+npm run director -- render \
+  --storyboard examples/mcb-clean-suite.json \
+  --output ./results/mcb-clean-suite-video-01
+```
+
+Discovery captures seven clean views. The 28-second draft renders six scenes
+(latency, tasks, resources, metrics, frontier, evidence) with real hover on
+the selected pair and the first two displayed tasks. It is an integration
+test / review draft, not a final editorial claim about which tasks matter
+most. It rejects visible fixture banners and requires the expected model
+keys in the Compare scenes. The separate frontier uses its measured cohort.
+The actual user's data and full visual quality still require local review.
+The renderer does not require new code to switch between these panels.
