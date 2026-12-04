@@ -44,7 +44,8 @@ export function InteractiveScatter({ selected, field, metric, clean=false, conte
   const ordered=[...visiblePoints].sort((a,b)=>Number(selected.some(m=>m.model_signature===a.model.model_signature))-Number(selected.some(m=>m.model_signature===b.model.model_signature)));
   const toggle=(key:string,multi:boolean)=>setPinned(previous=>togglePinned(previous,key,multi));
   const cross=active.length===1?points.find(p=>p.model.model_signature===active[0]):undefined;
-  const crossColor=cross?modelColor(cross.model,selected):'#fff';
+  const colorFor=(m:DecisionModelSummary)=>neighbor?.model.model_signature===m.model_signature&&!selected.some(s=>s.model_signature===m.model_signature)?'#f6b85f':modelColor(m,selected);
+  const crossColor=cross?colorFor(cross.model):'#fff';
   const reset=()=>{setPinned([]);setHovered(null)};
   const xBadge=cross?Math.max(112,Math.min(570,x(cross.x))):0;
   // Place short labels in deterministic, non-overlapping slots, leaving hit
@@ -69,7 +70,7 @@ export function InteractiveScatter({ selected, field, metric, clean=false, conte
     labelRects.push(box);return [{model:m,box,cx,cy,label,index}];
   }):[];
   return <div className={"mcb-presentation-plot"+(clean?" mp-clean-plot":"")} data-testid={'presentation-scatter-'+metric} data-context-eligible={context?String(context.eligible):undefined} data-frontier-visible={String(revealed)} data-frontier-line-visible={String(lineVisible)} data-cohort-size={points.length} data-visible-points={visiblePoints.length} data-zoom-region={String(Boolean(zoomRegion&&contextMode))} onKeyDown={e=>{if(e.key==="Escape")reset()}}>
-    <div className="mp-plot-heading"><div>{!clean&&<h3>{metric==='speed'?'Quality × Latency':'Quality × Peak process RSS'}</h3>}<p>{context?(zoomRegion?visiblePoints.length+'/'+points.length+' points shown · zoom · ':points.length+' points · one per measured ')+(context.eligible?'local configuration':'configuration · frontier unavailable')+' · '+(metric==='speed'?'log P50':'RSS GiB'):metric==='speed'?'Observed P50 · logarithmic scale':'Sampled process memory · GiB'}</p></div>{!clean&&<button type="button" className="mp-reset" onClick={reset}>Reset focus</button>}</div>
+    <div className="mp-plot-heading"><div>{!clean&&<h3>{metric==='speed'?'Quality × Latency':'Quality × Peak process RSS'}</h3>}<p>{context?(zoomRegion?visiblePoints.length+'/'+points.length+' points shown · zoom · full cohort retained':points.length+' points · one per measured '+(context.eligible?'local configuration':'configuration · frontier unavailable'))+' · '+(metric==='speed'?'log P50':'RSS GiB'):metric==='speed'?'Observed P50 · logarithmic scale':'Sampled process memory · GiB'}</p></div>{!clean&&<button type="button" className="mp-reset" onClick={reset}>Reset focus</button>}</div>
     {points.length<2?<p className="mp-empty">Not enough measured points.</p>:<svg className="mp-scatter" viewBox="0 0 640 352" role="group" aria-label="Interactive model scatterplot">
       <defs><clipPath id={clipId}><rect x="74" y="34" width="542" height="260"/></clipPath></defs>
       {[0,1,2,3,4].map(i=>domain.minY+(domain.maxY-domain.minY)*i/4).map(v=><g key={v}><line x1="74" x2="616" y1={y(v)} y2={y(v)} className="mp-grid"/>{(!clean||!cross||Math.abs(y(v)-y(cross.quality))>18)&&<text x="64" y={y(v)+5} textAnchor="end">{zoomRegion?Number(v.toFixed(1)):v}</text>}</g>)}
@@ -87,7 +88,7 @@ export function InteractiveScatter({ selected, field, metric, clean=false, conte
         const m=p.model,key=m.model_signature,focused=active.includes(key),slot=selected.findIndex(s=>s.model_signature===key),chosen=slot>=0,c=modelColor(m,selected);
         const status=revealed&&context?contextStatus(context,key):null;
         const adjacent=neighbor?.model.model_signature===key;
-        const pointColor=adjacent&&!chosen?'#f6b85f':c;
+        const pointColor=colorFor(m);
         return <g key={key} role="button" tabIndex={0} aria-label={'Inspect '+m.model_key} aria-pressed={pinned.includes(key)}
           onPointerEnter={()=>setHovered(key)} onPointerLeave={()=>{if(!clean)setHovered(null)}} onFocus={()=>setHovered(key)} onBlur={()=>{if(!clean)setHovered(null)}}
           onClick={e=>toggle(key,e.ctrlKey||e.metaKey||e.shiftKey)} onKeyDown={e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();toggle(key,e.ctrlKey||e.metaKey||e.shiftKey)} if(e.key==='Escape'){setHovered(null);setPinned([])}}}>
@@ -104,7 +105,7 @@ export function InteractiveScatter({ selected, field, metric, clean=false, conte
           :<path key={model.model_signature} data-testid={'scatter-label-'+model.model_signature} d={'M'+(76+index*(selected.length===3?178:210))+' 21 L'+cx+' '+cy} stroke={color} opacity=".65" strokeDasharray="3 4" fill="none" pointerEvents="none"/>;
       })}
     </svg>}
-    {clean?<CleanScatterDetails shown={shown} selected={selected} metric={metric} color={m=>modelColor(m,selected)} context={context} revealed={revealed}/>:<><div className="mp-focus-details" aria-live="polite" data-testid="scatter-focus-details">
+    {clean?<CleanScatterDetails shown={shown} selected={selected} metric={metric} color={colorFor} context={context} revealed={revealed}/>:<><div className="mp-focus-details" aria-live="polite" data-testid="scatter-focus-details">
       {shown.map(m=><div key={m.model_signature} data-testid={'scatter-focus-'+m.model_signature} className="mp-focus-model" style={{'--mp-model':modelColor(m,selected)} as CSSProperties}>
         <strong>{m.model_key}</strong>
         <div className="mp-metric-line"><span>Quality <b>{display(m,'quality')}</b></span><span>P50 <b>{display(m,'speed')}</b></span><span>Peak RSS <b>{display(m,'memory')}</b></span></div>
