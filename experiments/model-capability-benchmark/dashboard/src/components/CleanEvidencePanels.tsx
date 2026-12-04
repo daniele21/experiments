@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { DecisionModelSummary, DecisionDatasetSummary } from '../types';
 import { cockpitDatasets, cockpitMetricValue, type CockpitModels } from './compareCockpitLogic';
-import { observedDifferences, presentationName, presentationPage } from './presentationLogic';
+import { observedDifferences, presentationName, presentationPage, editorialTasks } from './presentationLogic';
 import { peakAttribution, getHardwareComparability } from './hardwareEvidence';
 import { capabilityLabel, milliseconds, percent, score } from '../utils';
 
@@ -23,18 +23,18 @@ export function CleanEvidencePanels({selected,datasetRows,view,page,initialTask}
   const report=cockpitDatasets(selected,datasetRows);
   const perPage=4;
   const pageIndex=presentationPage(page,report.datasets.length,perPage);
-  const visible=report.datasets.slice(pageIndex*perPage,(pageIndex+1)*perPage);
+  const visible=editorialTasks(report.datasets).slice(pageIndex*perPage,(pageIndex+1)*perPage);
   const [focus,setFocus]=useState<string|null>(initialTask);
   const active=visible.find(row=>row.key===focus);
   const pair=selected.length===2?observedDifferences(selected[1],selected[0]):null;
   const host=getHardwareComparability(selected);
   const samePolicy=selected.every(m=>m.quality_policy_id===selected[0].quality_policy_id);
-  const sameCounts=report.datasets.filter(r=>r.shared&&new Set(r.samples).size===1).length;
+  const sameCounts=report.sharedSameMetricEqualCounts;
   return <div className={'mp-clean-evidence-body mp-clean-'+view} data-testid={'clean-'+view}>
     <CleanModelLegend selected={selected}/>
     {view==='capabilities'&&<>
       <div className="mp-clean-task-list" data-model-count={selected.length} role="group" aria-label="Dataset comparisons">
-        {visible.map(row=><div key={row.key} className={'mp-clean-task'+(active?.key===row.key?' focused':'')} data-testid={'clean-task-'+row.key} data-dataset-key={row.key}
+        {visible.map(row=><div key={row.key} className={'mp-clean-task'+(active?.key===row.key?' focused':'')} data-testid={'clean-task-'+row.key} data-dataset-key={row.key} data-same-metric={String(row.sameMetric)} data-equal-counts={String(row.equalSampleCounts)}
           role="button" tabIndex={0} aria-pressed={active?.key===row.key} aria-label={'Inspect '+capabilityLabel(row.capability)+' · '+row.dataset}
           onPointerEnter={()=>setFocus(row.key)} onFocus={()=>setFocus(row.key)} onClick={()=>setFocus(row.key)}
           onKeyDown={e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();setFocus(row.key)}if(e.key==='Escape')setFocus(null)}}>
@@ -46,8 +46,8 @@ export function CleanEvidencePanels({selected,datasetRows,view,page,initialTask}
       <section className="mp-clean-task-detail" data-testid="clean-task-detail" aria-live="polite">
         {active?<><div className="mp-clean-task-caption"><b>{capabilityLabel(active.capability)}</b><span>{active.dataset}</span></div>
           <div className="mp-clean-task-values" style={{gridTemplateColumns:'repeat('+selected.length+', minmax(0,1fr))'}}>{active.values.map((v,i)=><div key={i}><span>{letters[i]} · {active.samples[i]} cases</span><strong style={{color:colors[i]}}>{v==null?'—':score(v)}</strong></div>)}</div>
-          <p>{selected.length===2&&active.shared?'B − A: '+signed(active.values[1]!-active.values[0]!,' pts'):'Scores as reported'} · {active.shared&&new Set(active.samples).size===1?'Equal counts do not prove matched case IDs.':'Missing scores or unequal counts; compare cautiously.'}</p>
-        </>:<><div className="mp-clean-task-caption"><b>{report.shared}/{report.union} shared scored datasets</b><span>Observed scores by dataset and capability.</span></div><p>Page {pageIndex+1}/{Math.max(1,Math.ceil(report.datasets.length/perPage))} · {visible.length} displayed datasets · common 0–100 bar scale</p></>}
+          <p>{selected.length===2&&active.sameMetric?'B − A: '+signed(active.values[1]!-active.values[0]!,' pts'):'Scores as reported; no matched metric delta'} · {active.sameMetric&&active.equalSampleCounts?'Same metric, equal counts; case IDs not verified.':'Missing scores, metric mismatch or unequal counts; compare cautiously.'}</p>
+        </>:<><div className="mp-clean-task-caption"><b>{report.shared}/{report.union} shared scored task pairs</b><span>One task = capability × dataset. Stronger evidence first.</span></div><p>Page {pageIndex+1}/{Math.max(1,Math.ceil(report.datasets.length/perPage))} · {visible.length} displayed datasets · common 0–100 bar scale</p></>}
       </section>
     </>}
     {view==='metrics'&&<div className="mp-clean-metric-list">{(['quality','speed','reliability'] as const).map(metric=><section className="mp-clean-metric-section" key={metric} data-testid={'clean-metric-'+metric}><h3>{metric==='quality'?'Aggregate quality':metric==='speed'?'Observed P50 latency':'Observed failure rate'}</h3><div className="mp-clean-task-values" style={{gridTemplateColumns:'repeat('+selected.length+', minmax(0,1fr))'}}>{selected.map((m,i)=><div key={m.model_signature}><span>{letters[i]}</span><strong style={{color:colors[i]}}>{metricValue(m,metric)}</strong></div>)}</div>{pair&&metric!=='reliability'&&<p>B − A: {metric==='quality'?signed(pair.qualityPoints,' pts'):signed(pair.latencyPercent,'% relative to A')}</p>}</section>)}</div>}
@@ -56,9 +56,9 @@ export function CleanEvidencePanels({selected,datasetRows,view,page,initialTask}
       <section className="mp-clean-hosts"><h3>Host & measurement scope</h3>{selected.map((m,i)=>{const at=peakAttribution(m);return <div key={m.model_signature}><b style={{color:colors[i]}}>{letters[i]} · {at.environment?.cpu_model??'Host unknown'}</b><span>{at.provenance} · {m.resource_summary?.scope??'Scope unknown'}</span></div>})}<p>{host.status==='matched'?'Reported peak-run host specifications match. Runtime and load may still differ.':host.status==='mismatch'?'Different reported peak-run hosts; descriptive comparison only.':'Peak-run hardware or measurement scope not fully comparable.'}</p></section>
     </div>}
     {view==='evidence'&&<div className="mp-clean-coverage-body">
-      <section><strong>{report.shared}/{report.union}</strong><h3>Shared scored datasets</h3><div className="mp-clean-coverage-track"><i style={{width:report.union?report.shared/report.union*100+'%':'0%'}}/></div><p>{sameCounts} shared datasets have equal sample counts. This does not establish matched case identities.</p></section>
-      <section><h3>Coverage by model</h3>{selected.map((m,i)=><div className="mp-clean-coverage-row" key={m.model_signature}><span>{letters[i]} · {presentationName(m)}</span><b style={{color:colors[i]}}>{m.quality_coverage_datasets}/{m.quality_total_datasets}</b><small>{m.observed_case_count} observed cases</small></div>)}</section>
-      <p>{samePolicy?'Same reported quality policy.':'Different reported quality policies.'} {selected.every(m=>m.quality_coverage_complete)?'Complete reported coverage.':'Incomplete quality coverage.'} No equivalence or universal winner is inferred.</p>
+      <section><strong>{report.shared}/{report.union}</strong><h3>Shared scored task pairs</h3><div className="mp-clean-coverage-track"><i style={{width:report.union?report.shared/report.union*100+'%':'0%'}}/></div><p>One task = capability × dataset. {sameCounts} pairs share the same metric and equal positive case counts; case IDs not verified.</p></section>
+      <section><h3>Scored task pairs by model</h3>{selected.map((m,i)=><div className="mp-clean-coverage-row" key={m.model_signature}><span>{letters[i]} · {presentationName(m)}</span><b data-testid={"scored-task-count-"+i} style={{color:colors[i]}}>{report.scoredByModel[i]}/{report.union}</b><small>{m.quality_coverage_datasets}/{m.quality_total_datasets} observed dataset IDs · {m.observed_case_count} cases</small></div>)}</section>
+      <p>{samePolicy?'Same reported quality policy.':'Different reported quality policies.'} {selected.every(m=>m.quality_coverage_complete)?'Complete capability score coverage.':'Incomplete capability score coverage.'} No equivalence or universal winner is inferred.</p>
     </div>}
   </div>;
 }
