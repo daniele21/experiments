@@ -1,8 +1,8 @@
 from __future__ import annotations
 
+import re
 from collections.abc import Callable, Mapping
 from pathlib import Path
-import re
 from typing import Any
 
 from benchmark_core import (
@@ -246,10 +246,10 @@ class KorgisManagedRuntime:
         records = identity.get("models")
         public = records.get(key) if isinstance(records, Mapping) and isinstance(key, str) else None
         if not isinstance(public, dict):
-            raise RuntimeError("Korgis verified identity unavailable")
+            raise TypeError("Korgis verified identity unavailable")
         item, runtime = public.get("model"), public.get("runtime")
         if not isinstance(item, dict) or not isinstance(runtime, dict):
-            raise RuntimeError("Korgis verified identity incomplete")
+            raise TypeError("Korgis verified identity incomplete")
         digest = item.get("artifact_digest")
         fingerprint = runtime.get("fingerprint")
         snapshot = activation.get("runtime_identity")
@@ -271,7 +271,8 @@ class KorgisManagedRuntime:
         ):
             raise RuntimeError("Korgis verified bundle identity mismatch")
         version = runtime.get("version")
-        match = re.fullmatch(r"build-[1-9][0-9]*@([0-9a-f]{7,40})", version or "")
+        match = (re.fullmatch(r"build-[1-9][0-9]*@([0-9a-f]{7,40})", version)
+                 if isinstance(version, str) else None)
         if not match or not str(requirements["required_backend_commit"]).startswith(match[1]):
             raise RuntimeError("Korgis required backend revision mismatch")
         cfg = runtime.get("config")
