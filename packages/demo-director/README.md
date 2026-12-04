@@ -451,3 +451,139 @@ the current data contains a distinct lower-resource neighbor for B. It
 intentionally fails if that target is absent or not actionable. The previous
 `mcb-context-frontier.json` remains usable for a comparison without that
 required neighbor. Never substitute fixture data for the real snapshot.
+
+
+## Editorial Engine V1: strategy → evidence-bound video
+
+The generic compiler now accepts a semantic editorial brief rather than a
+hand-written storyboard. The first adapter is MCB; the existing renderer
+and manual V1/V2 storyboards remain compatible. The core is deterministic
+and does not call an LLM. A human or ChatGPT selects the editorial angle,
+models and optional semantic scenes after reviewing the evidence.
+
+### 1. Export an evidence and visual catalog
+
+Use the current projected dashboard (no new inference is needed):
+
+```bash
+cd ~/Projects/experiments/packages/demo-director
+EVIDENCE=../../experiments/model-capability-benchmark/results/analytics/dashboard/overview.json
+
+npm run director -- catalog --experiment mcb \
+  --evidence "$EVIDENCE" --output ./results/mcb-catalog-01
+```
+
+If the overview is missing or stale, rebuild it from the MCB directory with
+`uv run model-bench project --rebuild --export-dashboard`. The catalog ZIP
+contains the model identities, observed aggregate metrics, task scores and
+sample counts, selected generation/hardware metadata, visual catalog and
+available editorial presets. It does not contain raw prompts or case texts.
+Review the exported model/run/hardware metadata before sharing it.
+
+### 2. Choose the editorial angle
+
+A brief is a versioned JSON object. Use exact model keys from the catalog.
+A is the reference; B and optional C are the compared models.
+
+```json
+{
+  "version": 1,
+  "experiment": "mcb",
+  "models": ["qwen3.8-27b-ud-q4km-thinking", "inkling-2-mini-ud-q4km"],
+  "editorial_angle": "deployment_tradeoff",
+  "duration_seconds": 28,
+  "format": "4:5",
+  "audience": "linkedin",
+  "style": "clean"
+}
+```
+
+Presets: `deployment_tradeoff`, `capability_strengths`, `reasoning_cost`,
+`architecture_tradeoff`, `reliability`, `memory_efficiency`. They
+prioritize different visuals and use only supported observed evidence.
+Architecture/reasoning labels describe editorial intent, not causal
+conclusions or proof of a model architecture. The reasoning preset
+prioritizes an eligible math/reasoning task when present.
+
+Optionally specify `focus` as an ordered array of
+`quality`, `latency`, `memory`, `capabilities`, `reliability`,
+`frontier` (this replaces the preset's default visual order).
+For full editorial control, set `editorial_angle: "custom"` and specify
+`scenes`, e.g.:
+
+```json
+[
+  {"view": "capabilities", "tasks": ["mathematical-reasoning::math-reasoning-controlled-v3"]},
+  {"view": "frontier", "neighbor": false, "zoom": true, "weight": 4},
+  {"view": "resources", "weight": 1}
+]
+```
+
+These are semantic scene descriptors, not CSS selectors or coordinates.
+Valid views are `latency`, `frontier`, `memory`, `capabilities`,
+`metrics`, `resources`, `evidence`. Explicit task keys must exist in the
+catalog with aligned signatures, the same metric and equal positive case
+counts. Equal counts are not proof of matched sample IDs or lineage.
+When no tasks are specified, the same evidence-first ordering as the
+dashboard selects up to two supported contrasts. Each task gets a focused
+scene, including the correct page and persistent task focus. No standalone
+coverage scene is included by default. Coverage caveats remain in the UI.
+An optional `editorial_note` is saved for review, not rendered as a claim.
+
+The adapter builds the timeline, stable targets, scene guards, headings
+derived from observed data and frame allocation. Unavailable preset
+visuals are skipped with reasons; the contextual frontier can fall back
+to a descriptive scatter. Adjacent configurations are optional by default
+and are never invented. A short preset may omit lower-priority tail scenes.
+Explicit unsupported scenes or too-short explicit edits fail with a
+diagnostic instead of changing the editorial intent.
+
+### 3. Compile, review, render
+
+With the MCB dashboard running on port 5175:
+
+```bash
+npm run director -- compile \
+  --brief examples/mcb-editorial-brief.json \
+  --evidence "$EVIDENCE" --output ./results/mcb-compiled-01
+
+npm run director -- render \
+  --compilation ./results/mcb-compiled-01/compilation.json \
+  --output ./results/mcb-editorial-review-01 --samples-only
+
+npm run director -- render \
+  --compilation ./results/mcb-compiled-01/compilation.json \
+  --output ./results/mcb-editorial-video-01
+```
+
+Or compile and render in a single command:
+
+```bash
+npm run director -- render \
+  --brief examples/mcb-reasoning-brief.json \
+  --evidence "$EVIDENCE" --output ./results/mcb-reasoning-video-01
+```
+
+The example requires both the thinking and non-thinking model keys in the
+current projection. Replace the brief's models/angle for a new experiment.
+All output directories must be new.
+
+Compilation saves `compilation.json`, `storyboard.json` and
+`editorial-decision.json` (evidence, selected/omitted scenes and caveats).
+The compilation stores a canonical SHA-256 digest of the decision
+snapshot and result view, plus the storyboard digest. Compiled rendering
+verifies the live injected MCB data before rendering, at each staged
+scene, and before final encoding; stale or fixture data is rejected.
+This is a reproducibility check, not a cryptographic signature or a
+guarantee that every visual claim is valid. Rendering a manual
+`--storyboard` remains possible but does not check the snapshot digest.
+
+The sample-only mode executes all recorded actions while saving three
+previews per scene. It is the recommended preflight for new cohorts,
+especially overlapping scatter points or long labels. V1 supports
+2–3 models, clean 4:5 at 25 fps, 12–120 second edits; 12 seconds may be
+insufficient for some selected scenes. MCB is the only implemented
+adapter. The server still needs to be running locally. Editorial judgment,
+architecture/reasoning attribution, visual review and publication approval
+remain human/ChatGPT tasks. The catalog is designed to support that
+conversation; the compiler is not an autonomous creative or research agent.
