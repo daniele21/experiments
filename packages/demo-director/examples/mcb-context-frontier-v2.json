@@ -1,0 +1,313 @@
+{
+  "version": 2,
+  "application": {
+    "origin": "http://127.0.0.1:5175",
+    "path": "/compare?modelA=qwen3.8-27b-ud-q4km-thinking&modelB=inkling-2-mini-ud-q4km&presentation=latency&clean=1&context=1"
+  },
+  "video": {
+    "width": 1080,
+    "height": 1350,
+    "fps": 25
+  },
+  "viewport": {
+    "width": 1280,
+    "height": 1350,
+    "deviceScaleFactor": 2
+  },
+  "setup": [
+    {
+      "type": "wait-visible",
+      "target": {
+        "testId": "mcb-presentation"
+      }
+    },
+    {
+      "type": "reject-visible",
+      "target": {
+        "testId": "presentation-fixture"
+      }
+    },
+    {
+      "type": "wait-visible",
+      "target": {
+        "css": "[data-selected-slot=\"A\"][data-model-key=\"qwen3.8-27b-ud-q4km-thinking\"]"
+      }
+    },
+    {
+      "type": "wait-visible",
+      "target": {
+        "css": "[data-selected-slot=\"B\"][data-model-key=\"inkling-2-mini-ud-q4km\"]"
+      }
+    },
+    {
+      "type": "wait-visible",
+      "target": {
+        "css": "[data-testid=\"presentation-scatter-speed\"][data-context-eligible=\"true\"][data-frontier-visible=\"false\"]"
+      }
+    },
+    {
+      "type": "wait-visible",
+      "target": {
+        "testId": "context-frontier-toggle"
+      }
+    },
+    {
+      "type": "wait-visible",
+      "target": {
+        "testId": "context-frontier-points"
+      }
+    },
+    {
+      "type": "wait-visible",
+      "target": {
+        "testId": "context-zoom-toggle"
+      }
+    }
+  ],
+  "layout": {
+    "background": "#111820",
+    "content": {
+      "x": 0,
+      "y": 0,
+      "width": 1080,
+      "height": 1350,
+      "fit": "contain"
+    },
+    "showCursor": true,
+    "overlays": []
+  },
+  "scenes": [
+    {
+      "id": "context-frontier",
+      "title": "Observed frontier, staged reveal and nearest faster alternative",
+      "frames": 400,
+      "setup_actions": [],
+      "recorded_actions": [
+        {
+          "type": "hover",
+          "target": {
+            "css": "[data-selected-slot=\"A\"][data-model-key=\"qwen3.8-27b-ud-q4km-thinking\"]"
+          },
+          "startFrame": 30
+        },
+        {
+          "type": "hover",
+          "from": {
+            "css": "[data-selected-slot=\"A\"][data-model-key=\"qwen3.8-27b-ud-q4km-thinking\"]"
+          },
+          "target": {
+            "css": "[data-selected-slot=\"B\"][data-model-key=\"inkling-2-mini-ud-q4km\"]"
+          },
+          "startFrame": 90,
+          "endFrame": 110
+        },
+        {
+          "type": "click",
+          "target": {
+            "testId": "context-frontier-points"
+          },
+          "startFrame": 150
+        },
+        {
+          "type": "click",
+          "target": {
+            "testId": "context-frontier-toggle"
+          },
+          "startFrame": 185
+        },
+        {
+          "type": "click",
+          "target": {
+            "testId": "context-zoom-toggle"
+          },
+          "startFrame": 225
+        },
+        {
+          "type": "hover",
+          "target": {
+            "css": "[data-selected-slot=\"B\"][data-model-key=\"inkling-2-mini-ud-q4km\"]"
+          },
+          "startFrame": 250
+        },
+        {
+          "type": "hover",
+          "from": {
+            "css": "[data-selected-slot=\"B\"][data-model-key=\"inkling-2-mini-ud-q4km\"]"
+          },
+          "target": {
+            "css": "[data-context-neighbor=\"lower\"]:not([data-selected-slot])"
+          },
+          "startFrame": 310,
+          "endFrame": 330
+        }
+      ],
+      "camera": {
+        "type": "element",
+        "target": {
+          "testId": "mcb-presentation"
+        }
+      },
+      "overlays": []
+    },
+    {
+      "id": "tasks",
+      "title": "Evidence-first task contrasts",
+      "frames": 200,
+      "setup_actions": [
+        {
+          "type": "navigate",
+          "path": "/compare?modelA=qwen3.8-27b-ud-q4km-thinking&modelB=inkling-2-mini-ud-q4km&presentation=capabilities&clean=1"
+        },
+        {
+          "type": "wait-visible",
+          "target": {
+            "testId": "mcb-presentation"
+          }
+        },
+        {
+          "type": "reject-visible",
+          "target": {
+            "testId": "presentation-fixture"
+          }
+        },
+        {
+          "type": "wait-visible",
+          "target": {
+            "css": ".mp-clean-legend > div[title=\"qwen3.8-27b-ud-q4km-thinking\"]"
+          }
+        },
+        {
+          "type": "wait-visible",
+          "target": {
+            "css": ".mp-clean-legend > div[title=\"inkling-2-mini-ud-q4km\"]"
+          }
+        },
+        {
+          "type": "wait-visible",
+          "target": {
+            "css": ".mp-clean-task:first-child"
+          }
+        },
+        {
+          "type": "wait-visible",
+          "target": {
+            "css": ".mp-clean-task:nth-child(2)"
+          }
+        }
+      ],
+      "recorded_actions": [
+        {
+          "type": "hover",
+          "target": {
+            "css": ".mp-clean-task:first-child"
+          },
+          "startFrame": 25
+        },
+        {
+          "type": "hover",
+          "from": {
+            "css": ".mp-clean-task:first-child"
+          },
+          "target": {
+            "css": ".mp-clean-task:nth-child(2)"
+          },
+          "startFrame": 95,
+          "endFrame": 115
+        }
+      ],
+      "camera": {
+        "type": "element",
+        "target": {
+          "testId": "mcb-presentation"
+        }
+      },
+      "overlays": []
+    },
+    {
+      "id": "resources",
+      "title": "Observed resource use",
+      "frames": 100,
+      "setup_actions": [
+        {
+          "type": "navigate",
+          "path": "/compare?modelA=qwen3.8-27b-ud-q4km-thinking&modelB=inkling-2-mini-ud-q4km&presentation=resources&clean=1"
+        },
+        {
+          "type": "wait-visible",
+          "target": {
+            "testId": "mcb-presentation"
+          }
+        },
+        {
+          "type": "reject-visible",
+          "target": {
+            "testId": "presentation-fixture"
+          }
+        },
+        {
+          "type": "wait-visible",
+          "target": {
+            "css": ".mp-clean-legend > div[title=\"qwen3.8-27b-ud-q4km-thinking\"]"
+          }
+        },
+        {
+          "type": "wait-visible",
+          "target": {
+            "css": ".mp-clean-legend > div[title=\"inkling-2-mini-ud-q4km\"]"
+          }
+        }
+      ],
+      "recorded_actions": [],
+      "camera": {
+        "type": "element",
+        "target": {
+          "testId": "mcb-presentation"
+        }
+      },
+      "overlays": []
+    },
+    {
+      "id": "evidence",
+      "title": "Evidence coverage",
+      "frames": 100,
+      "setup_actions": [
+        {
+          "type": "navigate",
+          "path": "/compare?modelA=qwen3.8-27b-ud-q4km-thinking&modelB=inkling-2-mini-ud-q4km&presentation=evidence&clean=1"
+        },
+        {
+          "type": "wait-visible",
+          "target": {
+            "testId": "mcb-presentation"
+          }
+        },
+        {
+          "type": "reject-visible",
+          "target": {
+            "testId": "presentation-fixture"
+          }
+        },
+        {
+          "type": "wait-visible",
+          "target": {
+            "css": ".mp-clean-legend > div[title=\"qwen3.8-27b-ud-q4km-thinking\"]"
+          }
+        },
+        {
+          "type": "wait-visible",
+          "target": {
+            "css": ".mp-clean-legend > div[title=\"inkling-2-mini-ud-q4km\"]"
+          }
+        }
+      ],
+      "recorded_actions": [],
+      "camera": {
+        "type": "element",
+        "target": {
+          "testId": "mcb-presentation"
+        }
+      },
+      "overlays": []
+    }
+  ]
+}
