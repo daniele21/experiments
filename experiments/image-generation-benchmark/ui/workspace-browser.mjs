@@ -224,6 +224,30 @@ try{
         assert.ok(result.scenes.every(s=>s.previews.every(p=>p.capture.width>=960)));
         assert.equal(result.scenes.at(-1).capturedFrames,1);
         console.log("Image Benchmark generic editorial acceptance passed: real UI actions, DPR2 capture, exact composed MP4.");
+        // Compile a completely different cut using the new generic adapter.
+        const {compileBrief,verifyCompilation}=await import(new URL("src/editorial-compiler.mjs",directorRoot).href);
+        const snapshot={runId:"highres",manifest:highManifest,rows:highRows};
+        const compiled=await compileBrief({version:1,experiment:"imagegen",origin:editorial.application.origin,run_id:"highres",case_id:'["p",0]',models:["flux","qwen"],editorial_angle:"custom",duration_seconds:12,scenes:[{view:"detail",model:"qwen",region:[.45,.46],role:"hook"},{view:"full",model:"flux",message:{claim:"pixel_gain",expected:16}},{view:"hold",model:"qwen",region:[.5,.68]}]},snapshot);
+        const adapter=await verifyCompilation(compiled);
+        const compiledOutput=join(tmp,"compiled-image");
+        await (await import("node:fs/promises")).mkdir(compiledOutput);
+        await source.goto(compiled.storyboard.application.origin+compiled.storyboard.application.path);
+        const verifyEvidence=scene=>adapter.verifyLive(source,compiled.sourceDigest,compiled,scene);
+        await verifyEvidence();
+        await renderEditorial({browser,page:source,controller,plan:compiled.storyboard,output:compiledOutput,samplesOnly:true,verifyEvidence});
+        const cm=JSON.parse(await readFile(join(compiledOutput,"metadata.json"),"utf8"));
+        assert.equal(cm.frames,300);assert.equal(cm.scenes.length,3);
+        assert.equal(cm.scenes[2].capturedFrames,1);
+        assert.ok(cm.scenes.every(s=>s.previews.every(p=>p.capture.width>=960)));
+        const finalScene=compiled.storyboard.scenes[2];
+        const ref=compiled.decision.selectedScenes[2].evidence.pair.refined;
+        const originalBytes=artifactBytes.get(ref.id);
+        try{
+          artifactBytes.set(ref.id,Buffer.from("tampered"));
+          await assert.rejects(verifyEvidence(finalScene),/Artifact SHA-256 mismatch/);
+        }finally{artifactBytes.set(ref.id,originalBytes);}
+        console.log("Image Benchmark semantic compiler acceptance passed: exact run/case/model, matched crop, SHA-256 check, sample rendering and tamper rejection.");
+
       }finally{await sourceContext.close();}
 
     }finally{await rm(tmp,{recursive:true,force:true});}
