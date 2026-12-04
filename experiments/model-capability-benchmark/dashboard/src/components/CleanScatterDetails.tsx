@@ -1,7 +1,7 @@
 import type { DecisionModelSummary } from '../types';
 import { cockpitMetricValue, type CockpitModels } from './compareCockpitLogic';
 import { milliseconds, score } from '../utils';
-import { observedDifferences, presentationName, type PlotMetric } from './presentationLogic';
+import { observedDifferences, presentationName, presentationPair, type PlotMetric } from './presentationLogic';
 
 const signed=(value:number|null,digits=1,suffix='')=>value==null?'—':(Math.abs(value)<.5*10**-digits?'':value>0?'+':'')+(Math.abs(value)<.5*10**-digits?0:value).toFixed(digits)+suffix;
 const measured=(m:DecisionModelSummary,metric:'quality'|'speed'|'memory')=>{
@@ -18,8 +18,9 @@ export function CleanScatterDetails({shown,selected,metric,color}:{
   const single=shown.length===1;
   const label=(m:DecisionModelSummary)=>{const slot=selected.findIndex(s=>s.model_signature===m.model_signature);return (slot>=0?['A','B','C'][slot]+' · ':'')+presentationName(m)};
   const model=shown[0];
-  const reference=single?selected.length===2?selected.find(m=>m.model_signature!==model.model_signature&&selected.some(s=>s.model_signature===model.model_signature)):undefined:shown.length===2?shown[0]:undefined;
-  const compared=single?model:shown[1];
+  const pair=presentationPair(selected,shown);
+  const reference=pair?.reference;
+  const compared=pair?.compared;
   const differences=reference&&compared?observedDifferences(compared,reference):null;
   const absoluteLatency=differences?.latencyMs==null?'—':(differences.latencyMs<0?'−':differences.latencyMs>0?'+':'')+milliseconds(Math.abs(differences.latencyMs));
   const metricLabel=metric==='speed'?'Observed P50':'Peak process RSS';
@@ -29,7 +30,7 @@ export function CleanScatterDetails({shown,selected,metric,color}:{
     {single?<div className="mp-clean-single" data-testid={'scatter-focus-'+model.model_signature}>
       <div className="mp-clean-model-title" title={model.model_key}><i style={{background:color(model)}}/><strong>{label(model)}</strong></div>
       <div className="mp-clean-kpis"><div><span>Quality score</span><b>{measured(model,'quality')}</b></div><div><span>{metricLabel}</span><b>{measured(model,metric)}</b></div></div>
-      {reference?<div className="mp-clean-delta"><strong>{delta(model,reference,metric)}</strong><span>{metricLabel} vs {presentationName(reference)}{metric==='speed'?' · '+absoluteLatency:''}<br/>Quality difference: {signed(differences?.qualityPoints??null,1,' pts')}</span></div>:<div className="mp-clean-delta"><strong>{measured(model,otherMetric)}</strong><span>{otherLabel}</span></div>}
+      {reference&&compared?<div className="mp-clean-delta"><strong>{delta(compared,reference,metric)}</strong><span>{metricLabel} · {presentationName(compared)} vs {presentationName(reference)}{metric==='speed'?' · '+absoluteLatency:''}<br/>Quality difference: {signed(differences?.qualityPoints??null,1,' pts')}</span></div>:<div className="mp-clean-delta"><strong>{measured(model,otherMetric)}</strong><span>{otherLabel}</span></div>}
       <div className="mp-clean-meta"><span>{otherLabel} <b>{measured(model,otherMetric)}</b></span><span>{model.observed_case_count} observed cases · {model.quality_coverage_datasets}/{model.quality_total_datasets} scored datasets</span></div>
     </div>:<>
       <div className="mp-clean-comparison-grid" style={{gridTemplateColumns:'repeat('+shown.length+', minmax(0,1fr))'}}>
