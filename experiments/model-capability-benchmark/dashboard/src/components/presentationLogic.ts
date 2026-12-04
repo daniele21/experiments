@@ -120,3 +120,22 @@ export function editorialTasks(rows: CockpitDataset[]):CockpitDataset[] {
   const opposite=sorted.find(r=>r!==lead&&tier(r)===0&&Math.sign(delta(r))*Math.sign(delta(lead))<0);
   return opposite?[lead,opposite,...sorted.filter(r=>r!==lead&&r!==opposite)]:sorted;
 }
+
+
+/** Fixed axis region derived from the selected points (and their actual
+ * lower-resource neighbor), not from hover. The full cohort remains the
+ * source of Pareto membership even when the display is zoomed. */
+export function scatterDomain(points:ScatterPoint[],metric:PlotMetric,focus:ScatterPoint[]=[]){
+  const xs=points.map(p=>p.x);
+  const lo=metric==='memory'?0:Math.min(...xs);
+  const hi=Math.max(...xs);
+  const span=Math.max(.15,hi-lo);
+  const full={minX:metric==='memory'?0:lo-span*.1,maxX:hi+span*.15,minY:0,maxY:100};
+  if(!points.length)return {minX:0,maxX:1,minY:0,maxY:100};
+  if(!focus.length)return full;
+  const fx=focus.map(p=>p.x),fy=focus.map(p=>p.quality);
+  const xMin=Math.min(...fx),xMax=Math.max(...fx),yMin=Math.min(...fy),yMax=Math.max(...fy);
+  const xp=Math.max(metric==='speed' ? .18 : 1,(xMax-xMin)*.25);
+  const yp=Math.max(5,(yMax-yMin)*.25);
+  return {minX:Math.max(full.minX,xMin-xp),maxX:Math.min(full.maxX,xMax+xp),minY:Math.max(0,yMin-yp),maxY:Math.min(100,yMax+yp)};
+}
