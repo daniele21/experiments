@@ -124,3 +124,4 @@ jobs:
           done
           cd ../../../packages/demo-director
           node test/mcb-browser.mjs
+          node test/mcb-compiler-browser.mjs
