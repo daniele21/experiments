@@ -457,13 +457,19 @@ class _VerifiedQwen4Control(_FakeControl):
             "model": {
                 "id": "unsloth/Qwen4-35B-A3B-GGUF", "quantization": "UD-Q4_K_M",
                 "verification": "verified", "artifact_digest_kind": "gguf-numbered-shards-v1",
-                "artifact_digest": "sha256:" + "e" * 64, "artifact_size_bytes": 35184587040,
+                "artifact_digest": "sha256:ec0f689348a300bad004fb50feccb67914a5ca1263111c33d544a2f2d82e250c",
+                "artifact_size_bytes": 35184587040,
                 "shard_count": 2,
             },
             "runtime": {
                 "name": "llama_server", "evidence_grade": "verified", "fingerprint": "a" * 64,
                 "version": "build-1@1579b0254527",
-                "config": {"llama_server_load_mode": "mmap", "llama_server_lazy_mode": "on"},
+                "config": {
+                    "llama_server_load_mode": "mmap", "llama_server_lazy_mode": "on",
+                    "llama_server_expert_placement": "auto", "ctx_size": 8192,
+                    "n_batch": 128, "n_ubatch": 128, "max_concurrent_requests": 1,
+                    "enable_thinking": False,
+                },
             },
         }
         if self.identity_mutation is not None:
@@ -488,6 +494,8 @@ def test_qwen4_consumes_server_verified_full_bundle():
     assert evidence["artifact_digest_kind"] == "gguf-numbered-shards-v1"
     assert evidence["artifact_shard_count"] == 2
     assert evidence["runtime_config"]["llama_server_lazy_mode"] == "on"
+    assert evidence["runtime_config"]["llama_server_expert_placement"] == "auto"
+    assert evidence["runtime_config"]["ctx_size"] == 8192
     assert "/private" not in repr(evidence)
     runtime.release(model)
 
@@ -495,6 +503,7 @@ def test_qwen4_consumes_server_verified_full_bundle():
 @pytest.mark.parametrize("section,key,value", [
     ("model", "artifact_size_bytes", 23664328800),
     ("model", "artifact_digest_kind", "file"),
+    ("model", "artifact_digest", "sha256:" + "f" * 64),
     ("model", "verification", "available_unverified"),
     ("runtime", "version", "build-1@deadbeef"),
     ("runtime", "config", {"llama_server_lazy_mode": "off"}),
@@ -555,3 +564,19 @@ def test_qwen4_provider_keeps_backend_timing_metadata(monkeypatch):
     )
     result = provider._parse_chat_result(response, 0.0)
     assert result.metadata["native_llama_timings"]["decode_tokens_per_second"] == 4.0
+
+
+@pytest.mark.parametrize("key,value", [
+    ("llama_server_expert_placement", "cpu"), ("ctx_size", 1024),
+    ("n_batch", 256), ("enable_thinking", True),
+])
+def test_qwen4_canonical_runtime_config_cannot_be_mixed(key, value):
+    class BadControl(_VerifiedQwen4Control):
+        def identity_mutation(self, public):
+            public["runtime"]["config"][key] = value
+
+    runtime = _qwen4_runtime(BadControl)
+    model = load_capability_suite(ROOT).models.resolve("qwen4-35b-a3b-ud-q4km")
+    with pytest.raises(RuntimeError, match="required runtime configuration"):
+        runtime.prepare(model)
+    assert _FakeControl.instances[-1].calls[-1] == ("unload", model.effective_model_id)

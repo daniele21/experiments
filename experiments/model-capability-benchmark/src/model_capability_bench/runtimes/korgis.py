@@ -263,6 +263,8 @@ class KorgisManagedRuntime:
             item.get("verification") != "verified"
             or item.get("artifact_digest_kind") != requirements["required_artifact_digest_kind"]
             or item.get("shard_count") != requirements.get("required_shard_count")
+            or (requirements.get("required_artifact_digest") is not None
+                and digest != requirements["required_artifact_digest"])
             or not isinstance(digest, str) or re.fullmatch(r"sha256:[0-9a-f]{64}", digest) is None
             or type(size) is not int or size <= 0
             or (artifact.size_bytes is not None and size != artifact.size_bytes)

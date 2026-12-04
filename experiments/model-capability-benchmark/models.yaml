@@ -415,12 +415,19 @@ models:
         resolved_by: korgis-model-registry
         source_repo: unsloth/Qwen4-35B-A3B-GGUF
         required_artifact_digest_kind: gguf-numbered-shards-v1
+        required_artifact_digest: sha256:ec0f689348a300bad004fb50feccb67914a5ca1263111c33d544a2f2d82e250c
         required_response_cache_disabled: true
         required_shard_count: 2
         required_backend_commit: 1579b02545274244eb159d204218d8dfab37baf0
         required_runtime_config:
           llama_server_load_mode: mmap
           llama_server_lazy_mode: "on"
+          llama_server_expert_placement: auto
+          ctx_size: 8192
+          n_batch: 128
+          n_ubatch: 128
+          max_concurrent_requests: 1
+          enable_thinking: false
     tags: [local, open-weight, qwen, moe, experimental]
 
   qwen3.8-27b-q40:

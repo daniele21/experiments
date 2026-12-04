@@ -12,11 +12,16 @@ The projector is excluded. No automatic download, no raw model upload.
 The model key is `qwen4-35b-a3b-ud-q4km`. MCB requires the exact official
 llama.cpp v1.1.1 commit 1579b02545274244eb159d204218d8dfab37baf0,
 a verified numbered-GGUF manifest for both shards, aggregate verified size,
-activation fingerprint and actual resolved mmap + lazy on settings from
+activation fingerprint and actual resolved mmap + lazy on settings, auto expert
+placement, context 8192, batches 128, one slot and thinking off from
 `GET /v1/runtime/identity`. Reject mismatches before inference. No legacy
 first-shard-size fallback for this artifact. This registry size is the
-operator's observed variant; differently sized artifacts require a separate
-identity/configuration, not an override to make the check pass.
+operator's observed variant. The operator's subsequent verification and
+both native fit reports confirmed ordered bundle manifest
+`sha256:ec0f689348a300bad004fb50feccb67914a5ca1263111c33d544a2f2d82e250c`.
+The canonical MCB entry pins that exact manifest. CPU expert placement,
+cache experiments and other artifacts require separately qualified runtime
+configurations and result lineage, not an override to make the check pass.
 
 ## Preconditions (blocking)
 
