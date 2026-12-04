@@ -1,6 +1,6 @@
 import {writeFile,mkdir} from "node:fs/promises";
 import {join} from "node:path";
-import {resolveTarget,captureCamera} from "./browser.ts";
+import {resolveTarget,captureCamera,assertCaptureLayout} from "./browser.ts";
 import {validateEditorialPlan,dragProgress,sampleFrames,fitContent} from "./editorial-plan.mjs";
 import {createFrameEncoder} from "./encoder.mjs";
 
@@ -104,17 +104,19 @@ export async function renderEditorial({browser,page,controller,plan,output,sampl
   try{
     const compositor=await ctx.newPage();
     await page.bringToFront();
+    await controller.park();
     for(const action of plan.setup){await controller.execute(action);assertOrigin(page,origin);}
     if(!samplesOnly)encoder=createFrameEncoder({output,...plan.video,frames:total,crf,preset});
     let rendered=0,sceneOffset=0,thumbnail=false;
     const metadata=[];
     for(const scene of plan.scenes){
       console.log("Staging",scene.id);
+      await controller.park();
       for(const action of scene.setup_actions){await controller.execute(action);assertOrigin(page,origin);}
       await settle(page);
       if(verifyEvidence)await verifyEvidence();
       const samples=sampleFrames(scene),previews=[];
-      let previous=null,capture=null,captured=0,actionIndex=0,pointer=null,hoverPath=null;
+      let previous=null,capture=null,captured=0,actionIndex=0,pointer=null,hoverPath=null,layoutChecks=0;
       for(let f=0;f<scene.frames;f++){
         let changed=f===0;
         const action=scene.recorded_actions[actionIndex];
@@ -152,13 +154,15 @@ export async function renderEditorial({browser,page,controller,plan,output,sampl
           assertOrigin(page,origin);
           await settle(page);
           if(!samplesOnly||samples.has(f)){
+            layoutChecks+=await assertCaptureLayout(page,scene.camera);
             const source=await captureCamera(page,scene.camera,{animations:"allow"});
             const composed=await compose(compositor,source,plan,scene,plan.layout.showCursor?await cursorInCapture(page,scene.camera,pointer):null);
             previous=composed.png;capture=composed.capture;captured++;
           }else previous=null;
         }
         if(samplesOnly&&samples.has(f)&&!previous){
-          const source=await captureCamera(page,scene.camera,{animations:"allow"});
+          layoutChecks+=await assertCaptureLayout(page,scene.camera);
+            const source=await captureCamera(page,scene.camera,{animations:"allow"});
           const composed=await compose(compositor,source,plan,scene,plan.layout.showCursor?await cursorInCapture(page,scene.camera,pointer):null);
           previous=composed.png;capture=composed.capture;captured++;
         }
@@ -172,13 +176,13 @@ export async function renderEditorial({browser,page,controller,plan,output,sampl
         }
         if(encoder){await encoder.write(previous);rendered++;if(rendered%plan.video.fps===0)console.log("Frames",rendered+"/"+total,scene.id);}
       }
-      metadata.push({id:scene.id,startFrame:sceneOffset,frames:scene.frames,capturedFrames:captured,previews});
+      metadata.push({id:scene.id,startFrame:sceneOffset,frames:scene.frames,capturedFrames:captured,layoutChecks,previews});
       sceneOffset+=scene.frames;
       console.log(samplesOnly?"Sampled":"Rendered",sceneOffset+"/"+total,scene.id);
     }
     if(verifyEvidence)await verifyEvidence();
     const media=encoder?await encoder.finish():null;
-    await save("metadata.json",{status:samplesOnly?"sample-preview":"complete",mode:"editorial-frame-clock",frames:total,encodedFrames:rendered,durationSeconds:total/plan.video.fps,video:plan.video,viewport:plan.viewport,encoder:{crf,preset},media,scenes:metadata,notes:["Setup actions are excluded from output","Holds freeze the last composed frame; sample preview is not a video","Real UI pixels are captured at browser device scale; no original-asset fidelity guarantee","No source audio, arbitrary scripts, or grading"]});
+    await save("metadata.json",{status:samplesOnly?"sample-preview":"complete",mode:"editorial-frame-clock",frames:total,encodedFrames:rendered,durationSeconds:total/plan.video.fps,video:plan.video,viewport:plan.viewport,encoder:{crf,preset},media,scenes:metadata,notes:["Setup actions are excluded from output; pointer parked before each scene","Opt-in DOM text layout checks run before captured frames","Holds freeze the last composed frame; sample preview is not a video","Real UI pixels are captured at browser device scale; no original-asset fidelity guarantee","No source audio, arbitrary scripts, or grading"]});
   }finally{
     try{if(active)await active.close();}
     finally{try{if(encoder)await encoder.close();}finally{await ctx.close();}}
