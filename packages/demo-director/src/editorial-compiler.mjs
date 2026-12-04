@@ -32,6 +32,13 @@ export async function compileBrief(brief,source){
   const catalog=adapter.catalog(source);
   const result=adapter.plan(brief,source,catalog);
   const total=brief.duration_seconds*25;
+  // A preset may omit lower-priority tail scenes for a short edit. Explicit
+  // semantic scenes/focus remain strict rather than silently changing intent.
+  if(!brief.scenes&&!brief.focus)while(result.scenes.length>1&&result.scenes.reduce((n,s)=>n+s.minFrames,0)>total){
+    result.scenes.pop();
+    const removed=result.decision.selectedScenes.pop();
+    result.decision.skipped.push({view:removed.view,reason:"Omitted to fit requested duration",scene:removed.id});
+  }
   const min=result.scenes.reduce((n,s)=>n+s.minFrames,0);
   check(total>=min,"Requested duration is too short for the selected scenes (minimum "+Math.ceil(min/25)+" seconds)");
   const spare=total-min;
