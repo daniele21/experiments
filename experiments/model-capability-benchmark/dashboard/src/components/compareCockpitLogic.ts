@@ -13,6 +13,9 @@ export interface CockpitDataset {
   winner: number | null;
   tied: boolean;
   shared: boolean;
+  sameMetric: boolean;
+  equalSampleCounts: boolean;
+  metrics: Array<string | null>;
 }
 
 export function cockpitMetricValue(model: DecisionModelSummary, metric: CockpitMetric): number | null {
@@ -36,7 +39,7 @@ export function cockpitMetricLeader(models: CockpitModels, metric: CockpitMetric
 
 export function cockpitDatasets(models: CockpitModels, rows: DecisionDatasetSummary[]) {
   const maps = models.map(model => new Map(
-    rows.filter(row => row.model_key === model.model_key).map(row => [
+    rows.filter(row => row.model_key === model.model_key && row.model_signature === model.model_signature).map(row => [
       row.capability_id + '::' + row.dataset_id, row,
     ]),
   ));
@@ -49,10 +52,14 @@ export function cockpitDatasets(models: CockpitModels, rows: DecisionDatasetSumm
     const leaders = leaderIndices(values, false, QUALITY_TIE_TOLERANCE);
     const shared = values.every(value => value != null);
     const first = records.find(Boolean);
+    const metrics = records.map(row=>row?.primary_metric??null);
+    const samples = records.map(row=>row?.sample_count??0);
+    const sameMetric = shared && metrics[0]!=null && metrics.every(metric=>metric===metrics[0]);
+    const equalSampleCounts = shared && samples[0]>0 && samples.every(count=>count===samples[0]);
     return {
       key, dataset: first?.dataset_id ?? key,
       capability: first?.capability_id ?? '',
-      values, samples: records.map(row => row?.sample_count ?? 0),
+      values, samples, metrics, sameMetric, equalSampleCounts,
       winner: shared && leaders.length === 1 ? leaders[0] : null,
       tied: shared && leaders.length > 1,
       shared,
@@ -62,6 +69,9 @@ export function cockpitDatasets(models: CockpitModels, rows: DecisionDatasetSumm
     datasets,
     union: datasets.length,
     shared: datasets.filter(row => row.shared).length,
+    scoredByModel: models.map((_,i)=>datasets.filter(row=>row.values[i]!=null).length),
+    sharedSameMetric: datasets.filter(row=>row.sameMetric).length,
+    sharedSameMetricEqualCounts: datasets.filter(row=>row.sameMetric&&row.equalSampleCounts).length,
     wins: models.map((_, i) => datasets.filter(row => row.winner === i).length),
     ties: datasets.filter(row => row.tied).length,
   };
