@@ -77,3 +77,22 @@ test("live snapshot verifier detects changed values and rejects fallback data",a
   await assert.rejects(adapter.verifyLive({evaluate:async()=>fixture},p.sourceDigest),/No real projected/);
   assert.equal(digest({a:1,b:2}),digest({b:2,a:1}));
 });
+
+
+test("task spotlight is the default, with list mode available and evidence-derived headline",async()=>{
+  const task="mathematical-reasoning::math-reasoning-controlled-v2";
+  const config=brief({editorial_angle:"custom",duration_seconds:"auto",scenes:[{view:"capabilities",tasks:[task]},{view:"latency"},{view:"resources"}]});
+  const p=await compileBrief(config,source());
+  assert.equal(p.decision.timing.mode,"auto");
+  assert.equal(frames(p),p.decision.timing.durationSeconds*25);
+  assert.equal(p.decision.selectedScenes[0].evidence.detail,"spotlight");
+  const url=new URL(p.storyboard.scenes[0].setup_actions[0].path,"http://localhost");
+  assert.equal(url.searchParams.get("spotlight"),"1");
+  assert.match(url.searchParams.get("headline"),/Math benchmark v2/);
+  assert.ok(!p.storyboard.scenes[0].setup_actions.some(a=>a.type==="hover"));
+  const list=await compileBrief({...config,scenes:[{view:"capabilities",tasks:[task],detail:"list"},{view:"resources"}]},source());
+  assert.equal(list.decision.selectedScenes[0].evidence.detail,"list");
+  assert.ok(list.storyboard.scenes[0].setup_actions.some(a=>a.type==="hover"));
+  assert.equal(new URL(list.storyboard.scenes[0].setup_actions[0].path,"http://localhost").searchParams.get("spotlight"),null);
+  await assert.rejects(compileBrief({...config,scenes:[{view:"latency",detail:"spotlight"}]},source()),/Invalid task detail/);
+});
