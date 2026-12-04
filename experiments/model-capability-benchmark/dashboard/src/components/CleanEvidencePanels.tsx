@@ -33,7 +33,7 @@ export function CleanEvidencePanels({selected,datasetRows,view,page,initialTask}
   return <div className={'mp-clean-evidence-body mp-clean-'+view} data-testid={'clean-'+view}>
     <CleanModelLegend selected={selected}/>
     {view==='capabilities'&&<>
-      <div className="mp-clean-task-list" role="group" aria-label="Dataset comparisons">
+      <div className="mp-clean-task-list" data-model-count={selected.length} role="group" aria-label="Dataset comparisons">
         {visible.map(row=><div key={row.key} className={'mp-clean-task'+(active?.key===row.key?' focused':'')} data-testid={'clean-task-'+row.key} data-dataset-key={row.key}
           role="button" tabIndex={0} aria-pressed={active?.key===row.key} aria-label={'Inspect '+capabilityLabel(row.capability)+' · '+row.dataset}
           onPointerEnter={()=>setFocus(row.key)} onFocus={()=>setFocus(row.key)} onClick={()=>setFocus(row.key)}
@@ -47,7 +47,7 @@ export function CleanEvidencePanels({selected,datasetRows,view,page,initialTask}
         {active?<><div className="mp-clean-task-caption"><b>{capabilityLabel(active.capability)}</b><span>{active.dataset}</span></div>
           <div className="mp-clean-task-values" style={{gridTemplateColumns:'repeat('+selected.length+', minmax(0,1fr))'}}>{active.values.map((v,i)=><div key={i}><span>{letters[i]} · {active.samples[i]} cases</span><strong style={{color:colors[i]}}>{v==null?'—':score(v)}</strong></div>)}</div>
           <p>{selected.length===2&&active.shared?'B − A: '+signed(active.values[1]!-active.values[0]!,' pts'):'Scores as reported'} · {active.shared&&new Set(active.samples).size===1?'Equal counts do not prove matched case IDs.':'Missing scores or unequal counts; compare cautiously.'}</p>
-        </>:<><div className="mp-clean-task-caption"><b>{report.shared}/{report.union} shared scored datasets</b><span>Hover a task to inspect its observed scores and sample counts.</span></div><p>Page {pageIndex+1}/{Math.max(1,Math.ceil(report.datasets.length/perPage))} · {visible.length} displayed datasets · common 0–100 bar scale</p></>}
+        </>:<><div className="mp-clean-task-caption"><b>{report.shared}/{report.union} shared scored datasets</b><span>Observed scores by dataset and capability.</span></div><p>Page {pageIndex+1}/{Math.max(1,Math.ceil(report.datasets.length/perPage))} · {visible.length} displayed datasets · common 0–100 bar scale</p></>}
       </section>
     </>}
     {view==='metrics'&&<div className="mp-clean-metric-list">{(['quality','speed','reliability'] as const).map(metric=><section className="mp-clean-metric-section" key={metric} data-testid={'clean-metric-'+metric}><h3>{metric==='quality'?'Aggregate quality':metric==='speed'?'Observed P50 latency':'Observed failure rate'}</h3><div className="mp-clean-task-values" style={{gridTemplateColumns:'repeat('+selected.length+', minmax(0,1fr))'}}>{selected.map((m,i)=><div key={m.model_signature}><span>{letters[i]}</span><strong style={{color:colors[i]}}>{metricValue(m,metric)}</strong></div>)}</div>{pair&&metric!=='reliability'&&<p>B − A: {metric==='quality'?signed(pair.qualityPoints,' pts'):signed(pair.latencyPercent,'% relative to A')}</p>}</section>)}</div>}
