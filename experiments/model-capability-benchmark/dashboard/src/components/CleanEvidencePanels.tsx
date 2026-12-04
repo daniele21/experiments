@@ -1,0 +1,64 @@
+import { useState } from 'react';
+import type { DecisionModelSummary, DecisionDatasetSummary } from '../types';
+import { cockpitDatasets, cockpitMetricValue, type CockpitModels } from './compareCockpitLogic';
+import { observedDifferences, presentationName, presentationPage } from './presentationLogic';
+import { peakAttribution, getHardwareComparability } from './hardwareEvidence';
+import { capabilityLabel, milliseconds, percent, score } from '../utils';
+
+type CleanView='capabilities'|'metrics'|'resources'|'evidence';
+const colors=['#818cf8','#39bfa3','#f6b85f'];
+const letters=['A','B','C'];
+const metricValue=(m:DecisionModelSummary,key:'quality'|'speed'|'memory'|'reliability')=>{
+  const v=cockpitMetricValue(m,key);
+  return v==null?'—':key==='quality'?score(v):key==='speed'?milliseconds(v):key==='reliability'?percent(v):(v/1024**3).toFixed(1)+' GiB';
+};
+const signed=(v:number|null,unit:string)=>v==null?'—':(v>0?'+':'')+v.toFixed(1)+unit;
+export function CleanModelLegend({selected}:{selected:CockpitModels}){
+  return <div className="mp-clean-legend">{selected.map((m,i)=><div key={m.model_signature} title={m.model_key}><i style={{background:colors[i]}}/><span>{letters[i]} · {presentationName(m)}</span></div>)}</div>;
+}
+
+export function CleanEvidencePanels({selected,datasetRows,view,page,initialTask}:{
+  selected:CockpitModels;datasetRows:DecisionDatasetSummary[];view:CleanView;page:string|null;initialTask:string|null;
+}){
+  const report=cockpitDatasets(selected,datasetRows);
+  const perPage=4;
+  const pageIndex=presentationPage(page,report.datasets.length,perPage);
+  const visible=report.datasets.slice(pageIndex*perPage,(pageIndex+1)*perPage);
+  const [focus,setFocus]=useState<string|null>(initialTask);
+  const active=visible.find(row=>row.key===focus);
+  const pair=selected.length===2?observedDifferences(selected[1],selected[0]):null;
+  const host=getHardwareComparability(selected);
+  const samePolicy=selected.every(m=>m.quality_policy_id===selected[0].quality_policy_id);
+  const sameCounts=report.datasets.filter(r=>r.shared&&new Set(r.samples).size===1).length;
+  return <div className={'mp-clean-evidence-body mp-clean-'+view} data-testid={'clean-'+view}>
+    <CleanModelLegend selected={selected}/>
+    {view==='capabilities'&&<>
+      <div className="mp-clean-task-list" role="group" aria-label="Dataset comparisons">
+        {visible.map(row=><div key={row.key} className={'mp-clean-task'+(active?.key===row.key?' focused':'')} data-testid={'clean-task-'+row.key} data-dataset-key={row.key}
+          role="button" tabIndex={0} aria-pressed={active?.key===row.key} aria-label={'Inspect '+capabilityLabel(row.capability)+' · '+row.dataset}
+          onPointerEnter={()=>setFocus(row.key)} onFocus={()=>setFocus(row.key)} onClick={()=>setFocus(row.key)}
+          onKeyDown={e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();setFocus(row.key)}if(e.key==='Escape')setFocus(null)}}>
+          <div className="mp-clean-task-heading"><strong>{capabilityLabel(row.capability)}</strong><small>{row.dataset}</small></div>
+          <div className="mp-clean-task-bars">{row.values.map((v,i)=><div key={i} className="mp-clean-bar-row"><span>{letters[i]}</span><div className="mp-clean-track"><i style={{background:colors[i],width:v==null?'0%':Math.max(0,Math.min(100,v))+'%'}}/></div><b>{v==null?'—':score(v)}</b></div>)}</div>
+        </div>)}
+        {!visible.length&&<p>No scored dataset evidence available.</p>}
+      </div>
+      <section className="mp-clean-task-detail" data-testid="clean-task-detail" aria-live="polite">
+        {active?<><div className="mp-clean-task-caption"><b>{capabilityLabel(active.capability)}</b><span>{active.dataset}</span></div>
+          <div className="mp-clean-task-values" style={{gridTemplateColumns:'repeat('+selected.length+', minmax(0,1fr))'}}>{active.values.map((v,i)=><div key={i}><span>{letters[i]} · {active.samples[i]} cases</span><strong style={{color:colors[i]}}>{v==null?'—':score(v)}</strong></div>)}</div>
+          <p>{selected.length===2&&active.shared?'B − A: '+signed(active.values[1]!-active.values[0]!,' pts'):'Scores as reported'} · {active.shared&&new Set(active.samples).size===1?'Equal counts do not prove matched case IDs.':'Missing scores or unequal counts; compare cautiously.'}</p>
+        </>:<><div className="mp-clean-task-caption"><b>{report.shared}/{report.union} shared scored datasets</b><span>Hover a task to inspect its observed scores and sample counts.</span></div><p>Page {pageIndex+1}/{Math.max(1,Math.ceil(report.datasets.length/perPage))} · {visible.length} displayed datasets · common 0–100 bar scale</p></>}
+      </section>
+    </>}
+    {view==='metrics'&&<div className="mp-clean-metric-list">{(['quality','speed','reliability'] as const).map(metric=><section className="mp-clean-metric-section" key={metric} data-testid={'clean-metric-'+metric}><h3>{metric==='quality'?'Aggregate quality':metric==='speed'?'Observed P50 latency':'Observed failure rate'}</h3><div className="mp-clean-task-values" style={{gridTemplateColumns:'repeat('+selected.length+', minmax(0,1fr))'}}>{selected.map((m,i)=><div key={m.model_signature}><span>{letters[i]}</span><strong style={{color:colors[i]}}>{metricValue(m,metric)}</strong></div>)}</div>{pair&&metric!=='reliability'&&<p>B − A: {metric==='quality'?signed(pair.qualityPoints,' pts'):signed(pair.latencyPercent,'% relative to A')}</p>}</section>)}</div>}
+    {view==='resources'&&<div className="mp-clean-resource-body">
+      <section className="mp-clean-resource-values"><h3>Sampled peak process RSS</h3>{selected.map((m,i)=>{const v=cockpitMetricValue(m,'memory'),max=Math.max(1,...selected.map(s=>cockpitMetricValue(s,'memory')??0));return <div className="mp-clean-resource-row" key={m.model_signature}><div><span>{letters[i]} · {presentationName(m)}</span><strong style={{color:colors[i]}}>{metricValue(m,'memory')}</strong></div><div className="mp-clean-track"><i style={{background:colors[i],width:v==null?'0%':100*v/max+'%'}}/></div></div>})}{pair&&<p>B − A: {signed(pair.memoryGiB,' GiB')}</p>}</section>
+      <section className="mp-clean-hosts"><h3>Host & measurement scope</h3>{selected.map((m,i)=>{const at=peakAttribution(m);return <div key={m.model_signature}><b style={{color:colors[i]}}>{letters[i]} · {at.environment?.cpu_model??'Host unknown'}</b><span>{at.provenance} · {m.resource_summary?.scope??'Scope unknown'}</span></div>})}<p>{host.status==='matched'?'Reported peak-run host specifications match. Runtime and load may still differ.':host.status==='mismatch'?'Different reported peak-run hosts; descriptive comparison only.':'Peak-run hardware or measurement scope not fully comparable.'}</p></section>
+    </div>}
+    {view==='evidence'&&<div className="mp-clean-coverage-body">
+      <section><strong>{report.shared}/{report.union}</strong><h3>Shared scored datasets</h3><div className="mp-clean-coverage-track"><i style={{width:report.union?report.shared/report.union*100+'%':'0%'}}/></div><p>{sameCounts} shared datasets have equal sample counts. This does not establish matched case identities.</p></section>
+      <section><h3>Coverage by model</h3>{selected.map((m,i)=><div className="mp-clean-coverage-row" key={m.model_signature}><span>{letters[i]} · {presentationName(m)}</span><b style={{color:colors[i]}}>{m.quality_coverage_datasets}/{m.quality_total_datasets}</b><small>{m.observed_case_count} observed cases</small></div>)}</section>
+      <p>{samePolicy?'Same reported quality policy.':'Different reported quality policies.'} {selected.every(m=>m.quality_coverage_complete)?'Complete reported coverage.':'Incomplete quality coverage.'} No equivalence or universal winner is inferred.</p>
+    </div>}
+  </div>;
+}
