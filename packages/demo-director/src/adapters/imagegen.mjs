@@ -90,19 +90,23 @@ async function verifyLive(page,expected,compilation,scene){
   const origin=new URL(page.url()).origin;
   const response=await page.request.get(origin+"/api/run?run="+encodeURIComponent(compilation.brief.run_id),{maxRedirects:0,timeout:15000});
   check(response.ok(),"Image Benchmark run API unavailable");
-  check(catalog(await response.json()).sourceDigest===expected,"Image snapshot changed since compilation. Recompile from current run.");
+  const live=catalog(await response.json());
+  check(live.sourceDigest===expected,"Image snapshot changed since compilation. Recompile from current run.");
   if(!scene)return;
   const evidence=compilation.decision.selectedScenes.find(s=>s.id===scene.id)?.evidence;
   check(evidence,"Missing scene evidence");
   const expectedPair=evidence.pair;
+  const livePair=live.cases.find(c=>c.caseId===evidence.caseId)?.pairs.find(p=>p.model===expectedPair.model);
+  check(evidence.runId===live.runId&&livePair&&digest(livePair)===digest(expectedPair),"Scene pair is not bound to the verified snapshot");
   const state=await page.locator(".iw-canvas").evaluate(async el=>{
     const images=Array.from(el.querySelectorAll("img"));await Promise.all(images.map(i=>i.decode()));
     const shell=el.closest(".iw-shell");
-    return {runId:shell.dataset.directorRun,caseId:shell.dataset.caseId,model:shell.dataset.generator,original:el.dataset.originalId,refined:el.dataset.refinedId,zoom:Number(el.dataset.zoom),pan:{x:Number(el.dataset.panX),y:Number(el.dataset.panY)},images:images.map(i=>({url:i.currentSrc,w:i.naturalWidth,h:i.naturalHeight}))};
+    return {raw:images[0]?.style.imageRendering,split:Number(el.dataset.split),runId:shell.dataset.directorRun,caseId:shell.dataset.caseId,model:shell.dataset.generator,original:el.dataset.originalId,refined:el.dataset.refinedId,zoom:Number(el.dataset.zoom),pan:{x:Number(el.dataset.panX),y:Number(el.dataset.panY)},images:images.map(i=>({url:i.currentSrc,w:i.naturalWidth,h:i.naturalHeight}))};
   });
   check(state.runId===evidence.runId&&state.caseId===evidence.caseId&&state.model===expectedPair.model&&state.original===expectedPair.original.id&&state.refined===expectedPair.refined.id,"Displayed image identity differs from compiled scene");
   const crop=evidence.normalizedCrop;
   check(state.zoom===crop.zoom&&Math.abs(state.pan.x-crop.pan.x)<1e-8&&Math.abs(state.pan.y-crop.pan.y)<1e-8,"Displayed image crop differs from compiled scene");
+  check(state.raw==="auto"&&Math.abs(state.split-(scene.recorded_actions.length?92:50))<.01,"Unexpected image smoothing or initial divider state");
   check(state.images.length===2,"Expected two decoded images");
   for(const [i,ref] of [expectedPair.original,expectedPair.refined].entries()){
     const img=state.images[i];
