@@ -1,6 +1,6 @@
 import type { DecisionModelSummary } from '../types';
 import { observedDominates } from './frontierSelection.ts';
-import { cockpitMetricValue } from './compareCockpitLogic.ts';
+import { cockpitMetricValue, type CockpitDataset } from './compareCockpitLogic.ts';
 export type PlotMetric = 'speed' | 'memory';
 
 export function plotPoints(field: DecisionModelSummary[], metric: PlotMetric) {
@@ -92,4 +92,31 @@ export function contextDominator(context:ContextEvidence,signature:string):Scatt
   // Choose only an actual non-dominated configuration that dominates the target.
   // Stable order is by observed resource, not a recommendation score.
   return context.efficient.find(p=>observedDominates(p.value,p.quality,target.value,target.quality));
+}
+
+
+/** Descriptive neighbors on the measured frontier, not inferred deployment recommendations.
+ * Equal-resource ties are not faster or slower alternatives.
+ */
+export function contextNeighbor(context:ContextEvidence,signature:string,direction:'lower'|'higher'):ScatterPoint|undefined {
+  const target=context.points.find(p=>p.model.model_signature===signature);
+  if(!target||contextStatus(context,signature)!=='efficient')return undefined;
+  const candidates=context.efficient.filter(p=>direction==='lower'?p.value<target.value:p.value>target.value);
+  const ordered=[...candidates].sort((a,b)=>(direction==='lower'?b.value-a.value:a.value-b.value)||b.quality-a.quality||a.model.model_signature.localeCompare(b.model.model_signature));
+  return ordered[0];
+}
+
+/** Editorial heuristic: prioritize same-metric, equal-positive-count contrasts,
+ * then weaker evidence. This does not establish matched case identities.
+ * For a pair, lead with the largest contrast in each direction if available.
+ */
+export function editorialTasks(rows: CockpitDataset[]):CockpitDataset[] {
+  const tier=(r:CockpitDataset)=>r.sameMetric&&r.equalSampleCounts?0:r.sameMetric?1:r.shared?2:3;
+  const spread=(r:CockpitDataset)=>r.shared?Math.max(...r.values.map(Number))-Math.min(...r.values.map(Number)):0;
+  const sorted=[...rows].sort((a,b)=>tier(a)-tier(b)||spread(b)-spread(a)||Math.min(...b.samples)-Math.min(...a.samples)||a.key.localeCompare(b.key));
+  const lead=sorted[0];
+  if(!lead||lead.values.length!==2||tier(lead)!==0)return sorted;
+  const delta=(r:CockpitDataset)=>Number(r.values[1])-Number(r.values[0]);
+  const opposite=sorted.find(r=>r!==lead&&tier(r)===0&&Math.sign(delta(r))*Math.sign(delta(lead))<0);
+  return opposite?[lead,opposite,...sorted.filter(r=>r!==lead&&r!==opposite)]:sorted;
 }
