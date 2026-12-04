@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "experiment": "mcb",
+  "models": [
+    "qwen3.8-27b-ud-q4km-thinking",
+    "inkling-2-mini-ud-q4km"
+  ],
+  "editorial_angle": "deployment_tradeoff",
+  "duration_seconds": 28,
+  "format": "4:5",
+  "audience": "linkedin",
+  "style": "clean",
+  "editorial_note": "Observed quality, latency, task strengths and resource trade-offs. No standalone coverage scene."
+}

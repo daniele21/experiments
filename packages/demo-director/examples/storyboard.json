@@ -1,0 +1,50 @@
+{
+  "version": 1,
+  "application": {
+    "origin": "http://127.0.0.1:8080",
+    "path": "/"
+  },
+  "video": {
+    "width": 1080,
+    "height": 1350,
+    "fps": 25
+  },
+  "setup": [],
+  "scenes": [
+    {
+      "id": "overview",
+      "title": "Model performance",
+      "frames": 75,
+      "actions": [],
+      "camera": {
+        "type": "viewport"
+      }
+    },
+    {
+      "id": "results",
+      "title": "Show measured results",
+      "frames": 125,
+      "actions": [
+        {
+          "type": "click",
+          "target": {
+            "role": "button",
+            "name": "Show results"
+          }
+        },
+        {
+          "type": "wait-visible",
+          "target": {
+            "testId": "results"
+          }
+        }
+      ],
+      "camera": {
+        "type": "element",
+        "target": {
+          "testId": "results"
+        }
+      }
+    }
+  ]
+}

@@ -63,7 +63,7 @@ function Canvas({ pair, split, setSplit, zoom, setZoom, pan, setPan, raw, panMod
     <div className="iw-canvas-frame">
       {valid(pair.before)&&valid(pair.refined)?<div className="iw-canvas" ref={surface}
         onPointerDown={down} onPointerMove={move} onPointerUp={end} onPointerCancel={end} onLostPointerCapture={end}
-        data-pan={zoom>1&&panMode} >
+        data-pan={zoom>1&&panMode} data-original-id={pair.before.artifact_id} data-refined-id={pair.refined.artifact_id} data-zoom={zoom} data-pan-x={pan.x} data-pan-y={pan.y} data-split={split} >
         <img draggable="false" alt={before} src={pair.before.artifact_url} style={{...imageStyle,imageRendering:raw&&!pair.standard?"pixelated":"auto"}}/>
         <div className="iw-reveal" style={{clipPath:`inset(0 0 0 ${split}%)`}}><img draggable="false" alt={after} src={pair.refined.artifact_url} style={imageStyle}/></div>
         {split>4&&<span className="iw-image-label iw-before">{before}</span>}
@@ -96,23 +96,30 @@ function PipelineGrid({ current, manifest, generator, onInspect }) {
 }
 
 export default function ImageWorkspace({ run, onInspect, renderOutput }) {
+  const query=new URLSearchParams(window.location.search);
+  const director=query.get("directorRun")===run?.runId;
+  const requestedCase=director?query.get("case"):null;
+  const requestedModel=director?query.get("model"):null;
+  const region=director&&query.get("detail")==="1";
+  const cx=Number(query.get("cx")),cy=Number(query.get("cy"));
+  const validRegion=region&&query.has("cx")&&query.has("cy")&&Number.isFinite(cx)&&Number.isFinite(cy)&&cx>=0&&cx<=1&&cy>=0&&cy<=1;
   const manifest=run?.manifest;
   const highres=Object.values(manifest?.parameters?.benchmark_mapping??{}).some(m=>m.highres);
   const cases=useMemo(()=>buildCases(run?.rows,manifest),[run?.rows,manifest]);
   const generators=useMemo(()=>workspaceGenerators(cases),[cases]);
   const categories=useMemo(()=>[...new Set(cases.map(c=>c.category))],[cases]);
-  const [generator,setGenerator]=useState("flux");
+  const [generator,setGenerator]=useState(requestedModel??"flux");
   const [sourceSize,setSize]=useState(256);
   const size=highres?1024:sourceSize;
   const [reference,setReference]=useState("original");
   const [category,setCategory]=useState("all");
-  const [caseId,setCaseId]=useState(null);
+  const [caseId,setCaseId]=useState(requestedCase);
   const [view,setView]=useState("enhance");
-  const [split,setSplit]=useState(50);
-  const [zoom,setZoom]=useState(1);
-  const [pan,setPan]=useState({x:0,y:0});
+  const [split,setSplit]=useState(director?(query.get("hold")==="1"?50:92):50);
+  const [zoom,setZoom]=useState(validRegion?4:1);
+  const [pan,setPan]=useState(()=>validRegion?clampPan({x:(.5-cx)*4,y:(.5-cy)*4},4):{x:0,y:0});
   const [panMode,setPanMode]=useState(false);
-  const [raw,setRaw]=useState(true);
+  const [raw,setRaw]=useState(!director);
   const [focus,setFocus]=useState(false);
   const film=useRef(null);
   const visible=cases.filter(c=>category==="all"||c.category===category);
@@ -121,7 +128,7 @@ export default function ImageWorkspace({ run, onInspect, renderOutput }) {
   const activeGenerator=generators.includes(generator)?generator:generators[0];
   const pair=workspacePair(current,manifest,activeGenerator,size,reference);
   const navigate=i=>{if(visible[i]){setCaseId(visible[i].id);setPan({x:0,y:0});}};
-  useEffect(()=>{setCaseId(null);setCategory("all");setView("enhance");setZoom(1);setPan({x:0,y:0});setSplit(50);setFocus(false);},[run?.runId]);
+  useEffect(()=>{if(director)return;setCaseId(null);setCategory("all");setView("enhance");setZoom(1);setPan({x:0,y:0});setSplit(50);setFocus(false);},[run?.runId]);
   useEffect(()=>{film.current?.querySelector('[aria-current="true"]')?.scrollIntoView({block:"nearest",inline:"nearest"});},[current?.id,view]);
   useEffect(()=>{
     const key=e=>{
@@ -136,9 +143,10 @@ export default function ImageWorkspace({ run, onInspect, renderOutput }) {
   },[index,visible,view,focus]);
   const inspect=row=>{if(valid(row))onInspect?.({src:row.artifact_url,title:NAMES[row.model_key.split("-")[1]]??row.model_key,subtitle:row.model_key+" · "+sizeText(row),rawPixels:false});};
   const inspectPair=()=>{if(valid(pair.refined))onInspect?.({src:pair.refined.artifact_url,title:NAMES[activeGenerator]+" · Kandinsky",subtitle:sizeText(pair.refined),...(valid(pair.before)?{baseSrc:pair.before.artifact_url,baseTitle:pair.standard?"Standard resize":"Original",beforeLabel:pair.standard?"Standard resize":"Original",afterLabel:"Kandinsky",baseRawPixels:raw&&!pair.standard,baseDims:dimensions(pair.before),srDims:dimensions(pair.refined)}:{})});};
+  if(director&&(!highres||!requestedCase||current?.id!==requestedCase||activeGenerator!==requestedModel||(region&&!validRegion)))return <div className="empty" data-testid="director-image-unavailable">Requested high-resolution scene unavailable.</div>;
   if(!current)return <div className="empty">No benchmark images available.</div>;
   if(view==="advanced")return <div className="iw-advanced"><button className="iw-back" onClick={()=>setView("enhance")}><Glyph name="left"/> Back to image workspace</button><VisualStudio run={run} onInspect={onInspect} renderOutput={renderOutput}/></div>;
-  return <div className={"iw-shell"+(focus?" iw-focus":"")} data-view={view}>
+  return <div className={"iw-shell"+(focus?" iw-focus":"")} data-view={view} data-director-run={director?run.runId:undefined} data-case-id={current.id} data-generator={activeGenerator}>
     <header className="iw-header">
       <div className="iw-view-switch"><button className={view==="enhance"?"selected":""} onClick={()=>setView("enhance")}><Glyph name="split"/> Before / after</button>{!highres&&<button className={view==="pipelines"?"selected":""} onClick={()=>setView("pipelines")}><Glyph name="grid"/> Compare pipelines</button>}</div>
       <div className="iw-case-nav"><button className="iw-icon" disabled={index===0} onClick={()=>navigate(index-1)} aria-label="Previous image"><Glyph name="left"/></button><strong>{index+1} <span>/ {visible.length}</span></strong><button className="iw-icon" disabled={index===visible.length-1} onClick={()=>navigate(index+1)} aria-label="Next image"><Glyph name="right"/></button></div>

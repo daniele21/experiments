@@ -1,0 +1,781 @@
+{
+  "version": 1,
+  "application": {
+    "origin": "http://127.0.0.1:5174",
+    "path": "/"
+  },
+  "viewport": {
+    "width": 1600,
+    "height": 1200,
+    "deviceScaleFactor": 2
+  },
+  "states": [
+    {
+      "id": "02-flux-full",
+      "path": "/",
+      "actions": [
+        {
+          "type": "wait-visible",
+          "target": {
+            "role": "heading",
+            "name": "highres_pilot"
+          }
+        },
+        {
+          "type": "wait-visible",
+          "target": {
+            "css": ".iw-canvas"
+          }
+        },
+        {
+          "type": "click",
+          "target": {
+            "role": "button",
+            "name": "hr-curly-hair sample 1"
+          }
+        },
+        {
+          "type": "uncheck",
+          "target": {
+            "role": "checkbox",
+            "name": "Show original pixels"
+          }
+        },
+        {
+          "type": "wait-images",
+          "target": {
+            "css": ".iw-canvas"
+          }
+        },
+        {
+          "type": "click",
+          "target": {
+            "role": "button",
+            "name": "FLUX"
+          }
+        },
+        {
+          "type": "click",
+          "target": {
+            "role": "button",
+            "name": "Fit image"
+          }
+        },
+        {
+          "type": "wait-images",
+          "target": {
+            "css": ".iw-canvas"
+          }
+        },
+        {
+          "type": "drag",
+          "target": {
+            "css": ".iw-canvas"
+          },
+          "from": [
+            0.92,
+            0.53
+          ],
+          "to": [
+            0.92,
+            0.53
+          ],
+          "ms": 0
+        },
+        {
+          "type": "drag",
+          "target": {
+            "css": ".iw-canvas"
+          },
+          "from": [
+            0.5,
+            0.53
+          ],
+          "to": [
+            0.5,
+            0.53
+          ],
+          "ms": 0
+        }
+      ],
+      "rejectVisible": [],
+      "candidates": [
+        {
+          "id": "comparison",
+          "camera": {
+            "type": "element",
+            "target": {
+              "css": ".iw-canvas"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "03-flux-lower",
+      "path": "/",
+      "actions": [
+        {
+          "type": "wait-visible",
+          "target": {
+            "role": "heading",
+            "name": "highres_pilot"
+          }
+        },
+        {
+          "type": "wait-visible",
+          "target": {
+            "css": ".iw-canvas"
+          }
+        },
+        {
+          "type": "click",
+          "target": {
+            "role": "button",
+            "name": "hr-curly-hair sample 1"
+          }
+        },
+        {
+          "type": "uncheck",
+          "target": {
+            "role": "checkbox",
+            "name": "Show original pixels"
+          }
+        },
+        {
+          "type": "wait-images",
+          "target": {
+            "css": ".iw-canvas"
+          }
+        },
+        {
+          "type": "click",
+          "target": {
+            "role": "button",
+            "name": "FLUX"
+          }
+        },
+        {
+          "type": "click",
+          "target": {
+            "role": "button",
+            "name": "Fit image"
+          }
+        },
+        {
+          "type": "wait-images",
+          "target": {
+            "css": ".iw-canvas"
+          }
+        },
+        {
+          "type": "click",
+          "target": {
+            "role": "button",
+            "name": "Detail 4×"
+          }
+        },
+        {
+          "type": "drag",
+          "target": {
+            "css": ".iw-canvas"
+          },
+          "from": [
+            0.72,
+            0.72
+          ],
+          "to": [
+            0.28,
+            0.28
+          ],
+          "ms": 400
+        },
+        {
+          "type": "drag",
+          "target": {
+            "css": ".iw-canvas"
+          },
+          "from": [
+            0.72,
+            0.72
+          ],
+          "to": [
+            0.28,
+            0.28
+          ],
+          "ms": 400
+        },
+        {
+          "type": "click",
+          "target": {
+            "role": "button",
+            "name": "Pan image"
+          }
+        },
+        {
+          "type": "drag",
+          "target": {
+            "css": ".iw-canvas"
+          },
+          "from": [
+            0.92,
+            0.53
+          ],
+          "to": [
+            0.92,
+            0.53
+          ],
+          "ms": 0
+        },
+        {
+          "type": "drag",
+          "target": {
+            "css": ".iw-canvas"
+          },
+          "from": [
+            0.5,
+            0.53
+          ],
+          "to": [
+            0.5,
+            0.53
+          ],
+          "ms": 0
+        }
+      ],
+      "rejectVisible": [],
+      "candidates": [
+        {
+          "id": "comparison",
+          "camera": {
+            "type": "element",
+            "target": {
+              "css": ".iw-canvas"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "04-flux-upper",
+      "path": "/",
+      "actions": [
+        {
+          "type": "wait-visible",
+          "target": {
+            "role": "heading",
+            "name": "highres_pilot"
+          }
+        },
+        {
+          "type": "wait-visible",
+          "target": {
+            "css": ".iw-canvas"
+          }
+        },
+        {
+          "type": "click",
+          "target": {
+            "role": "button",
+            "name": "hr-curly-hair sample 1"
+          }
+        },
+        {
+          "type": "uncheck",
+          "target": {
+            "role": "checkbox",
+            "name": "Show original pixels"
+          }
+        },
+        {
+          "type": "wait-images",
+          "target": {
+            "css": ".iw-canvas"
+          }
+        },
+        {
+          "type": "click",
+          "target": {
+            "role": "button",
+            "name": "FLUX"
+          }
+        },
+        {
+          "type": "click",
+          "target": {
+            "role": "button",
+            "name": "Fit image"
+          }
+        },
+        {
+          "type": "wait-images",
+          "target": {
+            "css": ".iw-canvas"
+          }
+        },
+        {
+          "type": "click",
+          "target": {
+            "role": "button",
+            "name": "Detail 4×"
+          }
+        },
+        {
+          "type": "drag",
+          "target": {
+            "css": ".iw-canvas"
+          },
+          "from": [
+            0.48,
+            0.22999999999999998
+          ],
+          "to": [
+            0.52,
+            0.77
+          ],
+          "ms": 400
+        },
+        {
+          "type": "drag",
+          "target": {
+            "css": ".iw-canvas"
+          },
+          "from": [
+            0.48,
+            0.22999999999999998
+          ],
+          "to": [
+            0.52,
+            0.77
+          ],
+          "ms": 400
+        },
+        {
+          "type": "click",
+          "target": {
+            "role": "button",
+            "name": "Pan image"
+          }
+        },
+        {
+          "type": "drag",
+          "target": {
+            "css": ".iw-canvas"
+          },
+          "from": [
+            0.92,
+            0.53
+          ],
+          "to": [
+            0.92,
+            0.53
+          ],
+          "ms": 0
+        },
+        {
+          "type": "drag",
+          "target": {
+            "css": ".iw-canvas"
+          },
+          "from": [
+            0.5,
+            0.53
+          ],
+          "to": [
+            0.5,
+            0.53
+          ],
+          "ms": 0
+        }
+      ],
+      "rejectVisible": [],
+      "candidates": [
+        {
+          "id": "comparison",
+          "camera": {
+            "type": "element",
+            "target": {
+              "css": ".iw-canvas"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "05-qwen-full",
+      "path": "/",
+      "actions": [
+        {
+          "type": "wait-visible",
+          "target": {
+            "role": "heading",
+            "name": "highres_pilot"
+          }
+        },
+        {
+          "type": "wait-visible",
+          "target": {
+            "css": ".iw-canvas"
+          }
+        },
+        {
+          "type": "click",
+          "target": {
+            "role": "button",
+            "name": "hr-curly-hair sample 1"
+          }
+        },
+        {
+          "type": "uncheck",
+          "target": {
+            "role": "checkbox",
+            "name": "Show original pixels"
+          }
+        },
+        {
+          "type": "wait-images",
+          "target": {
+            "css": ".iw-canvas"
+          }
+        },
+        {
+          "type": "click",
+          "target": {
+            "role": "button",
+            "name": "Qwen"
+          }
+        },
+        {
+          "type": "click",
+          "target": {
+            "role": "button",
+            "name": "Fit image"
+          }
+        },
+        {
+          "type": "wait-images",
+          "target": {
+            "css": ".iw-canvas"
+          }
+        },
+        {
+          "type": "drag",
+          "target": {
+            "css": ".iw-canvas"
+          },
+          "from": [
+            0.92,
+            0.53
+          ],
+          "to": [
+            0.92,
+            0.53
+          ],
+          "ms": 0
+        },
+        {
+          "type": "drag",
+          "target": {
+            "css": ".iw-canvas"
+          },
+          "from": [
+            0.5,
+            0.53
+          ],
+          "to": [
+            0.5,
+            0.53
+          ],
+          "ms": 0
+        }
+      ],
+      "rejectVisible": [],
+      "candidates": [
+        {
+          "id": "comparison",
+          "camera": {
+            "type": "element",
+            "target": {
+              "css": ".iw-canvas"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "06-qwen-center",
+      "path": "/",
+      "actions": [
+        {
+          "type": "wait-visible",
+          "target": {
+            "role": "heading",
+            "name": "highres_pilot"
+          }
+        },
+        {
+          "type": "wait-visible",
+          "target": {
+            "css": ".iw-canvas"
+          }
+        },
+        {
+          "type": "click",
+          "target": {
+            "role": "button",
+            "name": "hr-curly-hair sample 1"
+          }
+        },
+        {
+          "type": "uncheck",
+          "target": {
+            "role": "checkbox",
+            "name": "Show original pixels"
+          }
+        },
+        {
+          "type": "wait-images",
+          "target": {
+            "css": ".iw-canvas"
+          }
+        },
+        {
+          "type": "click",
+          "target": {
+            "role": "button",
+            "name": "Qwen"
+          }
+        },
+        {
+          "type": "click",
+          "target": {
+            "role": "button",
+            "name": "Fit image"
+          }
+        },
+        {
+          "type": "wait-images",
+          "target": {
+            "css": ".iw-canvas"
+          }
+        },
+        {
+          "type": "click",
+          "target": {
+            "role": "button",
+            "name": "Detail 4×"
+          }
+        },
+        {
+          "type": "drag",
+          "target": {
+            "css": ".iw-canvas"
+          },
+          "from": [
+            0.4,
+            0.42000000000000004
+          ],
+          "to": [
+            0.6,
+            0.58
+          ],
+          "ms": 400
+        },
+        {
+          "type": "click",
+          "target": {
+            "role": "button",
+            "name": "Pan image"
+          }
+        },
+        {
+          "type": "drag",
+          "target": {
+            "css": ".iw-canvas"
+          },
+          "from": [
+            0.92,
+            0.53
+          ],
+          "to": [
+            0.92,
+            0.53
+          ],
+          "ms": 0
+        },
+        {
+          "type": "drag",
+          "target": {
+            "css": ".iw-canvas"
+          },
+          "from": [
+            0.5,
+            0.53
+          ],
+          "to": [
+            0.5,
+            0.53
+          ],
+          "ms": 0
+        }
+      ],
+      "rejectVisible": [],
+      "candidates": [
+        {
+          "id": "comparison",
+          "camera": {
+            "type": "element",
+            "target": {
+              "css": ".iw-canvas"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "07-qwen-lower",
+      "path": "/",
+      "actions": [
+        {
+          "type": "wait-visible",
+          "target": {
+            "role": "heading",
+            "name": "highres_pilot"
+          }
+        },
+        {
+          "type": "wait-visible",
+          "target": {
+            "css": ".iw-canvas"
+          }
+        },
+        {
+          "type": "click",
+          "target": {
+            "role": "button",
+            "name": "hr-curly-hair sample 1"
+          }
+        },
+        {
+          "type": "uncheck",
+          "target": {
+            "role": "checkbox",
+            "name": "Show original pixels"
+          }
+        },
+        {
+          "type": "wait-images",
+          "target": {
+            "css": ".iw-canvas"
+          }
+        },
+        {
+          "type": "click",
+          "target": {
+            "role": "button",
+            "name": "Qwen"
+          }
+        },
+        {
+          "type": "click",
+          "target": {
+            "role": "button",
+            "name": "Fit image"
+          }
+        },
+        {
+          "type": "wait-images",
+          "target": {
+            "css": ".iw-canvas"
+          }
+        },
+        {
+          "type": "click",
+          "target": {
+            "role": "button",
+            "name": "Detail 4×"
+          }
+        },
+        {
+          "type": "drag",
+          "target": {
+            "css": ".iw-canvas"
+          },
+          "from": [
+            0.5,
+            0.68
+          ],
+          "to": [
+            0.5,
+            0.31999999999999995
+          ],
+          "ms": 400
+        },
+        {
+          "type": "drag",
+          "target": {
+            "css": ".iw-canvas"
+          },
+          "from": [
+            0.5,
+            0.68
+          ],
+          "to": [
+            0.5,
+            0.31999999999999995
+          ],
+          "ms": 400
+        },
+        {
+          "type": "click",
+          "target": {
+            "role": "button",
+            "name": "Pan image"
+          }
+        },
+        {
+          "type": "drag",
+          "target": {
+            "css": ".iw-canvas"
+          },
+          "from": [
+            0.92,
+            0.53
+          ],
+          "to": [
+            0.92,
+            0.53
+          ],
+          "ms": 0
+        },
+        {
+          "type": "drag",
+          "target": {
+            "css": ".iw-canvas"
+          },
+          "from": [
+            0.5,
+            0.53
+          ],
+          "to": [
+            0.5,
+            0.53
+          ],
+          "ms": 0
+        }
+      ],
+      "rejectVisible": [],
+      "candidates": [
+        {
+          "id": "comparison",
+          "camera": {
+            "type": "element",
+            "target": {
+              "css": ".iw-canvas"
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

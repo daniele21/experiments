@@ -1,0 +1,97 @@
+{
+  "version": 2,
+  "application": {
+    "origin": "http://127.0.0.1:5175",
+    "path": "/compare?modelA=qwen3.8-27b-ud-q4km-thinking&modelB=inkling-2-mini-ud-q4km&presentation=latency"
+  },
+  "video": {
+    "width": 1080,
+    "height": 1350,
+    "fps": 25
+  },
+  "viewport": {
+    "width": 1280,
+    "height": 1350,
+    "deviceScaleFactor": 2
+  },
+  "setup": [
+    {
+      "type": "wait-visible",
+      "target": {
+        "testId": "mcb-presentation"
+      }
+    },
+    {
+      "type": "reject-visible",
+      "target": {
+        "testId": "presentation-fixture"
+      }
+    },
+    {
+      "type": "wait-visible",
+      "target": {
+        "css": "[data-selected-slot=\"A\"][data-model-key=\"qwen3.8-27b-ud-q4km-thinking\"]"
+      }
+    },
+    {
+      "type": "wait-visible",
+      "target": {
+        "css": "[data-selected-slot=\"B\"][data-model-key=\"inkling-2-mini-ud-q4km\"]"
+      }
+    }
+  ],
+  "layout": {
+    "background": "#111820",
+    "content": {
+      "x": 24,
+      "y": 24,
+      "width": 1032,
+      "height": 1302,
+      "fit": "contain"
+    },
+    "showCursor": true,
+    "overlays": []
+  },
+  "scenes": [
+    {
+      "id": "inspect-models",
+      "title": "Quality versus latency — hover comparison",
+      "frames": 325,
+      "setup_actions": [],
+      "recorded_actions": [
+        {
+          "type": "hover",
+          "target": {
+            "css": "[data-selected-slot=\"A\"][data-model-key=\"qwen3.8-27b-ud-q4km-thinking\"]"
+          },
+          "startFrame": 50
+        },
+        {
+          "type": "hover",
+          "from": {
+            "css": "[data-selected-slot=\"A\"][data-model-key=\"qwen3.8-27b-ud-q4km-thinking\"]"
+          },
+          "target": {
+            "css": "[data-selected-slot=\"B\"][data-model-key=\"inkling-2-mini-ud-q4km\"]"
+          },
+          "startFrame": 125,
+          "endFrame": 150
+        },
+        {
+          "type": "hover",
+          "target": {
+            "css": "[data-selected-slot=\"B\"][data-model-key=\"inkling-2-mini-ud-q4km\"]"
+          },
+          "startFrame": 200
+        }
+      ],
+      "camera": {
+        "type": "element",
+        "target": {
+          "testId": "mcb-presentation"
+        }
+      },
+      "overlays": []
+    }
+  ]
+}

@@ -198,6 +198,58 @@ try{
       await writeFile(join(tmp,"bad.json"),JSON.stringify(bad));
       await assert.rejects(promisify(execFile)(process.execPath,[...args,"--storyboard",join(tmp,"bad.json"),"--plan-only","--output",join(tmp,"bad")],{timeout:60000}),/Storyboard artifact identity changed/);
       console.log("Presentation CLI acceptance passed: decoded artifacts, plan, cover, verified MP4 and replay identity.");
+      // The generic director must also work against this real Image Benchmark
+      // UI, not only an independent chart fixture. Keep the 700-frame recipe's
+      // layout and setup, shorten the timeline for CI, use synthetic artifacts.
+      const directorRoot=new URL("../../../packages/demo-director/",import.meta.url);
+      const editorial=JSON.parse(await readFile(new URL("examples/image-benchmark-editorial.json",directorRoot),"utf8"));
+      editorial.application.origin="http://127.0.0.1:"+fixture.address().port;
+      editorial.setup=editorial.setup.map(a=>a.target?.name==="hr-curly-hair sample 1"?{...a,target:{...a.target,name:"p sample 1"}}:a);
+      editorial.scenes=[editorial.scenes[0],editorial.scenes[4],editorial.scenes[7]].map(s=>({...s,frames:8,recorded_actions:s.recorded_actions.map(a=>({...a,startFrame:1,endFrame:6}))}));
+      const editorialOutput=join(tmp,"editorial");
+      await (await import("node:fs/promises")).mkdir(editorialOutput);
+      const sourceContext=await browser.newContext({viewport:{width:editorial.viewport.width,height:editorial.viewport.height},deviceScaleFactor:editorial.viewport.deviceScaleFactor});
+      try{
+        const source=await sourceContext.newPage();
+        await source.goto(editorial.application.origin,{waitUntil:"domcontentloaded"});
+        const {createBrowserController}=await import(new URL("src/browser.ts",directorRoot).href);
+        const {renderEditorial}=await import(new URL("src/editorial-renderer.mjs",directorRoot).href);
+        const controller=createBrowserController(source,{speed:4,initial:{x:800,y:600}});
+        await renderEditorial({browser,page:source,controller,plan:editorial,output:editorialOutput,preset:"fast"});
+        const result=JSON.parse(await readFile(join(editorialOutput,"metadata.json"),"utf8"));
+        assert.equal(result.encodedFrames,24);
+        assert.equal(result.media.width,1080);assert.equal(result.media.height,1350);
+        assert.equal(Number(result.media.nb_read_frames),24);
+        assert.equal(result.scenes.length,3);
+        assert.ok(result.scenes.every(s=>s.previews.every(p=>p.capture.width>=960)));
+        assert.equal(result.scenes.at(-1).capturedFrames,1);
+        console.log("Image Benchmark generic editorial acceptance passed: real UI actions, DPR2 capture, exact composed MP4.");
+        // Compile a completely different cut using the new generic adapter.
+        const {compileBrief,verifyCompilation}=await import(new URL("src/editorial-compiler.mjs",directorRoot).href);
+        const snapshot={runId:"highres",manifest:highManifest,rows:highRows};
+        const compiled=await compileBrief({version:1,experiment:"imagegen",origin:editorial.application.origin,run_id:"highres",case_id:'["p",0]',models:["flux","qwen"],editorial_angle:"custom",duration_seconds:12,scenes:[{view:"detail",model:"qwen",region:[.45,.46],role:"hook"},{view:"full",model:"flux",message:{claim:"pixel_gain",expected:16}},{view:"hold",model:"qwen",region:[.5,.68]}]},snapshot);
+        const adapter=await verifyCompilation(compiled);
+        const compiledOutput=join(tmp,"compiled-image");
+        await (await import("node:fs/promises")).mkdir(compiledOutput);
+        await source.goto(compiled.storyboard.application.origin+compiled.storyboard.application.path);
+        const verifyEvidence=scene=>adapter.verifyLive(source,compiled.sourceDigest,compiled,scene);
+        await verifyEvidence();
+        await renderEditorial({browser,page:source,controller,plan:compiled.storyboard,output:compiledOutput,samplesOnly:true,verifyEvidence});
+        const cm=JSON.parse(await readFile(join(compiledOutput,"metadata.json"),"utf8"));
+        assert.equal(cm.frames,300);assert.equal(cm.scenes.length,3);
+        assert.equal(cm.scenes[2].capturedFrames,1);
+        assert.ok(cm.scenes.every(s=>s.previews.every(p=>p.capture.width>=960)));
+        const finalScene=compiled.storyboard.scenes[2];
+        const ref=compiled.decision.selectedScenes[2].evidence.pair.refined;
+        const originalBytes=artifactBytes.get(ref.id);
+        try{
+          artifactBytes.set(ref.id,Buffer.from("tampered"));
+          await assert.rejects(verifyEvidence(finalScene),/Artifact SHA-256 mismatch/);
+        }finally{artifactBytes.set(ref.id,originalBytes);}
+        console.log("Image Benchmark semantic compiler acceptance passed: exact run/case/model, matched crop, SHA-256 check, sample rendering and tamper rejection.");
+
+      }finally{await sourceContext.close();}
+
     }finally{await rm(tmp,{recursive:true,force:true});}
 
 

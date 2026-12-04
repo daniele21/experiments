@@ -1,5 +1,8 @@
 import { ArrowUpRight, Check, ChevronRight, Copy, Info, Layers3, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
+import { InteractiveScatter, PresentationPanel, PRESENTATION_VIEWS, presentationView, type PresentationView } from './PresentationPanel';
+import { currentQuery, updateQuery } from '../queryState';
+import { overview } from '../data';
 import type { CSSProperties } from 'react';
 import type { DecisionDatasetSummary, DecisionModelSummary } from '../types';
 import { bytes, capabilityLabel, milliseconds, percent, score } from '../utils';
@@ -130,13 +133,34 @@ export function CompareCockpit({ selected, field, datasetRows, onModeChange, onM
   onDeepDive: () => void;
 }) {
   const [detail, setDetail] = useState<Detail | null>(null);
+  const [presentation,setPresentation]=useState<PresentationView|null>(()=>presentationView(currentQuery().get('presentation')));
+  const [clean,setClean]=useState(()=>currentQuery().get('clean')==='1');
+  const [cleanPage,setCleanPage]=useState(()=>currentQuery().get('page')??'0');
+  const [cleanTask,setCleanTask]=useState(()=>currentQuery().get('task'));
+  const [spotlight,setSpotlight]=useState(()=>currentQuery().get('spotlight')==='1');
+  const [headline,setHeadline]=useState(()=>currentQuery().get('headline'));
+  const [emphasis,setEmphasis]=useState(()=>currentQuery().get('emphasis'));
+  const [contextMode,setContextMode]=useState(()=>currentQuery().get('context')==='1');
+  const [showFrontier,setShowFrontier]=useState(()=>currentQuery().get('frontier')==='1');
+  const [frontierPointsOnly,setFrontierPointsOnly]=useState(()=>currentQuery().get('frontierStage')==='points');
+  const [zoomRegion,setZoomRegion]=useState(()=>currentQuery().get('zoom')==='1');
+  const toggleClean=()=>{setClean(!clean);updateQuery({clean:clean?null:'1'})};
+  const changePresentation=(view:PresentationView|null)=>{
+    setPresentation(view);setDetail(null);
+    updateQuery({presentation:view,clean:view&&clean?'1':null,modelA:selected[0].model_key,modelB:selected[1].model_key,modelC:selected[2]?.model_key??null});
+  };
+  useEffect(()=>{
+    const sync=()=>{setPresentation(presentationView(currentQuery().get('presentation')));setClean(currentQuery().get('clean')==='1');setCleanPage(currentQuery().get('page')??'0');setCleanTask(currentQuery().get('task'));setSpotlight(currentQuery().get('spotlight')==='1');setHeadline(currentQuery().get('headline'));setEmphasis(currentQuery().get('emphasis'));setContextMode(currentQuery().get('context')==='1');setShowFrontier(currentQuery().get('frontier')==='1');setFrontierPointsOnly(currentQuery().get('frontierStage')==='points');setZoomRegion(currentQuery().get('zoom')==='1')};
+    window.addEventListener('popstate',sync);window.addEventListener('hashchange',sync);
+    return ()=>{window.removeEventListener('popstate',sync);window.removeEventListener('hashchange',sync)};
+  },[]);
   const [copied, setCopied] = useState(false);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
   const report = cockpitDatasets(selected,datasetRows);
-  const insight = cockpitDecision(selected,report.shared,report.union);
+  const insight = cockpitDecision(selected,report.sharedAligned,report.union);
   const hardware = getHardwareComparability(selected);
   const samePolicy = selected.every(m=>m.quality_policy_id===selected[0].quality_policy_id);
-  const qualityAligned = report.shared>0 && report.shared===report.union && samePolicy && selected.every(m=>m.quality_coverage_complete);
+  const qualityAligned = report.sharedAligned>0 && report.sharedAligned===report.union && samePolicy && selected.every(m=>m.quality_coverage_complete);
   const maxRSS = Math.max(1,...selected.map(m=>peakRss(m)??0));
   useEffect(()=>{
     if (!detail) return;
@@ -146,7 +170,7 @@ export function CompareCockpit({ selected, field, datasetRows, onModeChange, onM
       if(event.key==='Escape') setDetail(null);
       if(event.key==='Tab') {
         const dialog = closeButtonRef.current?.closest('[role="dialog"]');
-        const focusable = Array.from(dialog?.querySelectorAll<HTMLElement>('button:not([disabled]), input:not([disabled]), a[href]') ?? []);
+        const focusable = Array.from(dialog?.querySelectorAll<HTMLElement>('button:not([disabled]), input:not([disabled]), a[href], [tabindex="0"]') ?? []);
         const first = focusable[0], last = focusable[focusable.length - 1];
         if (!first || !last) return;
         if (event.shiftKey && document.activeElement === first) {event.preventDefault(); last.focus();}
@@ -166,10 +190,11 @@ export function CompareCockpit({ selected, field, datasetRows, onModeChange, onM
       setDetail('share');
     }
   };
-  return <div className="dc-cockpit">
+  return <div className={"dc-cockpit"+(presentation?" dc-presentation-mode":"")}>
     <header className="dc-topbar">
       <div className="dc-heading"><span className="dc-logo">M</span><h1>Compare <span>/ Decision Cockpit</span></h1></div>
       <div className="dc-header-actions">
+        <button className="dc-text-action" type="button" onClick={()=>changePresentation(presentation?null:"latency")} aria-pressed={Boolean(presentation)}>{presentation?"Explore":"Presentation"}</button>
         <button className="dc-text-action" type="button" onClick={onDeepDive}>Full analysis <ArrowUpRight size={14}/></button>
         <button className="dc-share" type="button" onClick={share} aria-label="Copy comparison link">
           {copied?<Check size={14}/>:<Copy size={14}/>} <span>{copied?'Copied':'Share'}</span>
@@ -189,6 +214,22 @@ export function CompareCockpit({ selected, field, datasetRows, onModeChange, onM
         </select>
       </label>)}
     </div>
+    {presentation?<><nav className="mp-mode-tabs" aria-label="Presentation views">{PRESENTATION_VIEWS.map(view=><button type="button" key={view} aria-pressed={presentation===view} onClick={()=>changePresentation(view)}>{view==='latency'?'Quality × Latency':view==='memory'?'Quality × RSS':view[0].toUpperCase()+view.slice(1)}</button>)}<button type="button" aria-pressed={clean} onClick={toggleClean}>Clean 4:5</button></nav>
+      {clean&&<div className="mp-clean-operator">
+        {(presentation==='latency'||presentation==='memory')&&<>
+          <button type="button" aria-pressed={contextMode} onClick={()=>updateQuery({context:contextMode?null:'1',frontier:null,frontierStage:null,zoom:null})}>Model context</button>
+          {contextMode&&<>
+          <button type="button" aria-pressed={zoomRegion} data-testid="context-zoom-toggle" onClick={()=>updateQuery({zoom:zoomRegion?null:"1"})}>{zoomRegion?"Full cohort view":"Zoom selected region"}</button>
+          <button type="button" aria-pressed={showFrontier&&frontierPointsOnly} data-testid="context-frontier-points" onClick={()=>updateQuery({frontier:'1',frontierStage:'points'})}>Reveal efficient points</button>
+          <button type="button" aria-pressed={showFrontier&&!frontierPointsOnly} data-testid="context-frontier-toggle" onClick={()=>updateQuery({frontier:showFrontier&&!frontierPointsOnly?null:'1',frontierStage:null})}>{showFrontier&&!frontierPointsOnly?'Hide frontier':showFrontier?'Connect frontier':'Reveal frontier'}</button>
+          </>}
+        </>}
+        <label>Headline <input aria-label="Presentation headline" maxLength={80} value={headline??''} placeholder="Default headline" onChange={e=>{setHeadline(e.target.value);updateQuery({headline:e.target.value||null})}}/></label>
+        {presentation==='capabilities'&&<><label>Task spotlight <select aria-label="Task spotlight" value={spotlight?cleanTask??'':''} onChange={e=>updateQuery({spotlight:e.target.value?'1':null,task:e.target.value||null,headline:null})}><option value="">All tasks</option>{report.datasets.map(r=><option key={r.key} value={r.key}>{r.dataset} · {r.capability}</option>)}</select></label></>}
+        {presentation==='capabilities'&&!spotlight&&<label>Dataset page <select aria-label="Dataset page" value={cleanPage} onChange={e=>{setCleanPage(e.target.value);updateQuery({page:e.target.value,task:null})}}>{Array.from({length:Math.max(1,Math.ceil(report.datasets.length/4))},(_,i)=><option key={i} value={String(i)}>Page {i+1}</option>)}</select></label>}
+      </div>}
+      <PresentationPanel key={presentation+String(clean)+selected.map(m=>m.model_signature).join('|')} selected={selected} field={field} datasetRows={datasetRows} view={presentation} clean={clean} page={cleanPage} initialTask={cleanTask} spotlight={spotlight} headline={headline} emphasis={emphasis} contextMode={contextMode} showFrontier={showFrontier} frontierPointsOnly={frontierPointsOnly} zoomRegion={zoomRegion} fixture={Boolean(overview.fixture)}/>
+    </>:<>
     <section className="dc-hero" aria-labelledby="dc-insight-title">
       <div className="dc-hero-content"><span className="dc-kicker">✦ Executive insight</span>
         <h2 id="dc-insight-title">{insight.title}</h2><p>{insight.description}</p></div>
@@ -263,11 +304,12 @@ export function CompareCockpit({ selected, field, datasetRows, onModeChange, onM
     <button className={'dc-evidence '+(qualityAligned&&hardware.status==='matched'?'positive':'caution')} type="button"
       onClick={()=>setDetail('evidence')}>
       <span className="dc-evidence-icon">{qualityAligned?'✓':'!'}</span>
-      <span className="dc-evidence-text"><strong>{report.shared}/{report.union} shared scored datasets</strong>
+      <span className="dc-evidence-text"><strong>{report.shared}/{report.union} shared scored task pairs</strong>
         <small>{!qualityAligned?'Coverage / policy needs review':hardware.status==='matched'?'Reported host specs match · latency is observed':'Hardware context differs or is incomplete'}</small></span>
       <ChevronRight size={15}/>
     </button>
 
+    </>}
     {detail && <div className="dc-detail-layer" role="presentation">
       <button className="dc-detail-backdrop" aria-label="Close detail" type="button" onClick={()=>setDetail(null)}/>
       <section className="dc-detail" role="dialog" aria-modal="true" aria-label={DETAILS[detail]}>
@@ -278,7 +320,7 @@ export function CompareCockpit({ selected, field, datasetRows, onModeChange, onM
             <p className="dc-detail-note">All values are observed benchmark aggregates. A leader is shown only when every selected model has a valid measurement and the result is not tied.</p></> : null}
         {detail==='datasets' && <><DetailedRows selected={selected} datasets={report.datasets}/>
           <p className="dc-detail-note">A winner is assigned only on datasets with valid scores for every selected model. Near-equal scores (±0.05 points) count as ties.</p></>}
-        {(detail==='latency-plot'||detail==='memory-plot')&&<><div className="dc-expanded-chart"><MiniPlot selected={selected} field={field} metric={detail==='latency-plot'?'speed':'memory'} expanded/></div>
+        {(detail==='latency-plot'||detail==='memory-plot')&&<><div className="dc-expanded-chart"><InteractiveScatter key={detail} selected={selected} field={field} metric={detail==='latency-plot'?'speed':'memory'}/></div>
           <p className="dc-detail-note">{detail==='latency-plot'?'Observed P50 latency depends on the execution environment.':'RSS is sampled resident memory of the measured process, not total unified/Metal memory.'} Missing measurements are not plotted.</p></>}
         {detail==='hardware'&&<><MetricsTable selected={selected} metric="memory"/><div className="dc-host-detail">
           {selected.map((m,i)=>{const item=peakAttribution(m);return <div key={m.model_key}><strong>{LETTERS[i]} · {m.model_key}</strong>
@@ -292,7 +334,7 @@ export function CompareCockpit({ selected, field, datasetRows, onModeChange, onM
             onFocus={event=>event.target.select()} onClick={event=>event.currentTarget.select()}/>
         </div>}
         {detail==='evidence'&&<div className="dc-evidence-explain">
-          <p><Info size={15}/> <strong>Scored datasets:</strong> {report.shared} shared of {report.union} across selected models.</p>
+          <p><Info size={15}/> <strong>Scored task pairs (capability × dataset):</strong> {report.shared} shared of {report.union} across selected models.</p>
           <p><Info size={15}/> <strong>Quality policy:</strong> {samePolicy?'Same policy reported':'Different quality policies'}; {qualityAligned?'coverage complete':'some coverage incomplete or unmatched'}.</p>
           <p><Info size={15}/> <strong>Hardware:</strong> {hardware.detail}</p>
           <p><Info size={15}/> <strong>Interpretation:</strong> latency and RSS are observed, not hardware-normalized. Inspect the run-level evidence before deployment decisions.</p>

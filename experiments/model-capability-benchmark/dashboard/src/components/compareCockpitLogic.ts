@@ -13,6 +13,10 @@ export interface CockpitDataset {
   winner: number | null;
   tied: boolean;
   shared: boolean;
+  sameMetric: boolean;
+  equalSampleCounts: boolean;
+  metrics: Array<string | null>;
+  signatureAligned: boolean;
 }
 
 export function cockpitMetricValue(model: DecisionModelSummary, metric: CockpitMetric): number | null {
@@ -36,6 +40,8 @@ export function cockpitMetricLeader(models: CockpitModels, metric: CockpitMetric
 
 export function cockpitDatasets(models: CockpitModels, rows: DecisionDatasetSummary[]) {
   const maps = models.map(model => new Map(
+    // The projected CURRENT decision model summary is grouped by model_key.
+    // Do not discard a capability whose selected cell has another signature.
     rows.filter(row => row.model_key === model.model_key).map(row => [
       row.capability_id + '::' + row.dataset_id, row,
     ]),
@@ -44,17 +50,22 @@ export function cockpitDatasets(models: CockpitModels, rows: DecisionDatasetSumm
   const datasets: CockpitDataset[] = allKeys.map(key => {
     const records = maps.map(map => map.get(key));
     const values = records.map(row =>
-      typeof row?.normalized_quality_score === 'number' && Number.isFinite(row.normalized_quality_score)
+      typeof row?.normalized_quality_score === 'number' && Number.isFinite(row.normalized_quality_score) && row.normalized_quality_score >= 0 && row.normalized_quality_score <= 100
         ? row.normalized_quality_score : null);
     const leaders = leaderIndices(values, false, QUALITY_TIE_TOLERANCE);
     const shared = values.every(value => value != null);
     const first = records.find(Boolean);
+    const metrics = records.map(row=>row?.primary_metric??null);
+    const samples = records.map(row=>row?.sample_count??0);
+    const sameMetric = shared && metrics[0]!=null && metrics.every(metric=>metric===metrics[0]);
+    const equalSampleCounts = shared && samples[0]>0 && samples.every(count=>count===samples[0]);
+    const signatureAligned = records.every((record,i)=>!record||record.model_signature===models[i].model_signature);
     return {
       key, dataset: first?.dataset_id ?? key,
       capability: first?.capability_id ?? '',
-      values, samples: records.map(row => row?.sample_count ?? 0),
-      winner: shared && leaders.length === 1 ? leaders[0] : null,
-      tied: shared && leaders.length > 1,
+      values, samples, metrics, sameMetric, equalSampleCounts, signatureAligned,
+      winner: sameMetric && signatureAligned && leaders.length === 1 ? leaders[0] : null,
+      tied: sameMetric && signatureAligned && leaders.length > 1,
       shared,
     };
   });
@@ -62,6 +73,11 @@ export function cockpitDatasets(models: CockpitModels, rows: DecisionDatasetSumm
     datasets,
     union: datasets.length,
     shared: datasets.filter(row => row.shared).length,
+    scoredByModel: models.map((_,i)=>datasets.filter(row=>row.values[i]!=null).length),
+    sharedSameMetric: datasets.filter(row=>row.sameMetric).length,
+    sharedSameMetricEqualCounts: datasets.filter(row=>row.sameMetric&&row.equalSampleCounts).length,
+    signatureMismatchCount: datasets.filter(row=>!row.signatureAligned).length,
+    sharedAligned: datasets.filter(row=>row.sameMetric&&row.equalSampleCounts&&row.signatureAligned).length,
     wins: models.map((_, i) => datasets.filter(row => row.winner === i).length),
     ties: datasets.filter(row => row.tied).length,
   };
