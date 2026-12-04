@@ -131,3 +131,5 @@
 .mp-clean-task-detail:not(:has(.mp-clean-task-values)){grid-template-rows:minmax(0,1fr) auto;align-content:center}
 
 .mp-context-legend text{font-size:11.5px!important;font-weight:650}.mp-context-details .mp-clean-meta{font-size:1.75cqw;gap:.2cqw;line-height:1.15}.mp-context-details .mp-clean-single{grid-template-rows:16% 30% 27% 27%}.mp-context-details .mp-clean-model-column{grid-template-rows:24% 23% 23% 30%}.mp-context-details .mp-clean-delta span{font-size:1.85cqw}.mp-clean-operator button{padding:7px 10px;border:1px solid #738398;border-radius:6px;background:transparent;color:inherit;font:inherit;cursor:pointer}.mp-clean-operator button[aria-pressed=true]{background:#263c52;color:white}
+
+.mp-context-details .mp-clean-meta{font-size:1.75cqw;line-height:1.14;gap:.22cqw}.mp-clean-evidence .mp-clean-coverage-row small{font-size:1.8cqw}.mp-clean-coverage-body>section{gap:.7cqw}.mp-clean-coverage-body>section h3{font-size:2.9cqw}
