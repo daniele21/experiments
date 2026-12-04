@@ -4,9 +4,10 @@ import type { DecisionModelSummary, DecisionDatasetSummary } from '../types';
 import { bytes, capabilityLabel, milliseconds, percent, score } from '../utils';
 import { cockpitDatasets, cockpitMetricValue, type CockpitModels } from './compareCockpitLogic';
 import { getHardwareComparability, peakAttribution } from './hardwareEvidence';
+import { FittedHeadline } from './FittedHeadline';
 import { CleanEvidencePanels } from './CleanEvidencePanels';
 import { CleanScatterDetails } from './CleanScatterDetails';
-import { activeKeys, chartLabel, plotPoints, togglePinned, scatterContext, contextStatus, contextNeighbor, scatterDomain, type PlotMetric } from './presentationLogic';
+import { activeKeys, chartLabel, plotPoints, togglePinned, scatterContext, contextStatus, contextNeighbor, scatterDomain, taskPresentationHeadline, type PlotMetric } from './presentationLogic';
 import './presentation.css';
 
 export const PRESENTATION_VIEWS = ['latency','memory','capabilities','metrics','resources','evidence'] as const;
@@ -117,7 +118,7 @@ export function InteractiveScatter({ selected, field, metric, clean=false, conte
   </div>;
 }
 
-export function PresentationPanel({selected,field,datasetRows,view,fixture,clean=false,page=null,initialTask=null,headline=null,contextMode=false,showFrontier=false,frontierPointsOnly=false,zoomRegion=false}: {selected:CockpitModels;field:DecisionModelSummary[];datasetRows:DecisionDatasetSummary[];view:PresentationView;fixture:boolean;clean?:boolean;page?:string|null;initialTask?:string|null;headline?:string|null;contextMode?:boolean;showFrontier?:boolean;frontierPointsOnly?:boolean;zoomRegion?:boolean}) {
+export function PresentationPanel({selected,field,datasetRows,view,fixture,clean=false,page=null,initialTask=null,headline=null,contextMode=false,showFrontier=false,frontierPointsOnly=false,zoomRegion=false,spotlight=false}: {selected:CockpitModels;field:DecisionModelSummary[];datasetRows:DecisionDatasetSummary[];view:PresentationView;fixture:boolean;clean?:boolean;page?:string|null;initialTask?:string|null;headline?:string|null;contextMode?:boolean;showFrontier?:boolean;frontierPointsOnly?:boolean;zoomRegion?:boolean;spotlight?:boolean}) {
   const report=cockpitDatasets(selected,datasetRows);
   const hardware=getHardwareComparability(selected);
   const samePolicy=selected.every(m=>m.quality_policy_id===selected[0].quality_policy_id);
@@ -127,9 +128,10 @@ export function PresentationPanel({selected,field,datasetRows,view,fixture,clean
   const contextual=clean&&contextMode&&(view==='latency'||view==='memory');
   const contextEvidence=contextual?scatterContext(field,selected,view==='memory'?'memory':'speed'):null;
   const bothOnFrontier=Boolean(contextEvidence?.eligible&&selected.length===2&&selected.every(m=>contextStatus(contextEvidence!,m.model_signature)==='efficient'));
+  const spotlightTask=spotlight&&view==='capabilities'?report.datasets.find(r=>r.key===initialTask):undefined;
   if(clean)return <section className="mcb-presentation mp-clean" data-testid="mcb-presentation" data-view={view} data-clean="true" data-model-a={selected[0].model_key} data-model-b={selected[1].model_key} data-model-c={selected[2]?.model_key}>
-    <header className="mp-clean-header"><small>{fixture?'FIXTURE PREVIEW · NOT MEASURED DATA':'MODEL CAPABILITY BENCHMARK · CURRENT'}</small><h2>{headline?.trim().slice(0,56)||(contextual?(showFrontier&&contextEvidence?.eligible?(frontierPointsOnly?'Non-dominated configurations':bothOnFrontier?'Both models are on the frontier':'Observed Pareto frontier'):'Where do these models stand?'):null)||({latency:'Quality × Latency',memory:'Quality × Peak RSS',capabilities:'Task performance',metrics:'Measured trade-offs',resources:'Resource evidence',evidence:'Evidence coverage'})[view]}</h2>{fixture&&<span data-testid="presentation-fixture" className="mp-warning">Fixture preview</span>}</header>
-    {view==='latency'||view==='memory'?<InteractiveScatter key={view} selected={selected} field={field} metric={view==='latency'?'speed':'memory'} clean contextMode={contextual} showFrontier={showFrontier} frontierPointsOnly={frontierPointsOnly} zoomRegion={zoomRegion}/>:<CleanEvidencePanels key={view+'|'+page+'|'+initialTask} selected={selected} datasetRows={datasetRows} view={view} page={page} initialTask={initialTask}/>}
+    <header className="mp-clean-header"><small>{fixture?'FIXTURE PREVIEW · NOT MEASURED DATA':'MODEL CAPABILITY BENCHMARK · CURRENT'}</small><FittedHeadline text={headline?.trim().slice(0,80)||(spotlightTask?taskPresentationHeadline(spotlightTask,selected):null)||(contextual?(showFrontier&&contextEvidence?.eligible?(frontierPointsOnly?'Non-dominated configurations':bothOnFrontier?'Both models are on the frontier':'Observed Pareto frontier'):'Where do these models stand?'):null)||({latency:'Quality × Latency',memory:'Quality × Peak RSS',capabilities:'Task performance',metrics:'Measured trade-offs',resources:'Resource evidence',evidence:'Evidence coverage'})[view]}/>{fixture&&<span data-testid="presentation-fixture" className="mp-warning">Fixture preview</span>}</header>
+    {view==='latency'||view==='memory'?<InteractiveScatter key={view} selected={selected} field={field} metric={view==='latency'?'speed':'memory'} clean contextMode={contextual} showFrontier={showFrontier} frontierPointsOnly={frontierPointsOnly} zoomRegion={zoomRegion}/>:<CleanEvidencePanels key={view+'|'+page+'|'+initialTask} selected={selected} datasetRows={datasetRows} view={view} page={page} initialTask={initialTask} spotlight={spotlight}/>}
     <footer className="mp-clean-footer"><b>{report.shared}/{report.union} shared scored task pairs · {samePolicy?'Same reported policy':'Different policies'}</b><span>{contextual?(contextEvidence?.eligible?'Same CURRENT snapshot and reported quality/result policy. Coverage and hardware may differ; frontier is descriptive.':'Frontier unavailable: selected models must have measured local results and the same reported quality/result policy.'):'Coverage and case counts may differ; scores are not equivalence evidence. Latency and RSS are observed, not hardware-normalized.'}</span></footer>
   </section>;
   return <section className="mcb-presentation" data-testid="mcb-presentation" data-view={view}>
