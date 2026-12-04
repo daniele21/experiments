@@ -1,0 +1,66 @@
+import { useState } from 'react';
+import type { FrontierPoint } from '../types';
+import { chartLabel } from './presentationLogic';
+import { milliseconds, score } from '../utils';
+import './presentation.css';
+
+export type CleanFrontierMetric='parameters_b'|'artifact_size_bytes'|'peak_rss_bytes'|'latency_p50_ms';
+const metricLabels:Record<CleanFrontierMetric,string>={parameters_b:'Parameters',artifact_size_bytes:'Artifact size',peak_rss_bytes:'Peak process RSS',latency_p50_ms:'Observed P50 latency'};
+const flags:Record<CleanFrontierMetric,'pareto_parameters'|'pareto_artifact_size'|'pareto_peak_rss'|'pareto_latency'>={parameters_b:'pareto_parameters',artifact_size_bytes:'pareto_artifact_size',peak_rss_bytes:'pareto_peak_rss',latency_p50_ms:'pareto_latency'};
+export function cleanFrontierMetric(value:string|null):CleanFrontierMetric|null {
+  return value!==null&&Object.prototype.hasOwnProperty.call(metricLabels,value)?value as CleanFrontierMetric:null;
+}
+export function CleanFrontier({points,metric,fixture,cohort,headline}:{points:FrontierPoint[];metric:CleanFrontierMetric;fixture:boolean;cohort:string;headline?:string|null}){
+  const valid=points.filter(p=>typeof p[metric]==='number'&&Number.isFinite(p[metric])&&p[metric]!>0&&typeof p.quality==='number'&&Number.isFinite(p.quality)&&p.quality!>=0&&p.quality!<=100);
+  const [focus,setFocus]=useState<string|null>(null);
+  const active=valid.find(p=>p.model_signature===focus);
+  const efficient=valid.filter(p=>p[flags[metric]]).sort((a,b)=>a[metric]!-b[metric]!||a.quality!-b.quality!);
+  const unit=(v:number)=>metric==='parameters_b'?v.toFixed(v>=10?1:2)+'B':metric==='latency_p50_ms'?milliseconds(v):(v/1024**3).toFixed(1)+' GiB';
+  const normalized=valid.length>0&&valid.every(p=>p.quality!<=1);
+  const quality=(v:number)=>normalized?v.toFixed(2):score(v);
+  // Same metric semantics as the analytical frontier: parameters are log-scaled,
+  // other resource axes are linear. Pareto flags come from the filtered cohort.
+  const transform=(v:number)=>metric==='parameters_b'?Math.log10(v):v;
+  const inverse=(v:number)=>metric==='parameters_b'?10**v:v;
+  const values=valid.map(p=>transform(p[metric]!));
+  const min=values.length?Math.min(...values):0,max=values.length?Math.max(...values):1;
+  const pad=max===min?Math.max(Math.abs(min)*.08,.01):(max-min)*.08;
+  const lo=metric==='parameters_b'?min-pad:Math.max(0,min-pad),hi=max+pad;
+  const x=(p:FrontierPoint)=>74+(transform(p[metric]!)-lo)/Math.max(Number.EPSILON,hi-lo)*542;
+  const y=(p:FrontierPoint)=>294-p.quality!/(normalized?1:100)*260;
+  return <section className="mcb-presentation mp-clean" data-testid="mcb-frontier-presentation" data-clean="true" data-metric={metric}>
+    <header className="mp-clean-header"><small>{fixture?'FIXTURE PREVIEW · NOT MEASURED DATA':'MODEL CAPABILITY BENCHMARK · FRONTIER'}</small><h2>{headline?.trim().slice(0,56)||'Quality × '+metricLabels[metric]}</h2>{fixture&&<span className="mp-warning" data-testid="presentation-fixture">Fixture preview</span>}</header>
+    <div className="mcb-presentation-plot mp-clean-plot" onKeyDown={e=>{if(e.key==='Escape')setFocus(null)}}>
+      <div className="mp-plot-heading"><p>{cohort} · {metric==='parameters_b'?'Log scale':'Linear scale'}</p></div>
+      {valid.length?<svg className="mp-scatter" viewBox="0 0 640 352" role="group" aria-label="Interactive Pareto frontier">
+        {[0,.25,.5,.75,1].map(t=><g key={t}><line x1="74" x2="616" y1={294-t*260} y2={294-t*260} className="mp-grid"/><text x="64" y={299-t*260} textAnchor="end">{quality(t*(normalized?1:100))}</text></g>)}
+        {[0,1,2,3,4].map(t=><g key={t}><line x1={74+t*542/4} x2={74+t*542/4} y1="34" y2="294" className="mp-grid"/><text x={74+t*542/4} y="316" textAnchor="middle">{unit(inverse(lo+(hi-lo)*t/4))}</text></g>)}
+        <path d="M74 34V294H616" className="mp-axis"/>
+        {efficient.length>1&&<polyline points={efficient.map(p=>x(p)+','+y(p)).join(' ')} stroke="#39bfa3" strokeWidth="2" strokeDasharray="5 5" fill="none" pointerEvents="none"/>}
+        {active&&<path d={'M74 '+y(active)+'H'+x(active)+'V294'} stroke="#f6b85f" strokeDasharray="4 5" fill="none" pointerEvents="none"/>}
+        {valid.map(p=><g key={p.model_signature} role="button" tabIndex={0} aria-label={'Inspect '+p.model_key} aria-pressed={p.model_signature===focus}
+          onPointerEnter={()=>setFocus(p.model_signature)} onFocus={()=>setFocus(p.model_signature)} onClick={()=>setFocus(p.model_signature)} onKeyDown={e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();setFocus(p.model_signature)}if(e.key==='Escape')setFocus(null)}}>
+          {p===active&&<circle cx={x(p)} cy={y(p)} r="16" fill="#f6b85f" opacity=".22" pointerEvents="none"/>}
+          <circle cx={x(p)} cy={y(p)} r={p===active?9:p[flags[metric]]?7:4} fill={p===active?'#f6b85f':p[flags[metric]]?'#39bfa3':'#8190a3'} opacity={active && p!==active && !p[flags[metric]] ? .35 : 1} pointerEvents="none"/>
+          <circle cx={x(p)} cy={y(p)} r="13" fill="transparent" pointerEvents="all" data-testid={'frontier-clean-point-'+p.model_signature} data-model-key={p.model_key}/>
+        </g>)}
+        {active&&<text x={Math.max(95,Math.min(595,x(active)))} y={Math.max(15,y(active)-20)} textAnchor="middle" style={{fill:'#f6b85f',fontWeight:700,fontSize:13}} pointerEvents="none">{chartLabel(active)}</text>}
+        <text x="345" y="344" textAnchor="middle">{metricLabels[metric]} · lower is better →</text><text transform="translate(18 164) rotate(-90)" textAnchor="middle">Quality ↑</text>
+      </svg>:<div className="mp-empty">No comparable measurements in this cohort.</div>}
+      <section className="mp-clean-details single" data-testid="frontier-clean-details" aria-live="polite">
+        {active?<div className="mp-clean-single" data-testid={'frontier-clean-focus-'+active.model_signature}>
+          <div className="mp-clean-model-title" title={active.model_key}><i style={{background:'#f6b85f'}}/><strong>{chartLabel(active)}</strong></div>
+          <div className="mp-clean-kpis"><div><span>Quality</span><b>{quality(active.quality!)}</b></div><div><span>{metricLabels[metric]}</span><b>{unit(active[metric]!)}</b></div></div>
+          <div className="mp-clean-delta"><strong>{active[flags[metric]]?'Efficient':'Dominated'}</strong><span>Observed Pareto state within the selected cohort</span></div>
+          <div className="mp-clean-meta"><span>{active.family??'Family unknown'} · {active.quantization??'Quantization unknown'}</span><span>{active.parameters_b==null?'Parameters unknown':active.parameters_b+'B parameters'}</span></div>
+        </div>:<div className="mp-clean-single">
+          <div className="mp-clean-model-title"><strong>Observed deployment trade-offs</strong></div>
+          <div className="mp-clean-kpis"><div><span>Pareto-efficient</span><b>{efficient.length}</b></div><div><span>Measured configs</span><b>{valid.length}</b></div></div>
+          <div className="mp-clean-delta"><strong style={{color:'#39bfa3'}}>Frontier</strong><span>Green: non-dominated. Gray: dominated. Dashed line connects observed efficient points.</span></div>
+          <div className="mp-clean-meta"><span>No universal winner; focus on the resource and quality trade-off.</span></div>
+        </div>}
+      </section>
+    </div>
+    <footer className="mp-clean-footer"><b>{efficient.length}/{valid.length} efficient in this measured cohort</b><span>Missing measurements excluded. Observed quality and resources depend on coverage and execution context. Not hardware-normalized.</span></footer>
+  </section>;
+}
