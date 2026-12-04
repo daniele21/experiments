@@ -96,3 +96,17 @@ test("task spotlight is the default, with list mode available and evidence-deriv
   assert.equal(new URL(list.storyboard.scenes[0].setup_actions[0].path,"http://localhost").searchParams.get("spotlight"),null);
   await assert.rejects(compileBrief({...config,scenes:[{view:"latency",detail:"spotlight"}]},source()),/Invalid task detail/);
 });
+
+
+test("narrative uses signed evidence and rejects unsupported claims or mismatched expected values",async()=>{
+  const config=brief({editorial_angle:"custom",duration_seconds:"auto",scenes:[{view:"latency",role:"tradeoff",message:{claim:"latency_ratio"},emphasis:"latency_ratio"},{view:"resources",role:"takeaway",message:{claim:"memory_difference"},emphasis:"memory_difference"}]});
+  const p=await compileBrief(config,source());
+  const a=p.decision.models[0],b=p.decision.models[1];
+  assert.equal(p.decision.selectedScenes[0].narrative.claim.value,b.latencyP50Ms/a.latencyP50Ms);
+  assert.equal(p.decision.selectedScenes[1].narrative.claim.value,(b.peakRssBytes/a.peakRssBytes-1)*100);
+  assert.ok(p.storyboard.scenes[0].setup_actions[0].path.includes("emphasis=latency_ratio"));
+  await assert.rejects(compileBrief({...config,scenes:[{view:"latency",message:{claim:"latency_ratio",expected:999}}]},source()),/Expected value disagrees/);
+  await assert.rejects(compileBrief({...config,scenes:[{view:"latency",message:{claim:"memory_difference"}}]},source()),/Claim not supported/);
+  await assert.rejects(compileBrief({...config,scenes:[{view:"latency",headline:"100x faster"}]},source()),/Unknown or invalid/);
+  await assert.rejects(compileBrief({...config,scenes:[{view:"latency",emphasis:"latency_ratio"}]},source()),/Emphasis requires/);
+});
