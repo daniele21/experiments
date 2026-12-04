@@ -20,14 +20,36 @@ export function activeKeys(hovered: string | null, pinned: string[], valid: stri
 }
 
 
-// Explicit aliases for the reviewed models, preserving the original model key
-// in the UI title/accessible description. Other models retain their identity.
-export function presentationName(model: DecisionModelSummary): string {
-  const aliases: Record<string,string> = {
+// Editorial labels are derived from known model-key forms, never from a
+// guessed model family. Keep configuration identity available via full key.
+export function presentationName(model: Pick<DecisionModelSummary,'model_key'>): string {
+  const key=model.model_key;
+  const aliases:Record<string,string>={
     'qwen3.8-27b-ud-q4km-thinking':'Qwen 27B Thinking',
+    'qwen3.8-27b-ud-q4km':'Qwen 27B Non-thinking',
     'inkling-2-mini-ud-q4km':'Inkling 2 Mini',
+    'gemma-4-12b-it-q4km':'Gemma 4 12B',
+    'lfm2.5-24b-a2b-ud-q4-k-xl':'LFM 2.5 24B',
   };
-  return aliases[model.model_key] ?? model.model_key;
+  if(aliases[key])return aliases[key];
+  const q=key.match(/^qwen(\d+(?:\.\d+)?)-(\d+(?:\.\d+)?)b-(.+)$/);
+  if(q)return 'Qwen '+q[1]+' '+q[2]+'B '+q[3].replace(/^ud-/,'UD ').toUpperCase();
+  const n=key.match(/^nemotron-nano-(\d+)b(?:-(.+))?$/);
+  if(n)return 'Nemotron '+n[1]+'B '+(n[2]?.toUpperCase()??'Q4');
+  return key;
+}
+export function taskPresentationLabel(row:Pick<CockpitDataset,'capability'|'dataset'>):string {
+  const math=row.dataset.match(/^math-reasoning-controlled-(v\d+)$/);
+  if(math)return 'Math benchmark '+math[1];
+  const names:Record<string,string>={'intent-classification':'Intent classification','structured-output':'Structured output','qa-abstention':'QA & abstention','oos-calibration':'Out-of-scope detection'};
+  return names[row.capability]??row.capability.replace(/-/g,' ');
+}
+export function taskPresentationHeadline(row:CockpitDataset,models:Pick<DecisionModelSummary,'model_key'>[]):string {
+  const label=taskPresentationLabel(row);
+  if(models.length!==2||!row.signatureAligned||!row.sameMetric||!row.equalSampleCounts||row.values.some(v=>v==null))return label;
+  const delta=row.values[1]!-row.values[0]!;
+  if(Math.abs(delta)<.05)return label+' · tied scores';
+  return label+' · '+presentationName(models[delta>0?1:0])+' +'+Math.abs(delta).toFixed(1)+' pts';
 }
 export function observedDifferences(model: DecisionModelSummary, reference: DecisionModelSummary) {
   const q = cockpitMetricValue(model,'quality'), rq = cockpitMetricValue(reference,'quality');
@@ -50,7 +72,8 @@ export function presentationPair(selected: DecisionModelSummary[], shown: Decisi
 }
 export function chartLabel(model: Pick<DecisionModelSummary,'model_key'>): string {
   const aliases:Record<string,string>={'qwen3.8-27b-ud-q4km-thinking':'Qwen Thinking','inkling-2-mini-ud-q4km':'Inkling Mini'};
-  return aliases[model.model_key]??(model.model_key.length>18?model.model_key.slice(0,17)+'…':model.model_key);
+  const label=aliases[model.model_key]??presentationName(model);
+  return label.length>22?label.slice(0,21)+'…':label;
 }
 export function presentationPage(value:string|null,count:number,size=4):number {
   const n=Number(value??0);
