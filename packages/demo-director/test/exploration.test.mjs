@@ -42,3 +42,11 @@ test("revised context story records two-stage reveal, zoom and adjacent point",a
   assert.deepEqual(a.filter(x=>x.type==="click").map(x=>x.target.testId),["context-frontier-points","context-frontier-toggle","context-zoom-toggle"]);
   assert.ok(a.some(x=>x.target.css?.includes('data-context-neighbor="lower"')));
 });
+
+test("MCB editorial cut retains evidence caveats in UI without standalone coverage scene",async()=>{
+  const p=validateEditorialPlan(await read("mcb-context-frontier-v3"));
+  assert.equal(p.scenes.reduce((n,s)=>n+s.frames,0),700);
+  assert.deepEqual(p.scenes.map(s=>s.id),["context-frontier","tasks","resources"]);
+  const v2=await read("mcb-context-frontier-v2");
+  assert.deepEqual(p.scenes,v2.scenes.slice(0,3));
+});
