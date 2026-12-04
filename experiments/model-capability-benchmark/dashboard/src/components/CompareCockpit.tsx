@@ -295,7 +295,7 @@ export function CompareCockpit({ selected, field, datasetRows, onModeChange, onM
     <button className={'dc-evidence '+(qualityAligned&&hardware.status==='matched'?'positive':'caution')} type="button"
       onClick={()=>setDetail('evidence')}>
       <span className="dc-evidence-icon">{qualityAligned?'✓':'!'}</span>
-      <span className="dc-evidence-text"><strong>{report.shared}/{report.union} shared scored datasets</strong>
+      <span className="dc-evidence-text"><strong>{report.shared}/{report.union} shared scored task pairs</strong>
         <small>{!qualityAligned?'Coverage / policy needs review':hardware.status==='matched'?'Reported host specs match · latency is observed':'Hardware context differs or is incomplete'}</small></span>
       <ChevronRight size={15}/>
     </button>
@@ -325,7 +325,7 @@ export function CompareCockpit({ selected, field, datasetRows, onModeChange, onM
             onFocus={event=>event.target.select()} onClick={event=>event.currentTarget.select()}/>
         </div>}
         {detail==='evidence'&&<div className="dc-evidence-explain">
-          <p><Info size={15}/> <strong>Scored datasets:</strong> {report.shared} shared of {report.union} across selected models.</p>
+          <p><Info size={15}/> <strong>Scored task pairs (capability × dataset):</strong> {report.shared} shared of {report.union} across selected models.</p>
           <p><Info size={15}/> <strong>Quality policy:</strong> {samePolicy?'Same policy reported':'Different quality policies'}; {qualityAligned?'coverage complete':'some coverage incomplete or unmatched'}.</p>
           <p><Info size={15}/> <strong>Hardware:</strong> {hardware.detail}</p>
           <p><Info size={15}/> <strong>Interpretation:</strong> latency and RSS are observed, not hardware-normalized. Inspect the run-level evidence before deployment decisions.</p>
