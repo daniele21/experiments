@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import type { DecisionDatasetSummary, DecisionModelSummary } from '../types';
 import { cockpitDatasets, cockpitDecision, cockpitMetricLeader, cockpitMetricValue } from './compareCockpitLogic.ts';
 
-import { observedDifferences, presentationName, presentationPair, presentationPage, scatterContext, contextStatus, contextDominator } from './presentationLogic.ts';
+import { observedDifferences, presentationName, presentationPair, presentationPage, scatterContext, contextStatus, contextDominator, contextNeighbor, scatterDomain, editorialTasks } from './presentationLogic.ts';
 
 function model(key: string, quality: number | null, speed: number | null, rss: number | null): DecisionModelSummary {
   return {
@@ -14,7 +14,7 @@ function model(key: string, quality: number | null, speed: number | null, rss: n
 }
 function dataset(key: string, task: string, value: number | null): DecisionDatasetSummary {
   return { model_key: key, capability_id: 'test-capability', dataset_id: task,
-    normalized_quality_score: value, sample_count: 12 } as DecisionDatasetSummary;
+    normalized_quality_score: value, sample_count: 12, primary_metric:'accuracy' } as DecisionDatasetSummary;
 }
 describe('responsive cockpit evidence — 2 and 3 models', () => {
   const a = model('a', 70, 200, 4e9), b = model('b', 75, 400, 7e9), c = model('c', 90, 1000, 9e9);
@@ -125,5 +125,54 @@ describe('same-snapshot context frontier',()=>{
     const ctx=scatterContext([a,b,other],[a,other],'speed');
     assert.equal(ctx.eligible,false);assert.equal(ctx.points.length,3);assert.equal(ctx.efficient.length,0);
     assert.equal(contextStatus(ctx,'a'),'unavailable');
+  });
+});
+
+
+describe('coverage and editorial evidence contract',()=>{
+  const a={...model('a',90,2000,1e9),model_signature:'a'};
+  const b={...model('b',85,1000,1e9),model_signature:'b'};
+  const row=(m:DecisionModelSummary,capability:string,ds:string,v:number|null,count:number,metric='accuracy')=>({...dataset(m.model_key,ds,v),model_signature:m.model_signature,capability_id:capability,primary_metric:metric,sample_count:count});
+  it('counts shared scored pairs with a consistent union and keeps unique observed dataset IDs separate',()=>{
+    const report=cockpitDatasets([a,b],[
+      row(a,'intent','banking77',90,154),row(b,'intent','banking77',88,154),
+      row(a,'oos','banking77',35,17,'oos_correct'),row(b,'oos','banking77',87,77,'oos_correct'),
+      row(b,'oos','clinc150',99,60),
+      row({...a,model_signature:'stale'},'oos','clinc150',100,60),
+      row(a,'qa','qa',null,12),row(b,'qa','qa',85,12),
+      row(a,'math','math',92,40,'exact_match'),row(b,'math','math',72,40,'accuracy')
+    ]);
+    assert.equal(report.union,5);assert.equal(report.shared,3);
+    assert.deepEqual(report.scoredByModel,[3,5]);
+    assert.equal(report.sharedSameMetric,2);assert.equal(report.sharedSameMetricEqualCounts,1);
+    assert.ok(report.scoredByModel.every(count=>count>=report.shared));
+    assert.equal(report.datasets.find(r=>r.capability==='math')?.winner,null);
+    assert.equal(report.datasets.find(r=>r.dataset==='clinc150')?.values[0],null);
+  });
+  it('prioritizes equal-count same-metric contrasts in opposite directions, not large weak gaps',()=>{
+    const report=cockpitDatasets([a,b],[
+      row(a,'math','m',92.5,40),row(b,'math','m',72.5,40),
+      row(a,'structured','s',90,60),row(b,'structured','s',98.3,60),
+      row(a,'other','t',95,100),row(b,'other','t',84,100),
+      row(a,'oos','o',10,17),row(b,'oos','o',99,77)
+    ]);
+    assert.deepEqual(editorialTasks(report.datasets).map(r=>r.capability),['math','structured','other','oos']);
+  });
+  it('selects the nearest strictly lower resource efficient observation and zoom does not alter membership',()=>{
+    const a={...model('a',95,2000,1e9),model_signature:'a',deployment:'local'};
+    const b={...model('b',90,1000,1e9),model_signature:'b',deployment:'local'};
+    const c={...model('c',80,800,1e9),model_signature:'c',deployment:'local'};
+    const d={...model('d',40,100,1e9),model_signature:'d',deployment:'local'};
+    const dominated={...model('dominated',60,900,1e9),model_signature:'dominated',deployment:'local'};
+    const ctx=scatterContext([a,b,c,d,dominated],[a,b],'speed');
+    assert.equal(contextNeighbor(ctx,'b','lower')?.model.model_signature,'c');
+    assert.equal(contextNeighbor(ctx,'b','higher')?.model.model_signature,'a');
+    assert.equal(contextNeighbor(ctx,'d','lower'),undefined);
+    assert.equal(contextNeighbor(ctx,'dominated','lower'),undefined);
+    const focus=ctx.points.filter(p=>['a','b','c'].includes(p.model.model_signature));
+    const full=scatterDomain(ctx.points,'speed'),zoom=scatterDomain(ctx.points,'speed',focus);
+    assert.ok(zoom.minX>full.minX&&zoom.minY>full.minY);
+    assert.ok(focus.every(p=>p.x>=zoom.minX&&p.x<=zoom.maxX&&p.quality>=zoom.minY&&p.quality<=zoom.maxY));
+    assert.deepEqual(ctx.efficient.map(p=>p.model.model_signature),['d','c','b','a']);
   });
 });
