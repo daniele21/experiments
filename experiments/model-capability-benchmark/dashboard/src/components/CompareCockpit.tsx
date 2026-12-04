@@ -139,6 +139,7 @@ export function CompareCockpit({ selected, field, datasetRows, onModeChange, onM
   const [cleanTask,setCleanTask]=useState(()=>currentQuery().get('task'));
   const [spotlight,setSpotlight]=useState(()=>currentQuery().get('spotlight')==='1');
   const [headline,setHeadline]=useState(()=>currentQuery().get('headline'));
+  const [emphasis,setEmphasis]=useState(()=>currentQuery().get('emphasis'));
   const [contextMode,setContextMode]=useState(()=>currentQuery().get('context')==='1');
   const [showFrontier,setShowFrontier]=useState(()=>currentQuery().get('frontier')==='1');
   const [frontierPointsOnly,setFrontierPointsOnly]=useState(()=>currentQuery().get('frontierStage')==='points');
@@ -149,7 +150,7 @@ export function CompareCockpit({ selected, field, datasetRows, onModeChange, onM
     updateQuery({presentation:view,clean:view&&clean?'1':null,modelA:selected[0].model_key,modelB:selected[1].model_key,modelC:selected[2]?.model_key??null});
   };
   useEffect(()=>{
-    const sync=()=>{setPresentation(presentationView(currentQuery().get('presentation')));setClean(currentQuery().get('clean')==='1');setCleanPage(currentQuery().get('page')??'0');setCleanTask(currentQuery().get('task'));setSpotlight(currentQuery().get('spotlight')==='1');setHeadline(currentQuery().get('headline'));setContextMode(currentQuery().get('context')==='1');setShowFrontier(currentQuery().get('frontier')==='1');setFrontierPointsOnly(currentQuery().get('frontierStage')==='points');setZoomRegion(currentQuery().get('zoom')==='1')};
+    const sync=()=>{setPresentation(presentationView(currentQuery().get('presentation')));setClean(currentQuery().get('clean')==='1');setCleanPage(currentQuery().get('page')??'0');setCleanTask(currentQuery().get('task'));setSpotlight(currentQuery().get('spotlight')==='1');setHeadline(currentQuery().get('headline'));setEmphasis(currentQuery().get('emphasis'));setContextMode(currentQuery().get('context')==='1');setShowFrontier(currentQuery().get('frontier')==='1');setFrontierPointsOnly(currentQuery().get('frontierStage')==='points');setZoomRegion(currentQuery().get('zoom')==='1')};
     window.addEventListener('popstate',sync);window.addEventListener('hashchange',sync);
     return ()=>{window.removeEventListener('popstate',sync);window.removeEventListener('hashchange',sync)};
   },[]);
@@ -227,7 +228,7 @@ export function CompareCockpit({ selected, field, datasetRows, onModeChange, onM
         {presentation==='capabilities'&&<><label>Task spotlight <select aria-label="Task spotlight" value={spotlight?cleanTask??'':''} onChange={e=>updateQuery({spotlight:e.target.value?'1':null,task:e.target.value||null,headline:null})}><option value="">All tasks</option>{report.datasets.map(r=><option key={r.key} value={r.key}>{r.dataset} · {r.capability}</option>)}</select></label></>}
         {presentation==='capabilities'&&!spotlight&&<label>Dataset page <select aria-label="Dataset page" value={cleanPage} onChange={e=>{setCleanPage(e.target.value);updateQuery({page:e.target.value,task:null})}}>{Array.from({length:Math.max(1,Math.ceil(report.datasets.length/4))},(_,i)=><option key={i} value={String(i)}>Page {i+1}</option>)}</select></label>}
       </div>}
-      <PresentationPanel key={presentation+String(clean)+selected.map(m=>m.model_signature).join('|')} selected={selected} field={field} datasetRows={datasetRows} view={presentation} clean={clean} page={cleanPage} initialTask={cleanTask} spotlight={spotlight} headline={headline} contextMode={contextMode} showFrontier={showFrontier} frontierPointsOnly={frontierPointsOnly} zoomRegion={zoomRegion} fixture={Boolean(overview.fixture)}/>
+      <PresentationPanel key={presentation+String(clean)+selected.map(m=>m.model_signature).join('|')} selected={selected} field={field} datasetRows={datasetRows} view={presentation} clean={clean} page={cleanPage} initialTask={cleanTask} spotlight={spotlight} headline={headline} emphasis={emphasis} contextMode={contextMode} showFrontier={showFrontier} frontierPointsOnly={frontierPointsOnly} zoomRegion={zoomRegion} fixture={Boolean(overview.fixture)}/>
     </>:<>
     <section className="dc-hero" aria-labelledby="dc-insight-title">
       <div className="dc-hero-content"><span className="dc-kicker">✦ Executive insight</span>
