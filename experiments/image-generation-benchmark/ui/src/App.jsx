@@ -555,8 +555,9 @@ function ImageLightbox({ item, onClose }) {
 }
 
 export default function App() {
+  const directorRun = new URLSearchParams(window.location.search).get("directorRun");
   const [runs, setRuns] = useState([]);
-  const [selectedRun, setSelectedRun] = useState(null);
+  const [selectedRun, setSelectedRun] = useState(directorRun);
   const [run, setRun] = useState(null);
   const [activeTab, setActiveTab] = useState("comparison");
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -596,10 +597,12 @@ export default function App() {
   }, []);
 
   useEffect(() => {
+    // A compiled scene addresses one exact run; never fall back to newest.
+    if(directorRun)return;
     loadRuns();
     const timer = window.setInterval(loadRuns, REFRESH_MS);
     return () => window.clearInterval(timer);
-  }, [loadRuns]);
+  }, [loadRuns,directorRun]);
 
   useEffect(() => {
     if (!selectedRun) {
@@ -656,9 +659,7 @@ export default function App() {
         ) : null}
         {/* Keep Playground mounted while switching sections so its temporary
             image history and in-progress generations are not lost. */}
-        <div hidden={activeTab !== "playground"}>
-          <Playground />
-        </div>
+        {!directorRun&&<div hidden={activeTab !== "playground"}><Playground /></div>}
         {activeTab === "playground" ? null : !run ? (
           <div className="empty">
             <strong>No benchmark run selected</strong>
