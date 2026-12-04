@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "experiment": "mcb",
+  "models": [
+    "qwen3.8-27b-ud-q4km",
+    "qwen3.8-27b-ud-q4km-thinking"
+  ],
+  "editorial_angle": "reasoning_cost",
+  "duration_seconds": 25,
+  "format": "4:5",
+  "audience": "linkedin",
+  "style": "clean",
+  "editorial_note": "Compare reported thinking and non-thinking configurations; do not infer a causal effect from unmatched settings."
+}
