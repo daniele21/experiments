@@ -95,8 +95,11 @@ try{
     await review.setViewportSize({width:1280,height:1350});
   }
   // The actual text-fit audit rejects a deliberately clipped label.
-  await surface.locator("h2").evaluate(el=>{el.style.fontSize="150px"});
-  await assert.rejects(assertCaptureLayout(review,camera),/Capture layout overflow/);
+  // A resize/font-ready callback can refit the heading after an inline
+  // assignment. Force the failure with a stylesheet that outranks fitting.
+  const overflowStyle=await review.addStyleTag({content:'.mp-clean [data-director-fit="headline"]{font-size:150px !important;line-height:1.2 !important;}'});
+  try{await assert.rejects(assertCaptureLayout(review,camera),/Capture layout overflow/);}
+  finally{await overflowStyle.evaluate(el=>el.remove());}
   await go(2);
   await surface.getByTestId("presentation-scatter-speed").waitFor();
   const background=surface.locator('[data-model-key]:not([data-selected-slot])');
