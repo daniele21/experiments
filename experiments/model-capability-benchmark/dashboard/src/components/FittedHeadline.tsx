@@ -12,7 +12,7 @@ export function FittedHeadline({text}:{text:string}){
       if(!width||!height)return;
       const panel=parent.closest('.mp-clean');
       const base=panel?.getBoundingClientRect().width??width;
-      let lo=base*.025,hi=base*.057;
+      let lo=base*.03,hi=base*.057;
       const fits=(size:number)=>{
         el.style.fontSize=size+'px';
         return el.scrollHeight<=height+1&&el.scrollWidth<=width+1;
