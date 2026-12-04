@@ -587,3 +587,63 @@ adapter. The server still needs to be running locally. Editorial judgment,
 architecture/reasoning attribution, visual review and publication approval
 remain human/ChatGPT tasks. The catalog is designed to support that
 conversation; the compiler is not an autonomous creative or research agent.
+
+
+### Editorial Engine: spotlight and automatic pacing
+
+Compiled task scenes default to **Task Spotlight**, a single capability ×
+dataset comparison with large scores, readable model labels, sample counts
+and an observed delta when the evidence is aligned. Dataset version labels
+come from the actual dataset ID (e.g. Math benchmark v3), not from a possibly
+different capability suffix. The original model key and task key remain
+available in the DOM and decision report. Accuracy percentages and inferred
+integer correct counts are shown only for the final-answer accuracy metric
+when the normalized score and count support an exact integer numerator.
+Other task values remain normalized scores out of 100.
+
+For the full task-list context, explicitly set `"detail": "list"` on a
+capabilities scene. The dashboard also exposes a Task spotlight selector
+outside the captured surface. The compiler derives the title from the
+selected task and aligned observed scores; it does not invent a winner
+when evidence is missing or mismatched.
+
+Use `"duration_seconds": "auto"` to derive a recommended duration from
+scene content (roughly 4.5 seconds per spotlight or resource view, seven
+seconds for a two-model latency/memory view, longer for interactive
+frontier scenes). The compiler rounds the aggregate to whole seconds and
+allocates frames deterministically. Explicit numeric durations and scene
+weights remain supported. The decision report records the selected timing
+mode, actual scene durations, and warnings for static scenes longer than
+six seconds. Auto pacing is a heuristic, not a learned editorial grader.
+
+The renderer parks the real browser pointer outside the viewport before
+staging each scene and around navigation. Explicit setup hovers still
+work, and recorded pointer interactions are unchanged. This prevents
+an unintended initial focus caused by the preceding scene's mouse
+position; it does not reset a deliberately persistent application state.
+
+Clean Compare headlines fit their reserved slot using a bounded responsive
+font size. Capture surfaces can opt in to text-layout auditing with
+`data-director-fit`. Before each captured frame the renderer checks those
+marked elements for text clipped by the camera or clipping ancestors and
+fails with an actionable diagnostic if overflow is detected. Metadata
+records the number of marked layout checks. This covers marked text,
+not arbitrary SVG collisions, semantic correctness or general visual QA.
+
+For the LFM–Gemma example (requires those real model/task keys):
+
+```bash
+npm run director -- render \
+  --brief examples/mcb-lfm-gemma-spotlight-brief.json \
+  --evidence "$EVIDENCE" \
+  --output ./results/mcb-lfm-gemma-spotlight-video-01
+```
+
+The previous 28-second strategy used four scenes with long static holds.
+The new brief uses the same four substantive scenes and an automatic
+duration of about 21 seconds: math v3, math v2, latency and resource
+evidence. It does not show a standalone coverage or frontier scene.
+Review previews before publishing: observed performance is not a causal
+architecture comparison. The compiler supports the old brief and old
+manual storyboard schemas; recompiling is required to obtain the new
+spotlight and auto pacing behavior.
