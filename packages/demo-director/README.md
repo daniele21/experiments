@@ -401,3 +401,53 @@ requires both requested model keys and an eligible contextual cohort. If the
 real snapshot is incompatible, do not relax these guards just to make a
 video: inspect the evidence first. The independent Frontier view is kept for
 analytical exploration of other resource axes and filtered populations.
+
+
+### Evidence-first context story (V2)
+
+The decision projection groups rows by model key and may choose the latest
+available cell when a preferred benchmark lineage is missing. The legacy
+`quality_coverage_datasets` counts distinct observed dataset IDs (not scored
+capability/dataset pairs); `quality_coverage_complete` concerns numeric
+capability scores. The clean Evidence view now uses a shared denominator of
+observed capability × dataset pairs for both the intersection and per-model
+scored counts, and separately labels observed dataset IDs. It retains
+projected rows with a differing model signature but warns rather than treating
+them as aligned. A common metric, equal positive counts and aligned model
+signatures are still not proof of matched sample IDs or benchmark lineage.
+No persisted score or aggregate is recomputed by this change.
+
+Clean Capabilities ranks tasks deterministically: aligned signature, same
+reported metric and equal positive sample count first; then absolute score
+spread, minimum sample count and stable task key. For two models, if the
+strongest evidence tier contains contrasts in both directions, the first two
+tasks show the strongest contrast and the strongest opposite-direction
+contrast. Weaker evidence remains accessible through the remaining pages.
+Different metrics or differing model signatures do not produce a task delta
+in the clean detail. This is an editorial heuristic, not a significance test.
+
+In the contextual scatter, use **Reveal efficient points** (URL
+`frontier=1&frontierStage=points`), then **Connect frontier**. The first
+phase shows non-dominated rings; the second connects them and highlights the
+nearest strictly lower-resource non-dominated observation relative to B, if
+B is itself non-dominated. A/B names have collision-aware callouts or
+leader lines to the permanent legend. The adjacent observation is not a
+recommendation: hover displays its actual metrics and observed difference
+relative to B when it is a separate configuration. **Zoom selected region**
+(`zoom=1`) changes only the display domain, includes the selected points
+and the actual lower-resource neighbor, and clips the line at the region
+boundary. The full cohort remains the basis of Pareto membership.
+
+```bash
+npm run director -- render \
+  --storyboard examples/mcb-context-frontier-v2.json \
+  --output ./results/mcb-context-frontier-v2-video-01
+```
+
+The revised edit is 32 seconds / 800 frames. Its first scene has a continuous
+two-step reveal, explicit region zoom, and a real hover on the measured
+adjacent configuration. This particular Qwen/Inkling recipe requires that
+the current data contains a distinct lower-resource neighbor for B. It
+intentionally fails if that target is absent or not actionable. The previous
+`mcb-context-frontier.json` remains usable for a comparison without that
+required neighbor. Never substitute fixture data for the real snapshot.
