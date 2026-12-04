@@ -135,13 +135,16 @@ export function CompareCockpit({ selected, field, datasetRows, onModeChange, onM
   const [detail, setDetail] = useState<Detail | null>(null);
   const [presentation,setPresentation]=useState<PresentationView|null>(()=>presentationView(currentQuery().get('presentation')));
   const [clean,setClean]=useState(()=>currentQuery().get('clean')==='1');
+  const [cleanPage,setCleanPage]=useState(()=>currentQuery().get('page')??'0');
+  const [cleanTask,setCleanTask]=useState(()=>currentQuery().get('task'));
+  const [headline,setHeadline]=useState(()=>currentQuery().get('headline'));
   const toggleClean=()=>{setClean(!clean);updateQuery({clean:clean?null:'1'})};
   const changePresentation=(view:PresentationView|null)=>{
     setPresentation(view);setDetail(null);
     updateQuery({presentation:view,clean:view&&clean?'1':null,modelA:selected[0].model_key,modelB:selected[1].model_key,modelC:selected[2]?.model_key??null});
   };
   useEffect(()=>{
-    const sync=()=>{setPresentation(presentationView(currentQuery().get('presentation')));setClean(currentQuery().get('clean')==='1')};
+    const sync=()=>{setPresentation(presentationView(currentQuery().get('presentation')));setClean(currentQuery().get('clean')==='1');setCleanPage(currentQuery().get('page')??'0');setCleanTask(currentQuery().get('task'));setHeadline(currentQuery().get('headline'))};
     window.addEventListener('popstate',sync);window.addEventListener('hashchange',sync);
     return ()=>{window.removeEventListener('popstate',sync);window.removeEventListener('hashchange',sync)};
   },[]);
@@ -205,8 +208,11 @@ export function CompareCockpit({ selected, field, datasetRows, onModeChange, onM
         </select>
       </label>)}
     </div>
-    {presentation?<><nav className="mp-mode-tabs" aria-label="Presentation views">{PRESENTATION_VIEWS.map(view=><button type="button" key={view} aria-pressed={presentation===view} onClick={()=>changePresentation(view)}>{view==='latency'?'Quality × Latency':view==='memory'?'Quality × RSS':view[0].toUpperCase()+view.slice(1)}</button>)}{(presentation==="latency"||presentation==="memory")&&<button type="button" aria-pressed={clean} onClick={toggleClean}>Clean 4:5</button>}</nav>
-      <PresentationPanel key={presentation+String(clean)+selected.map(m=>m.model_signature).join('|')} selected={selected} field={field} datasetRows={datasetRows} view={presentation} clean={clean} fixture={Boolean(overview.fixture)}/>
+    {presentation?<><nav className="mp-mode-tabs" aria-label="Presentation views">{PRESENTATION_VIEWS.map(view=><button type="button" key={view} aria-pressed={presentation===view} onClick={()=>changePresentation(view)}>{view==='latency'?'Quality × Latency':view==='memory'?'Quality × RSS':view[0].toUpperCase()+view.slice(1)}</button>)}<button type="button" aria-pressed={clean} onClick={toggleClean}>Clean 4:5</button></nav>
+      {clean&&<div className="mp-clean-operator"><label>Headline <input aria-label="Presentation headline" maxLength={56} value={headline??''} placeholder="Default headline" onChange={e=>{setHeadline(e.target.value);updateQuery({headline:e.target.value||null})}}/></label>
+        {presentation==='capabilities'&&<label>Dataset page <select aria-label="Dataset page" value={cleanPage} onChange={e=>{setCleanPage(e.target.value);updateQuery({page:e.target.value,task:null})}}>{Array.from({length:Math.max(1,Math.ceil(report.datasets.length/4))},(_,i)=><option key={i} value={String(i)}>Page {i+1}</option>)}</select></label>}
+      </div>}
+      <PresentationPanel key={presentation+String(clean)+selected.map(m=>m.model_signature).join('|')} selected={selected} field={field} datasetRows={datasetRows} view={presentation} clean={clean} page={cleanPage} initialTask={cleanTask} headline={headline} fixture={Boolean(overview.fixture)}/>
     </>:<>
     <section className="dc-hero" aria-labelledby="dc-insight-title">
       <div className="dc-hero-content"><span className="dc-kicker">✦ Executive insight</span>
