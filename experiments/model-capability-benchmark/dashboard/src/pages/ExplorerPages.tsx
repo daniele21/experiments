@@ -752,11 +752,11 @@ export function RunPage({ runId }: { runId: string }) {
             </details>
           )}
           <details className="timeline-details">
-            <summary>Out-of-core · host memory evidence</summary>
-            <p className="muted">Host-wide sampled values, not model-attributed RAM or SSD throughput. Swap delta is the largest signed change within a sampled case; deltas are not summed across cases.</p>
+            <summary>Out-of-core · memory and process I/O evidence</summary>
+            <p className="muted">Host-wide sampled values, not model-attributed RAM or SSD throughput. Swap delta is the largest signed change within a sampled case; deltas are not summed across cases. Physical footprint and cumulative disk/page-in counters describe one owned backend process; read rates are OS-accounted I/O, not raw SSD bandwidth.</p>
             <div className="table-scroll">
               <table>
-                <thead><tr><th>Model / capability</th><th>Swap peak</th><th>Max case delta</th><th>Worst pressure</th><th>Cases with delta / pressure</th></tr></thead>
+                <thead><tr><th>Model / capability</th><th>Swap peak</th><th>Max case delta</th><th>Worst pressure</th><th>Cases with delta / pressure</th><th>Physical footprint peak</th><th>Process reads (mean case B/s)</th><th>Max case page-ins</th><th>Read cases</th></tr></thead>
                 <tbody>
                   {payload?.resources.map((resource) => {
                     const delta = resource.system_swap_delta_bytes_max_per_case;
@@ -767,6 +767,10 @@ export function RunPage({ runId }: { runId: string }) {
                         <td>{delta == null ? '—' : `${delta < 0 ? '−' : '+'}${bytes(Math.abs(delta))}`}</td>
                         <td>{resource.host_memory_pressure_max ?? '—'}</td>
                         <td>{resource.swap_delta_case_count ?? '—'} / {resource.pressure_case_count ?? '—'}</td>
+                        <td>{bytes(resource.process_physical_footprint_bytes_peak)}</td>
+                        <td>{resource.process_disk_read_bytes_per_second_avg == null ? '—' : `${bytes(resource.process_disk_read_bytes_per_second_avg)}/s`}</td>
+                        <td>{resource.process_pageins_delta_max_per_case ?? '—'}</td>
+                        <td>{resource.disk_read_case_count ?? '—'}</td>
                       </tr>
                     );
                   })}

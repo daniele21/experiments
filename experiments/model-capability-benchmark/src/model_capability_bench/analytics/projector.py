@@ -479,6 +479,10 @@ def _create_schema(connection: Any) -> None:
     connection.execute("ALTER TABLE resource_summaries ADD COLUMN IF NOT EXISTS system_swap_used_bytes_peak DOUBLE")
     connection.execute("ALTER TABLE resource_summaries ADD COLUMN IF NOT EXISTS system_swap_delta_bytes DOUBLE")
     connection.execute("ALTER TABLE resource_summaries ADD COLUMN IF NOT EXISTS host_memory_pressure_max VARCHAR")
+    connection.execute("ALTER TABLE resource_summaries ADD COLUMN IF NOT EXISTS process_physical_footprint_bytes_peak DOUBLE")
+    connection.execute("ALTER TABLE resource_summaries ADD COLUMN IF NOT EXISTS process_disk_read_bytes_delta DOUBLE")
+    connection.execute("ALTER TABLE resource_summaries ADD COLUMN IF NOT EXISTS process_disk_read_bytes_per_second DOUBLE")
+    connection.execute("ALTER TABLE resource_summaries ADD COLUMN IF NOT EXISTS process_pageins_delta DOUBLE")
     connection.execute(
         """
         CREATE OR REPLACE VIEW v_current_resource_results AS
@@ -506,6 +510,11 @@ def _create_schema(connection: Any) -> None:
             END AS host_memory_pressure_max,
             COUNT(r.system_swap_delta_bytes) AS swap_delta_case_count,
             COUNT(r.host_memory_pressure_max) AS pressure_case_count,
+            MAX(r.process_physical_footprint_bytes_peak) AS process_physical_footprint_bytes_peak,
+            AVG(r.process_disk_read_bytes_per_second) AS process_disk_read_bytes_per_second_avg,
+            MAX(r.process_disk_read_bytes_delta) AS process_disk_read_bytes_delta_max_per_case,
+            MAX(r.process_pageins_delta) AS process_pageins_delta_max_per_case,
+            COUNT(r.process_disk_read_bytes_delta) AS disk_read_case_count,
             SUM(r.sampling_error_count) AS sampling_error_count
         FROM resource_summaries r
         JOIN v_current_performance_results p
@@ -1009,6 +1018,10 @@ def _project_one(connection: Any, run_dir: Path) -> tuple[bool, str]:
                 summary.get("host_memory_pressure_max")
                 if summary.get("host_memory_pressure_max") in ("normal", "elevated", "critical")
                 else None,
+                summary.get("process_physical_footprint_bytes_peak"),
+                summary.get("process_disk_read_bytes_delta"),
+                summary.get("process_disk_read_bytes_per_second"),
+                summary.get("process_pageins_delta"),
             ]
         )
     if resource_rows:
@@ -1021,9 +1034,11 @@ def _project_one(connection: Any, run_dir: Path) -> tuple[bool, str]:
                 process_rss_bytes_avg, process_rss_bytes_peak,
                 system_available_memory_bytes_min, accelerator_memory_bytes_peak,
                 sampling_error_count, system_swap_used_bytes_peak,
-                system_swap_delta_bytes, host_memory_pressure_max
+                system_swap_delta_bytes, host_memory_pressure_max,
+                process_physical_footprint_bytes_peak, process_disk_read_bytes_delta,
+                process_disk_read_bytes_per_second, process_pageins_delta
             ) VALUES (
-                ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
+                ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
             )
             """,
             resource_rows,

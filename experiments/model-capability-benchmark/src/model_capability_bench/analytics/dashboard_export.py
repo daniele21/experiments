@@ -545,6 +545,11 @@ def export_dashboard_data(
                     END AS host_memory_pressure_max,
                     COUNT(system_swap_delta_bytes) AS swap_delta_case_count,
                     COUNT(host_memory_pressure_max) AS pressure_case_count,
+                    MAX(process_physical_footprint_bytes_peak) AS process_physical_footprint_bytes_peak,
+                    AVG(process_disk_read_bytes_per_second) AS process_disk_read_bytes_per_second_avg,
+                    MAX(process_disk_read_bytes_delta) AS process_disk_read_bytes_delta_max_per_case,
+                    MAX(process_pageins_delta) AS process_pageins_delta_max_per_case,
+                    COUNT(process_disk_read_bytes_delta) AS disk_read_case_count,
                     SUM(sampling_error_count) AS sampling_error_count
                 FROM resource_summaries
                 WHERE run_id = ?

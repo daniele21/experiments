@@ -50,6 +50,11 @@ export interface ResourceSummary {
   host_memory_pressure_max?: 'normal' | 'elevated' | 'critical' | null;
   swap_delta_case_count?: number;
   pressure_case_count?: number;
+  process_physical_footprint_bytes_peak?: number | null;
+  process_disk_read_bytes_per_second_avg?: number | null;
+  process_disk_read_bytes_delta_max_per_case?: number | null;
+  process_pageins_delta_max_per_case?: number | null;
+  disk_read_case_count?: number;
 }
 
 export interface CapabilityCell {

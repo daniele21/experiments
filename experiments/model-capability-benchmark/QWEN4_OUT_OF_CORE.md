@@ -66,3 +66,12 @@ The run detail exposes the sampled swap peak, maximum signed per-case delta,
 worst observed pressure and evidence case counts. Never sum case swap deltas.
 Older projections are migrated additively; use the standard rebuild to reproject
 existing JSONL evidence. No changes to quality or Pareto scoring.
+
+
+Korgis Darwin resource observation also provides process physical footprint
+and cumulative disk-read/page-in counters. MCB accepts these only for an
+owned backend process; read deltas require the same measured kernel process
+epoch throughout the case and nondecreasing measured values. The run audit
+shows sampled peak footprint, mean case OS-accounted read rate, maximum
+page-in delta and coverage. These are not exclusive Metal allocations or
+physical SSD bandwidth. No automatic safety/fit claim is derived.
