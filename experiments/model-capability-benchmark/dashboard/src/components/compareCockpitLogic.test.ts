@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import type { DecisionDatasetSummary, DecisionModelSummary } from '../types';
 import { cockpitDatasets, cockpitDecision, cockpitMetricLeader, cockpitMetricValue } from './compareCockpitLogic.ts';
 
-import { observedDifferences, presentationName, presentationPair, presentationPage } from './presentationLogic.ts';
+import { observedDifferences, presentationName, presentationPair, presentationPage, scatterContext, contextStatus, contextDominator } from './presentationLogic.ts';
 
 function model(key: string, quality: number | null, speed: number | null, rss: number | null): DecisionModelSummary {
   return {
@@ -106,5 +106,24 @@ describe('clean presentation shared contract',()=>{
     assert.equal(presentationPage('0',6),0);assert.equal(presentationPage('1',6),1);
     assert.equal(presentationPage('99',6),1);assert.equal(presentationPage('-1',6),0);
     assert.equal(presentationPage('NaN',0),0);
+  });
+});
+
+describe('same-snapshot context frontier',()=>{
+  const make=(key:string,q:number,ms:number,extra:Partial<DecisionModelSummary>={})=>({...model(key,q,ms,1e9),model_signature:key,deployment:'local',...extra});
+  const a=make('a',90,2000),b=make('b',85,1000),c=make('c',88,900);
+  it('uses the same measured local policy cohort, and identifies real dominators',()=>{
+    const field=[a,b,c,make('tie',90,2000),make('cloud',99,10,{deployment:'api'}),make('policy',99,10,{quality_policy_id:'other'}),make('result',99,10,{result_policy:'consolidated-latest-attempt'}),make('missing',90,0)];
+    const ctx=scatterContext(field,[a,b],'speed');
+    assert.equal(ctx.eligible,true);assert.equal(ctx.points.length,4);assert.equal(ctx.excluded,3);
+    assert.deepEqual(ctx.efficient.map(p=>p.model.model_signature),['c','a','tie']);
+    assert.equal(contextStatus(ctx,'a'),'efficient');assert.equal(contextStatus(ctx,'b'),'dominated');assert.equal(contextDominator(ctx,'b')?.model.model_signature,'c');
+    assert.equal(contextStatus(ctx,'cloud'),'unavailable');assert.equal(contextDominator(ctx,'a'),undefined);
+  });
+  it('suppresses frontier instead of dropping a selected configuration with incompatible evidence',()=>{
+    const other=make('other',95,100,{quality_policy_id:'different'});
+    const ctx=scatterContext([a,b,other],[a,other],'speed');
+    assert.equal(ctx.eligible,false);assert.equal(ctx.points.length,3);assert.equal(ctx.efficient.length,0);
+    assert.equal(contextStatus(ctx,'a'),'unavailable');
   });
 });
