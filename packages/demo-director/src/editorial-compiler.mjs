@@ -13,10 +13,11 @@ export function digest(value){
 }
 export async function adapterFor(experiment){
   if(experiment==="mcb")return (await import("./adapters/mcb.mjs")).mcbAdapter;
+  if(experiment==="imagegen")return (await import("./adapters/imagegen.mjs")).imagegenAdapter;
   throw Error("Unsupported experiment: "+experiment);
 }
 export function validateBrief(brief,adapter){
-  keys(brief,["version","experiment","models","editorial_angle","duration_seconds","format","audience","style","focus","scenes","origin","editorial_note"],"editorial brief");
+  keys(brief,["version","experiment","models","editorial_angle","duration_seconds","format","audience","style","focus","scenes","origin","editorial_note",...(adapter.briefFields??[])],"editorial brief");
   check(brief.version===1&&brief.experiment===adapter.id,"Unsupported brief version or experiment");
   check(brief.duration_seconds==="auto"||(Number.isInteger(brief.duration_seconds)&&brief.duration_seconds>=12&&brief.duration_seconds<=120),"Duration must be auto or 12–120 whole seconds");
   check((brief.format??"4:5")==="4:5"&&(brief.style??"clean")==="clean","Only clean 4:5 is supported");
@@ -52,7 +53,7 @@ export async function compileBrief(brief,source){
     const frames=s.minFrames+end-allocated;allocated=end;
     return s.build(frames);
   });
-  const storyboard=validateEditorialPlan({version:2,application:{origin:localOrigin(brief.origin??adapter.origin).origin,path:result.path},video:{width:1080,height:1350,fps:25},viewport:{width:1280,height:1350,deviceScaleFactor:2},setup:[],layout:{background:"#111820",content:{x:0,y:0,width:1080,height:1350,fit:"contain"},showCursor:true,overlays:[]},scenes});
+  const storyboard=validateEditorialPlan({version:2,application:{origin:localOrigin(brief.origin??adapter.origin).origin,path:result.path},video:{width:1080,height:1350,fps:25},viewport:result.viewport??{width:1280,height:1350,deviceScaleFactor:2},setup:[],layout:result.layout??{background:"#111820",content:{x:0,y:0,width:1080,height:1350,fit:"contain"},showCursor:true,overlays:[]},scenes});
   result.decision.timing={mode:auto?"auto":"explicit",durationSeconds:total/25,scenes:scenes.map(s=>({id:s.id,seconds:s.frames/25,static:s.recorded_actions.length===0,...(s.recorded_actions.length===0&&s.frames>150?{warning:"Static shot longer than 6 seconds; review editorial value"}:{})}))};
   return {version:1,experiment:adapter.id,sourceDigest:catalog.sourceDigest,storyboardDigest:digest(storyboard),brief,storyboard,decision:result.decision};
 }
