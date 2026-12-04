@@ -6,29 +6,54 @@ import {validateExploration,explore,inspectVisuals} from "./src/exploration.mjs"
 import {archiveOutput} from "./src/archive.mjs";
 import {validateEditorialPlan} from "./src/editorial-plan.mjs";
 import {renderEditorial} from "./src/editorial-renderer.mjs";
+import {adapterFor,compileBrief,verifyCompilation} from "./src/editorial-compiler.mjs";
 import {checkEncoder} from "./src/encoder.mjs";
 import {CAPABILITIES,validateStoryboard,localPage,localOrigin} from "./src/contract.ts";
 import {createBrowserController,inspectPage,captureCamera} from "./src/browser.ts";
 
 const {values:a,positionals}=parseArgs({allowPositionals:true,options:{
-  url:{type:"string"},storyboard:{type:"string"},exploration:{type:"string"},output:{type:"string"},record:{type:"boolean"},headed:{type:"boolean"},"samples-only":{type:"boolean"},crf:{type:"string",default:"16"},preset:{type:"string",default:"slow"},"ready-css":{type:"string"},"ready-timeout":{type:"string",default:"15000"}
+  experiment:{type:"string"},evidence:{type:"string"},brief:{type:"string"},compilation:{type:"string"},url:{type:"string"},storyboard:{type:"string"},exploration:{type:"string"},output:{type:"string"},record:{type:"boolean"},headed:{type:"boolean"},"samples-only":{type:"boolean"},crf:{type:"string",default:"16"},preset:{type:"string",default:"slow"},"ready-css":{type:"string"},"ready-timeout":{type:"string",default:"15000"}
 }});
 const [command]=positionals;
 if(command==="capabilities"){console.log(JSON.stringify(CAPABILITIES,null,2));process.exit(0);}
+const json=async path=>JSON.parse(await readFile(path,"utf8"));
+if(command==="catalog"||command==="compile"){
+  if(!a.evidence||!a.output)throw Error("Expected --evidence overview.json --output DIR");
+  const source=await json(a.evidence);
+  let files;
+  if(command==="catalog"){
+    const adapter=await adapterFor(a.experiment??"mcb");
+    files={"catalog.json":adapter.catalog(source)};
+  }else{
+    if(!a.brief)throw Error("Expected --brief FILE");
+    const result=await compileBrief(await json(a.brief),source);
+    files={"compilation.json":result,"storyboard.json":result.storyboard,"editorial-decision.json":result.decision};
+  }
+  const output=resolve(a.output);
+  await mkdir(resolve(output,".."),{recursive:true});await mkdir(output);
+  for(const [name,value] of Object.entries(files))await writeFile(join(output,name),JSON.stringify(value,null,2)+"\n",{flag:"wx"});
+  console.log("Editorial "+command+" output:",output);
+  console.log("ZIP:",await archiveOutput(output));
+  process.exit(0);
+}
 if(command==="validate"){
+  if(a.compilation){await verifyCompilation(await json(a.compilation));console.log(JSON.stringify({valid:true,kind:"compilation"}));process.exit(0);}
   if(a.exploration){const p=validateExploration(JSON.parse(await readFile(a.exploration,"utf8")));console.log(JSON.stringify({valid:true,states:p.states.length},null,2));process.exit(0);}
   const input=JSON.parse(await readFile(a.storyboard,"utf8"));
   const plan=input.version===2?validateEditorialPlan(input):validateStoryboard(input);
   console.log(JSON.stringify({valid:true,frames:plan.scenes.reduce((n,s)=>n+s.frames,0)},null,2));process.exit(0);
 }
-if(!["inspect","preview","render","explore"].includes(command))throw Error("Use capabilities, validate --storyboard FILE, inspect --url URL --output DIR, preview --storyboard FILE --output DIR [--record], render --storyboard V2.json --output DIR [--samples-only], or explore --exploration FILE --output DIR");
+if(!["inspect","preview","render","explore"].includes(command))throw Error("Use capabilities, validate --storyboard FILE, inspect --url URL --output DIR, preview --storyboard FILE --output DIR [--record], render --storyboard V2.json --output DIR [--samples-only], or explore --exploration FILE --output DIR, catalog --experiment mcb --evidence FILE --output DIR, compile --brief FILE --evidence FILE --output DIR, render --compilation FILE --output DIR");
 if(command!=="render"&&a["samples-only"])throw Error("--samples-only requires render");
 if(["render","explore"].includes(command)&&a.record)throw Error("Use render for editorial MP4 or preview --record for raw WebM");
 if(!a.output)throw Error("--output requires a new directory");
 const readyTimeout=Number(a["ready-timeout"]);
 if(!Number.isInteger(readyTimeout)||readyTimeout<100||readyTimeout>60000)throw Error("--ready-timeout must be 100–60000 ms");
 const exploration=command==="explore"?validateExploration(JSON.parse(await readFile(a.exploration,"utf8"))):null;
-const input=["inspect","explore"].includes(command)?null:JSON.parse(await readFile(a.storyboard,"utf8"));
+if(a.compilation&&(command!=="render"||a.storyboard))throw Error("--compilation is exclusive to render, instead of --storyboard");
+const compilation=a.compilation?await json(a.compilation):null;
+const adapter=compilation?await verifyCompilation(compilation):null;
+const input=compilation?compilation.storyboard:["inspect","explore"].includes(command)?null:await json(a.storyboard);
 const plan=command==="render"?validateEditorialPlan(input):input?validateStoryboard(input):null;
 const crf=Number(a.crf);
 if(command==="render"&&(!Number.isInteger(crf)||crf<0||crf>51||!["fast","medium","slow","slower"].includes(a.preset)))throw Error("Invalid encoder settings");
@@ -67,7 +92,9 @@ try{
   }else if(command==="explore"){
     await explore({page,controller,plan:exploration,output,readyCss:a["ready-css"],readyTimeout});
   }else if(command==="render"){
-    await renderEditorial({browser,page,controller,plan,output,samplesOnly:Boolean(a["samples-only"]),crf,preset:a.preset});
+    const verifyEvidence=compilation?()=>adapter.verifyLive(page,compilation.sourceDigest):undefined;
+    if(compilation){await verifyEvidence();await save("compilation.json",compilation);await save("editorial-decision.json",compilation.decision);}
+    await renderEditorial({browser,page,controller,plan,output,samplesOnly:Boolean(a["samples-only"]),crf,preset:a.preset,verifyEvidence});
   }else{
     await save("storyboard.json",plan);
     for(const action of plan.setup)await controller.execute(action);
