@@ -647,3 +647,114 @@ Review previews before publishing: observed performance is not a causal
 architecture comparison. The compiler supports the old brief and old
 manual storyboard schemas; recompiling is required to obtain the new
 spotlight and auto pacing behavior.
+
+
+## Narrative control and second experiment adapter
+
+The brief can now choose a scene's editorial role and a typed message.
+For example, the MCB resource takeaway:
+
+```json
+{
+  "view": "resources",
+  "role": "takeaway",
+  "message": {"claim": "memory_difference", "style": "concise"},
+  "emphasis": "memory_difference"
+}
+```
+
+Roles are recorded in the editorial decision for review (scene order is
+still explicit). The adapter derives the headline and the emphasized
+measurement from the evidence, rather than accepting a free-text numeric
+claim. MCB supports `task_delta` (B−A normalized score points, aligned
+task), `latency_ratio` (B/A observed P50), and `memory_difference`
+(B relative to A in percent of sampled peak process RSS). An optional
+numeric `expected` checks the value within the claim's rounding
+tolerance; compilation fails when it disagrees or the view does not
+support the claim. Concise RSS similarity uses an explicit 5% threshold,
+not a statistical equivalence test. Manual UI headlines remain available,
+but compiled messages use typed claims; free-text editorial notes remain
+review metadata. Example:
+
+```bash
+npm run director -- render \
+  --brief examples/mcb-lfm-gemma-narrative-brief.json \
+  --evidence ../../experiments/model-capability-benchmark/results/analytics/dashboard/overview.json \
+  --output ./results/mcb-lfm-gemma-narrative-video-01
+```
+
+### Image Generation Benchmark (imagegen)
+
+The second adapter compiles real high-resolution image pairs
+(1024→4096, FLUX and/or Qwen + Kandinsky) into the same V2 storyboard and
+uses the same renderer, compositor, frame clock and encoder. It does not
+invoke generation or super-resolution. It is not a replacement for the
+existing standalone visual presentation pipeline, which remains usable.
+The first supported views are `full` (aligned reveal), `detail` (4×
+normalized matched crop), and `hold` (static comparison). Quantitative
+messages are limited to `pixel_gain` and `stage_time` (recorded stage
+sum); pixel gain is not a quality improvement claim.
+
+Start the Image Benchmark dashboard on port 5174:
+
+```bash
+cd ~/Projects/experiments/experiments/image-generation-benchmark/ui
+npm run dev -- --host 127.0.0.1 --port 5174 --strictPort
+```
+
+Then, in another terminal, choose a real run ID:
+
+```bash
+cd ~/Projects/experiments/packages/demo-director
+curl -fsS http://127.0.0.1:5174/api/runs | python3 -m json.tool
+RUN_ID=REPLACE_WITH_RUN_ID
+curl -fsS --get --data-urlencode "run=$RUN_ID" \
+  http://127.0.0.1:5174/api/run -o /tmp/imagegen-director-evidence.json
+
+npm run director -- catalog --experiment imagegen \
+  --evidence /tmp/imagegen-director-evidence.json \
+  --output ./results/imagegen-catalog-01
+```
+
+Share the catalog ZIP for editorial planning. The raw API export remains
+local; the catalog omits prompt text and raw provider metadata. It lists
+eligible exact case IDs, model pairs, recorded timings, dimensions, artifact
+IDs and hashes. For a first visual review, use full-image scenes. Choose
+detail regions only after seeing the actual images (the numeric center
+coordinates in the example are illustrative for the previously reviewed
+portrait). Set the exact `run_id` and `case_id` from the catalog in a copy
+of `examples/imagegen-editorial-brief.json`. This is a template, not a
+guarantee that the example case exists in a particular run.
+
+```json
+{
+  "view": "detail",
+  "model": "qwen",
+  "region": [0.45, 0.46],
+  "role": "hook"
+}
+```
+
+Region coordinates describe normalized image centers, not UI pixels.
+The same crop is applied to both decoded images; edge regions are
+clamped to the image boundary. The adapter verifies the run/case/model,
+source lineage, recorded dimensions, displayed image URLs, decoded sizes,
+crop and SHA-256 of both requested artifacts during scene staging.
+The live catalog digest is checked before, during and after rendering.
+This is a local reproducibility check, not a signed attestation or
+continuous byte verification. A valid pair requires reported dimensions,
+hashes and source lineage; older incomplete runs may not be eligible.
+
+```bash
+npm run director -- render \
+  --brief /path/to/your-imagegen-brief.json \
+  --evidence /tmp/imagegen-director-evidence.json \
+  --output ./results/imagegen-compiled-review-01 --samples-only
+```
+
+Use a new output directory and omit `--samples-only` for the MP4.
+The existing UI is navigated through explicit run/case/model/crop URL
+state; it never silently falls back to the newest run in Director mode.
+Automatic ROI selection from actual image contents and subjective
+quality grading are not part of this adapter yet. The earlier image
+presentation tooling retains its own ROI discovery functionality.
