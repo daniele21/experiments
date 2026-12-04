@@ -36,14 +36,14 @@ export function CleanScatterDetails({shown,selected,metric,color,context=null,re
   const stateLabel=(m:DecisionModelSummary)=>status(m)==='efficient'?'Non-dominated':status(m)==='dominated'?'Dominated':'Unclassified';
   return <section className={'mp-clean-details '+(single?'single':'comparison')+(context?' mp-context-details':'')} data-testid="scatter-focus-details" aria-live="polite">
     {single?<div className="mp-clean-single" data-testid={'scatter-focus-'+model.model_signature}>
-      <div className="mp-clean-model-title" title={model.model_key}><i style={{background:color(model)}}/><strong>{label(model)}</strong></div>
+      <div className="mp-clean-model-title" title={model.model_key}><i style={{background:color(model)}}/><strong data-director-fit="scatter-model-name">{label(model)}</strong></div>
       <div className="mp-clean-kpis"><div><span>Quality score</span><b>{measured(model,'quality')}</b></div><div><span>{metricLabel}</span><b>{measured(model,metric)}</b></div></div>
       {reference&&compared?<div className="mp-clean-delta"><strong>{delta(compared,reference,metric)}</strong><span>{metricLabel} · {presentationName(compared)} vs {presentationName(reference)}{metric==='speed'?' · '+absoluteLatency:''}<br/>Quality difference: {signed(differences?.qualityPoints??null,1,' pts')}</span></div>:<div className="mp-clean-delta"><strong>{measured(model,otherMetric)}</strong><span>{otherLabel}</span></div>}
       <div className="mp-clean-meta"><span>{otherLabel} <b>{measured(model,otherMetric)}</b></span><span>{model.observed_case_count} cases · {model.quality_coverage_datasets}/{model.quality_total_datasets} observed dataset IDs</span>{context&&<span>{[model.quantization,model.runtime_key].filter(Boolean).join(' · ')||'Configuration metadata unavailable'}{revealed?' · '+stateLabel(model):''}</span>}{dominator&&<span>Dominating config: {chartLabel(dominator.model)}</span>}{next&&nextDelta&&!isNeighbor&&<span>Next lower {metric==='speed'?'P50':'RSS'}: {chartLabel(next.model)} · {metric==='speed'?signed(nextDelta.latencyPercent,1,'%'):signed(nextDelta.memoryGiB,1,' GiB')} · {signed(nextDelta.qualityPoints,1,' pts')}</span>}</div>
     </div>:<>
       <div className="mp-clean-comparison-grid" style={{gridTemplateColumns:'repeat('+shown.length+', minmax(0,1fr))'}}>
         {shown.map(m=><div key={m.model_signature} data-testid={'scatter-focus-'+m.model_signature} className="mp-clean-model-column">
-          <div className="mp-clean-model-title" title={m.model_key}><i style={{background:color(m)}}/><strong>{label(m)}</strong></div>
+          <div className="mp-clean-model-title" title={m.model_key}><i style={{background:color(m)}}/><strong data-director-fit="scatter-model-name">{label(m)}</strong></div>
           <div className="mp-clean-column-value"><span>Quality score</span><b>{measured(m,'quality')}</b></div>
           <div className="mp-clean-column-value"><span>{metricLabel}</span><b>{measured(m,metric)}</b></div>
           <div className="mp-clean-column-meta">{otherLabel} · {measured(m,otherMetric)}<br/>{m.observed_case_count} cases · {m.quality_coverage_datasets}/{m.quality_total_datasets} dataset IDs{revealed&&<><br/><b>{stateLabel(m)}</b></>}</div>
