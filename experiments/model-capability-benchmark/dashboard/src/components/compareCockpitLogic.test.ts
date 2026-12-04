@@ -142,12 +142,14 @@ describe('coverage and editorial evidence contract',()=>{
       row(a,'qa','qa',null,12),row(b,'qa','qa',85,12),
       row(a,'math','math',92,40,'exact_match'),row(b,'math','math',72,40,'accuracy')
     ]);
-    assert.equal(report.union,5);assert.equal(report.shared,3);
-    assert.deepEqual(report.scoredByModel,[3,5]);
-    assert.equal(report.sharedSameMetric,2);assert.equal(report.sharedSameMetricEqualCounts,1);
+    assert.equal(report.union,5);assert.equal(report.shared,4);
+    assert.deepEqual(report.scoredByModel,[4,5]);
+    assert.equal(report.sharedSameMetric,3);assert.equal(report.sharedSameMetricEqualCounts,2);
+    assert.equal(report.signatureMismatchCount,1);assert.equal(report.sharedAligned,1);
     assert.ok(report.scoredByModel.every(count=>count>=report.shared));
     assert.equal(report.datasets.find(r=>r.capability==='math')?.winner,null);
-    assert.equal(report.datasets.find(r=>r.dataset==='clinc150')?.values[0],null);
+    assert.equal(report.datasets.find(r=>r.dataset==='clinc150')?.values[0],100);
+    assert.equal(report.datasets.find(r=>r.dataset==='clinc150')?.winner,null);
   });
   it('prioritizes equal-count same-metric contrasts in opposite directions, not large weak gaps',()=>{
     const report=cockpitDatasets([a,b],[
