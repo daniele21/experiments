@@ -39,3 +39,19 @@ export function observedDifferences(model: DecisionModelSummary, reference: Deci
     memoryGiB: memory == null || rm == null ? null : (memory-rm)/1024**3,
   };
 }
+
+
+// Fixed reference direction across hover states: B relative to A, never the
+// inverse merely because A is the currently focused point.
+export function presentationPair(selected: DecisionModelSummary[], shown: DecisionModelSummary[]) {
+  if(selected.length!==2||!shown.every(m=>selected.some(s=>s.model_signature===m.model_signature)))return null;
+  return {reference:selected[0],compared:selected[1]};
+}
+export function chartLabel(model: Pick<DecisionModelSummary,'model_key'>): string {
+  const aliases:Record<string,string>={'qwen3.8-27b-ud-q4km-thinking':'Qwen Thinking','inkling-2-mini-ud-q4km':'Inkling Mini'};
+  return aliases[model.model_key]??(model.model_key.length>18?model.model_key.slice(0,17)+'…':model.model_key);
+}
+export function presentationPage(value:string|null,count:number,size=4):number {
+  const n=Number(value??0);
+  return Number.isInteger(n)&&n>=0?Math.min(n,Math.max(0,Math.ceil(count/size)-1)):0;
+}
