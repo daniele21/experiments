@@ -21,6 +21,10 @@ export function createBrowserController(page:any,{speed=1,initial={x:720,y:450}}
     }
     position={x,y};
   }
+  async function park(){
+    await page.mouse.move(-1,-1);
+    position={x:-1,y:-1};
+  }
   async function box(locator:any){
     await locator.waitFor({state:"visible"});
     await locator.scrollIntoViewIfNeeded();
@@ -44,7 +48,9 @@ export function createBrowserController(page:any,{speed=1,initial={x:720,y:450}}
   async function execute(action:Action){
     if(action.type==="navigate"){
       const origin=new URL(page.url()).origin;
+      await park();
       await page.goto(localPage(origin,action.path).href,{waitUntil:"domcontentloaded",timeout:15000});
+      await park();
       if(new URL(page.url()).origin!==origin)throw Error("Cross-origin navigation");return;
     }
     if(action.type==="wait")return pause(action.ms);
@@ -72,7 +78,7 @@ export function createBrowserController(page:any,{speed=1,initial={x:720,y:450}}
       case "drag":return drag(l,action.from,action.to,action.ms);
     }
   }
-  return {pause,move,click,drag,execute,position:()=>({...position})};
+  return {pause,move,park,click,drag,execute,position:()=>({...position})};
 }
 export async function inspectPage(page:any){
   // No input values or cookies; only visible labels/DOM metadata. This is
@@ -96,4 +102,39 @@ export async function captureCamera(page:any,camera:Camera,{animations="disabled
     return page.screenshot({clip:{x,y,width:Math.floor(camera.width*v.width),height:Math.floor(camera.height*v.height)},animations});
   }
   return page.screenshot({animations});
+}
+
+
+/** Opt-in layout contract for capture surfaces. DOM text bounds are checked
+ * against the camera and clipping ancestors, not against the browser viewport
+ * (element screenshots can scroll). Deliberately excludes decorative SVG
+ * and ordinary unmarked text; this is not general visual quality grading. */
+export async function assertCaptureLayout(page:any,camera:Camera){
+  if(camera.type!=="element")return 0;
+  const root=resolveTarget(page,camera.target);
+  const audit=await root.evaluate((el:Element)=>{
+    const marked=[...(el.matches("[data-director-fit]")?[el]:[]),...Array.from(el.querySelectorAll("[data-director-fit]"))];
+    const problems:string[]=[];
+    let checked=0;
+    const tolerance=2;
+    const rootRect=el.getBoundingClientRect();
+    for(const node of marked){
+      const rect=node.getBoundingClientRect(),style=getComputedStyle(node);
+      if(!rect.width||!rect.height||style.visibility==="hidden"||style.display==="none")continue;
+      checked++;
+      const range=document.createRange();range.selectNodeContents(node);
+      let left=rootRect.left,right=rootRect.right,top=rootRect.top,bottom=rootRect.bottom;
+      for(let ancestor:Element|null=node;ancestor;ancestor=ancestor.parentElement){
+        const s=getComputedStyle(ancestor),r=ancestor.getBoundingClientRect();
+        if(/hidden|clip|scroll|auto/.test(s.overflowX)){left=Math.max(left,r.left);right=Math.min(right,r.right);}
+        if(/hidden|clip|scroll|auto/.test(s.overflowY)){top=Math.max(top,r.top);bottom=Math.min(bottom,r.bottom);}
+        if(ancestor===el)break;
+      }
+      const clipped=Array.from(range.getClientRects()).some(r=>r.width>0&&r.height>0&&(r.left<left-tolerance||r.right>right+tolerance||r.top<top-tolerance||r.bottom>bottom+tolerance));
+      if(clipped||node.scrollWidth>node.clientWidth+tolerance&&/hidden|clip/.test(style.overflowX)||node.scrollHeight>node.clientHeight+tolerance&&/hidden|clip/.test(style.overflowY))problems.push((node.getAttribute("data-director-fit")||"text")+": "+(node.textContent||"").trim().slice(0,120));
+    }
+    return {checked,problems};
+  });
+  if(audit.problems.length)throw Error("Capture layout overflow: "+audit.problems.join("; "));
+  return audit.checked;
 }
