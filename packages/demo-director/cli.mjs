@@ -43,15 +43,16 @@ if(command==="validate"){
   const plan=input.version===2?validateEditorialPlan(input):validateStoryboard(input);
   console.log(JSON.stringify({valid:true,frames:plan.scenes.reduce((n,s)=>n+s.frames,0)},null,2));process.exit(0);
 }
-if(!["inspect","preview","render","explore"].includes(command))throw Error("Use capabilities, validate --storyboard FILE, inspect --url URL --output DIR, preview --storyboard FILE --output DIR [--record], render --storyboard V2.json --output DIR [--samples-only], or explore --exploration FILE --output DIR, catalog --experiment mcb --evidence FILE --output DIR, compile --brief FILE --evidence FILE --output DIR, render --compilation FILE --output DIR");
+if(!["inspect","preview","render","explore"].includes(command))throw Error("Use capabilities, validate --storyboard FILE, inspect --url URL --output DIR, preview --storyboard FILE --output DIR [--record], render --storyboard V2.json --output DIR [--samples-only], or explore --exploration FILE --output DIR, catalog --experiment mcb --evidence FILE --output DIR, compile --brief FILE --evidence FILE --output DIR, render --compilation FILE --output DIR, render --brief FILE --evidence FILE --output DIR");
 if(command!=="render"&&a["samples-only"])throw Error("--samples-only requires render");
 if(["render","explore"].includes(command)&&a.record)throw Error("Use render for editorial MP4 or preview --record for raw WebM");
 if(!a.output)throw Error("--output requires a new directory");
 const readyTimeout=Number(a["ready-timeout"]);
 if(!Number.isInteger(readyTimeout)||readyTimeout<100||readyTimeout>60000)throw Error("--ready-timeout must be 100–60000 ms");
 const exploration=command==="explore"?validateExploration(JSON.parse(await readFile(a.exploration,"utf8"))):null;
-if(a.compilation&&(command!=="render"||a.storyboard))throw Error("--compilation is exclusive to render, instead of --storyboard");
-const compilation=a.compilation?await json(a.compilation):null;
+if(a.compilation&&(command!=="render"||a.storyboard||a.brief||a.evidence))throw Error("--compilation is exclusive to render, instead of --storyboard or --brief");
+if(a.brief&&(command!=="render"||!a.evidence||a.storyboard))throw Error("Render --brief requires --evidence instead of --storyboard");
+const compilation=a.compilation?await json(a.compilation):a.brief?await compileBrief(await json(a.brief),await json(a.evidence)):null;
 const adapter=compilation?await verifyCompilation(compilation):null;
 const input=compilation?compilation.storyboard:["inspect","explore"].includes(command)?null:await json(a.storyboard);
 const plan=command==="render"?validateEditorialPlan(input):input?validateStoryboard(input):null;
