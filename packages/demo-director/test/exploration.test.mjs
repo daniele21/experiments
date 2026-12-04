@@ -25,3 +25,12 @@ test("clean MCB suite covers seven views, with a 700-frame cross-panel edit",asy
   assert.equal(p.scenes.length,6);
   assert.ok(p.scenes.some(s=>s.camera.target.testId==="mcb-frontier-presentation"));
 });
+
+test("context frontier reveal stays in one continuous scene and retains exact edit duration",async()=>{
+  const p=validateEditorialPlan(await read("mcb-context-frontier"));
+  assert.equal(p.scenes.reduce((n,s)=>n+s.frames,0),700);
+  assert.equal(p.scenes[0].frames,350);
+  assert.equal(p.scenes[0].recorded_actions.filter(a=>a.type==="click")[0].target.testId,"context-frontier-toggle");
+  assert.ok(p.scenes.every(s=>s.camera.target.testId==="mcb-presentation"));
+  assert.ok(p.setup.some(a=>a.target?.css?.includes('data-context-eligible="true"')));
+});
