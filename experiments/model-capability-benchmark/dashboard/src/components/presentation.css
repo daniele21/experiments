@@ -157,3 +157,5 @@
 .mp-spotlight-conclusion{display:grid;align-content:center;gap:1cqw;min-height:0;background:#111820;border-radius:1cqw;padding:1.8cqw;overflow:hidden}
 .mp-spotlight-conclusion strong{font-size:4.7cqw;color:#f3f6fa;line-height:1.12;overflow-wrap:anywhere}
 .mp-spotlight-conclusion p{font-size:2.15cqw}
+
+.mp-clean-model-title strong,.mp-clean-legend span{display:block;-webkit-line-clamp:unset;overflow:visible;overflow-wrap:anywhere;min-width:0}.mp-clean-resource-row>div:first-child>span{min-width:0;overflow-wrap:anywhere}.mp-spotlight-model-heading strong{font-size:clamp(10px,3.5cqw,29px)}
