@@ -26,7 +26,7 @@ export function InteractiveScatter({ selected, field, metric, clean=false, conte
   const points = context?.points??plotPoints(field,metric);
   const revealed=Boolean(context?.eligible&&showFrontier);
   const lineVisible=revealed&&!frontierPointsOnly;
-  const neighbor=revealed&&context?contextNeighbor(context,selected[1].model_signature,'lower'):undefined;
+  const neighbor=lineVisible&&context?contextNeighbor(context,selected[1].model_signature,'lower'):undefined;
   const [hovered,setHovered] = useState<string|null>(null);
   const [pinned,setPinned] = useState<string[]>([]);
   // Reveal the comparison without rebuilding the chart or changing the axes.
@@ -50,7 +50,7 @@ export function InteractiveScatter({ selected, field, metric, clean=false, conte
   // circles untouched. When no slot fits, keep the letter and full detail.
   const labelRects:{x:number;y:number;w:number;h:number}[]=[];
   const labelModels=neighbor&&!selected.some(m=>m.model_signature===neighbor.model.model_signature)?[...selected,neighbor.model]:selected;
-  const labels=clean?labelModels.flatMap((m,index)=>{
+  const labels=clean?labelModels.flatMap<{model:DecisionModelSummary;box:{x:number;y:number;w:number;h:number}|null;cx:number;cy:number;label:string;index:number}>((m,index)=>{
     const point=points.find(p=>p.model.model_signature===m.model_signature);
     if(!point)return [];
     const cx=x(point.x),cy=y(point.quality),label=chartLabel(m),w=label.length*8.6+10,h=21;
