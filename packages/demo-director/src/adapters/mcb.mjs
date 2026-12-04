@@ -2,6 +2,7 @@
 import {cockpitDatasets,cockpitMetricValue} from "../../../../experiments/model-capability-benchmark/dashboard/src/components/compareCockpitLogic.ts";
 import {editorialTasks,scatterContext,contextStatus,contextNeighbor,observedDifferences,chartLabel,taskPresentationLabel,taskPresentationHeadline} from "../../../../experiments/model-capability-benchmark/dashboard/src/components/presentationLogic.ts";
 import {getHardwareComparability,peakAttribution} from "../../../../experiments/model-capability-benchmark/dashboard/src/components/hardwareEvidence.ts";
+import {validateNarrative,resolveNarrative} from "../narrative.mjs";
 import {check,keys,digest} from "../editorial-compiler.mjs";
 
 const VIEWS={
@@ -20,6 +21,30 @@ const ANGLES={
   architecture_tradeoff:["latency","capabilities","resources"],
   reliability:["metrics","capabilities","latency"],
   memory_efficiency:["memory","resources","capabilities"],
+};
+// Quantitative headlines are generated, never trusted from arbitrary text.
+const CLAIMS={
+  task_delta:({view,row,selected},style)=>{
+    if(view!=="capabilities"||selected.length!==2||!row?.sameMetric||!row.equalSampleCounts||!row.signatureAligned||row.values.some(v=>v==null))return null;
+    const value=row.values[1]-row.values[0],name=chartLabel(selected[value>=0?1:0]);
+    return {value,tolerance:.05,unit:"percentage points on normalized score scale",headline:Math.abs(value)<.05?"Observed scores tied":style==="descriptive"?taskPresentationHeadline(row,selected):name+" leads by "+Math.abs(value).toFixed(1)+" pts",reference:selected[0].model_key,compared:selected[1].model_key,task:row.key};
+  },
+  latency_ratio:({view,selected},style)=>{
+    if(view!=="latency"||selected.length!==2)return null;
+    const a=cockpitMetricValue(selected[0],"speed"),b=cockpitMetricValue(selected[1],"speed");
+    if(a==null||b==null)return null;
+    const value=b/a;
+    const headline=value>=1.005?chartLabel(selected[1])+" takes "+value.toFixed(2)+"× as long (P50)":value<=.995?chartLabel(selected[1])+" takes "+value.toFixed(2)+"× the P50 time":"Similar observed P50 latency";
+    return {value,tolerance:.005,unit:"B/A observed P50 ratio",headline,reference:selected[0].model_key,compared:selected[1].model_key};
+  },
+  memory_difference:({view,selected},style)=>{
+    if(view!=="resources"||selected.length!==2)return null;
+    const a=cockpitMetricValue(selected[0],"memory"),b=cockpitMetricValue(selected[1],"memory");
+    if(a==null||b==null)return null;
+    const value=(b/a-1)*100;
+    const headline=style==="concise"&&Math.abs(value)<=5?"Similar observed peak process RSS":chartLabel(selected[1])+": "+Math.abs(value).toFixed(1)+"% "+(value<0?"lower":"higher")+" peak RSS";
+    return {value,tolerance:.05,unit:"B relative to A (%)",headline,reference:selected[0].model_key,compared:selected[1].model_key,similarityThresholdPercent:5};
+  }
 };
 const FOCUS={quality:"metrics",latency:"latency",memory:"resources",capabilities:"capabilities",reliability:"metrics",frontier:"frontier"};
 const modelKey=k=>typeof k==="string"&&/^[A-Za-z0-9_.:/@+\-]{1,160}$/.test(k);
@@ -45,7 +70,7 @@ function modelInfo(m){
 }
 function catalog(source){
   const d=payload(source);
-  return {version:1,experiment:"mcb",sourceDigest:sourceDigest(source),resultView:source.result_view??"standard",models:d.model_summaries.map(modelInfo),tasks:d.dataset_summaries.map(r=>({model:r.model_key,signature:r.model_signature,key:r.capability_id+"::"+r.dataset_id,metric:r.primary_metric,score:r.normalized_quality_score,cases:r.sample_count})),visuals:VIEWS,editorialAngles:ANGLES,limitations:["Observed aggregate scores may use different case sets, lineage or coverage.","Same metric and equal counts do not prove matched case IDs.","P50 and peak process RSS are not hardware-normalized.","RSS is not total unified memory."]};
+  return {version:1,experiment:"mcb",sourceDigest:sourceDigest(source),resultView:source.result_view??"standard",models:d.model_summaries.map(modelInfo),tasks:d.dataset_summaries.map(r=>({model:r.model_key,signature:r.model_signature,key:r.capability_id+"::"+r.dataset_id,metric:r.primary_metric,score:r.normalized_quality_score,cases:r.sample_count})),visuals:VIEWS,editorialAngles:ANGLES,narrativeClaims:Object.keys(CLAIMS),limitations:["Observed aggregate scores may use different case sets, lineage or coverage.","Same metric and equal counts do not prove matched case IDs.","P50 and peak process RSS are not hardware-normalized.","RSS is not total unified memory."]};
 }
 function validateBrief(b){
   check(Array.isArray(b.models)&&[2,3].includes(b.models.length)&&b.models.every(modelKey)&&new Set(b.models).size===b.models.length,"Select 2 or 3 distinct exact model keys (A is reference)");
@@ -54,8 +79,9 @@ function validateBrief(b){
   if(b.scenes!==undefined){
     check(Array.isArray(b.scenes)&&b.scenes.length>0&&b.scenes.length<=8,"Specify 1–8 semantic scenes");
     for(const s of b.scenes){
-      keys(s,["view","weight","tasks","neighbor","zoom","detail"],"semantic scene");
+      keys(s,["view","weight","tasks","neighbor","zoom","detail","role","message","emphasis"],"semantic scene");
       check(Object.hasOwn(VIEWS,s.view),"Unknown visual: "+s.view);
+      validateNarrative(s,CLAIMS);
       check(s.weight===undefined||(Number.isFinite(s.weight)&&s.weight>=.1&&s.weight<=20),"Invalid scene weight");
       check(s.tasks===undefined||(s.view==="capabilities"&&Array.isArray(s.tasks)&&s.tasks.length>0&&s.tasks.length<=4&&new Set(s.tasks).size===s.tasks.length&&s.tasks.every(t=>typeof t==="string"&&t.length<=180)),"Invalid task selection");
       check(s.detail===undefined||(s.view==="capabilities"&&["spotlight","list"].includes(s.detail)),"Invalid task detail mode");
@@ -86,9 +112,9 @@ function plan(brief,source,catalog){
     return null;
   };
   const baseGuards=(view)=>[wait({css:'[data-testid="mcb-presentation"][data-clean="true"][data-view="'+view+'"]'}),guard,...selected.map((m,i)=>wait({css:'[data-testid="mcb-presentation"][data-model-'+["a","b","c"][i]+'='+JSON.stringify(m.model_key)+']'}))];
-  function add(view,url,title,minSeconds,weight,guards,actions,evidence){
+  function add(view,url,title,minSeconds,weight,guards,actions,evidence,narrative){
     const id=view+"-"+(scenes.length+1);
-    decisions.push({id,view,title,evidence,minSeconds});
+    decisions.push({id,view,title,evidence,minSeconds,...(narrative?{narrative}:{})});
     const preferredSeconds=view==="capabilities"?(evidence.detail==="spotlight"?4.5:5):view==="resources"?4.5:view==="latency"||view==="memory"?minSeconds+2:view==="frontier"?minSeconds+2:minSeconds+1;
     scenes.push({minFrames:minSeconds*25,preferredFrames:Math.round(preferredSeconds*25),weight,build:frames=>({id,title,frames,setup_actions:[{type:"navigate",path:url},...baseGuards(view==="frontier"?"latency":view),...guards],recorded_actions:actions(frames),camera,overlays:[]})});
   }
@@ -111,10 +137,11 @@ function plan(brief,source,catalog){
       for(const row of tasks){
         const index=ranked.findIndex(r=>r.key===row.key);
         const spotlight=(spec.detail??"spotlight")==="spotlight";
-        const headline=taskPresentationHeadline(row,selected).slice(0,80);
+        const narrative=resolveNarrative(spec,CLAIMS,{view,row,selected});
+        const headline=narrative.headline??taskPresentationHeadline(row,selected).slice(0,80);
         const url=path("capabilities",{page:String(Math.floor(index/4)),task:row.key,headline,...(spotlight?{spotlight:"1"}:{})});
         const guards=[wait(taskTarget(row)),...(spotlight?[wait({css:'[data-testid="clean-capabilities"][data-spotlight="true"]'})]:[{type:"hover",target:taskTarget(row)}])];
-        add(view,url,taskPresentationLabel(row)+" · observed contrast",3,weight/tasks.length,guards,()=>[],{task:row,detail:spotlight?"spotlight":"list",claim:"Observed same-metric scores, equal counts; case IDs and lineage not verified."});
+        add(view,url,taskPresentationLabel(row)+" · observed contrast",3,weight/tasks.length,guards,()=>[],{task:row,detail:spotlight?"spotlight":"list",claim:"Observed same-metric scores, equal counts; case IDs and lineage not verified."},narrative);
       }
     }else if(view==="latency"||view==="memory"||view==="frontier"){
       const frontier=view==="frontier",chart=frontier?"latency":view;
@@ -123,8 +150,9 @@ function plan(brief,source,catalog){
       if(frontier&&spec.neighbor===true&&!neighbor)throw Error("Requested adjacent frontier configuration is unavailable");
       if(frontier&&(spec.neighbor??true)&&!neighbor)skipped.push({view:"frontier-neighbor",reason:"No distinct lower-latency non-dominated neighbor for B."});
       const min=frontier?(useNeighbor?13:zoom?11:9):selected.length===3?7:5;
-      const headline=headlineFor(view);
-      const url=path(chart,frontier?{context:"1"}:headline?{headline:headline.slice(0,56)}:{});
+      const narrative=resolveNarrative(spec,CLAIMS,{view,selected});
+      const headline=narrative.headline??headlineFor(view);
+      const url=path(chart,frontier?{context:"1"}:headline?{headline:headline.slice(0,80),...(narrative.emphasis?{emphasis:narrative.emphasis}:{})}:{});
       const guards=selected.map((m,i)=>wait(point(m,i)));
       if(frontier)guards.push(wait({css:'[data-testid="presentation-scatter-speed"][data-context-eligible="true"][data-frontier-visible="false"]'}));
       add(view,url,frontier?"Observed deployment trade-offs":VIEWS[view].purpose,min,weight,guards,frames=>{
@@ -142,10 +170,11 @@ function plan(brief,source,catalog){
           }
         }
         return out;
-      },{models:selected.map(modelInfo),...(frontier?{cohortSize:context.points.length,efficientCount:context.efficient.length,status:selected.map(m=>contextStatus(context,m.model_signature)),neighbor:useNeighbor?modelInfo(neighbor.model):null}:{}),claim:"Observed trade-off only; not a controlled deployment ranking."});
+      },{models:selected.map(modelInfo),...(frontier?{cohortSize:context.points.length,efficientCount:context.efficient.length,status:selected.map(m=>contextStatus(context,m.model_signature)),neighbor:useNeighbor?modelInfo(neighbor.model):null}:{}),claim:"Observed trade-off only; not a controlled deployment ranking."},narrative);
     }else{
-      const headline=headlineFor(view);
-      add(view,path(view,headline?{headline:headline.slice(0,56)}:{}),VIEWS[view].purpose,VIEWS[view].minSeconds,weight,[],()=>[],{models:selected.map(modelInfo),...(view==="resources"?{hardware:getHardwareComparability(selected)}:{}),...(view==="evidence"?{shared:report.shared,union:report.union,scoredByModel:report.scoredByModel}:{}),claim:view==="resources"?"Sampled process RSS; not total unified memory.":"Observed benchmark evidence."});
+      const narrative=resolveNarrative(spec,CLAIMS,{view,selected});
+      const headline=narrative.headline??headlineFor(view);
+      add(view,path(view,headline?{headline:headline.slice(0,80),...(narrative.emphasis?{emphasis:narrative.emphasis}:{})}:{}),VIEWS[view].purpose,VIEWS[view].minSeconds,weight,[],()=>[],{models:selected.map(modelInfo),...(view==="resources"?{hardware:getHardwareComparability(selected)}:{}),...(view==="evidence"?{shared:report.shared,union:report.union,scoredByModel:report.scoredByModel}:{}),claim:view==="resources"?"Sampled process RSS; not total unified memory.":"Observed benchmark evidence."},narrative);
     }
   }
   check(scenes.length>0,"No supported visuals for this brief");
