@@ -360,3 +360,44 @@ most. It rejects visible fixture banners and requires the expected model
 keys in the Compare scenes. The separate frontier uses its measured cohort.
 The actual user's data and full visual quality still require local review.
 The renderer does not require new code to switch between these panels.
+
+
+### Contextual frontier — one scatter, one evidence population
+
+The clean Compare latency/RSS panels now have an optional **Model context**
+switch and **Reveal frontier** switch outside the capture. The shareable URL
+uses `context=1` and optionally `frontier=1`. The latter can be toggled by
+a recorded click on `context-frontier-toggle` without navigating, rebuilding
+the chart or changing point positions. Reveal resets focus to the selected
+comparison; subsequent hovers show the focused configuration and observed
+dominance status. Colored A/B/C markers preserve the model identities; rings
+identify non-dominated observations. The line connects measured points, not
+an interpolated prediction or a model recommendation.
+
+This contextual frontier is calculated exclusively from the CURRENT
+decision model summaries, restricted to measured local configurations with
+the same reported quality policy and result policy as the selected models.
+It does not join the independent analytical Frontier payload. If a selected
+model is missing, non-local or has a different policy, the contextual
+frontier is disabled. Equal policy does not prove equal case sets, settings
+or hardware. A shown dominating configuration is an observed non-dominated
+point with no higher resource and no lower quality, at least one strictly
+better; it is not a validated deployment recommendation.
+
+```bash
+npm run director -- render \
+  --storyboard examples/mcb-context-frontier.json \
+  --output ./results/mcb-context-frontier-review-01 --samples-only
+npm run director -- render \
+  --storyboard examples/mcb-context-frontier.json \
+  --output ./results/mcb-context-frontier-video-01
+```
+
+The revised 28-second edit includes a continuous 14-second context scene:
+overview, Qwen hover, Inkling hover, frontier reveal, then Inkling's observed
+position relative to the measured cohort. The remaining scenes show task
+evidence, resources and coverage. The recipe refuses fixture data and
+requires both requested model keys and an eligible contextual cohort. If the
+real snapshot is incompatible, do not relax these guards just to make a
+video: inspect the evidence first. The independent Frontier view is kept for
+analytical exploration of other resource axes and filtered populations.
