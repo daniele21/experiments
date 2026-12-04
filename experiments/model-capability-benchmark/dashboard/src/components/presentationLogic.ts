@@ -111,7 +111,7 @@ export function contextNeighbor(context:ContextEvidence,signature:string,directi
  * For a pair, lead with the largest contrast in each direction if available.
  */
 export function editorialTasks(rows: CockpitDataset[]):CockpitDataset[] {
-  const tier=(r:CockpitDataset)=>r.sameMetric&&r.equalSampleCounts?0:r.sameMetric?1:r.shared?2:3;
+  const tier=(r:CockpitDataset)=>r.signatureAligned&&r.sameMetric&&r.equalSampleCounts?0:r.signatureAligned&&r.sameMetric?1:r.shared?2:3;
   const spread=(r:CockpitDataset)=>r.shared?Math.max(...r.values.map(Number))-Math.min(...r.values.map(Number)):0;
   const sorted=[...rows].sort((a,b)=>tier(a)-tier(b)||spread(b)-spread(a)||Math.min(...b.samples)-Math.min(...a.samples)||a.key.localeCompare(b.key));
   const lead=sorted[0];
