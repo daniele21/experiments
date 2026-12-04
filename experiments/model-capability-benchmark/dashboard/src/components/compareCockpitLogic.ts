@@ -47,7 +47,7 @@ export function cockpitDatasets(models: CockpitModels, rows: DecisionDatasetSumm
   const datasets: CockpitDataset[] = allKeys.map(key => {
     const records = maps.map(map => map.get(key));
     const values = records.map(row =>
-      typeof row?.normalized_quality_score === 'number' && Number.isFinite(row.normalized_quality_score)
+      typeof row?.normalized_quality_score === 'number' && Number.isFinite(row.normalized_quality_score) && row.normalized_quality_score >= 0 && row.normalized_quality_score <= 100
         ? row.normalized_quality_score : null);
     const leaders = leaderIndices(values, false, QUALITY_TIE_TOLERANCE);
     const shared = values.every(value => value != null);
@@ -60,8 +60,8 @@ export function cockpitDatasets(models: CockpitModels, rows: DecisionDatasetSumm
       key, dataset: first?.dataset_id ?? key,
       capability: first?.capability_id ?? '',
       values, samples, metrics, sameMetric, equalSampleCounts,
-      winner: shared && leaders.length === 1 ? leaders[0] : null,
-      tied: shared && leaders.length > 1,
+      winner: sameMetric && leaders.length === 1 ? leaders[0] : null,
+      tied: sameMetric && leaders.length > 1,
       shared,
     };
   });
