@@ -89,7 +89,8 @@ function plan(brief,source,catalog){
   function add(view,url,title,minSeconds,weight,guards,actions,evidence){
     const id=view+"-"+(scenes.length+1);
     decisions.push({id,view,title,evidence,minSeconds});
-    scenes.push({minFrames:minSeconds*25,weight,build:frames=>({id,title,frames,setup_actions:[{type:"navigate",path:url},...baseGuards(view==="frontier"?"latency":view),...guards],recorded_actions:actions(frames),camera,overlays:[]})});
+    const preferredSeconds=view==="capabilities"?(evidence.detail==="spotlight"?4.5:5):view==="resources"?4.5:view==="latency"||view==="memory"?minSeconds+2:view==="frontier"?minSeconds+2:minSeconds+1;
+    scenes.push({minFrames:minSeconds*25,preferredFrames:Math.round(preferredSeconds*25),weight,build:frames=>({id,title,frames,setup_actions:[{type:"navigate",path:url},...baseGuards(view==="frontier"?"latency":view),...guards],recorded_actions:actions(frames),camera,overlays:[]})});
   }
   for(const spec of requested){
     let view=spec.view;
