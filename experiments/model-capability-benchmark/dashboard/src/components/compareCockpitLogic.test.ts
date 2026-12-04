@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import type { DecisionDatasetSummary, DecisionModelSummary } from '../types';
 import { cockpitDatasets, cockpitDecision, cockpitMetricLeader, cockpitMetricValue } from './compareCockpitLogic.ts';
 
-import { observedDifferences, presentationName, presentationPair, presentationPage, scatterContext, contextStatus, contextDominator, contextNeighbor, scatterDomain, editorialTasks } from './presentationLogic.ts';
+import { observedDifferences, presentationName, presentationPair, presentationPage, scatterContext, contextStatus, contextDominator, contextNeighbor, scatterDomain, editorialTasks, taskPresentationLabel, taskPresentationHeadline } from './presentationLogic.ts';
 
 function model(key: string, quality: number | null, speed: number | null, rss: number | null): DecisionModelSummary {
   return {
@@ -176,5 +176,19 @@ describe('coverage and editorial evidence contract',()=>{
     assert.ok(zoom.minX>full.minX&&zoom.minY>full.minY);
     assert.ok(focus.every(p=>p.x>=zoom.minX&&p.x<=zoom.maxX&&p.quality>=zoom.minY&&p.quality<=zoom.maxY));
     assert.deepEqual(ctx.efficient.map(p=>p.model.model_signature),['d','c','b','a']);
+  });
+});
+
+
+describe('editorial labels and spotlight headlines',()=>{
+  it('uses the actual dataset version rather than an inconsistent capability suffix',()=>{
+    const row={key:'mathematical-reasoning-v2::math-reasoning-controlled-v3',capability:'mathematical-reasoning-v2',dataset:'math-reasoning-controlled-v3',values:[65,92.5],samples:[40,40],metrics:['final_answer_accuracy','final_answer_accuracy'],winner:1,tied:false,shared:true,sameMetric:true,equalSampleCounts:true,signatureAligned:true};
+    const a={model_key:'gemma-4-12b-it-q4km'},b={model_key:'lfm2.5-24b-a2b-ud-q4-k-xl'};
+    assert.equal(presentationName(a),'Gemma 4 12B');assert.equal(presentationName(b),'LFM 2.5 24B');
+    assert.equal(taskPresentationLabel(row),'Math benchmark v3');
+    assert.equal(taskPresentationHeadline(row,[a,b]),'Math benchmark v3 · LFM 2.5 24B +27.5 pts');
+    assert.equal(taskPresentationHeadline({...row,values:[80,75],dataset:'math-reasoning-controlled-v2'},[a,b]),'Math benchmark v2 · Gemma 4 12B +5.0 pts');
+    assert.equal(taskPresentationHeadline({...row,equalSampleCounts:false},[a,b]),'Math benchmark v3');
+    assert.notEqual(presentationName({model_key:'qwen3.8-27b-ud-q4km-thinking'}),presentationName({model_key:'qwen3.8-27b-ud-q4km'}));
   });
 });
