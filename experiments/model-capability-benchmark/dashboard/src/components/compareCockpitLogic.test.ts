@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import type { DecisionDatasetSummary, DecisionModelSummary } from '../types';
 import { cockpitDatasets, cockpitDecision, cockpitMetricLeader, cockpitMetricValue } from './compareCockpitLogic.ts';
 
-import { observedDifferences, presentationName } from './presentationLogic.ts';
+import { observedDifferences, presentationName, presentationPair, presentationPage } from './presentationLogic.ts';
 
 function model(key: string, quality: number | null, speed: number | null, rss: number | null): DecisionModelSummary {
   return {
@@ -90,5 +90,21 @@ describe('clean presentation differences',()=>{
     const missing=model('custom-model',null,0,null);
     assert.equal(presentationName(missing),'custom-model');
     assert.deepEqual(observedDifferences(model('observed',80,100,1e9),missing),{qualityPoints:null,latencyPercent:null,latencyMs:null,memoryGiB:null});
+  });
+});
+
+describe('clean presentation shared contract',()=>{
+  it('keeps B relative to A even while hovering A',()=>{
+    const a={...model('a',90,2000,1e9),model_signature:'a'};
+    const b={...model('b',85,1000,2e9),model_signature:'b'};
+    const other={...model('c',80,500,1e9),model_signature:'c'};
+    for(const shown of [[a],[b],[a,b],[b,a]])assert.deepEqual(presentationPair([a,b],shown),{reference:a,compared:b});
+    assert.equal(presentationPair([a,b],[other]),null);
+    assert.equal(presentationPair([a,b,other],[a,b]),null);
+  });
+  it('clamps presentation pagination without hiding later datasets',()=>{
+    assert.equal(presentationPage('0',6),0);assert.equal(presentationPage('1',6),1);
+    assert.equal(presentationPage('99',6),1);assert.equal(presentationPage('-1',6),0);
+    assert.equal(presentationPage('NaN',0),0);
   });
 });
