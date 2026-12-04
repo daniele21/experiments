@@ -118,6 +118,56 @@ try{
     const crops=cm.scenes[0].previews.map(p=>p.capture);
     assert.ok(crops.every(p=>p.width===crops[0].width&&p.height===crops[0].height&&p.scale===crops[0].scale),"Camera resized during clean hover");
     assert.notDeepEqual(await readFile(join(cleanOutput,"scene-previews/hover-0000.png")),await readFile(join(cleanOutput,"scene-previews/hover-0011.png")));
+    // New clean views share the same 4:5 capture, with operator controls outside.
+    for(const view of ["capabilities","metrics","resources","evidence"]){
+      await page.goto("http://127.0.0.1:5175/compare?presentation="+view+"&clean=1&headline=Measured%20results");
+      await panel.waitFor();assert.equal(await panel.getAttribute("data-clean"),"true");
+      assert.equal(await panel.locator("h2").innerText(),"Measured results");
+      assert.equal(await panel.locator("button,input,select").count(),0);
+      const full=await panel.boundingBox();
+      assert.ok(Math.abs(full.height/full.width-1.25)<.003);
+      if(view==="capabilities"){
+        const rows=panel.locator("[data-dataset-key]");
+        const count=await rows.count();assert.ok(count>0&&count<=4);
+        const first=rows.first(),second=rows.last(),detail=panel.getByTestId("clean-task-detail");
+        const before=await detail.boundingBox();
+        await first.hover();assert.equal(await first.getAttribute("aria-pressed"),"true");
+        await second.hover();assert.equal(await second.getAttribute("aria-pressed"),"true");
+        const after=await detail.boundingBox();
+        assert.equal(before.width,after.width);assert.equal(before.height,after.height);
+        await page.mouse.move(10,10);assert.equal(await second.getAttribute("aria-pressed"),"true");
+        const pages=page.getByRole("combobox",{name:"Dataset page"});
+        if(await pages.locator("option").count()>1){await pages.selectOption("1");assert.match(page.url(),/page=1/);}
+      }
+      await page.setViewportSize({width:360,height:800});
+      const box=await panel.boundingBox();
+      assert.ok(Math.abs(box.height/box.width-1.25)<.01,view);
+      assert.ok(await panel.evaluate(el=>el.scrollWidth<=el.clientWidth+2&&el.scrollHeight<=el.clientHeight+2),view+" clean overflow");
+      await page.setViewportSize({width:1280,height:1350});
+    }
+    // The ordinary dashboard fixture lacks frontier data. Supply a clearly
+    // labeled synthetic cohort to exercise real filtered Pareto computation.
+    const frontierPage=await browser.newPage({viewport:{width:1280,height:1350}});
+    const fixture=JSON.parse(await readFile("../../experiments/model-capability-benchmark/dashboard/src/data/overview.fixture.json","utf8"));
+    fixture.frontier={schema_version:"1",families:["test"],compression_groups:[],points:[
+      {model_key:"Test A",model_signature:"frontier-a",family:"test",parameters_b:1,quantization:"Q4",artifact_size_bytes:1e9,peak_rss_bytes:2e9,latency_p50_ms:100,quality:70,deployment:"local",compression_group:null},
+      {model_key:"Test B",model_signature:"frontier-b",family:"test",parameters_b:2,quantization:"Q4",artifact_size_bytes:2e9,peak_rss_bytes:3e9,latency_p50_ms:200,quality:80,deployment:"local",compression_group:null},
+      {model_key:"Test C",model_signature:"frontier-c",family:"test",parameters_b:3,quantization:"Q4",artifact_size_bytes:3e9,peak_rss_bytes:4e9,latency_p50_ms:300,quality:75,deployment:"local",compression_group:null}
+    ]};
+    await frontierPage.addInitScript(data=>{window.__MCB_OVERVIEW__=data},fixture);
+    await frontierPage.goto("http://127.0.0.1:5175/frontier?clean=1&metric=latency_p50_ms");
+    const frontier=frontierPage.getByTestId("mcb-frontier-presentation");await frontier.waitFor();
+    assert.match(await frontier.innerText(),/2\/3 efficient/);
+    const frontierBox=await frontier.boundingBox();
+    await frontier.getByTestId("frontier-clean-point-frontier-c").hover();
+    assert.match(await frontier.getByTestId("frontier-clean-details").innerText(),/Dominated/);
+    await frontierPage.mouse.move(10,10);
+    assert.equal(await frontier.getByTestId("frontier-clean-focus-frontier-c").count(),1);
+    const frontierAfter=await frontier.boundingBox();assert.equal(frontierAfter.height,frontierBox.height);
+    await frontierPage.setViewportSize({width:360,height:800});
+    assert.ok(await frontier.evaluate(el=>el.scrollWidth<=el.clientWidth+2&&el.scrollHeight<=el.clientHeight+2));
+    await frontierPage.close();
+    console.log("MCB extended clean acceptance passed: four additional panels, task focus, pagination, fixed geometry, and synthetic filtered Pareto cohort.");
     console.log("MCB clean acceptance passed: persistent hover, crosshairs, fixed 4:5 geometry, mobile and invariant encoded camera.");
     console.log("MCB presentation acceptance passed: six views, mobile fit, real hover, pin/multiselect/reset and recorded hover MP4.");
   }finally{await browser.close();}
