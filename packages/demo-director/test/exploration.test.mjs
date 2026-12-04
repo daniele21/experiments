@@ -34,3 +34,11 @@ test("context frontier reveal stays in one continuous scene and retains exact ed
   assert.ok(p.scenes.every(s=>s.camera.target.testId==="mcb-presentation"));
   assert.ok(p.setup.some(a=>a.target?.css?.includes('data-context-eligible="true"')));
 });
+
+test("revised context story records two-stage reveal, zoom and adjacent point",async()=>{
+  const p=validateEditorialPlan(await read("mcb-context-frontier-v2"));
+  assert.equal(p.scenes.reduce((n,s)=>n+s.frames,0),800);
+  const a=p.scenes[0].recorded_actions;
+  assert.deepEqual(a.filter(x=>x.type==="click").map(x=>x.target.testId),["context-frontier-points","context-frontier-toggle","context-zoom-toggle"]);
+  assert.ok(a.some(x=>x.target.css?.includes('data-context-neighbor="lower"')));
+});
