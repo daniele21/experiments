@@ -92,7 +92,7 @@ async function compose(compositor,png,plan,scene,cursor=null){
   return {png:Buffer.from(result,"base64"),capture:{width:sourceWidth,height:sourceHeight,scale:fitted.scale}};
 }
 
-export async function renderEditorial({browser,page,controller,plan,output,samplesOnly=false,crf=16,preset="slow"}){
+export async function renderEditorial({browser,page,controller,plan,output,samplesOnly=false,crf=16,preset="slow",verifyEvidence}){
   validateEditorialPlan(plan);
   const origin=new URL(plan.application.origin).origin;
   const total=plan.scenes.reduce((n,s)=>n+s.frames,0);
@@ -112,6 +112,7 @@ export async function renderEditorial({browser,page,controller,plan,output,sampl
       console.log("Staging",scene.id);
       for(const action of scene.setup_actions){await controller.execute(action);assertOrigin(page,origin);}
       await settle(page);
+      if(verifyEvidence)await verifyEvidence();
       const samples=sampleFrames(scene),previews=[];
       let previous=null,capture=null,captured=0,actionIndex=0,pointer=null,hoverPath=null;
       for(let f=0;f<scene.frames;f++){
@@ -175,6 +176,7 @@ export async function renderEditorial({browser,page,controller,plan,output,sampl
       sceneOffset+=scene.frames;
       console.log(samplesOnly?"Sampled":"Rendered",sceneOffset+"/"+total,scene.id);
     }
+    if(verifyEvidence)await verifyEvidence();
     const media=encoder?await encoder.finish():null;
     await save("metadata.json",{status:samplesOnly?"sample-preview":"complete",mode:"editorial-frame-clock",frames:total,encodedFrames:rendered,durationSeconds:total/plan.video.fps,video:plan.video,viewport:plan.viewport,encoder:{crf,preset},media,scenes:metadata,notes:["Setup actions are excluded from output","Holds freeze the last composed frame; sample preview is not a video","Real UI pixels are captured at browser device scale; no original-asset fidelity guarantee","No source audio, arbitrary scripts, or grading"]});
   }finally{
