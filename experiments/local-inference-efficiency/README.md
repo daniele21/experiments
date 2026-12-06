@@ -12,7 +12,7 @@ python3 -m unittest discover -s tests -v
 python3 -m http.server 8765 --bind 127.0.0.1 --directory ui
 ```
 
-Open http://127.0.0.1:8765 and import local JSON reports with the file picker. Planning entries are not observations. The UI never executes commands, starts models, or sends prompts.
+Open http://127.0.0.1:8765 and import local JSON reports with the file picker. Planning entries are not observations. Three historical observations with source URLs are included in the UI and kept separate from comparable measurements. The UI never executes commands, starts models, or sends prompts.
 
 An explicit manual smoke may query an **already running** loopback endpoint, if it is your own isolated runtime, no other workload is active, and you have verified headroom:
 
@@ -28,7 +28,7 @@ Experiments owns hypotheses, candidate patches, build provenance, experimental p
 
 ## Roadmap / gates
 
-1. Preserve exact native source from Korgis #304/#308 and MIT notice; port native build and synthetic tests.
+1. Native build, patches and synthetic reader tests ported from Korgis #304/#308 with MIT notice; hosted verification pending. See native/llama-cpp/README.md.
 2. Build exact native candidates and verify model manifest, runtime configuration and numerical parity. No hardware claims from CI.
 3. Implement independent bounded launch/stop supervision, continuous pressure/footprint/I/O sampling; exclusive reviewed central Mac task. Actual load blocked until that is reviewed and validated.
 4. Compare E0–E3 on the same local checkpoint, context, seed, prompt tokens, and host; retain refusals. Then E4–E6; E7–E9 deferred. Use MCB for quality if needed.

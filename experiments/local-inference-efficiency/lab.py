@@ -89,10 +89,16 @@ def run_smoke(args):
                          {"model":args.model,"messages":[{"role":"user","content":w["prompt"]}],
                           "max_tokens":w["max_tokens"],"temperature":0,"stream":False})
         elapsed = time.monotonic()-started
-        if not result.get("choices"):
+        choices = result.get("choices")
+        if not isinstance(choices, list) or not choices or not isinstance(choices[0], dict):
             raise ValueError("No completion")
+        message = choices[0].get("message")
+        if not isinstance(message, dict) or not isinstance(message.get("content"), str) or not message["content"].strip():
+            raise ValueError("No text completion")
         usage = result.get("usage") or {}
         timings = result.get("timings") or {}
+        if not isinstance(usage, dict) or not isinstance(timings, dict):
+            raise ValueError("Invalid metric object")
         report["metrics"] = {"elapsed_s":elapsed,"prompt_tokens":number(usage.get("prompt_tokens")),
                              "completion_tokens":number(usage.get("completion_tokens")),
                              "decode_tps":number(timings.get("predicted_per_second")),

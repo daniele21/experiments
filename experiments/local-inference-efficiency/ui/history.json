@@ -1,0 +1,59 @@
+[
+  {
+    "schema": "inference-efficiency-run/v1",
+    "run_id": "historical-functional-2026-12-04",
+    "variant": "official-lazy / CPU mmap",
+    "status": "observed",
+    "scope": "historical_functional",
+    "identity_verified": false,
+    "comparable": false,
+    "source": "https://github.com/daniele21/korgis/pull/298#issuecomment-7416072630",
+    "notes": "Earlier exploratory inference; host guard disabled, no pre-load swap baseline, not a qualified peak.",
+    "metrics": {
+      "elapsed_s": null,
+      "load_s": 32.635,
+      "prompt_tokens": 30,
+      "completion_tokens": 64,
+      "decode_tps": 9.388,
+      "prefill_tps": 9.487,
+      "peak_footprint_bytes": null,
+      "swap_delta_bytes": null
+    }
+  },
+  {
+    "schema": "inference-efficiency-run/v1",
+    "run_id": "historical-replay-47551526945",
+    "variant": "file-only allocation rehearsal",
+    "status": "observed",
+    "scope": "historical_diagnostic",
+    "identity_verified": false,
+    "comparable": false,
+    "source": "https://github.com/daniele21/local-runner-infra/actions/runs/47551526945",
+    "notes": "20/20 model-shaped buffer grants; no real weight loading or inference. Peak belongs to rehearsal, not serving.",
+    "metrics": {
+      "peak_footprint_bytes": 4204187368,
+      "allocated_bytes": 4085195328,
+      "swap_delta_bytes": 0,
+      "decode_tps": null,
+      "prefill_tps": null
+    }
+  },
+  {
+    "schema": "inference-efficiency-run/v1",
+    "run_id": "historical-loader-47576302794",
+    "variant": "file-only actual loader",
+    "status": "blocked",
+    "scope": "historical_diagnostic",
+    "identity_verified": false,
+    "comparable": false,
+    "source": "https://github.com/daniele21/local-runner-infra/actions/runs/47576302794",
+    "notes": "Stopped on warning_replay_paging_growth; model and context not ready, no inference, ledger empty. Swap delta is host-wide baseline to post-cleanup.",
+    "metrics": {
+      "swap_delta_bytes": 355139584,
+      "peak_footprint_bytes": null,
+      "sampled_partial_footprint_bytes": 136774472,
+      "decode_tps": null,
+      "prefill_tps": null
+    }
+  }
+]

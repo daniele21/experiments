@@ -9,7 +9,13 @@ function render(){
  const d=document.createElement("div");d.className="stat";const s=document.createElement("strong");s.textContent=n;const l=document.createElement("span");l.textContent=label;d.append(s,l);stats.append(d);}
  const selected=list.filter(r=>el("filter").value==="all"||r.status===el("filter").value);el("rows").replaceChildren();el("empty").hidden=selected.length>0;
  for(const r of selected){const tr=document.createElement("tr");const m=r.metrics;
- for(const value of [r.variant,r.status,fmt(m.elapsed_s),fmt(m.decode_tps),fmt(m.prefill_tps),fmt(m.swap_delta_bytes,1048576),fmt(m.peak_footprint_bytes,1073741824),r.identity_verified===true?"identity reported verified":"unverified smoke"]){const td=document.createElement("td");td.textContent=value;tr.append(td);}
+ for(const value of [r.variant,r.status,fmt(m.elapsed_s),fmt(m.decode_tps),fmt(m.prefill_tps),fmt(m.swap_delta_bytes,1048576),fmt(m.peak_footprint_bytes,1073741824),r.scope==="historical_diagnostic"?"diagnostic only":r.identity_verified===true?"identity reported verified":"unverified inference"]){const td=document.createElement("td");td.textContent=value;tr.append(td);}
  const b=document.createElement("button");b.textContent="Details";b.onclick=()=>{el("detail").textContent=JSON.stringify(r,null,2);};const td=document.createElement("td");td.append(b);tr.append(td);el("rows").append(tr);}
+ const chart=el("throughput");chart.replaceChildren();
+ const metrics=selected.flatMap(r=>[["Decode",r.metrics.decode_tps],["Prefill",r.metrics.prefill_tps]].filter(([,n])=>typeof n==="number"&&Number.isFinite(n)&&n>=0).map(([label,n])=>({label,n,variant:r.variant})));
+ const max=Math.max(1,...metrics.map(m=>m.n));
+ if(!metrics.length){chart.textContent="No reported native throughput in this selection.";return;}
+ for(const m of metrics){const row=document.createElement("div");row.className="bar-row";const label=document.createElement("span");label.textContent=m.variant+" · "+m.label;const track=document.createElement("div");track.className="bar-track";const bar=document.createElement("div");bar.className="bar";bar.style.width=(100*m.n/max)+"%";track.append(bar);const value=document.createElement("strong");value.textContent=fmt(m.n)+" t/s";row.append(label,track,value);chart.append(row);}
 }
 el("files").addEventListener("change",async e=>{let bad=0;for(const f of e.target.files){try{if(f.size>2e6)throw Error();const r=JSON.parse(await f.text());if(!valid(r)||runs.has(r.run_id))throw Error();runs.set(r.run_id,r);}catch{bad++;}}el("errors").textContent=bad?bad+" invalid or duplicate report(s) ignored.":"";render();});el("filter").addEventListener("change",render);render();
+fetch("history.json").then(r=>{if(!r.ok)throw Error();return r.json();}).then(list=>{for(const r of list){if(valid(r)&&!runs.has(r.run_id))runs.set(r.run_id,r);}render();}).catch(()=>{el("errors").textContent="Historical evidence could not be loaded; local import remains available.";});

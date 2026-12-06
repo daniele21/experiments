@@ -24,5 +24,4 @@ jobs:
       - run: python3 lab.py plan
       - run: node --check ui/app.js
       - name: Native reader smoke
-        if: ${{ hashFiles('experiments/local-inference-efficiency/native/llama-cpp/scripts/native/run_expert_reader_smoke.py') != '' }}
         run: python3 native/llama-cpp/scripts/native/run_expert_reader_smoke.py
