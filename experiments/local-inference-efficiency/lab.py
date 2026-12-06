@@ -13,6 +13,7 @@ from urllib.parse import urlsplit
 import uuid
 
 ROOT = Path(__file__).resolve().parent
+GUARDED_COMMANDS = ("guarded-load","guarded-infer","guarded-prefill")
 
 def campaign():
     return json.loads((ROOT / "campaign.json").read_text())
@@ -136,7 +137,7 @@ def main():
     candidate.add_argument("--candidate-dir",required=True)
     candidate.add_argument("--expected-source",required=True)
     candidate.add_argument("--expected-tree",required=True)
-    for command in ("guarded-load","guarded-infer","guarded-prefill"):
+    for command in GUARDED_COMMANDS:
         loader = sub.add_parser(command)
         for key in ("first-shard","candidate-dir","expected-source","expected-tree","expected-binary-sha256"):
             loader.add_argument("--"+key,required=True)
@@ -163,11 +164,13 @@ def main():
             return 2
         print(json.dumps(evidence,indent=2))
         return 0
-    if args.command in ("guarded-load","guarded-infer"):
+    if args.command in GUARDED_COMMANDS:
         from guarded_loader import run
         report=run(args)
-    else:
+    elif args.command=="smoke":
         report=run_smoke(args)
+    else:
+        parser.error("unhandled command")
     print(save(report))
     return 0 if report["status"]=="observed" else 1
 
