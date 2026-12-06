@@ -136,11 +136,12 @@ def main():
     candidate.add_argument("--candidate-dir",required=True)
     candidate.add_argument("--expected-source",required=True)
     candidate.add_argument("--expected-tree",required=True)
-    loader = sub.add_parser("guarded-load")
-    for key in ("first-shard","candidate-dir","expected-source","expected-tree","expected-binary-sha256"):
-        loader.add_argument("--"+key,required=True)
-    loader.add_argument("--confirm-isolated-load-and-rehash",required=True,action="store_true")
-    loader.add_argument("--require-single-runner",action="store_true",help="Required for central physical task")
+    for command in ("guarded-load","guarded-infer"):
+        loader = sub.add_parser(command)
+        for key in ("first-shard","candidate-dir","expected-source","expected-tree","expected-binary-sha256"):
+            loader.add_argument("--"+key,required=True)
+        loader.add_argument("--confirm-isolated-load-and-rehash",required=True,action="store_true")
+        loader.add_argument("--require-single-runner",action="store_true",help="Required for central physical task")
     smoke = sub.add_parser("smoke")
     for arg in ("endpoint","model","variant"):
         smoke.add_argument("--"+arg,required=True)
@@ -162,7 +163,7 @@ def main():
             return 2
         print(json.dumps(evidence,indent=2))
         return 0
-    if args.command=="guarded-load":
+    if args.command in ("guarded-load","guarded-infer"):
         from guarded_loader import run
         report=run(args)
     else:

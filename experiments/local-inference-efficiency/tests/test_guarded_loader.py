@@ -55,3 +55,35 @@ class WorkerTests(unittest.TestCase):
             self.assertEqual(host.runner_workers(),2)
         with patch("host.subprocess.check_output",side_effect=OSError):
             self.assertIsNone(host.runner_workers())
+
+class InferenceProtocolTests(unittest.TestCase):
+    def events(self):
+        phases=[{"event":kind,"model_bytes":m,"context_bytes":c,"compute_bytes":x,"footprint_bytes":32*g.MIB}
+                for kind,m,c,x in [("model_loaded",8,0,0),("context_ready",8,4,2),("released",0,0,0)]]
+        return phases[:2]+[{"event":"prefill","prompt_tokens":8,"compute_us":100000},
+                          {"event":"token","index":1,"token_id":42,"compute_us":0},
+                          {"event":"token","index":2,"token_id":43,"compute_us":200000},
+                          {"event":"generation_done","generated":2,"stop":"eog","terminal_compute_us":200000}]+phases[2:]
+    def run_events(self,events,generate):
+        class Channel:
+            def __init__(self):self.sent=[]
+            def send(self,s):self.sent.append(s)
+            def receive(self):return events.pop(0)
+        ch=Channel()
+        report={"allocations":[],"phases":{}}
+        g.protocol(ch,report,lambda **kw:sample(),lambda n:None,lambda:None,generate=generate)
+        return report,ch
+    def test_bounded_inference(self):
+        report,ch=self.run_events(self.events(),True)
+        self.assertTrue(report["inference_exercised"])
+        self.assertTrue(report["generation"]["complete"])
+        self.assertEqual(len(report["generation"]["tokens"]),2)
+        self.assertEqual(ch.sent[-1],"continue released")
+    def test_load_only_rejects_decode(self):
+        with self.assertRaises(g.Refusal):
+            self.run_events(self.events(),False)
+    def test_reject_invalid_token_index(self):
+        e=self.events()
+        e[3]["index"]=2
+        with self.assertRaises(g.Refusal):
+            self.run_events(e,True)

@@ -50,7 +50,7 @@ def stable(rows):
             and first["available_estimate_bytes"]-min(r["available_estimate_bytes"] for r in tail)<=128*MIB
             and all(max(r[k] for r in tail)-first[k]<=MIB for k in ("swap_bytes","pageouts_bytes","swapouts_bytes")))
 
-def artifact(directory,source,tree,sha):
+def artifact(directory,source,tree,sha,*,generate=False):
     root=Path(directory).expanduser().resolve()
     binary=root/"korgis-qwen4-guarded-loader"
     receipt=root/"identity.json"
@@ -61,6 +61,9 @@ def artifact(directory,source,tree,sha):
               "experiments_checkout_commit":source,"experiments_checkout_tree":tree,
               "upstream_commit":vi.UPSTREAM,"binary_sha256":sha,
               "scope":"isolated_actual_load_only","inference_exercised":False,"serving_authorized":False}
+    if generate:
+        expected.update(schema="experiments-qwen4-guarded-loader-artifact-v2",
+                        scope="isolated_load_or_bounded_inference",max_generated_tokens=64)
     if json.loads(receipt.read_text())!=expected or vi.digest_file(binary)[0]!=sha:
         raise Refusal("loader_identity_mismatch")
     return binary
@@ -96,11 +99,13 @@ class Channel:
         self.observe()
         return value
 
-def protocol(channel,report,observe,permit,settle):
+def protocol(channel,report,observe,permit,settle,*,generate=False):
     sequence=0
     requested=0
     allowance=METADATA
     phase="model_loaded"
+    tokens=[]
+    prefill=None
     channel.send("begin")
     settle()
     while True:
@@ -133,6 +138,39 @@ def protocol(channel,report,observe,permit,settle):
             settle()
             channel.send("continue "+str(sequence))
             continue
+        if generate and phase=="prefill" and kind=="prefill":
+            if (set(event)!={"event","prompt_tokens","compute_us"} or type(event["prompt_tokens"]) is not int
+                or not 1<=event["prompt_tokens"]<=32 or type(event["compute_us"]) is not int
+                or not 0<event["compute_us"]<=180_000_000):
+                raise Refusal("invalid_prefill")
+            prefill=event
+            report["generation"]={"prompt_tokens":event["prompt_tokens"],"prefill_compute_us":event["compute_us"],
+                                  "tokens":tokens,"complete":False}
+            report["inference_exercised"]=True
+            phase="generation"
+            channel.send("continue prefill")
+            continue
+        if generate and phase=="generation" and kind=="token":
+            if (set(event)!={"event","index","token_id","compute_us"} or type(event["index"]) is not int
+                or event["index"]!=len(tokens)+1 or len(tokens)>=64 or type(event["token_id"]) is not int
+                or not 0<=event["token_id"]<2**31 or type(event["compute_us"]) is not int
+                or not (event["compute_us"]==0 if not tokens else 0<event["compute_us"]<=180_000_000)):
+                raise Refusal("invalid_generated_token")
+            tokens.append({"token_id":event["token_id"],"compute_us":event["compute_us"]})
+            channel.send("continue token "+str(len(tokens)))
+            continue
+        if generate and phase=="generation" and kind=="generation_done":
+            if (set(event)!={"event","generated","stop","terminal_compute_us"} or type(event["generated"]) is not int
+                or event["generated"]!=len(tokens) or not tokens or event["stop"] not in ("eog","limit")
+                or (event["stop"]=="limit" and len(tokens)!=64) or (event["stop"]=="eog" and len(tokens)>=64)
+                or type(event["terminal_compute_us"]) is not int or not 0<=event["terminal_compute_us"]<=180_000_000
+                or (event["stop"]=="limit" and event["terminal_compute_us"]!=0)):
+                raise Refusal("invalid_generation_completion")
+            report["generation"].update(complete=True,stop=event["stop"],terminal_compute_us=event["terminal_compute_us"])
+            phase="released"
+            settle()
+            channel.send("continue generation_done")
+            continue
         if set(event)!={"event","model_bytes","context_bytes","compute_bytes","footprint_bytes"} or kind!=phase:
             raise Refusal("invalid_phase")
         parts=[event[k] for k in ("model_bytes","context_bytes","compute_bytes")]
@@ -147,7 +185,7 @@ def protocol(channel,report,observe,permit,settle):
         channel.send("continue "+phase)
         if phase=="released":
             return
-        phase="context_ready" if phase=="model_loaded" else "released"
+        phase="context_ready" if phase=="model_loaded" else "prefill" if generate else "released"
 
 def cleanup(child):
     if child is None:
@@ -164,10 +202,12 @@ def cleanup(child):
     return child.poll() is not None
 
 def run(args):
+    generate=getattr(args,"command","guarded-load")=="guarded-infer"
     report={"schema":"inference-efficiency-run/v1","run_id":uuid.uuid4().hex,
             "created_at":dt.datetime.now(dt.timezone.utc).isoformat(),"campaign":"qwen4-35b-a3b",
             "variant":"explicit-streaming-1g","runtime":"patched llama.cpp",
-            "workload":"load-only","scope":"guarded_actual_load","status":"blocked",
+            "workload":"raw-greedy-64" if generate else "load-only",
+            "scope":"guarded_inference" if generate else "guarded_actual_load","status":"blocked",
             "identity_verified":False,"comparable":False,"inference_exercised":False,
             "serving_authorized":False,"metrics":{},"timeline":[],"allocations":[],"phases":{},
             "cleanup_complete":False,"pending_request":None}
@@ -220,7 +260,7 @@ def run(args):
             raise Refusal("lab_already_running")
         if getattr(args,"require_single_runner",False) and host.runner_workers()!=1:
             raise Refusal("shared_runner_busy_or_unavailable")
-        binary=artifact(args.candidate_dir,args.expected_source,args.expected_tree,args.expected_binary_sha256)
+        binary=artifact(args.candidate_dir,args.expected_source,args.expected_tree,args.expected_binary_sha256,generate=generate)
         model=Path(args.first_shard).expanduser().resolve()
         # Explicit rehash; the observation baseline begins only after verification.
         model_stamps=[vi.stamp((model.parent/n).stat()) for n in vi.SHARD_NAMES]
@@ -248,15 +288,15 @@ def run(args):
             raise Refusal("loader_binary_changed")
         with tempfile.TemporaryDirectory(prefix="inference-lab-") as tmp:
             env={"PATH":"/usr/bin:/bin:/usr/sbin:/sbin","HOME":tmp,"TMPDIR":tmp,"LC_ALL":"C"}
-            child=subprocess.Popen([str(binary),str(model)],cwd=tmp,env=env,stdin=subprocess.PIPE,
+            child=subprocess.Popen([str(binary),str(model)]+(["--infer-64"] if generate else []),cwd=tmp,env=env,stdin=subprocess.PIPE,
                                    stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,bufsize=0,start_new_session=True)
             try:
-                protocol(Channel(child,observe),report,observe,permit,settle)
+                protocol(Channel(child,observe),report,observe,permit,settle,generate=generate)
                 if child.wait(timeout=5)!=0:
                     raise Refusal("loader_exit_failure")
                 if model_stamps!=[vi.stamp((model.parent/n).stat()) for n in vi.SHARD_NAMES]:
                     raise Refusal("bundle_changed")
-                report.update(status="observed",reason="load_only_no_inference")
+                report.update(status="observed",reason="bounded_inference_complete" if generate else "load_only_no_inference")
             finally:
                 try:
                     report["cleanup_complete"]=cleanup(child)
@@ -286,6 +326,14 @@ def run(args):
             report["metrics"]={"peak_footprint_bytes":max((r["footprint_bytes"] for r in rows if "footprint_bytes" in r),default=None),
                 "swap_delta_bytes":after["swap_bytes"]-baseline["swap_bytes"] if type(after.get("swap_bytes")) is int and type(baseline.get("swap_bytes")) is int else None,
                 "allocated_bytes":sum(r["allocated"]["bytes"] for r in report["allocations"])}
+        if "generation" in report:
+            gen=report["generation"]
+            steps=[t["compute_us"] for t in gen["tokens"][1:]]
+            report["metrics"].update(prompt_tokens=gen["prompt_tokens"],completion_tokens=len(gen["tokens"]),
+                prefill_tps=gen["prompt_tokens"]*1_000_000/gen["prefill_compute_us"],
+                decode_tps=len(steps)*1_000_000/sum(steps) if steps else None,
+                decode_steps=len(steps),timing_scope="synchronized_native_compute_including_inline_guard_waits",
+                ttft_s=None)
         if not report["cleanup_complete"]:
             report.update(status="blocked",reason="cleanup_not_confirmed")
         if lock:

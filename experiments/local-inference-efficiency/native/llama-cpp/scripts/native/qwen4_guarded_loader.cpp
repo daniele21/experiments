@@ -1,4 +1,4 @@
-// Actual file-only loader and context initialization, no decode or server.
+// Actual file-only loader; explicit bounded greedy diagnostic, never a server.
 #include "../ggml/src/korgis-guarded-loader.h"
 #include "llama.h"
 #include "llama-cpp.h"
@@ -9,6 +9,11 @@
 #include "ggml-cpp.h"
 #include "common.h"
 #include <cstring>
+#include <algorithm>
+#include <chrono>
+#include <cmath>
+#include <memory>
+#include <vector>
 
 namespace guard = korgis::load_guard;
 
@@ -22,7 +27,61 @@ static void fixture() {
     guard::checkpoint("released",0,0,0);
 }
 
-static void load(const char * path) {
+// Fixed raw-text prompt, deliberately not a chat-template benchmark.
+static void infer(llama_model * model, llama_context * ctx) {
+    constexpr int limit = 64;
+    const char * prompt = "Explain what local AI is.\nAnswer:";
+    const auto * vocab = llama_model_get_vocab(model);
+    std::vector<llama_token> tokens(32);
+    const int count = llama_tokenize(vocab, prompt, std::strlen(prompt), tokens.data(), tokens.size(), true, false);
+    guard::require(count > 0 && count <= 32, "prompt geometry");
+    tokens.resize(count);
+    std::unique_ptr<llama_batch_ext, decltype(&llama_batch_ext_free)> batch(llama_batch_ext_init(ctx), llama_batch_ext_free);
+    std::unique_ptr<llama_sampler, decltype(&llama_sampler_free)> sampler(llama_sampler_init_greedy(), llama_sampler_free);
+    guard::require(batch && sampler, "inference resources");
+    using clock = std::chrono::steady_clock;
+    auto eval = [&](const llama_token * ids, int n, int position) {
+        llama_batch_ext_clear(batch.get());
+        for (int i=0; i<n; ++i) {
+            const auto idx = llama_batch_ext_add_token(batch.get(), 0, ids[i]);
+            const llama_pos pos = position+i;
+            guard::require(idx >= 0 && llama_batch_ext_set_pos(batch.get(),idx,&pos)
+                && llama_batch_ext_set_output_logits(batch.get(),idx,i==n-1), "batch geometry");
+        }
+        const auto start = clock::now();
+        guard::require(llama_process(ctx,LLAMA_PROCESS_TYPE_DECODE,batch.get())==0,"decode failed");
+        llama_synchronize(ctx);
+        return std::max<int64_t>(1,std::chrono::duration_cast<std::chrono::microseconds>(clock::now()-start).count());
+    };
+    const auto prefill = eval(tokens.data(),count,0);
+    std::cout << "{\"event\":\"prefill\",\"prompt_tokens\":" << count
+              << ",\"compute_us\":" << prefill << "}" << std::endl;
+    guard::command("continue prefill");
+    int generated=0;
+    int64_t previous_us=0;
+    bool eog=false;
+    for (int i=0; i<limit; ++i) {
+        const auto * logits=llama_get_logits_ith(ctx,-1);
+        guard::require(logits!=nullptr,"missing logits");
+        const auto id=llama_sampler_sample(sampler.get(),ctx,-1);
+        guard::require(id>=0 && id<llama_vocab_n_tokens(vocab) && std::isfinite(logits[id]),"invalid sampled token");
+        if (llama_vocab_is_eog(vocab,id)) {
+            eog=true;
+            break;
+        }
+        ++generated;
+        std::cout << "{\"event\":\"token\",\"index\":" << generated
+                  << ",\"token_id\":" << id << ",\"compute_us\":" << previous_us << "}" << std::endl;
+        guard::command("continue token "+std::to_string(generated));
+        if (generated<limit) previous_us=eval(&id,1,count+generated-1);
+    }
+    std::cout << "{\"event\":\"generation_done\",\"generated\":" << generated
+              << ",\"stop\":\"" << (eog?"eog":"limit") << "\",\"terminal_compute_us\":"
+              << (eog?previous_us:0) << "}" << std::endl;
+    guard::command("continue generation_done");
+}
+
+static void load(const char * path, bool generate) {
     const llama_model_tensor_buft_override overrides[] = {
         llm_ffn_exps_cpu_override(), {nullptr, nullptr},
     };
@@ -71,15 +130,17 @@ static void load(const char * path) {
     }
     guard::require(model_actual && context && compute, "incomplete actual context");
     guard::checkpoint("context_ready", model_actual, context, compute);
+    if (generate) infer(model.get(),ctx.get());
     ctx.reset();
     model.reset();
     guard::checkpoint("released",0,0,0);
 }
 
 int main(int argc, char ** argv) {
-    if (argc != 2) return 2;
+    const bool generate = argc==3 && !std::strcmp(argv[2],"--infer-64");
+    if (argc != 2 && !generate) return 2;
     try {
-        if (!std::strcmp(argv[1],"--cap-fixture")) {
+        if (!generate && !std::strcmp(argv[1],"--cap-fixture")) {
             // Exercise the real protocol limits without allocating GiB buffers.
             guard::start();
             guard::before("mapping",1671168000);
@@ -87,7 +148,7 @@ int main(int argc, char ** argv) {
             guard::before("mapping",guard::single_cap);
             return 2;
         }
-        if (!std::strcmp(argv[1],"--fixture")) {
+        if (!generate && !std::strcmp(argv[1],"--fixture")) {
             fixture();
             return 0;
         }
@@ -100,7 +161,7 @@ int main(int argc, char ** argv) {
         if (setenv("KORGIS_QWEN_FILE_ONLY","1",1) || setenv("KORGIS_QWEN_PLE_PREAD","1",1) ||
             setenv("KORGIS_QWEN_PLE_FILE_ONLY","1",1)) return 2;
         llama_backend_init();
-        load(argv[1]);
+        load(argv[1],generate);
         guard::active = false;
         llama_backend_free();
         return 0;

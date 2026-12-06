@@ -104,13 +104,13 @@ jobs:
           cp "$RUNNER_TEMP/qwen4-loader-build/bin/korgis-qwen4-guarded-loader" "$dest/"
           sha="$(shasum -a 256 "$dest/korgis-qwen4-guarded-loader" | awk '{print $1}')"
           jq -n --arg source "$(git rev-parse HEAD)" --arg tree "$(git rev-parse HEAD^{tree})" \
-            --arg sha "$sha" '{schema:"experiments-qwen4-guarded-loader-artifact-v1",single_cap_bytes:2147483648,payload_cap_bytes:5368709120,experiments_checkout_commit:$source,experiments_checkout_tree:$tree,upstream_commit:"1579b02545274244eb159d204218d8dfab37baf0",binary_sha256:$sha,scope:"isolated_actual_load_only",inference_exercised:false,serving_authorized:false}' > "$dest/identity.json"
+            --arg sha "$sha" '{schema:"experiments-qwen4-guarded-loader-artifact-v2",single_cap_bytes:2147483648,payload_cap_bytes:5368709120,experiments_checkout_commit:$source,experiments_checkout_tree:$tree,upstream_commit:"1579b02545274244eb159d204218d8dfab37baf0",binary_sha256:$sha,scope:"isolated_load_or_bounded_inference",max_generated_tokens:64,inference_exercised:false,serving_authorized:false}' > "$dest/identity.json"
           cat "$dest/identity.json"
       - name: Retain experimental loader
         if: matrix.os == 'macos-15'
         uses: actions/upload-artifact@v4
         with:
-          name: qwen4-guarded-loader-${{ github.run_id }}
+          name: inference-lab-guarded-infer-${{ github.run_id }}
           path: ${{ runner.temp }}/qwen4-loader-candidate/
           retention-days: 7
           if-no-files-found: error

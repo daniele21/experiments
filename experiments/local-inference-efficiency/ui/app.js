@@ -9,7 +9,7 @@ function render(){
  const d=document.createElement("div");d.className="stat";const s=document.createElement("strong");s.textContent=n;const l=document.createElement("span");l.textContent=label;d.append(s,l);stats.append(d);}
  const selected=list.filter(r=>el("filter").value==="all"||r.status===el("filter").value);el("rows").replaceChildren();el("empty").hidden=selected.length>0;
  for(const r of selected){const tr=document.createElement("tr");const m=r.metrics;
- for(const value of [r.variant,r.status,fmt(m.elapsed_s),fmt(m.decode_tps),fmt(m.prefill_tps),fmt(m.swap_delta_bytes,1048576),fmt(m.peak_footprint_bytes,1073741824),["historical_diagnostic","guarded_actual_load"].includes(r.scope)?"load diagnostic only":r.identity_verified===true?"identity reported verified":"unverified inference"]){const td=document.createElement("td");td.textContent=value;tr.append(td);}
+ for(const value of [r.variant,r.status,fmt(m.elapsed_s),fmt(m.decode_tps),fmt(m.prefill_tps),fmt(m.swap_delta_bytes,1048576),fmt(m.peak_footprint_bytes,1073741824),["historical_diagnostic","guarded_actual_load"].includes(r.scope)?"load diagnostic only":r.scope==="guarded_inference"?"guarded raw-token diagnostic":r.identity_verified===true?"identity reported verified":"unverified inference"]){const td=document.createElement("td");td.textContent=value;tr.append(td);}
  const b=document.createElement("button");b.textContent="Details";b.onclick=()=>showDetail(r);const td=document.createElement("td");td.append(b);tr.append(td);el("rows").append(tr);}
  const chart=el("throughput");chart.replaceChildren();
  const metrics=selected.flatMap(r=>[["Decode",r.metrics.decode_tps],["Prefill",r.metrics.prefill_tps]].filter(([,n])=>typeof n==="number"&&Number.isFinite(n)&&n>=0).map(([label,n])=>({label,n,variant:r.variant})));
@@ -69,5 +69,6 @@ function showDetail(r){
  const phases=r.phases&&typeof r.phases==="object"?r.phases:{};
  for(const name of ["model_loaded","context_ready","released"]){const p=document.createElement("p");p.textContent=name.replaceAll("_"," ")+": "+(phases[name]?"observed":"not observed");allocations.append(p);}
  if(Array.isArray(r.allocations)){const p=document.createElement("p");p.textContent=r.allocations.length+" allocation grants completed";allocations.append(p);}
+ if(r.generation){const p=document.createElement("p");p.textContent="Greedy raw-text generation: "+String(r.generation.tokens?.length??0)+" / 64 tokens · "+(r.generation.complete?"complete":"partial")+" · "+String(r.generation.stop||"interrupted");allocations.append(p);}
  if(r.pending_request){const p=document.createElement("p");p.textContent="Pending at stop: "+String(r.pending_request.kind)+" · "+fmt(r.pending_request.bytes,1048576)+" MiB";allocations.append(p);}
 }
