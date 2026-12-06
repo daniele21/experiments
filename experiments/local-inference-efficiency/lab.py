@@ -136,7 +136,7 @@ def main():
     candidate.add_argument("--candidate-dir",required=True)
     candidate.add_argument("--expected-source",required=True)
     candidate.add_argument("--expected-tree",required=True)
-    for command in ("guarded-load","guarded-infer"):
+    for command in ("guarded-load","guarded-infer","guarded-prefill"):
         loader = sub.add_parser(command)
         for key in ("first-shard","candidate-dir","expected-source","expected-tree","expected-binary-sha256"):
             loader.add_argument("--"+key,required=True)

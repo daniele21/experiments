@@ -5,10 +5,13 @@ import json
 import os
 from pathlib import Path
 import platform
+import re
+import threading
 import selectors
 import signal
 import subprocess
 import tempfile
+import sys
 import time
 import uuid
 
@@ -62,11 +65,50 @@ def artifact(directory,source,tree,sha,*,generate=False):
               "upstream_commit":vi.UPSTREAM,"binary_sha256":sha,
               "scope":"isolated_actual_load_only","inference_exercised":False,"serving_authorized":False}
     if generate:
-        expected.update(schema="experiments-qwen4-guarded-loader-artifact-v2",
-                        scope="isolated_load_or_bounded_inference",max_generated_tokens=64)
+        expected.update(schema="experiments-qwen4-guarded-loader-artifact-v3",
+                        scope="isolated_load_or_bounded_inference",max_generated_tokens=64,single_token_probe=True)
     if json.loads(receipt.read_text())!=expected or vi.digest_file(binary)[0]!=sha:
         raise Refusal("loader_identity_mismatch")
     return binary
+
+class NativeDiagnostics:
+    """Drain stderr continuously; retain only bounded, path-free diagnostic facts."""
+    LIMIT=32768
+    def __init__(self, stream):
+        self.stream=stream
+        self.tail=bytearray()
+        self.bytes_read=0
+        self.thread=threading.Thread(target=self.drain,daemon=True)
+        self.thread.start()
+    def drain(self):
+        try:
+            while chunk:=self.stream.read(4096):
+                self.bytes_read+=len(chunk)
+                self.tail.extend(chunk)
+                del self.tail[:-self.LIMIT]
+        except OSError:
+            pass
+    def result(self):
+        self.thread.join(timeout=2)
+        raw=bytes(self.tail).decode("utf-8",errors="replace")
+        # No raw stderr: source basenames/lines, assertion expressions limited to code
+        # characters, fixed exception codes and known native error categories only.
+        assertions=[]
+        for m in re.finditer(r"([A-Za-z0-9_.-]+\.(?:cpp|c|h|metal)):(\d+):?[^\n]*?GGML_ASSERT\(([^\n]{1,180})\)",raw):
+            expr=m[3]
+            if re.fullmatch(r"[A-Za-z0-9_ .!=<>|&+*/%()\[\]:,-]+",expr):
+                assertions.append({"file":m[1],"line":int(m[2]),"expression":expr})
+        exception_codes=[]
+        for m in re.finditer(r"LAB_NATIVE_EXCEPTION: ([a-zA-Z _-]{1,100})$",raw,re.M):
+            exception_codes.append(m[1])
+        categories=[label for label,needle in (
+            ("ggml_assert","GGML_ASSERT"),("metal_error","Metal error"),
+            ("segmentation_fault","Segmentation fault"),("abort","Abort trap"),
+            ("graph_escape","escaped the"),("allocation_thread","unqualified allocation thread"),
+            ("decode_error","decode failed"),("cache_error","cache pread")) if needle in raw]
+        return {"stderr_bytes":self.bytes_read,"stderr_tail_truncated":self.bytes_read>self.LIMIT,
+                "stderr_drain_complete":not self.thread.is_alive(),"assertions":assertions[-8:],
+                "exception_codes":exception_codes[-8:],"categories":categories}
 
 class Channel:
     def __init__(self,child,observe):
@@ -99,13 +141,14 @@ class Channel:
         self.observe()
         return value
 
-def protocol(channel,report,observe,permit,settle,*,generate=False):
+def protocol(channel,report,observe,permit,settle,*,generate=False,one=False):
     sequence=0
     requested=0
     allowance=METADATA
     phase="model_loaded"
     tokens=[]
     prefill=None
+    stages=[]
     channel.send("begin")
     settle()
     while True:
@@ -138,9 +181,20 @@ def protocol(channel,report,observe,permit,settle,*,generate=False):
             settle()
             channel.send("continue "+str(sequence))
             continue
+        if generate and kind=="native_stage":
+            expected=["tokenize","batch_init","first_graph","logits"]
+            name=event.get("name")
+            if (set(event)!={"event","name"} or len(stages)>=len(expected) or name!=expected[len(stages)]
+                or (len(stages)<3 and phase!="prefill") or (len(stages)==3 and phase!="generation")):
+                raise Refusal("invalid_native_stage")
+            stages.append(name)
+            report["native_stages"]=stages.copy()
+            channel.send("continue stage "+name)
+            continue
         if generate and phase=="prefill" and kind=="prefill":
             if (set(event)!={"event","prompt_tokens","compute_us"} or type(event["prompt_tokens"]) is not int
-                or not 1<=event["prompt_tokens"]<=32 or type(event["compute_us"]) is not int
+                or not 1<=event["prompt_tokens"]<=32 or (one and event["prompt_tokens"]!=1)
+                or (one and stages!=["tokenize","batch_init","first_graph"]) or type(event["compute_us"]) is not int
                 or not 0<event["compute_us"]<=180_000_000):
                 raise Refusal("invalid_prefill")
             prefill=event
@@ -150,7 +204,16 @@ def protocol(channel,report,observe,permit,settle,*,generate=False):
             phase="generation"
             channel.send("continue prefill")
             continue
-        if generate and phase=="generation" and kind=="token":
+        if one and phase=="generation" and kind=="prefill_probe_done":
+            if (set(event)!={"event","token_id"} or type(event["token_id"]) is not int
+                or not 0<=event["token_id"]<2**31 or stages!=["tokenize","batch_init","first_graph","logits"]):
+                raise Refusal("invalid_prefill_probe")
+            report["generation"].update(complete=True,stop="prefill_only",sampled_token_id=event["token_id"])
+            phase="released"
+            settle()
+            channel.send("continue prefill_probe_done")
+            continue
+        if generate and not one and phase=="generation" and kind=="token":
             if (set(event)!={"event","index","token_id","compute_us"} or type(event["index"]) is not int
                 or event["index"]!=len(tokens)+1 or len(tokens)>=64 or type(event["token_id"]) is not int
                 or not 0<=event["token_id"]<2**31 or type(event["compute_us"]) is not int
@@ -159,7 +222,7 @@ def protocol(channel,report,observe,permit,settle,*,generate=False):
             tokens.append({"token_id":event["token_id"],"compute_us":event["compute_us"]})
             channel.send("continue token "+str(len(tokens)))
             continue
-        if generate and phase=="generation" and kind=="generation_done":
+        if generate and not one and phase=="generation" and kind=="generation_done":
             if (set(event)!={"event","generated","stop","terminal_compute_us"} or type(event["generated"]) is not int
                 or event["generated"]!=len(tokens) or not tokens or event["stop"] not in ("eog","limit")
                 or (event["stop"]=="limit" and len(tokens)!=64) or (event["stop"]=="eog" and len(tokens)>=64)
@@ -202,12 +265,13 @@ def cleanup(child):
     return child.poll() is not None
 
 def run(args):
-    generate=getattr(args,"command","guarded-load")=="guarded-infer"
+    one=getattr(args,"command","guarded-load")=="guarded-prefill"
+    generate=one or getattr(args,"command","guarded-load")=="guarded-infer"
     report={"schema":"inference-efficiency-run/v1","run_id":uuid.uuid4().hex,
             "created_at":dt.datetime.now(dt.timezone.utc).isoformat(),"campaign":"qwen4-35b-a3b",
             "variant":"explicit-streaming-1g","runtime":"patched llama.cpp",
-            "workload":"raw-greedy-64" if generate else "load-only",
-            "scope":"guarded_inference" if generate else "guarded_actual_load","status":"blocked",
+            "workload":"single-token-prefill" if one else "raw-greedy-64" if generate else "load-only",
+            "scope":"guarded_prefill_probe" if one else "guarded_inference" if generate else "guarded_actual_load","status":"blocked",
             "identity_verified":False,"comparable":False,"inference_exercised":False,
             "serving_authorized":False,"metrics":{},"timeline":[],"allocations":[],"phases":{},
             "cleanup_complete":False,"pending_request":None}
@@ -288,21 +352,34 @@ def run(args):
             raise Refusal("loader_binary_changed")
         with tempfile.TemporaryDirectory(prefix="inference-lab-") as tmp:
             env={"PATH":"/usr/bin:/bin:/usr/sbin:/sbin","HOME":tmp,"TMPDIR":tmp,"LC_ALL":"C"}
-            child=subprocess.Popen([str(binary),str(model)]+(["--infer-64"] if generate else []),cwd=tmp,env=env,stdin=subprocess.PIPE,
-                                   stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,bufsize=0,start_new_session=True)
+            child=subprocess.Popen([str(binary),str(model)]+(["--prefill-one"] if one else ["--infer-64"] if generate else []),cwd=tmp,env=env,stdin=subprocess.PIPE,
+                                   stdout=subprocess.PIPE,stderr=subprocess.PIPE,bufsize=0,start_new_session=True)
+            diag=NativeDiagnostics(child.stderr)
             try:
-                protocol(Channel(child,observe),report,observe,permit,settle,generate=generate)
+                protocol(Channel(child,observe),report,observe,permit,settle,generate=generate,one=one)
                 if child.wait(timeout=5)!=0:
                     raise Refusal("loader_exit_failure")
                 if model_stamps!=[vi.stamp((model.parent/n).stat()) for n in vi.SHARD_NAMES]:
                     raise Refusal("bundle_changed")
-                report.update(status="observed",reason="bounded_inference_complete" if generate else "load_only_no_inference")
+                report.update(status="observed",reason="single_token_prefill_complete" if one else "bounded_inference_complete" if generate else "load_only_no_inference")
             finally:
+                # On native EOF, allow the child a bounded interval to publish its actual exit.
+                if child.poll() is None and sys.exc_info()[0] is Refusal and str(sys.exc_info()[1])=="unexpected_eof":
+                    try:
+                        child.wait(timeout=1)
+                    except subprocess.TimeoutExpired:
+                        pass
+                rc=child.poll()
                 try:
                     report["cleanup_complete"]=cleanup(child)
                 finally:
+                    report["native_exit"]={"before_cleanup":rc,"after_cleanup":child.poll(),
+                                           "supervisor_terminated":rc is None,
+                                           "signal":-rc if type(rc) is int and rc<0 else None}
+                    report["native_diagnostics"]=diag.result()
                     child.stdin.close()
                     child.stdout.close()
+                    child.stderr.close()
     except Refusal as exc:
         report["reason"]=str(exc)
     except (OSError,ValueError,TypeError,KeyError,subprocess.SubprocessError):

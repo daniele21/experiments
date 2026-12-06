@@ -28,14 +28,22 @@ static void fixture() {
 }
 
 // Fixed raw-text prompt, deliberately not a chat-template benchmark.
-static void infer(llama_model * model, llama_context * ctx) {
+static void stage(const char * name) {
+    std::cout << "{\"event\":\"native_stage\",\"name\":\"" << name << "\"}" << std::endl;
+    guard::command(std::string("continue stage ")+name);
+}
+
+static void infer(llama_model * model, llama_context * ctx, bool one) {
+    stage("tokenize");
     constexpr int limit = 64;
     const char * prompt = "Explain what local AI is.\nAnswer:";
     const auto * vocab = llama_model_get_vocab(model);
     std::vector<llama_token> tokens(32);
-    const int count = llama_tokenize(vocab, prompt, std::strlen(prompt), tokens.data(), tokens.size(), true, false);
+    int count = llama_tokenize(vocab, prompt, std::strlen(prompt), tokens.data(), tokens.size(), true, false);
     guard::require(count > 0 && count <= 32, "prompt geometry");
+    if (one) count=1;
     tokens.resize(count);
+    stage("batch_init");
     std::unique_ptr<llama_batch_ext, decltype(&llama_batch_ext_free)> batch(llama_batch_ext_init(ctx), llama_batch_ext_free);
     std::unique_ptr<llama_sampler, decltype(&llama_sampler_free)> sampler(llama_sampler_init_greedy(), llama_sampler_free);
     guard::require(batch && sampler, "inference resources");
@@ -53,10 +61,21 @@ static void infer(llama_model * model, llama_context * ctx) {
         llama_synchronize(ctx);
         return std::max<int64_t>(1,std::chrono::duration_cast<std::chrono::microseconds>(clock::now()-start).count());
     };
+    stage("first_graph");
     const auto prefill = eval(tokens.data(),count,0);
     std::cout << "{\"event\":\"prefill\",\"prompt_tokens\":" << count
               << ",\"compute_us\":" << prefill << "}" << std::endl;
     guard::command("continue prefill");
+    stage("logits");
+    if (one) {
+        const auto * logits=llama_get_logits_ith(ctx,-1);
+        guard::require(logits!=nullptr,"missing logits");
+        const auto id=llama_sampler_sample(sampler.get(),ctx,-1);
+        guard::require(id>=0 && id<llama_vocab_n_tokens(vocab) && std::isfinite(logits[id]),"invalid sampled token");
+        std::cout << "{\"event\":\"prefill_probe_done\",\"token_id\":" << id << "}" << std::endl;
+        guard::command("continue prefill_probe_done");
+        return;
+    }
     int generated=0;
     int64_t previous_us=0;
     bool eog=false;
@@ -81,7 +100,7 @@ static void infer(llama_model * model, llama_context * ctx) {
     guard::command("continue generation_done");
 }
 
-static void load(const char * path, bool generate) {
+static void load(const char * path, bool generate, bool one) {
     const llama_model_tensor_buft_override overrides[] = {
         llm_ffn_exps_cpu_override(), {nullptr, nullptr},
     };
@@ -130,14 +149,15 @@ static void load(const char * path, bool generate) {
     }
     guard::require(model_actual && context && compute, "incomplete actual context");
     guard::checkpoint("context_ready", model_actual, context, compute);
-    if (generate) infer(model.get(),ctx.get());
+    if (generate) infer(model.get(),ctx.get(),one);
     ctx.reset();
     model.reset();
     guard::checkpoint("released",0,0,0);
 }
 
 int main(int argc, char ** argv) {
-    const bool generate = argc==3 && !std::strcmp(argv[2],"--infer-64");
+    const bool one = argc==3 && !std::strcmp(argv[2],"--prefill-one");
+    const bool generate = one || (argc==3 && !std::strcmp(argv[2],"--infer-64"));
     if (argc != 2 && !generate) return 2;
     try {
         if (!generate && !std::strcmp(argv[1],"--cap-fixture")) {
@@ -161,12 +181,22 @@ int main(int argc, char ** argv) {
         if (setenv("KORGIS_QWEN_FILE_ONLY","1",1) || setenv("KORGIS_QWEN_PLE_PREAD","1",1) ||
             setenv("KORGIS_QWEN_PLE_FILE_ONLY","1",1)) return 2;
         llama_backend_init();
-        load(argv[1],generate);
+        load(argv[1],generate,one);
         guard::active = false;
         llama_backend_free();
         return 0;
-    } catch (const std::exception &) {
-        std::cerr << "guarded native loader stopped\n";
+    } catch (const std::exception & exc) {
+        const std::string message=exc.what();
+        // Fixed public diagnostic categories; no model path or arbitrary exception text.
+        const char * code="other_exception";
+        for (const char * known : {"prompt geometry","inference resources","batch geometry","decode failed",
+                "missing logits","invalid sampled token","unqualified allocation thread",
+                "native allocation cap exceeded","unqualified custom buffer allocator",
+                "guard refused","device headroom unavailable","mapped device headroom unavailable",
+                "Qwen file-only expert escaped the cache graph","Qwen file-only payload escaped the compact graph"}) {
+            if (message==known) { code=known; break; }
+        }
+        std::cerr << "LAB_NATIVE_EXCEPTION: " << code << "\n";
         return 2;
     }
 }

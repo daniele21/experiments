@@ -87,3 +87,27 @@ class InferenceProtocolTests(unittest.TestCase):
         e[3]["index"]=2
         with self.assertRaises(g.Refusal):
             self.run_events(e,True)
+
+class FirstGraphTests(unittest.TestCase):
+    def test_probe_protocol(self):
+        events=[{"event":kind,"model_bytes":m,"context_bytes":c,"compute_bytes":x,"footprint_bytes":32*g.MIB}
+                for kind,m,c,x in [("model_loaded",8,0,0),("context_ready",8,4,2)]]
+        events += [{"event":"native_stage","name":name} for name in ("tokenize","batch_init","first_graph")]
+        events += [{"event":"prefill","prompt_tokens":1,"compute_us":100000},
+                   {"event":"native_stage","name":"logits"},{"event":"prefill_probe_done","token_id":42},
+                   {"event":"released","model_bytes":0,"context_bytes":0,"compute_bytes":0,"footprint_bytes":32*g.MIB}]
+        class Channel:
+            def send(self,s): pass
+            def receive(self): return events.pop(0)
+        report={"allocations":[],"phases":{}}
+        g.protocol(Channel(),report,lambda **kw:sample(),lambda n:None,lambda:None,generate=True,one=True)
+        self.assertEqual(report["generation"]["sampled_token_id"],42)
+        self.assertEqual(report["generation"]["tokens"],[])
+        self.assertTrue(report["generation"]["complete"])
+    def test_stderr_path_not_exported(self):
+        import io
+        d=g.NativeDiagnostics(io.BytesIO(b"/private/path/ggml.cpp:123: GGML_ASSERT(x != nullptr) failed\nLAB_NATIVE_EXCEPTION: batch geometry\n"))
+        r=d.result()
+        self.assertEqual(r["assertions"],[{"file":"ggml.cpp","line":123,"expression":"x != nullptr"}])
+        self.assertEqual(r["exception_codes"],["batch geometry"])
+        self.assertNotIn("/private",str(r))
