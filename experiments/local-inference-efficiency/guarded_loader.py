@@ -221,6 +221,9 @@ def run(args):
         vi.verify_bundle(model)
         if model_stamps!=[vi.stamp((model.parent/n).stat()) for n in vi.SHARD_NAMES]:
             raise Refusal("bundle_changed")
+        binary_stamp=vi.stamp(binary.stat())
+        if vi.digest_file(binary)[0]!=args.expected_binary_sha256:
+            raise Refusal("loader_binary_changed")
         report["identity_verified"]=True
         report["identity"]={"model_manifest_sha256":vi.MANIFEST,"binary_sha256":args.expected_binary_sha256,
                             "source":args.expected_source,"tree":args.expected_tree}
@@ -235,6 +238,8 @@ def run(args):
                 raise Refusal("preexisting_paging")
         if model_stamps!=[vi.stamp((model.parent/n).stat()) for n in vi.SHARD_NAMES]:
             raise Refusal("bundle_changed")
+        if vi.stamp(binary.stat())!=binary_stamp:
+            raise Refusal("loader_binary_changed")
         with tempfile.TemporaryDirectory(prefix="inference-lab-") as tmp:
             env={"PATH":"/usr/bin:/bin:/usr/sbin:/sbin","HOME":tmp,"TMPDIR":tmp,"LC_ALL":"C"}
             child=subprocess.Popen([str(binary),str(model)],cwd=tmp,env=env,stdin=subprocess.PIPE,
@@ -247,18 +252,18 @@ def run(args):
                     raise Refusal("bundle_changed")
                 report.update(status="observed",reason="load_only_no_inference")
             finally:
-                report["cleanup_complete"]=cleanup(child)
-                child.stdin.close()
-                child.stdout.close()
+                try:
+                    report["cleanup_complete"]=cleanup(child)
+                finally:
+                    child.stdin.close()
+                    child.stdout.close()
     except Refusal as exc:
         report["reason"]=str(exc)
     except (OSError,ValueError,TypeError,KeyError,subprocess.SubprocessError):
-        report["reason"]="input_or_supervisor_failure"
+        report.update(status="blocked",reason="input_or_supervisor_failure")
     finally:
         if child is None:
             report["cleanup_complete"]=True
-        if lock:
-            lock.close()
         if baseline:
             after=host.sample()
             report["memory_after"]=after
@@ -273,4 +278,6 @@ def run(args):
                 "allocated_bytes":sum(r["allocated"]["bytes"] for r in report["allocations"])}
         if not report["cleanup_complete"]:
             report.update(status="blocked",reason="cleanup_not_confirmed")
+        if lock:
+            lock.close()
     return report

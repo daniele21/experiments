@@ -9,8 +9,8 @@ function render(){
  const d=document.createElement("div");d.className="stat";const s=document.createElement("strong");s.textContent=n;const l=document.createElement("span");l.textContent=label;d.append(s,l);stats.append(d);}
  const selected=list.filter(r=>el("filter").value==="all"||r.status===el("filter").value);el("rows").replaceChildren();el("empty").hidden=selected.length>0;
  for(const r of selected){const tr=document.createElement("tr");const m=r.metrics;
- for(const value of [r.variant,r.status,fmt(m.elapsed_s),fmt(m.decode_tps),fmt(m.prefill_tps),fmt(m.swap_delta_bytes,1048576),fmt(m.peak_footprint_bytes,1073741824),r.scope==="historical_diagnostic"?"diagnostic only":r.identity_verified===true?"identity reported verified":"unverified inference"]){const td=document.createElement("td");td.textContent=value;tr.append(td);}
- const b=document.createElement("button");b.textContent="Details";b.onclick=()=>{el("detail").textContent=JSON.stringify(r,null,2);};const td=document.createElement("td");td.append(b);tr.append(td);el("rows").append(tr);}
+ for(const value of [r.variant,r.status,fmt(m.elapsed_s),fmt(m.decode_tps),fmt(m.prefill_tps),fmt(m.swap_delta_bytes,1048576),fmt(m.peak_footprint_bytes,1073741824),["historical_diagnostic","guarded_actual_load"].includes(r.scope)?"load diagnostic only":r.identity_verified===true?"identity reported verified":"unverified inference"]){const td=document.createElement("td");td.textContent=value;tr.append(td);}
+ const b=document.createElement("button");b.textContent="Details";b.onclick=()=>showDetail(r);const td=document.createElement("td");td.append(b);tr.append(td);el("rows").append(tr);}
  const chart=el("throughput");chart.replaceChildren();
  const metrics=selected.flatMap(r=>[["Decode",r.metrics.decode_tps],["Prefill",r.metrics.prefill_tps]].filter(([,n])=>typeof n==="number"&&Number.isFinite(n)&&n>=0).map(([label,n])=>({label,n,variant:r.variant})));
  const max=Math.max(1,...metrics.map(m=>m.n));
@@ -29,3 +29,45 @@ fetch("/api/campaign").then(r=>{if(!r.ok)throw Error();return r.json();}).then(c
  const matrix=el("matrix");for(const v of c.variants){const d=document.createElement("article");d.className="variant";const h=document.createElement("strong");h.textContent=v.id;const t=document.createElement("p");t.textContent=v.runtime+" · "+v.hypothesis;const code=document.createElement("code");code.textContent=JSON.stringify(v.config);d.append(h,t,code);matrix.append(d);}
 }).catch(()=>{el("matrix").textContent="Campaign API unavailable.";});
 refreshLocal();
+
+const svgNS="http://www.w3.org/2000/svg";
+function sv(tag,attrs={},label){
+ const node=document.createElementNS(svgNS,tag);
+ for(const [k,v] of Object.entries(attrs))node.setAttribute(k,String(v));
+ if(label!==undefined)node.textContent=label;
+ return node;
+}
+function timelinePlot(rows,key,label,unit,scale,color){
+ const data=rows.filter(r=>typeof r.elapsed_s==="number"&&Number.isFinite(r.elapsed_s)&&r.elapsed_s>=0);
+ const points=data.filter(r=>typeof r[key]==="number"&&Number.isFinite(r[key])&&r[key]>=0);
+ const article=document.createElement("article");article.className="plot";
+ const h=document.createElement("h3");h.textContent=label;article.append(h);
+ if(!points.length){const p=document.createElement("p");p.textContent="Unavailable";article.append(p);return article;}
+ const xmax=Math.max(1,...data.map(r=>r.elapsed_s)), ymax=Math.max(1,...points.map(r=>r[key]/scale));
+ const x=r=>48+280*r.elapsed_s/xmax,y=r=>132-108*r[key]/scale/ymax;
+ const svg=sv("svg",{viewBox:"0 0 344 160",role:"img","aria-label":label+" over time in "+unit});
+ for(let i=0;i<=3;i++){
+ const yy=132-i*36;
+ svg.append(sv("line",{x1:48,x2:328,y1:yy,y2:yy,stroke:"#34444d"}),sv("text",{x:42,y:yy+4,"text-anchor":"end",fill:"#a9bac5","font-size":10},(ymax*i/3).toFixed(1)));
+ }
+ svg.append(sv("text",{x:48,y:150,fill:"#a9bac5","font-size":10},"0 s"),sv("text",{x:328,y:150,"text-anchor":"end",fill:"#a9bac5","font-size":10},xmax.toFixed(1)+" s"));
+ let segment=[];
+ function flush(){if(segment.length>1)svg.append(sv("polyline",{points:segment.join(" "),stroke:color,"stroke-width":2,fill:"none"}));if(segment.length===1){const [cx,cy]=segment[0].split(",");svg.append(sv("circle",{cx,cy,r:3,fill:color}));}segment=[];}
+ for(const r of data){if(typeof r[key]!=="number"||!Number.isFinite(r[key])||r[key]<0){flush();continue;}segment.push(x(r)+","+y(r));}flush();
+ const p=document.createElement("p");p.className="muted";p.textContent="First "+fmt(points[0][key],scale)+" · Last "+fmt(points.at(-1)[key],scale)+" · Peak "+fmt(Math.max(...points.map(r=>r[key])),scale)+" "+unit;
+ article.append(svg,p);return article;
+}
+function showDetail(r){
+ el("detail").textContent=JSON.stringify(r,null,2);
+ el("run-summary").textContent=[r.variant,r.status,r.scope,r.reason||"",r.cleanup_complete===true?"owned process cleanup confirmed":""].filter(Boolean).join(" · ");
+ const timeline=el("timeline");timeline.replaceChildren();
+ const rows=Array.isArray(r.timeline)?r.timeline.filter(x=>x&&typeof x==="object").slice(0,2048):[];
+ if(!rows.length){timeline.textContent="No sampled timeline available for this observation.";}
+ else for(const [key,label,unit,scale,color] of [
+ ["available_estimate_bytes","Host available estimate","GiB",1073741824,"#70dfc3"],["footprint_bytes","Owned process footprint","GiB",1073741824,"#78b8ff"],["compressor_bytes","System compressor","GiB",1073741824,"#eab676"],["swap_bytes","System swap","MiB",1048576,"#ef9b9b"],["process_read_bytes","Process cumulative reads","MiB",1048576,"#c0abff"],["native_pressure","Native pressure (1 normal, 2 warning, 4 critical)","level",1,"#eab676"]])timeline.append(timelinePlot(rows,key,label,unit,scale,color));
+ const allocations=el("allocations");allocations.replaceChildren();
+ const phases=r.phases&&typeof r.phases==="object"?r.phases:{};
+ for(const name of ["model_loaded","context_ready","released"]){const p=document.createElement("p");p.textContent=name.replaceAll("_"," ")+": "+(phases[name]?"observed":"not observed");allocations.append(p);}
+ if(Array.isArray(r.allocations)){const p=document.createElement("p");p.textContent=r.allocations.length+" allocation grants completed";allocations.append(p);}
+ if(r.pending_request){const p=document.createElement("p");p.textContent="Pending at stop: "+String(r.pending_request.kind)+" · "+fmt(r.pending_request.bytes,1048576)+" MiB";allocations.append(p);}
+}
