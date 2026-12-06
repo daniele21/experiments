@@ -1,0 +1,127 @@
+{
+  "schema": "inference-efficiency-campaign/v1",
+  "id": "qwen4-35b-a3b",
+  "model": {
+    "id": "unsloth/Qwen4-35B-A3B-GGUF",
+    "quantization": "UD-Q4_K_M",
+    "manifest_sha256": "ec0f689348a300bad004fb50feccb67914a5ca1263111c33d544a2f2d82e250c",
+    "shards": 2,
+    "bytes": 35184587040
+  },
+  "upstream": "1579b02545274244eb159d204218d8dfab37baf0",
+  "variants": [
+    {
+      "id": "official-mmap",
+      "runtime": "llama.cpp",
+      "hypothesis": "OS-managed mmap",
+      "config": {
+        "lazy": "off",
+        "expert_placement": "auto"
+      }
+    },
+    {
+      "id": "official-lazy",
+      "runtime": "llama.cpp",
+      "hypothesis": "Lazy PLE + CPU mapped experts",
+      "config": {
+        "lazy": "on",
+        "expert_placement": "cpu"
+      }
+    },
+    {
+      "id": "official-cache-1g",
+      "runtime": "llama.cpp",
+      "hypothesis": "Native expert cache",
+      "config": {
+        "lazy": "on",
+        "expert_placement": "cpu",
+        "cache_mib": 1024
+      }
+    },
+    {
+      "id": "official-cache-2g",
+      "runtime": "llama.cpp",
+      "hypothesis": "Larger native expert cache",
+      "config": {
+        "lazy": "on",
+        "expert_placement": "cpu",
+        "cache_mib": 2048
+      }
+    },
+    {
+      "id": "explicit-streaming-1g",
+      "runtime": "patched llama.cpp",
+      "hypothesis": "Explicit PLE and expert reads",
+      "config": {
+        "cache_mib": 1024,
+        "file_only": true,
+        "ple_file_only": true,
+        "io_workers": 1
+      }
+    },
+    {
+      "id": "explicit-streaming-2g",
+      "runtime": "patched llama.cpp",
+      "hypothesis": "Cache budget sensitivity",
+      "config": {
+        "cache_mib": 2048,
+        "file_only": true,
+        "ple_file_only": true,
+        "io_workers": 1
+      }
+    },
+    {
+      "id": "explicit-pipeline",
+      "runtime": "patched llama.cpp",
+      "hypothesis": "Coalesced parallel reads and adaptive prefill",
+      "config": {
+        "cache_mib": 1024,
+        "file_only": true,
+        "ple_file_only": true,
+        "io_workers": 4,
+        "adaptive_prefill": true
+      }
+    },
+    {
+      "id": "korgis-managed",
+      "runtime": "Korgis",
+      "hypothesis": "Managed runtime overhead",
+      "config": {
+        "context": 1024
+      }
+    }
+  ],
+  "workloads": [
+    {
+      "id": "smoke",
+      "prompt": "Explain what local AI is.",
+      "max_tokens": 64
+    },
+    {
+      "id": "chat",
+      "input_tokens": 128,
+      "output_tokens": 128
+    },
+    {
+      "id": "document",
+      "input_tokens": 2048,
+      "output_tokens": 256
+    },
+    {
+      "id": "long-context",
+      "input_tokens": 8192,
+      "output_tokens": 256
+    }
+  ],
+  "future": [
+    "E1 independent PLE/MoE modes",
+    "E2 cache size sweep",
+    "E3 mmap/pread/F_NOCACHE",
+    "E4 cache policy traces",
+    "E5 prefill waves",
+    "E6 I/O overlap",
+    "E7 quantization",
+    "E8 persistent KV",
+    "E9 speculative decoding"
+  ]
+}
