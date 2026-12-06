@@ -65,8 +65,8 @@ def artifact(directory,source,tree,sha,*,generate=False):
               "upstream_commit":vi.UPSTREAM,"binary_sha256":sha,
               "scope":"isolated_actual_load_only","inference_exercised":False,"serving_authorized":False}
     if generate:
-        expected.update(schema="experiments-qwen4-guarded-loader-artifact-v6",
-                        scope="isolated_load_or_bounded_inference",max_generated_tokens=64,prefill_probe_tokens=[1,4,8,32],chunked_prefill_32=True,chunked_generation=True,boundary_outputs_probe=True)
+        expected.update(schema="experiments-qwen4-guarded-loader-artifact-v7",
+                        scope="isolated_load_or_bounded_inference",max_generated_tokens=64,prefill_probe_tokens=[1,4,8,32],chunked_prefill_32=True,chunked_generation=True,boundary_outputs_probe=True,zero_output_graph_candidate=True)
     if json.loads(receipt.read_text())!=expected or vi.digest_file(binary)[0]!=sha:
         raise Refusal("loader_identity_mismatch")
     return binary

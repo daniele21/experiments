@@ -107,6 +107,35 @@ def apply(root: Path) -> None:
         if count != 1:
             raise ValueError("unexpected MoE diagnostic anchor: " + reason)
     cache.write_text(cache_text)
+    # Experimental graph-owner correction: a zero-output causal file-only
+    # microbatch still has to advance every layer's state. Do not construct
+    # a zero-row gather or zero-token MoE. Keep the entire last-layer FFN
+    # for the first conservative candidate; omit only the unused final head.
+    # No change to embedding, nextn, backend sampling, or other model paths.
+    qwen = root / "src/models/qwen4exp.cpp"
+    qwen_text = replace_once(qwen.read_text(),
+        """    ggml_tensor * inp_pos     = build_inp_pos();
+    ggml_tensor * inp_out_ids = build_inp_out_ids();
+
+    // the wide residual starts as hc identical copies of the embedding""",
+        """    const bool state_only = model.has_file_only_experts() && n_outputs == 0 &&
+        cparams.causal_attn && !cparams.embeddings && !cparams.embeddings_nextn &&
+        samplers.empty();
+    ggml_tensor * inp_pos     = build_inp_pos();
+    ggml_tensor * inp_out_ids = state_only ? nullptr : build_inp_out_ids();
+
+    // the wide residual starts as hc identical copies of the embedding""")
+    qwen_text = replace_once(qwen_text,
+        """    if (crop_after_nextn(inp_out_ids)) {
+        res_hc = ggml_reshape_2d(ctx0, res_hc, n_embd*hc, res_hc->ne[2]);""",
+        """    // All state updates and the complete final FFN have already been
+    // expanded. No logits or embeddings are requested for this microbatch.
+    if (state_only) {
+        return;
+    }
+    if (crop_after_nextn(inp_out_ids)) {
+        res_hc = ggml_reshape_2d(ctx0, res_hc, n_embd*hc, res_hc->ne[2]);""")
+    qwen.write_text(qwen_text)
     backend.write_text(text)
     model.write_text(text_model)
     shutil.copyfile(src / "qwen4_guarded_loader.h", root / "ggml/src/korgis-guarded-loader.h")

@@ -217,5 +217,91 @@
         "Qwen cache pread: unsupported graph or insufficient slots for ubatch"
       ]
     }
+  },
+  {
+    "schema": "inference-efficiency-run/v1",
+    "run_id": "historical-output-boundary-47710498417-generation",
+    "variant": "explicit-streaming-1g",
+    "status": "observed",
+    "scope": "guarded_inference",
+    "identity_verified": true,
+    "comparable": false,
+    "prefill_strategy": "chunked",
+    "requested_prompt_tokens": null,
+    "source": "https://github.com/daniele21/local-runner-infra/actions/runs/47710498417",
+    "notes": "Physical diagnostic; synchronized compute including inline guard waits. No numerical equivalence or serving claim.",
+    "metrics": {
+      "prompt_tokens": 10,
+      "completion_tokens": 64,
+      "prefill_tps": 3.8926030809953387,
+      "decode_tps": 6.424997687510753,
+      "peak_footprint_bytes": 1329039328,
+      "swap_delta_bytes": 0,
+      "allocated_bytes": 4084968672
+    }
+  },
+  {
+    "schema": "inference-efficiency-run/v1",
+    "run_id": "historical-output-boundary-47710498417-boundary",
+    "variant": "explicit-streaming-1g",
+    "status": "observed",
+    "scope": "guarded_prefill_probe",
+    "identity_verified": true,
+    "comparable": false,
+    "prefill_strategy": "boundary-outputs",
+    "requested_prompt_tokens": 32,
+    "source": "https://github.com/daniele21/local-runner-infra/actions/runs/47710498417",
+    "notes": "Physical diagnostic; synchronized compute including inline guard waits. No numerical equivalence or serving claim.",
+    "metrics": {
+      "prompt_tokens": 32,
+      "completion_tokens": 0,
+      "prefill_tps": 4.269233899318123,
+      "decode_tps": null,
+      "peak_footprint_bytes": 1331234760,
+      "swap_delta_bytes": 0,
+      "allocated_bytes": 4088941792
+    }
+  },
+  {
+    "schema": "inference-efficiency-run/v1",
+    "run_id": "historical-output-boundary-47710498417-native",
+    "variant": "explicit-streaming-1g",
+    "status": "blocked",
+    "scope": "guarded_prefill_probe",
+    "identity_verified": true,
+    "comparable": false,
+    "prefill_strategy": "native",
+    "requested_prompt_tokens": 32,
+    "source": "https://github.com/daniele21/local-runner-infra/actions/runs/47710498417",
+    "notes": "Expected negative control: layer 39, zero output rows, 8 routed experts, 256 experts, 108 slots.",
+    "metrics": {
+      "prompt_tokens": null,
+      "completion_tokens": 0,
+      "prefill_tps": null,
+      "decode_tps": null,
+      "peak_footprint_bytes": 1302169328,
+      "swap_delta_bytes": 0,
+      "allocated_bytes": 4084968672
+    },
+    "native_diagnostics": {
+      "moe_slot_rejections": [
+        {
+          "layer": 39,
+          "tokens": 0,
+          "routed": 8,
+          "experts": 256,
+          "slots": 108,
+          "reason": "zero_tokens"
+        }
+      ],
+      "moe_lookup_rejections": [
+        {
+          "layer": 39,
+          "tokens": 0,
+          "routed": 8,
+          "reason": "slot_map"
+        }
+      ]
+    }
   }
 ]
