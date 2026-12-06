@@ -7,7 +7,7 @@
     "scope": "historical_functional",
     "identity_verified": false,
     "comparable": false,
-    "source": "https://github.com/daniele21/korgis/pull/298#issuecomment-7416072630",
+    "source": "https://github.com/daniele21/korgis/pull/298",
     "notes": "Earlier exploratory inference; host guard disabled, no pre-load swap baseline, not a qualified peak.",
     "metrics": {
       "elapsed_s": null,
@@ -51,9 +51,96 @@
     "metrics": {
       "swap_delta_bytes": 355139584,
       "peak_footprint_bytes": null,
-      "sampled_partial_footprint_bytes": 136774472,
       "decode_tps": null,
       "prefill_tps": null
+    }
+  },
+  {
+    "schema": "inference-efficiency-run/v1",
+    "run_id": "historical-prefill-47692142302-1",
+    "variant": "explicit-streaming-1g",
+    "status": "observed",
+    "scope": "guarded_prefill_probe",
+    "identity_verified": true,
+    "comparable": false,
+    "requested_prompt_tokens": 1,
+    "prefill_strategy": "native",
+    "source": "https://github.com/daniele21/local-runner-infra/actions/runs/47692142302",
+    "notes": "Physical probe completed; sampled logits, no continuation. Filesystem cache uncontrolled.",
+    "metrics": {
+      "prompt_tokens": 1,
+      "completion_tokens": 0,
+      "prefill_tps": 1.2872133375897188,
+      "decode_tps": null,
+      "peak_footprint_bytes": 1326172056,
+      "swap_delta_bytes": 0,
+      "allocated_bytes": 4084968672
+    }
+  },
+  {
+    "schema": "inference-efficiency-run/v1",
+    "run_id": "historical-prefill-47697741491-4",
+    "variant": "explicit-streaming-1g",
+    "status": "observed",
+    "scope": "guarded_prefill_probe",
+    "identity_verified": true,
+    "comparable": false,
+    "requested_prompt_tokens": 4,
+    "prefill_strategy": "native",
+    "source": "https://github.com/daniele21/local-runner-infra/actions/runs/47697741491",
+    "notes": "Physical probe completed; sampled logits, no continuation. Filesystem cache uncontrolled.",
+    "metrics": {
+      "prompt_tokens": 4,
+      "completion_tokens": 0,
+      "prefill_tps": 2.72396063876877,
+      "decode_tps": null,
+      "peak_footprint_bytes": 1328678784,
+      "swap_delta_bytes": 0,
+      "allocated_bytes": 4084968672
+    }
+  },
+  {
+    "schema": "inference-efficiency-run/v1",
+    "run_id": "historical-prefill-47697741491-8",
+    "variant": "explicit-streaming-1g",
+    "status": "observed",
+    "scope": "guarded_prefill_probe",
+    "identity_verified": true,
+    "comparable": false,
+    "requested_prompt_tokens": 8,
+    "prefill_strategy": "native",
+    "source": "https://github.com/daniele21/local-runner-infra/actions/runs/47697741491",
+    "notes": "Physical probe completed; sampled logits, no continuation. Filesystem cache uncontrolled.",
+    "metrics": {
+      "prompt_tokens": 8,
+      "completion_tokens": 0,
+      "prefill_tps": 4.002103105181773,
+      "decode_tps": null,
+      "peak_footprint_bytes": 1327876040,
+      "swap_delta_bytes": 0,
+      "allocated_bytes": 4084968672
+    }
+  },
+  {
+    "schema": "inference-efficiency-run/v1",
+    "run_id": "historical-prefill-47697741491-32",
+    "variant": "explicit-streaming-1g",
+    "status": "blocked",
+    "scope": "guarded_prefill_probe",
+    "identity_verified": true,
+    "comparable": false,
+    "requested_prompt_tokens": 32,
+    "prefill_strategy": "native",
+    "source": "https://github.com/daniele21/local-runner-infra/actions/runs/47697741491",
+    "notes": "Native exception before prefill completion, exit 2; no supervisor termination. Exact exception was not classified.",
+    "metrics": {
+      "prompt_tokens": null,
+      "completion_tokens": 0,
+      "prefill_tps": null,
+      "decode_tps": null,
+      "peak_footprint_bytes": 1301497536,
+      "swap_delta_bytes": 0,
+      "allocated_bytes": 4084968672
     }
   }
 ]

@@ -65,8 +65,8 @@ def artifact(directory,source,tree,sha,*,generate=False):
               "upstream_commit":vi.UPSTREAM,"binary_sha256":sha,
               "scope":"isolated_actual_load_only","inference_exercised":False,"serving_authorized":False}
     if generate:
-        expected.update(schema="experiments-qwen4-guarded-loader-artifact-v4",
-                        scope="isolated_load_or_bounded_inference",max_generated_tokens=64,prefill_probe_tokens=[1,4,8,32])
+        expected.update(schema="experiments-qwen4-guarded-loader-artifact-v5",
+                        scope="isolated_load_or_bounded_inference",max_generated_tokens=64,prefill_probe_tokens=[1,4,8,32],chunked_prefill_32=True)
     if json.loads(receipt.read_text())!=expected or vi.digest_file(binary)[0]!=sha:
         raise Refusal("loader_identity_mismatch")
     return binary
@@ -99,7 +99,7 @@ class NativeDiagnostics:
             if re.fullmatch(r"[A-Za-z0-9_ .!=<>|&+*/%()\[\]:,-]+",expr):
                 assertions.append({"file":m[1],"line":int(m[2]),"expression":expr})
         exception_codes=[]
-        for m in re.finditer(r"LAB_NATIVE_EXCEPTION: ([a-zA-Z _-]{1,100})$",raw,re.M):
+        for m in re.finditer(r"LAB_NATIVE_EXCEPTION: ([a-zA-Z0-9 _:-]{1,180})$",raw,re.M):
             exception_codes.append(m[1])
         categories=[label for label,needle in (
             ("ggml_assert","GGML_ASSERT"),("metal_error","Metal error"),
@@ -141,7 +141,9 @@ class Channel:
         self.observe()
         return value
 
-def protocol(channel,report,observe,permit,settle,*,generate=False,one=False,probe_tokens=None):
+def protocol(channel,report,observe,permit,settle,*,generate=False,one=False,probe_tokens=None,chunked=False):
+    if chunked and (probe_tokens!=32 or not generate):
+        raise Refusal("invalid_chunked_probe")
     if one and probe_tokens is None:
         probe_tokens=1
     if probe_tokens is not None and (type(probe_tokens) is not int or probe_tokens not in (1,4,8,32) or not generate):
@@ -154,6 +156,7 @@ def protocol(channel,report,observe,permit,settle,*,generate=False,one=False,pro
     tokens=[]
     prefill=None
     stages=[]
+    chunks=[]
     channel.send("begin")
     settle()
     while True:
@@ -196,11 +199,22 @@ def protocol(channel,report,observe,permit,settle,*,generate=False,one=False,pro
             report["native_stages"]=stages.copy()
             channel.send("continue stage "+name)
             continue
+        if chunked and phase=="prefill" and kind=="prefill_chunk":
+            if (set(event)!={"event","index","tokens","compute_us"} or type(event["index"]) is not int
+                or event["index"]!=len(chunks)+1 or len(chunks)>=4 or event["tokens"]!=8
+                or type(event["tokens"]) is not int or type(event["compute_us"]) is not int
+                or not 0<event["compute_us"]<=180_000_000 or stages!=["tokenize","batch_init","first_graph"]):
+                raise Refusal("invalid_prefill_chunk")
+            chunks.append(event)
+            report["prefill_chunks"]=chunks.copy()
+            channel.send("continue chunk "+str(len(chunks)))
+            continue
         if generate and phase=="prefill" and kind=="prefill":
             if (set(event)!={"event","prompt_tokens","compute_us"} or type(event["prompt_tokens"]) is not int
                 or not 1<=event["prompt_tokens"]<=32 or (one and event["prompt_tokens"]!=probe_tokens)
                 or (one and stages!=["tokenize","batch_init","first_graph"]) or type(event["compute_us"]) is not int
-                or not 0<event["compute_us"]<=180_000_000):
+                or not 0<event["compute_us"]<=180_000_000
+                or (chunked and (len(chunks)!=4 or sum(c["compute_us"] for c in chunks)!=event["compute_us"]))):
                 raise Refusal("invalid_prefill")
             prefill=event
             report["generation"]={"prompt_tokens":event["prompt_tokens"],"prefill_compute_us":event["compute_us"],
@@ -273,6 +287,10 @@ def run(args):
     one=getattr(args,"command","guarded-load")=="guarded-prefill"
     generate=one or getattr(args,"command","guarded-load")=="guarded-infer"
     probe_tokens=getattr(args,"prompt_tokens",1) if one else None
+    strategy=getattr(args,"prefill_strategy","native")
+    chunked=strategy=="chunked"
+    if strategy not in ("native","chunked") or (chunked and (not one or probe_tokens!=32)):
+        raise Refusal("invalid_chunked_probe")
     if one and (type(probe_tokens) is not int or probe_tokens not in (1,4,8,32)):
         raise Refusal("invalid_prefill_probe_size")
     report={"schema":"inference-efficiency-run/v1","run_id":uuid.uuid4().hex,
@@ -283,7 +301,7 @@ def run(args):
             "identity_verified":False,"comparable":False,"inference_exercised":False,
             "serving_authorized":False,"metrics":{},"timeline":[],"allocations":[],"phases":{},
             "cleanup_complete":False,"pending_request":None,
-            "requested_prompt_tokens":probe_tokens,"effective_config":{"ctx":1024,"batch":32,"ubatch":8,"expert_cache_mib":1024,"file_only_moe":True,"file_only_ple":True,"io_pipeline":False,"adaptive_prefill":False}}
+            "requested_prompt_tokens":probe_tokens,"prefill_strategy":strategy,"effective_config":{"ctx":1024,"batch":32,"ubatch":8,"expert_cache_mib":1024,"file_only_moe":True,"file_only_ple":True,"io_pipeline":False,"adaptive_prefill":False}}
     child=None
     baseline=previous=None
     allowance=METADATA
@@ -361,11 +379,11 @@ def run(args):
             raise Refusal("loader_binary_changed")
         with tempfile.TemporaryDirectory(prefix="inference-lab-") as tmp:
             env={"PATH":"/usr/bin:/bin:/usr/sbin:/sbin","HOME":tmp,"TMPDIR":tmp,"LC_ALL":"C"}
-            child=subprocess.Popen([str(binary),str(model)]+(["--prefill-one" if probe_tokens==1 else f"--prefill-{probe_tokens}"] if one else ["--infer-64"] if generate else []),cwd=tmp,env=env,stdin=subprocess.PIPE,
+            child=subprocess.Popen([str(binary),str(model)]+(["--prefill-32-chunked" if chunked else "--prefill-one" if probe_tokens==1 else f"--prefill-{probe_tokens}"] if one else ["--infer-64"] if generate else []),cwd=tmp,env=env,stdin=subprocess.PIPE,
                                    stdout=subprocess.PIPE,stderr=subprocess.PIPE,bufsize=0,start_new_session=True)
             diag=NativeDiagnostics(child.stderr)
             try:
-                protocol(Channel(child,observe),report,observe,permit,settle,generate=generate,probe_tokens=probe_tokens)
+                protocol(Channel(child,observe),report,observe,permit,settle,generate=generate,probe_tokens=probe_tokens,chunked=chunked)
                 if child.wait(timeout=5)!=0:
                     raise Refusal("loader_exit_failure")
                 if model_stamps!=[vi.stamp((model.parent/n).stat()) for n in vi.SHARD_NAMES]:

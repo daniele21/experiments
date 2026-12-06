@@ -145,6 +145,7 @@ def main():
         loader.add_argument("--require-single-runner",action="store_true",help="Required for central physical task")
         if command=="guarded-prefill":
             loader.add_argument("--prompt-tokens",type=int,choices=(1,4,8,32),default=1)
+            loader.add_argument("--prefill-strategy",choices=("native","chunked"),default="native")
     smoke = sub.add_parser("smoke")
     for arg in ("endpoint","model","variant"):
         smoke.add_argument("--"+arg,required=True)
@@ -166,6 +167,8 @@ def main():
             return 2
         print(json.dumps(evidence,indent=2))
         return 0
+    if args.command=="guarded-prefill" and args.prefill_strategy=="chunked" and args.prompt_tokens!=32:
+        parser.error("chunked prefill requires exactly 32 prompt tokens")
     if args.command in GUARDED_COMMANDS:
         from guarded_loader import run
         report=run(args)

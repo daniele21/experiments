@@ -33,7 +33,7 @@ static void stage(const char * name) {
     guard::command(std::string("continue stage ")+name);
 }
 
-static void infer(llama_model * model, llama_context * ctx, int probe_tokens) {
+static void infer(llama_model * model, llama_context * ctx, int probe_tokens, bool chunked) {
     stage("tokenize");
     constexpr int limit = 64;
     const char * prompt = "Explain what local AI is.\nAnswer:";
@@ -64,7 +64,19 @@ static void infer(llama_model * model, llama_context * ctx, int probe_tokens) {
         return std::max<int64_t>(1,std::chrono::duration_cast<std::chrono::microseconds>(clock::now()-start).count());
     };
     stage("first_graph");
-    const auto prefill = eval(tokens.data(),count,0);
+    int64_t prefill=0;
+    if (chunked) {
+        guard::require(count==32,"prompt geometry");
+        for (int i=0; i<4; ++i) {
+            const auto us=eval(tokens.data()+8*i,8,8*i);
+            prefill+=us;
+            std::cout << "{\"event\":\"prefill_chunk\",\"index\":" << i+1
+                      << ",\"tokens\":8,\"compute_us\":" << us << "}" << std::endl;
+            guard::command("continue chunk "+std::to_string(i+1));
+        }
+    } else {
+        prefill=eval(tokens.data(),count,0);
+    }
     std::cout << "{\"event\":\"prefill\",\"prompt_tokens\":" << count
               << ",\"compute_us\":" << prefill << "}" << std::endl;
     guard::command("continue prefill");
@@ -102,7 +114,7 @@ static void infer(llama_model * model, llama_context * ctx, int probe_tokens) {
     guard::command("continue generation_done");
 }
 
-static void load(const char * path, bool generate, int probe_tokens) {
+static void load(const char * path, bool generate, int probe_tokens, bool chunked) {
     const llama_model_tensor_buft_override overrides[] = {
         llm_ffn_exps_cpu_override(), {nullptr, nullptr},
     };
@@ -151,7 +163,7 @@ static void load(const char * path, bool generate, int probe_tokens) {
     }
     guard::require(model_actual && context && compute, "incomplete actual context");
     guard::checkpoint("context_ready", model_actual, context, compute);
-    if (generate) infer(model.get(),ctx.get(),probe_tokens);
+    if (generate) infer(model.get(),ctx.get(),probe_tokens,chunked);
     ctx.reset();
     model.reset();
     guard::checkpoint("released",0,0,0);
@@ -159,11 +171,13 @@ static void load(const char * path, bool generate, int probe_tokens) {
 
 int main(int argc, char ** argv) {
     int probe_tokens=0;
+    bool chunked=false;
     if (argc==3) {
         if (!std::strcmp(argv[2],"--prefill-one")) probe_tokens=1;
         if (!std::strcmp(argv[2],"--prefill-4")) probe_tokens=4;
         if (!std::strcmp(argv[2],"--prefill-8")) probe_tokens=8;
         if (!std::strcmp(argv[2],"--prefill-32")) probe_tokens=32;
+        if (!std::strcmp(argv[2],"--prefill-32-chunked")) { probe_tokens=32; chunked=true; }
     }
     const bool generate = probe_tokens || (argc==3 && !std::strcmp(argv[2],"--infer-64"));
     if (argc != 2 && !generate) return 2;
@@ -189,7 +203,7 @@ int main(int argc, char ** argv) {
         if (setenv("KORGIS_QWEN_FILE_ONLY","1",1) || setenv("KORGIS_QWEN_PLE_PREAD","1",1) ||
             setenv("KORGIS_QWEN_PLE_FILE_ONLY","1",1)) return 2;
         llama_backend_init();
-        load(argv[1],generate,probe_tokens);
+        load(argv[1],generate,probe_tokens,chunked);
         guard::active = false;
         llama_backend_free();
         return 0;
@@ -201,7 +215,12 @@ int main(int argc, char ** argv) {
                 "missing logits","invalid sampled token","unqualified allocation thread",
                 "native allocation cap exceeded","unqualified custom buffer allocator",
                 "guard refused","device headroom unavailable","mapped device headroom unavailable",
-                "Qwen file-only expert escaped the cache graph","Qwen file-only payload escaped the compact graph"}) {
+                "Qwen file-only expert escaped the cache graph","Qwen file-only payload escaped the compact graph",
+                "Qwen cache pread: unsupported graph or insufficient slots for ubatch",
+                "Qwen PLE compact graph exceeds staging capacity","Qwen PLE pread invalid row ID",
+                "Qwen cache pread: unsupported source or staging size","Qwen compact prefill: unsupported wave matmul",
+                "Qwen compact prefill: unsupported expert graph","Qwen compact prefill: unsupported second lookup",
+                "Qwen compact prefill: unsupported routed operation"}) {
             if (message==known) { code=known; break; }
         }
         std::cerr << "LAB_NATIVE_EXCEPTION: " << code << "\n";

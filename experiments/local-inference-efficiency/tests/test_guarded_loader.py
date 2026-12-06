@@ -135,3 +135,24 @@ class RampTests(unittest.TestCase):
             self.probe(8,4)
         with self.assertRaises(g.Refusal):
             self.probe(16,16)
+
+class ChunkedTests(unittest.TestCase):
+    def run_chunks(self,n=4,total=400):
+        phases=[{"event":kind,"model_bytes":m,"context_bytes":c,"compute_bytes":x,"footprint_bytes":32*g.MIB}
+                for kind,m,c,x in [("model_loaded",8,0,0),("context_ready",8,4,2),("released",0,0,0)]]
+        events=phases[:2]+[{"event":"native_stage","name":name} for name in ("tokenize","batch_init","first_graph")]
+        events += [{"event":"prefill_chunk","index":i+1,"tokens":8,"compute_us":100} for i in range(n)]
+        events += [{"event":"prefill","prompt_tokens":32,"compute_us":total},{"event":"native_stage","name":"logits"},
+                   {"event":"prefill_probe_done","token_id":42}]+phases[2:]
+        class Channel:
+            def send(self,s): pass
+            def receive(self): return events.pop(0)
+        report={"allocations":[],"phases":{}}
+        g.protocol(Channel(),report,lambda **kw:sample(),lambda n:None,lambda:None,generate=True,probe_tokens=32,chunked=True)
+        return report
+    def test_exact_chunk_completion(self):
+        self.assertEqual(len(self.run_chunks()["prefill_chunks"]),4)
+    def test_missing_or_mismatched_chunks(self):
+        for n,total in ((3,300),(4,401),(5,500)):
+            with self.assertRaises(g.Refusal):
+                self.run_chunks(n,total)
