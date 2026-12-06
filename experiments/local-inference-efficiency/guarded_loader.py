@@ -184,9 +184,13 @@ def run(args):
         if time.monotonic()-start>180 or len(report["timeline"])>=2048:
             raise Refusal("total_timeout_or_sample_cap")
         row=host.sample()
+        if getattr(args,"require_single_runner",False):
+            row["runner_workers"]=host.runner_workers()
         proc=host.process(child.pid) if child is not None and child.poll() is None else {}
         entry={"elapsed_s":time.monotonic()-start,**row,**{k:v for k,v in proc.items() if k!="epoch"}}
         report["timeline"].append(entry)
+        if getattr(args,"require_single_runner",False) and row["runner_workers"]!=1:
+            raise Refusal("shared_runner_busy_or_unavailable")
         guard(row,baseline,previous,pending=pending)
         previous=row
         if child is not None and child.poll() is None:
@@ -214,6 +218,8 @@ def run(args):
             fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
         except BlockingIOError:
             raise Refusal("lab_already_running")
+        if getattr(args,"require_single_runner",False) and host.runner_workers()!=1:
+            raise Refusal("shared_runner_busy_or_unavailable")
         binary=artifact(args.candidate_dir,args.expected_source,args.expected_tree,args.expected_binary_sha256)
         model=Path(args.first_shard).expanduser().resolve()
         # Explicit rehash; the observation baseline begins only after verification.
@@ -266,6 +272,10 @@ def run(args):
             report["cleanup_complete"]=True
         if baseline:
             after=host.sample()
+            if getattr(args,"require_single_runner",False):
+                after["runner_workers"]=host.runner_workers()
+                if after["runner_workers"]!=1 and report["status"]=="observed":
+                    report.update(status="blocked",reason="shared_runner_busy_or_unavailable")
             report["memory_after"]=after
             try:
                 guard(after,baseline,previous)

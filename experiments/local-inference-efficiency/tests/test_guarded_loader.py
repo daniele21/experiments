@@ -47,3 +47,11 @@ class GuardTests(unittest.TestCase):
         with self.assertRaises(g.Refusal):
             g.protocol(ch,{"allocations":[],"phases":{}},lambda **kw:sample(),lambda n:None,lambda:None)
         self.assertEqual(ch.sent,["begin"])
+
+class WorkerTests(unittest.TestCase):
+    def test_worker_count(self):
+        from unittest.mock import patch
+        with patch("host.subprocess.check_output",return_value="/a/Runner.Listener\n/a/Runner.Worker\n/b/Runner.Worker\n"):
+            self.assertEqual(host.runner_workers(),2)
+        with patch("host.subprocess.check_output",side_effect=OSError):
+            self.assertIsNone(host.runner_workers())

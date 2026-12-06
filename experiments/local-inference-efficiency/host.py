@@ -70,3 +70,12 @@ def process(pid):
     except (OSError,AttributeError,ValueError,C.ArgumentError):
         pass
     return {}
+
+
+def runner_workers():
+    """Only for central CI; count workers, never expose process names or paths."""
+    try:
+        raw=subprocess.check_output(["/bin/ps","-axo","comm="],text=True,timeout=2)
+        return sum(line.strip().rsplit("/",1)[-1]=="Runner.Worker" for line in raw.splitlines())
+    except (OSError,subprocess.SubprocessError):
+        return None

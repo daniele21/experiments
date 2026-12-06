@@ -140,6 +140,7 @@ def main():
     for key in ("first-shard","candidate-dir","expected-source","expected-tree","expected-binary-sha256"):
         loader.add_argument("--"+key,required=True)
     loader.add_argument("--confirm-isolated-load-and-rehash",required=True,action="store_true")
+    loader.add_argument("--require-single-runner",action="store_true",help="Required for central physical task")
     smoke = sub.add_parser("smoke")
     for arg in ("endpoint","model","variant"):
         smoke.add_argument("--"+arg,required=True)
