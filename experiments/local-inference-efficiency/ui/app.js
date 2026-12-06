@@ -19,3 +19,13 @@ function render(){
 }
 el("files").addEventListener("change",async e=>{let bad=0;for(const f of e.target.files){try{if(f.size>2e6)throw Error();const r=JSON.parse(await f.text());if(!valid(r)||runs.has(r.run_id))throw Error();runs.set(r.run_id,r);}catch{bad++;}}el("errors").textContent=bad?bad+" invalid or duplicate report(s) ignored.":"";render();});el("filter").addEventListener("change",render);render();
 fetch("history.json").then(r=>{if(!r.ok)throw Error();return r.json();}).then(list=>{for(const r of list){if(valid(r)&&!runs.has(r.run_id))runs.set(r.run_id,r);}render();}).catch(()=>{el("errors").textContent="Historical evidence could not be loaded; local import remains available.";});
+
+async function refreshLocal(){
+ try{const response=await fetch("/api/runs");if(!response.ok)throw Error();const list=await response.json();for(const r of list){if(valid(r))runs.set(r.run_id,r);}render();}
+ catch{el("errors").textContent="Local result API unavailable; import reports manually.";}
+}
+el("refresh").addEventListener("click",refreshLocal);
+fetch("/api/campaign").then(r=>{if(!r.ok)throw Error();return r.json();}).then(c=>{
+ const matrix=el("matrix");for(const v of c.variants){const d=document.createElement("article");d.className="variant";const h=document.createElement("strong");h.textContent=v.id;const t=document.createElement("p");t.textContent=v.runtime+" · "+v.hypothesis;const code=document.createElement("code");code.textContent=JSON.stringify(v.config);d.append(h,t,code);matrix.append(d);}
+}).catch(()=>{el("matrix").textContent="Campaign API unavailable.";});
+refreshLocal();

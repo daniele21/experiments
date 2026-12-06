@@ -128,6 +128,14 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="command",required=True)
     sub.add_parser("plan")
+    sub.add_parser("ui")
+    bundle = sub.add_parser("verify-bundle")
+    bundle.add_argument("--first-shard",required=True)
+    bundle.add_argument("--confirm-local-rehash",action="store_true",required=True)
+    candidate = sub.add_parser("verify-candidate")
+    candidate.add_argument("--candidate-dir",required=True)
+    candidate.add_argument("--expected-source",required=True)
+    candidate.add_argument("--expected-tree",required=True)
     smoke = sub.add_parser("smoke")
     for arg in ("endpoint","model","variant"):
         smoke.add_argument("--"+arg,required=True)
@@ -135,6 +143,19 @@ def main():
     args = parser.parse_args()
     if args.command=="plan":
         print(json.dumps(campaign(),indent=2))
+        return 0
+    if args.command=="ui":
+        from serve_ui import main as serve
+        serve()
+        return 0
+    if args.command in ("verify-bundle","verify-candidate"):
+        from verify_inputs import verify_bundle,verify_candidate
+        try:
+            evidence = verify_bundle(args.first_shard) if args.command=="verify-bundle" else verify_candidate(args.candidate_dir,args.expected_source,args.expected_tree)
+        except (OSError,ValueError,TypeError):
+            print("Input verification failed; no model load authorized")
+            return 2
+        print(json.dumps(evidence,indent=2))
         return 0
     report=run_smoke(args)
     print(save(report))

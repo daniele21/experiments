@@ -9,10 +9,10 @@ Python 3.11+ standard library; no installation or Korgis submodule required. Fro
 ```sh
 python3 lab.py plan
 python3 -m unittest discover -s tests -v
-python3 -m http.server 8765 --bind 127.0.0.1 --directory ui
+python3 lab.py ui
 ```
 
-Open http://127.0.0.1:8765 and import local JSON reports with the file picker. Planning entries are not observations. Three historical observations with source URLs are included in the UI and kept separate from comparable measurements. The UI never executes commands, starts models, or sends prompts.
+Open http://127.0.0.1:8765; the read-only dashboard shows planned variants and discovers local run reports. Use the file picker for additional reports. Planning entries are not observations. Three historical observations with source URLs are included in the UI and kept separate from comparable measurements. The UI never executes commands, starts models, or sends prompts.
 
 An explicit manual smoke may query an **already running** loopback endpoint, if it is your own isolated runtime, no other workload is active, and you have verified headroom:
 
@@ -21,6 +21,17 @@ python3 lab.py smoke --endpoint http://127.0.0.1:1235 --model qwen4-35b-a3b-ud-q
 ```
 
 It queries /v1/models then a single bounded non-streaming chat request, with no retries and a socket timeout. It does not activate, unload or stop an external process. On macOS, capture system swap before/after; unavailable stays null. Endpoint identity and effective configuration are **unverified** in this slice; smoke is not comparable throughput evidence. Reports go to results/raw/; no raw model text, private paths or credentials in reports. Import the generated JSON in the UI. Do not retry a refused or timed-out run until the endpoint is known idle.
+
+## Independent input verification
+
+Verify the existing bundle explicitly (streams both existing local files, no download; may warm the OS page cache, so do not include in timed results):
+
+```sh
+python3 lab.py verify-bundle --first-shard /path/to/Qwen4-35B-A3B-UD-Q4_K_M-00001-of-00002.gguf --confirm-local-rehash
+python3 lab.py verify-candidate --candidate-dir /path/to/build --expected-source EXACT_EXPERIMENTS_SHA --expected-tree EXACT_EXPERIMENTS_TREE
+```
+
+These checks do not authorize load; the first hashes both shards, the second checks build receipt and three executable hashes. No import of Korgis or private receipt. An observation is not automatically attached to an endpoint identity.
 
 ## Ownership
 
