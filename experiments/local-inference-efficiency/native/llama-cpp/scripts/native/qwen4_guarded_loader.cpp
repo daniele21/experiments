@@ -33,15 +33,17 @@ static void stage(const char * name) {
     guard::command(std::string("continue stage ")+name);
 }
 
-static void infer(llama_model * model, llama_context * ctx, bool one) {
+static void infer(llama_model * model, llama_context * ctx, int probe_tokens) {
     stage("tokenize");
     constexpr int limit = 64;
     const char * prompt = "Explain what local AI is.\nAnswer:";
+    const char * probe_prompt = "Explain what local AI is, how a model running on a personal computer processes text, and how local inference differs from a remote cloud service. Discuss privacy, hardware resources, memory usage, latency, throughput, energy, model quality and practical limitations. Give concrete examples.\nAnswer:";
     const auto * vocab = llama_model_get_vocab(model);
-    std::vector<llama_token> tokens(32);
+    if (probe_tokens) prompt=probe_prompt;
+    std::vector<llama_token> tokens(probe_tokens ? 256 : 32);
     int count = llama_tokenize(vocab, prompt, std::strlen(prompt), tokens.data(), tokens.size(), true, false);
-    guard::require(count > 0 && count <= 32, "prompt geometry");
-    if (one) count=1;
+    guard::require(count > 0 && count <= int(tokens.size()) && (!probe_tokens || count >= probe_tokens), "prompt geometry");
+    if (probe_tokens) count=probe_tokens;
     tokens.resize(count);
     stage("batch_init");
     std::unique_ptr<llama_batch_ext, decltype(&llama_batch_ext_free)> batch(llama_batch_ext_init(ctx), llama_batch_ext_free);
@@ -67,7 +69,7 @@ static void infer(llama_model * model, llama_context * ctx, bool one) {
               << ",\"compute_us\":" << prefill << "}" << std::endl;
     guard::command("continue prefill");
     stage("logits");
-    if (one) {
+    if (probe_tokens) {
         const auto * logits=llama_get_logits_ith(ctx,-1);
         guard::require(logits!=nullptr,"missing logits");
         const auto id=llama_sampler_sample(sampler.get(),ctx,-1);
@@ -100,7 +102,7 @@ static void infer(llama_model * model, llama_context * ctx, bool one) {
     guard::command("continue generation_done");
 }
 
-static void load(const char * path, bool generate, bool one) {
+static void load(const char * path, bool generate, int probe_tokens) {
     const llama_model_tensor_buft_override overrides[] = {
         llm_ffn_exps_cpu_override(), {nullptr, nullptr},
     };
@@ -149,15 +151,21 @@ static void load(const char * path, bool generate, bool one) {
     }
     guard::require(model_actual && context && compute, "incomplete actual context");
     guard::checkpoint("context_ready", model_actual, context, compute);
-    if (generate) infer(model.get(),ctx.get(),one);
+    if (generate) infer(model.get(),ctx.get(),probe_tokens);
     ctx.reset();
     model.reset();
     guard::checkpoint("released",0,0,0);
 }
 
 int main(int argc, char ** argv) {
-    const bool one = argc==3 && !std::strcmp(argv[2],"--prefill-one");
-    const bool generate = one || (argc==3 && !std::strcmp(argv[2],"--infer-64"));
+    int probe_tokens=0;
+    if (argc==3) {
+        if (!std::strcmp(argv[2],"--prefill-one")) probe_tokens=1;
+        if (!std::strcmp(argv[2],"--prefill-4")) probe_tokens=4;
+        if (!std::strcmp(argv[2],"--prefill-8")) probe_tokens=8;
+        if (!std::strcmp(argv[2],"--prefill-32")) probe_tokens=32;
+    }
+    const bool generate = probe_tokens || (argc==3 && !std::strcmp(argv[2],"--infer-64"));
     if (argc != 2 && !generate) return 2;
     try {
         if (!generate && !std::strcmp(argv[1],"--cap-fixture")) {
@@ -181,7 +189,7 @@ int main(int argc, char ** argv) {
         if (setenv("KORGIS_QWEN_FILE_ONLY","1",1) || setenv("KORGIS_QWEN_PLE_PREAD","1",1) ||
             setenv("KORGIS_QWEN_PLE_FILE_ONLY","1",1)) return 2;
         llama_backend_init();
-        load(argv[1],generate,one);
+        load(argv[1],generate,probe_tokens);
         guard::active = false;
         llama_backend_free();
         return 0;

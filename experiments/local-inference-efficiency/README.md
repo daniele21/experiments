@@ -62,3 +62,7 @@ Central physical task must use `--require-single-runner`: refuse if the macOS wo
 ## First-graph diagnostic
 
 After physical run 47669536713 ended with unexpected EOF before a prefill completion, the v3 binary adds explicit native stage acknowledgements and a `guarded-prefill` probe using only the first token of the fixed prompt, then validates one sampled logit/token without further decoding. It preserves all memory caps. The supervisor drains stderr into a 32 KiB rolling buffer, exports only bounded source assertion facts, fixed exception categories and native exit/signal information; raw stderr and private paths never leave the process. A successful single-token probe is not a completed 64-token generation or quality proof.
+
+### Prefill ramp
+
+`guarded-prefill --prompt-tokens {1,4,8,32}` selects exactly N tokens from the same fixed longer raw prompt (first token shared with the original prompt), checks sampled logits, and stops without generating a continuation. Each size uses a fresh process/context, unchanged 1 GiB cache and microbatch 8. 32 is a multi-microbatch probe, not a 32-token microbatch. The central reviewed request executes 4, 8, 32 sequentially, retains each report, stops on first failure, and never retries automatically. OS cache state is not controlled; verification reads the GGUF before the baseline, so results are diagnostic, not comparable performance benchmarks. v4 receipt binds the supported probe sizes. UI labels probes separately from 64-token generation.

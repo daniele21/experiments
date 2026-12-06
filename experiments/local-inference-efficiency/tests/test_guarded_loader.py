@@ -111,3 +111,27 @@ class FirstGraphTests(unittest.TestCase):
         self.assertEqual(r["assertions"],[{"file":"ggml.cpp","line":123,"expression":"x != nullptr"}])
         self.assertEqual(r["exception_codes"],["batch geometry"])
         self.assertNotIn("/private",str(r))
+
+class RampTests(unittest.TestCase):
+    def probe(self,requested,reported):
+        events=[{"event":kind,"model_bytes":m,"context_bytes":c,"compute_bytes":x,"footprint_bytes":32*g.MIB}
+                for kind,m,c,x in [("model_loaded",8,0,0),("context_ready",8,4,2)]]
+        events += [{"event":"native_stage","name":name} for name in ("tokenize","batch_init","first_graph")]
+        events += [{"event":"prefill","prompt_tokens":reported,"compute_us":100000},
+                   {"event":"native_stage","name":"logits"},{"event":"prefill_probe_done","token_id":42},
+                   {"event":"released","model_bytes":0,"context_bytes":0,"compute_bytes":0,"footprint_bytes":32*g.MIB}]
+        class Channel:
+            def send(self,s): pass
+            def receive(self): return events.pop(0)
+        report={"allocations":[],"phases":{}}
+        g.protocol(Channel(),report,lambda **kw:sample(),lambda n:None,lambda:None,generate=True,probe_tokens=requested)
+        return report
+    def test_exact_prefill_sizes(self):
+        for size in (1,4,8,32):
+            with self.subTest(size=size):
+                self.assertEqual(self.probe(size,size)["generation"]["prompt_tokens"],size)
+    def test_mismatch_refused(self):
+        with self.assertRaises(g.Refusal):
+            self.probe(8,4)
+        with self.assertRaises(g.Refusal):
+            self.probe(16,16)

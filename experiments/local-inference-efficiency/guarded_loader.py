@@ -65,8 +65,8 @@ def artifact(directory,source,tree,sha,*,generate=False):
               "upstream_commit":vi.UPSTREAM,"binary_sha256":sha,
               "scope":"isolated_actual_load_only","inference_exercised":False,"serving_authorized":False}
     if generate:
-        expected.update(schema="experiments-qwen4-guarded-loader-artifact-v3",
-                        scope="isolated_load_or_bounded_inference",max_generated_tokens=64,single_token_probe=True)
+        expected.update(schema="experiments-qwen4-guarded-loader-artifact-v4",
+                        scope="isolated_load_or_bounded_inference",max_generated_tokens=64,prefill_probe_tokens=[1,4,8,32])
     if json.loads(receipt.read_text())!=expected or vi.digest_file(binary)[0]!=sha:
         raise Refusal("loader_identity_mismatch")
     return binary
@@ -141,7 +141,12 @@ class Channel:
         self.observe()
         return value
 
-def protocol(channel,report,observe,permit,settle,*,generate=False,one=False):
+def protocol(channel,report,observe,permit,settle,*,generate=False,one=False,probe_tokens=None):
+    if one and probe_tokens is None:
+        probe_tokens=1
+    if probe_tokens is not None and (type(probe_tokens) is not int or probe_tokens not in (1,4,8,32) or not generate):
+        raise Refusal("invalid_prefill_probe_size")
+    one=probe_tokens is not None
     sequence=0
     requested=0
     allowance=METADATA
@@ -193,7 +198,7 @@ def protocol(channel,report,observe,permit,settle,*,generate=False,one=False):
             continue
         if generate and phase=="prefill" and kind=="prefill":
             if (set(event)!={"event","prompt_tokens","compute_us"} or type(event["prompt_tokens"]) is not int
-                or not 1<=event["prompt_tokens"]<=32 or (one and event["prompt_tokens"]!=1)
+                or not 1<=event["prompt_tokens"]<=32 or (one and event["prompt_tokens"]!=probe_tokens)
                 or (one and stages!=["tokenize","batch_init","first_graph"]) or type(event["compute_us"]) is not int
                 or not 0<event["compute_us"]<=180_000_000):
                 raise Refusal("invalid_prefill")
@@ -267,14 +272,18 @@ def cleanup(child):
 def run(args):
     one=getattr(args,"command","guarded-load")=="guarded-prefill"
     generate=one or getattr(args,"command","guarded-load")=="guarded-infer"
+    probe_tokens=getattr(args,"prompt_tokens",1) if one else None
+    if one and (type(probe_tokens) is not int or probe_tokens not in (1,4,8,32)):
+        raise Refusal("invalid_prefill_probe_size")
     report={"schema":"inference-efficiency-run/v1","run_id":uuid.uuid4().hex,
             "created_at":dt.datetime.now(dt.timezone.utc).isoformat(),"campaign":"qwen4-35b-a3b",
             "variant":"explicit-streaming-1g","runtime":"patched llama.cpp",
-            "workload":"single-token-prefill" if one else "raw-greedy-64" if generate else "load-only",
+            "workload":f"prefill-{probe_tokens}" if one else "raw-greedy-64" if generate else "load-only",
             "scope":"guarded_prefill_probe" if one else "guarded_inference" if generate else "guarded_actual_load","status":"blocked",
             "identity_verified":False,"comparable":False,"inference_exercised":False,
             "serving_authorized":False,"metrics":{},"timeline":[],"allocations":[],"phases":{},
-            "cleanup_complete":False,"pending_request":None}
+            "cleanup_complete":False,"pending_request":None,
+            "requested_prompt_tokens":probe_tokens,"effective_config":{"ctx":1024,"batch":32,"ubatch":8,"expert_cache_mib":1024,"file_only_moe":True,"file_only_ple":True,"io_pipeline":False,"adaptive_prefill":False}}
     child=None
     baseline=previous=None
     allowance=METADATA
@@ -352,16 +361,16 @@ def run(args):
             raise Refusal("loader_binary_changed")
         with tempfile.TemporaryDirectory(prefix="inference-lab-") as tmp:
             env={"PATH":"/usr/bin:/bin:/usr/sbin:/sbin","HOME":tmp,"TMPDIR":tmp,"LC_ALL":"C"}
-            child=subprocess.Popen([str(binary),str(model)]+(["--prefill-one"] if one else ["--infer-64"] if generate else []),cwd=tmp,env=env,stdin=subprocess.PIPE,
+            child=subprocess.Popen([str(binary),str(model)]+(["--prefill-one" if probe_tokens==1 else f"--prefill-{probe_tokens}"] if one else ["--infer-64"] if generate else []),cwd=tmp,env=env,stdin=subprocess.PIPE,
                                    stdout=subprocess.PIPE,stderr=subprocess.PIPE,bufsize=0,start_new_session=True)
             diag=NativeDiagnostics(child.stderr)
             try:
-                protocol(Channel(child,observe),report,observe,permit,settle,generate=generate,one=one)
+                protocol(Channel(child,observe),report,observe,permit,settle,generate=generate,probe_tokens=probe_tokens)
                 if child.wait(timeout=5)!=0:
                     raise Refusal("loader_exit_failure")
                 if model_stamps!=[vi.stamp((model.parent/n).stat()) for n in vi.SHARD_NAMES]:
                     raise Refusal("bundle_changed")
-                report.update(status="observed",reason="single_token_prefill_complete" if one else "bounded_inference_complete" if generate else "load_only_no_inference")
+                report.update(status="observed",reason="prefill_probe_complete" if one else "bounded_inference_complete" if generate else "load_only_no_inference")
             finally:
                 # On native EOF, allow the child a bounded interval to publish its actual exit.
                 if child.poll() is None and sys.exc_info()[0] is Refusal and str(sys.exc_info()[1])=="unexpected_eof":
