@@ -204,9 +204,9 @@ def protocol(channel,report,observe,permit,settle,*,generate=False,one=False,pro
         if chunked and phase=="prefill" and kind=="prefill_chunk":
             if (set(event)!={"event","index","tokens","compute_us"} or type(event["index"]) is not int
                 or event["index"]!=len(chunks)+1 or len(chunks)>=4
-                or not 1<=event["tokens"]<=8 or (chunks and chunks[-1]["tokens"]!=8)
+                or type(event["tokens"]) is not int or not 1<=event["tokens"]<=8 or (chunks and chunks[-1]["tokens"]!=8)
                 or (probe_tokens==32 and event["tokens"]!=8)
-                or type(event["tokens"]) is not int or type(event["compute_us"]) is not int
+                or type(event["compute_us"]) is not int
                 or not 0<event["compute_us"]<=180_000_000 or stages!=["tokenize","batch_init","first_graph"]):
                 raise Refusal("invalid_prefill_chunk")
             chunks.append(event)

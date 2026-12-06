@@ -115,7 +115,7 @@ static void infer(llama_model * model, llama_context * ctx, int probe_tokens, bo
     guard::command("continue generation_done");
 }
 
-static void load(const char * path, bool generate, int probe_tokens, bool chunked) {
+static void load(const char * path, bool generate, int probe_tokens, bool chunked, bool boundary_outputs) {
     const llama_model_tensor_buft_override overrides[] = {
         llm_ffn_exps_cpu_override(), {nullptr, nullptr},
     };
