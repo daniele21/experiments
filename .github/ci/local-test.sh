@@ -7,3 +7,10 @@ python3 -m compileall -q \
   packages/benchmark-core/src/benchmark_core/persistence \
   packages/benchmark-core/src/benchmark_core/runner \
   experiments/model-capability-benchmark/src/model_capability_bench/runner
+
+# New independent inference lab: no model, no network, no Korgis import.
+(
+  cd experiments/local-inference-efficiency
+  python3 -m unittest discover -s tests -v
+  python3 native/llama-cpp/scripts/native/run_expert_reader_smoke.py
+)
