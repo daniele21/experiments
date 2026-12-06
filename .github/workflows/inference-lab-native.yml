@@ -104,7 +104,7 @@ jobs:
           cp "$RUNNER_TEMP/qwen4-loader-build/bin/korgis-qwen4-guarded-loader" "$dest/"
           sha="$(shasum -a 256 "$dest/korgis-qwen4-guarded-loader" | awk '{print $1}')"
           jq -n --arg source "$(git rev-parse HEAD)" --arg tree "$(git rev-parse HEAD^{tree})" \
-            --arg sha "$sha" '{schema:"experiments-qwen4-guarded-loader-artifact-v5",single_cap_bytes:2147483648,payload_cap_bytes:5368709120,experiments_checkout_commit:$source,experiments_checkout_tree:$tree,upstream_commit:"1579b02545274244eb159d204218d8dfab37baf0",binary_sha256:$sha,scope:"isolated_load_or_bounded_inference",max_generated_tokens:64,prefill_probe_tokens:[1,4,8,32],chunked_prefill_32:true,inference_exercised:false,serving_authorized:false}' > "$dest/identity.json"
+            --arg sha "$sha" '{schema:"experiments-qwen4-guarded-loader-artifact-v6",single_cap_bytes:2147483648,payload_cap_bytes:5368709120,experiments_checkout_commit:$source,experiments_checkout_tree:$tree,upstream_commit:"1579b02545274244eb159d204218d8dfab37baf0",binary_sha256:$sha,scope:"isolated_load_or_bounded_inference",max_generated_tokens:64,prefill_probe_tokens:[1,4,8,32],chunked_prefill_32:true,chunked_generation:true,boundary_outputs_probe:true,inference_exercised:false,serving_authorized:false}' > "$dest/identity.json"
           cat "$dest/identity.json"
       - name: Retain experimental loader
         if: matrix.os == 'macos-15'

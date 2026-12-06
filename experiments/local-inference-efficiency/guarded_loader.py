@@ -65,8 +65,8 @@ def artifact(directory,source,tree,sha,*,generate=False):
               "upstream_commit":vi.UPSTREAM,"binary_sha256":sha,
               "scope":"isolated_actual_load_only","inference_exercised":False,"serving_authorized":False}
     if generate:
-        expected.update(schema="experiments-qwen4-guarded-loader-artifact-v5",
-                        scope="isolated_load_or_bounded_inference",max_generated_tokens=64,prefill_probe_tokens=[1,4,8,32],chunked_prefill_32=True)
+        expected.update(schema="experiments-qwen4-guarded-loader-artifact-v6",
+                        scope="isolated_load_or_bounded_inference",max_generated_tokens=64,prefill_probe_tokens=[1,4,8,32],chunked_prefill_32=True,chunked_generation=True,boundary_outputs_probe=True)
     if json.loads(receipt.read_text())!=expected or vi.digest_file(binary)[0]!=sha:
         raise Refusal("loader_identity_mismatch")
     return binary
@@ -106,7 +106,9 @@ class NativeDiagnostics:
             ("segmentation_fault","Segmentation fault"),("abort","Abort trap"),
             ("graph_escape","escaped the"),("allocation_thread","unqualified allocation thread"),
             ("decode_error","decode failed"),("cache_error","cache pread")) if needle in raw]
-        return {"stderr_bytes":self.bytes_read,"stderr_tail_truncated":self.bytes_read>self.LIMIT,
+        slot_rejections=[{"layer":int(m[1]),"tokens":int(m[2]),"routed":int(m[3]),"experts":int(m[4]),"slots":int(m[5]),"reason":m[6]} for m in re.finditer(r"LAB_MOE_SLOT_REJECT layer=(\d+) tokens=(\d+) routed=(\d+) experts=(\d+) slots=(\d+) reason=(zero_tokens|batch_limit|slot_capacity)",raw)][-8:]
+        lookup_rejections=[{"layer":int(m[1]),"tokens":int(m[2]),"routed":int(m[3]),"reason":m[4]} for m in re.finditer(r"LAB_MOE_LOOKUP_REJECT layer=(\d+) tokens=(\d+) routed=(\d+) reason=(lora|slot_map|expert_binding|matmul_support|row_lookup_support)",raw)][-8:]
+        return {"moe_slot_rejections":slot_rejections,"moe_lookup_rejections":lookup_rejections,"stderr_bytes":self.bytes_read,"stderr_tail_truncated":self.bytes_read>self.LIMIT,
                 "stderr_drain_complete":not self.thread.is_alive(),"assertions":assertions[-8:],
                 "exception_codes":exception_codes[-8:],"categories":categories}
 
@@ -142,7 +144,7 @@ class Channel:
         return value
 
 def protocol(channel,report,observe,permit,settle,*,generate=False,one=False,probe_tokens=None,chunked=False):
-    if chunked and (probe_tokens!=32 or not generate):
+    if chunked and (probe_tokens not in (None,32) or not generate):
         raise Refusal("invalid_chunked_probe")
     if one and probe_tokens is None:
         probe_tokens=1
@@ -201,7 +203,9 @@ def protocol(channel,report,observe,permit,settle,*,generate=False,one=False,pro
             continue
         if chunked and phase=="prefill" and kind=="prefill_chunk":
             if (set(event)!={"event","index","tokens","compute_us"} or type(event["index"]) is not int
-                or event["index"]!=len(chunks)+1 or len(chunks)>=4 or event["tokens"]!=8
+                or event["index"]!=len(chunks)+1 or len(chunks)>=4
+                or not 1<=event["tokens"]<=8 or (chunks and chunks[-1]["tokens"]!=8)
+                or (probe_tokens==32 and event["tokens"]!=8)
                 or type(event["tokens"]) is not int or type(event["compute_us"]) is not int
                 or not 0<event["compute_us"]<=180_000_000 or stages!=["tokenize","batch_init","first_graph"]):
                 raise Refusal("invalid_prefill_chunk")
@@ -214,7 +218,8 @@ def protocol(channel,report,observe,permit,settle,*,generate=False,one=False,pro
                 or not 1<=event["prompt_tokens"]<=32 or (one and event["prompt_tokens"]!=probe_tokens)
                 or (one and stages!=["tokenize","batch_init","first_graph"]) or type(event["compute_us"]) is not int
                 or not 0<event["compute_us"]<=180_000_000
-                or (chunked and (len(chunks)!=4 or sum(c["compute_us"] for c in chunks)!=event["compute_us"]))):
+                or (chunked and (not chunks or sum(c["tokens"] for c in chunks)!=event["prompt_tokens"]
+                    or sum(c["compute_us"] for c in chunks)!=event["compute_us"]))):
                 raise Refusal("invalid_prefill")
             prefill=event
             report["generation"]={"prompt_tokens":event["prompt_tokens"],"prefill_compute_us":event["compute_us"],
@@ -289,7 +294,7 @@ def run(args):
     probe_tokens=getattr(args,"prompt_tokens",1) if one else None
     strategy=getattr(args,"prefill_strategy","native")
     chunked=strategy=="chunked"
-    if strategy not in ("native","chunked") or (chunked and (not one or probe_tokens!=32)):
+    if strategy not in ("native","chunked","boundary-outputs") or (chunked and (not generate or (one and probe_tokens!=32))) or (strategy=="boundary-outputs" and (not one or probe_tokens!=32)):
         raise Refusal("invalid_chunked_probe")
     if one and (type(probe_tokens) is not int or probe_tokens not in (1,4,8,32)):
         raise Refusal("invalid_prefill_probe_size")
@@ -379,7 +384,7 @@ def run(args):
             raise Refusal("loader_binary_changed")
         with tempfile.TemporaryDirectory(prefix="inference-lab-") as tmp:
             env={"PATH":"/usr/bin:/bin:/usr/sbin:/sbin","HOME":tmp,"TMPDIR":tmp,"LC_ALL":"C"}
-            child=subprocess.Popen([str(binary),str(model)]+(["--prefill-32-chunked" if chunked else "--prefill-one" if probe_tokens==1 else f"--prefill-{probe_tokens}"] if one else ["--infer-64"] if generate else []),cwd=tmp,env=env,stdin=subprocess.PIPE,
+            child=subprocess.Popen([str(binary),str(model)]+(["--prefill-32-chunked" if chunked else "--prefill-32-boundary-outputs" if strategy=="boundary-outputs" else "--prefill-one" if probe_tokens==1 else f"--prefill-{probe_tokens}"] if one else ["--infer-64-chunked" if chunked else "--infer-64"] if generate else []),cwd=tmp,env=env,stdin=subprocess.PIPE,
                                    stdout=subprocess.PIPE,stderr=subprocess.PIPE,bufsize=0,start_new_session=True)
             diag=NativeDiagnostics(child.stderr)
             try:

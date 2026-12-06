@@ -73,6 +73,40 @@ def apply(root: Path) -> None:
     text_model = '#include "../ggml/src/korgis-guarded-loader.h"\n' + model.read_text()
     text_model = replace_once(text_model, "ml.init_mappings(true, use_mlock ? &pimpl->mlock_mmaps : nullptr);",
         "ml.init_mappings(!korgis::load_guard::active, use_mlock ? &pimpl->mlock_mmaps : nullptr);")
+    # Diagnostic build only: distinguish all strict cache graph refusal sites.
+    # Preserve the original guards and fallback behavior.
+    cache = root / "src/llama-moe-cache.cpp"
+    cache_text = cache.read_text()
+    cache_text = replace_once(cache_text,
+        "        if (n_tokens == 0 || n_tokens > max_batch || std::min(n_tokens*n_expert_used, l.slot_map->ne[1]) > groups[l.ig].n_slots) {\n            return nullptr;",
+        """        if (n_tokens == 0 || n_tokens > max_batch || std::min(n_tokens*n_expert_used, l.slot_map->ne[1]) > groups[l.ig].n_slots) {
+            if (pread_qwen) {
+                LLAMA_LOG_ERROR("LAB_MOE_SLOT_REJECT layer=%d tokens=%lld routed=%lld experts=%lld slots=%lld reason=%s\\n",
+                    il, (long long)n_tokens, (long long)n_expert_used, (long long)l.slot_map->ne[1],
+                    (long long)groups[l.ig].n_slots,
+                    n_tokens == 0 ? "zero_tokens" : n_tokens > max_batch ? "batch_limit" : "slot_capacity");
+            }
+            return nullptr;""")
+    cache_text = replace_once(cache_text, "auto reject_fallback = [&]() -> llama_moe_cache_lookup {",
+        "auto reject_fallback = [&](const char * reason) -> llama_moe_cache_lookup {")
+    cache_text = replace_once(cache_text,
+        '            throw std::runtime_error("Qwen cache pread: unsupported graph or insufficient slots for ubatch");',
+        '''            LLAMA_LOG_ERROR("LAB_MOE_LOOKUP_REJECT layer=%d tokens=%lld routed=%lld reason=%s\\n",
+                il, (long long)selected_experts->ne[1], (long long)selected_experts->ne[0], reason);
+            throw std::runtime_error("Qwen cache pread: unsupported graph or insufficient slots for ubatch");''')
+    for anchor, reason in (
+        ("if (pimpl->pread_qwen && !g.loras->empty()) {", "lora"),
+        ("if (slot_map == nullptr) {", "slot_map"),
+        ("if (experts == nullptr) {", "expert_binding"),
+        ("if (!ggml_backend_supports_op(pimpl->backend(il), ggml_mul_mat_id_ext(ctx0, experts, b, selected_experts, w_s, x_s))) {", "matmul_support"),
+        ("if (!ggml_backend_supports_op(pimpl->backend(il), slots)) {", "row_lookup_support"),
+    ):
+        import re
+        pattern = re.escape(anchor) + r"\n( +)return reject_fallback\(\);"
+        cache_text, count = re.subn(pattern, lambda m: anchor + "\n" + m[1] + 'return reject_fallback("' + reason + '");', cache_text)
+        if count != 1:
+            raise ValueError("unexpected MoE diagnostic anchor: " + reason)
+    cache.write_text(cache_text)
     backend.write_text(text)
     model.write_text(text_model)
     shutil.copyfile(src / "qwen4_guarded_loader.h", root / "ggml/src/korgis-guarded-loader.h")

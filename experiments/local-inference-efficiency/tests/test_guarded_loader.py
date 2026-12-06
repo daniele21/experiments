@@ -156,3 +156,28 @@ class ChunkedTests(unittest.TestCase):
         for n,total in ((3,300),(4,401),(5,500)):
             with self.assertRaises(g.Refusal):
                 self.run_chunks(n,total)
+
+class BoundaryGenerationTests(unittest.TestCase):
+    def test_short_final_chunk_then_decode(self):
+        phases=[{"event":kind,"model_bytes":m,"context_bytes":c,"compute_bytes":x,"footprint_bytes":32*g.MIB}
+                for kind,m,c,x in [("model_loaded",8,0,0),("context_ready",8,4,2),("released",0,0,0)]]
+        events=phases[:2]+[{"event":"native_stage","name":name} for name in ("tokenize","batch_init","first_graph")]
+        events += [{"event":"prefill_chunk","index":1,"tokens":8,"compute_us":100},
+                   {"event":"prefill_chunk","index":2,"tokens":3,"compute_us":200},
+                   {"event":"prefill","prompt_tokens":11,"compute_us":300},{"event":"native_stage","name":"logits"},
+                   {"event":"token","index":1,"token_id":42,"compute_us":0},
+                   {"event":"token","index":2,"token_id":43,"compute_us":100},
+                   {"event":"generation_done","generated":2,"stop":"eog","terminal_compute_us":100}]+phases[2:]
+        class Channel:
+            def send(self,s): pass
+            def receive(self): return events.pop(0)
+        report={"allocations":[],"phases":{}}
+        g.protocol(Channel(),report,lambda **kw:sample(),lambda n:None,lambda:None,generate=True,chunked=True)
+        self.assertEqual(report["generation"]["prompt_tokens"],11)
+        self.assertEqual(len(report["generation"]["tokens"]),2)
+    def test_moe_geometry_diagnostics(self):
+        import io
+        d=g.NativeDiagnostics(io.BytesIO(b"LAB_MOE_SLOT_REJECT layer=39 tokens=0 routed=8 experts=128 slots=64 reason=zero_tokens\nLAB_MOE_LOOKUP_REJECT layer=39 tokens=0 routed=8 reason=slot_map\n"))
+        r=d.result()
+        self.assertEqual(r["moe_slot_rejections"][0]["reason"],"zero_tokens")
+        self.assertEqual(r["moe_lookup_rejections"][0]["layer"],39)

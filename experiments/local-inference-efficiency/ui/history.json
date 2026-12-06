@@ -142,5 +142,80 @@
       "swap_delta_bytes": 0,
       "allocated_bytes": 4084968672
     }
+  },
+  {
+    "schema": "inference-efficiency-run/v1",
+    "run_id": "historical-boundary-47702491939-chunked",
+    "variant": "explicit-streaming-1g",
+    "status": "observed",
+    "scope": "guarded_prefill_probe",
+    "identity_verified": true,
+    "comparable": false,
+    "requested_prompt_tokens": 32,
+    "prefill_strategy": "chunked",
+    "source": "https://github.com/daniele21/local-runner-infra/actions/runs/47702491939",
+    "notes": "Four synchronized 8-token calls; final sampled logits, no continuation.",
+    "metrics": {
+      "prompt_tokens": 32,
+      "completion_tokens": 0,
+      "prefill_tps": 6.212463132914095,
+      "decode_tps": null,
+      "peak_footprint_bytes": 1330382816,
+      "swap_delta_bytes": 0,
+      "allocated_bytes": 4084968672
+    },
+    "prefill_chunks": [
+      {
+        "event": "prefill_chunk",
+        "index": 1,
+        "tokens": 8,
+        "compute_us": 1933592
+      },
+      {
+        "event": "prefill_chunk",
+        "index": 2,
+        "tokens": 8,
+        "compute_us": 1156917
+      },
+      {
+        "event": "prefill_chunk",
+        "index": 3,
+        "tokens": 8,
+        "compute_us": 1113451
+      },
+      {
+        "event": "prefill_chunk",
+        "index": 4,
+        "tokens": 8,
+        "compute_us": 946976
+      }
+    ]
+  },
+  {
+    "schema": "inference-efficiency-run/v1",
+    "run_id": "historical-boundary-47702491939-native",
+    "variant": "explicit-streaming-1g",
+    "status": "blocked",
+    "scope": "guarded_prefill_probe",
+    "identity_verified": true,
+    "comparable": false,
+    "requested_prompt_tokens": 32,
+    "prefill_strategy": "native",
+    "source": "https://github.com/daniele21/local-runner-infra/actions/runs/47702491939",
+    "notes": "Strict cache lookup refusal; geometry not yet isolated.",
+    "metrics": {
+      "prompt_tokens": null,
+      "completion_tokens": 0,
+      "prefill_tps": null,
+      "decode_tps": null,
+      "peak_footprint_bytes": 1301317336,
+      "swap_delta_bytes": 0,
+      "allocated_bytes": 4084968672
+    },
+    "native_diagnostics": {
+      "exception_codes": [
+        "Qwen cache pread: unsupported graph or insufficient slots for ubatch"
+      ]
+    }
   }
 ]

@@ -33,7 +33,7 @@ static void stage(const char * name) {
     guard::command(std::string("continue stage ")+name);
 }
 
-static void infer(llama_model * model, llama_context * ctx, int probe_tokens, bool chunked) {
+static void infer(llama_model * model, llama_context * ctx, int probe_tokens, bool chunked, bool boundary_outputs) {
     stage("tokenize");
     constexpr int limit = 64;
     const char * prompt = "Explain what local AI is.\nAnswer:";
@@ -56,7 +56,7 @@ static void infer(llama_model * model, llama_context * ctx, int probe_tokens, bo
             const auto idx = llama_batch_ext_add_token(batch.get(), 0, ids[i]);
             const llama_pos pos = position+i;
             guard::require(idx >= 0 && llama_batch_ext_set_pos(batch.get(),idx,&pos)
-                && llama_batch_ext_set_output_logits(batch.get(),idx,i==n-1), "batch geometry");
+                && llama_batch_ext_set_output_logits(batch.get(),idx,i==n-1 || (boundary_outputs && (i+1)%8==0)), "batch geometry");
         }
         const auto start = clock::now();
         guard::require(llama_process(ctx,LLAMA_PROCESS_TYPE_DECODE,batch.get())==0,"decode failed");
@@ -66,12 +66,13 @@ static void infer(llama_model * model, llama_context * ctx, int probe_tokens, bo
     stage("first_graph");
     int64_t prefill=0;
     if (chunked) {
-        guard::require(count==32,"prompt geometry");
-        for (int i=0; i<4; ++i) {
-            const auto us=eval(tokens.data()+8*i,8,8*i);
+        for (int offset=0; offset<count; offset+=8) {
+            const int n=std::min(8,count-offset);
+            const int i=offset/8;
+            const auto us=eval(tokens.data()+offset,n,offset);
             prefill+=us;
             std::cout << "{\"event\":\"prefill_chunk\",\"index\":" << i+1
-                      << ",\"tokens\":8,\"compute_us\":" << us << "}" << std::endl;
+                      << ",\"tokens\":" << n << ",\"compute_us\":" << us << "}" << std::endl;
             guard::command("continue chunk "+std::to_string(i+1));
         }
     } else {
@@ -163,7 +164,7 @@ static void load(const char * path, bool generate, int probe_tokens, bool chunke
     }
     guard::require(model_actual && context && compute, "incomplete actual context");
     guard::checkpoint("context_ready", model_actual, context, compute);
-    if (generate) infer(model.get(),ctx.get(),probe_tokens,chunked);
+    if (generate) infer(model.get(),ctx.get(),probe_tokens,chunked,boundary_outputs);
     ctx.reset();
     model.reset();
     guard::checkpoint("released",0,0,0);
@@ -172,14 +173,17 @@ static void load(const char * path, bool generate, int probe_tokens, bool chunke
 int main(int argc, char ** argv) {
     int probe_tokens=0;
     bool chunked=false;
+    bool boundary_outputs=false;
     if (argc==3) {
         if (!std::strcmp(argv[2],"--prefill-one")) probe_tokens=1;
         if (!std::strcmp(argv[2],"--prefill-4")) probe_tokens=4;
         if (!std::strcmp(argv[2],"--prefill-8")) probe_tokens=8;
         if (!std::strcmp(argv[2],"--prefill-32")) probe_tokens=32;
         if (!std::strcmp(argv[2],"--prefill-32-chunked")) { probe_tokens=32; chunked=true; }
+        if (!std::strcmp(argv[2],"--prefill-32-boundary-outputs")) { probe_tokens=32; boundary_outputs=true; }
+        if (!std::strcmp(argv[2],"--infer-64-chunked")) chunked=true;
     }
-    const bool generate = probe_tokens || (argc==3 && !std::strcmp(argv[2],"--infer-64"));
+    const bool generate = probe_tokens || chunked || (argc==3 && !std::strcmp(argv[2],"--infer-64"));
     if (argc != 2 && !generate) return 2;
     try {
         if (!generate && !std::strcmp(argv[1],"--cap-fixture")) {
@@ -203,7 +207,7 @@ int main(int argc, char ** argv) {
         if (setenv("KORGIS_QWEN_FILE_ONLY","1",1) || setenv("KORGIS_QWEN_PLE_PREAD","1",1) ||
             setenv("KORGIS_QWEN_PLE_FILE_ONLY","1",1)) return 2;
         llama_backend_init();
-        load(argv[1],generate,probe_tokens,chunked);
+        load(argv[1],generate,probe_tokens,chunked,boundary_outputs);
         guard::active = false;
         llama_backend_free();
         return 0;
