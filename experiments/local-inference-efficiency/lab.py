@@ -136,6 +136,10 @@ def main():
     candidate.add_argument("--candidate-dir",required=True)
     candidate.add_argument("--expected-source",required=True)
     candidate.add_argument("--expected-tree",required=True)
+    loader = sub.add_parser("guarded-load")
+    for key in ("first-shard","candidate-dir","expected-source","expected-tree","expected-binary-sha256"):
+        loader.add_argument("--"+key,required=True)
+    loader.add_argument("--confirm-isolated-load-and-rehash",required=True,action="store_true")
     smoke = sub.add_parser("smoke")
     for arg in ("endpoint","model","variant"):
         smoke.add_argument("--"+arg,required=True)
@@ -157,7 +161,11 @@ def main():
             return 2
         print(json.dumps(evidence,indent=2))
         return 0
-    report=run_smoke(args)
+    if args.command=="guarded-load":
+        from guarded_loader import run
+        report=run(args)
+    else:
+        report=run_smoke(args)
     print(save(report))
     return 0 if report["status"]=="observed" else 1
 
