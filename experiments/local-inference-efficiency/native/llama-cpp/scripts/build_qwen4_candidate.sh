@@ -18,9 +18,9 @@ PIN=1579b02545274244eb159d204218d8dfab37baf0
   echo "Candidate destination already exists; refusing overwrite" >&2
   exit 1
 }
-git -C "$ROOT" diff --quiet HEAD -- scripts/native scripts/apply_qwen4_cache_pread_candidate.sh scripts/build_qwen4_candidate.sh tests/native/qwen4_file_only_smoke.cpp tests/native/expert_range_reader_test.cpp
-KORGIS_SHA="$(git -C "$ROOT" rev-parse HEAD)"
-KORGIS_TREE="$(git -C "$ROOT" rev-parse 'HEAD^{tree}')"
+[[ -z "$(git -C "$ROOT" status --porcelain --untracked-files=all -- scripts tests)" ]]
+EXPERIMENTS_SHA="$(git -C "$ROOT" rev-parse HEAD)"
+EXPERIMENTS_TREE="$(git -C "$ROOT" rev-parse 'HEAD^{tree}')"
 BACKEND_FLAGS=(-DGGML_NATIVE=OFF)
 case "$(uname -s):$(uname -m)" in
   Darwin:arm64) BACKEND=metal; BACKEND_FLAGS+=(-DGGML_METAL=ON -DGGML_METAL_EMBED_LIBRARY=ON) ;;
@@ -87,7 +87,7 @@ mv "$SCRATCH/build/bin/llama-server" "$STAGE/bin/llama-server-qwen4-experimental
 mv "$SCRATCH/build/bin/korgis-file-only-smoke" "$STAGE/bin/korgis-qwen4-device-smoke"
 mv "$SCRATCH/build/bin/korgis-qwen4-candidate-fit" "$STAGE/bin/korgis-qwen4-candidate-fit"
 rm -rf "$SCRATCH/build/bin"
-python3 "$DIR/native/record_qwen4_candidate.py" "$STAGE" "$BACKEND" "$PIN" "$PATCHED" "$PATCHED_TREE" "$KORGIS_SHA" "$KORGIS_TREE"
+python3 "$DIR/native/record_qwen4_candidate.py" "$STAGE" "$BACKEND" "$PIN" "$PATCHED" "$PATCHED_TREE" "$EXPERIMENTS_SHA" "$EXPERIMENTS_TREE"
 [[ ! -e "$DEST" && ! -L "$DEST" ]]
 mv "$STAGE" "$DEST"
 STAGE=""
