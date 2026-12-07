@@ -143,6 +143,9 @@ def main():
             loader.add_argument("--"+key,required=True)
         loader.add_argument("--confirm-isolated-load-and-rehash",required=True,action="store_true")
         loader.add_argument("--require-single-runner",action="store_true",help="Required for central physical task")
+        if command!="guarded-load":
+            from guarded_loader import PROFILES
+            loader.add_argument("--profile",choices=tuple(PROFILES),default="serial-1g")
         if command=="guarded-prefill":
             loader.add_argument("--prompt-tokens",type=int,choices=(1,4,8,32),default=1)
             loader.add_argument("--prefill-strategy",choices=("native","chunked","boundary-outputs"),default="native")

@@ -115,7 +115,7 @@ static void infer(llama_model * model, llama_context * ctx, int probe_tokens, bo
     guard::command("continue generation_done");
 }
 
-static void load(const char * path, bool generate, int probe_tokens, bool chunked, bool boundary_outputs) {
+static void load(const char * path, bool generate, int probe_tokens, bool chunked, bool boundary_outputs, size_t cache_mib) {
     const llama_model_tensor_buft_override overrides[] = {
         llm_ffn_exps_cpu_override(), {nullptr, nullptr},
     };
@@ -151,7 +151,7 @@ static void load(const char * path, bool generate, int probe_tokens, bool chunke
     c.flash_attn_type = LLAMA_FLASH_ATTN_TYPE_ENABLED;
     c.type_k = GGML_TYPE_F16;
     c.type_v = GGML_TYPE_F16;
-    c.moe_cache_size = 1024*guard::mib;
+    c.moe_cache_size = cache_mib*guard::mib;
     c.moe_cache_cpu_share = 0.0f;
     llama_context_ptr ctx(llama_init_from_model(model.get(), c));
     guard::require(ctx && ctx->get_memory() && ctx->n_ctx() == 1024 && ctx->n_ubatch() == 8,
@@ -206,8 +206,23 @@ int main(int argc, char ** argv) {
         }
         if (setenv("KORGIS_QWEN_FILE_ONLY","1",1) || setenv("KORGIS_QWEN_PLE_PREAD","1",1) ||
             setenv("KORGIS_QWEN_PLE_FILE_ONLY","1",1)) return 2;
+        // Only fixed, reviewed profiles are accepted. No arbitrary cache sizes
+        // or inherited experimental runtime settings. Native allocation caps
+        // and supervisor admission are identical for every profile.
+        const char * profile = std::getenv("LAB_QWEN_PROFILE");
+        if (!profile) profile = "serial-1g";
+        size_t cache_mib = 1024;
+        const char * workers = nullptr;
+        if (!std::strcmp(profile,"serial-2g")) cache_mib = 2048;
+        else if (!std::strcmp(profile,"pipeline-1w")) workers = "1";
+        else if (!std::strcmp(profile,"pipeline-2w")) workers = "2";
+        else if (!std::strcmp(profile,"pipeline-4w")) workers = "4";
+        else if (std::strcmp(profile,"serial-1g")) return 2;
+        if (!generate && std::strcmp(profile,"serial-1g")) return 2;
+        if (workers && (setenv("KORGIS_QWEN_IO_PIPELINE","1",1) ||
+                        setenv("KORGIS_QWEN_IO_WORKERS",workers,1))) return 2;
         llama_backend_init();
-        load(argv[1],generate,probe_tokens,chunked,boundary_outputs);
+        load(argv[1],generate,probe_tokens,chunked,boundary_outputs,cache_mib);
         guard::active = false;
         llama_backend_free();
         return 0;

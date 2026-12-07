@@ -303,5 +303,120 @@
         }
       ]
     }
+  },
+  {
+    "schema": "inference-efficiency-run/v1",
+    "run_id": "historical-zero-output-47727616128-chunked",
+    "variant": "serial-1g",
+    "status": "observed",
+    "scope": "guarded_prefill_probe",
+    "identity_verified": true,
+    "comparable": false,
+    "prefill_strategy": "chunked",
+    "requested_prompt_tokens": 32,
+    "source": "https://github.com/daniele21/local-runner-infra/actions/runs/47727616128",
+    "cleanup_complete": true,
+    "notes": "Physical regression PASS; same greedy ID 2695 in all prefill probes, 64/64 greedy generation match. No general numerical equivalence or serving claim.",
+    "metrics": {
+      "prompt_tokens": 32,
+      "completion_tokens": 0,
+      "prefill_tps": 5.9690690304180025,
+      "decode_tps": null,
+      "peak_footprint_bytes": 1329432520,
+      "swap_delta_bytes": 0,
+      "allocated_bytes": 4084968672
+    }
+  },
+  {
+    "schema": "inference-efficiency-run/v1",
+    "run_id": "historical-zero-output-47727616128-boundary",
+    "variant": "serial-1g",
+    "status": "observed",
+    "scope": "guarded_prefill_probe",
+    "identity_verified": true,
+    "comparable": false,
+    "prefill_strategy": "boundary-outputs",
+    "requested_prompt_tokens": 32,
+    "source": "https://github.com/daniele21/local-runner-infra/actions/runs/47727616128",
+    "cleanup_complete": true,
+    "notes": "Physical regression PASS; same greedy ID 2695 in all prefill probes, 64/64 greedy generation match. No general numerical equivalence or serving claim.",
+    "metrics": {
+      "prompt_tokens": 32,
+      "completion_tokens": 0,
+      "prefill_tps": 4.244101627135513,
+      "decode_tps": null,
+      "peak_footprint_bytes": 1331972088,
+      "swap_delta_bytes": 0,
+      "allocated_bytes": 4088941792
+    }
+  },
+  {
+    "schema": "inference-efficiency-run/v1",
+    "run_id": "historical-zero-output-47727616128-native",
+    "variant": "serial-1g",
+    "status": "observed",
+    "scope": "guarded_prefill_probe",
+    "identity_verified": true,
+    "comparable": false,
+    "prefill_strategy": "native",
+    "requested_prompt_tokens": 32,
+    "source": "https://github.com/daniele21/local-runner-infra/actions/runs/47727616128",
+    "cleanup_complete": true,
+    "notes": "Physical regression PASS; same greedy ID 2695 in all prefill probes, 64/64 greedy generation match. No general numerical equivalence or serving claim.",
+    "metrics": {
+      "prompt_tokens": 32,
+      "completion_tokens": 0,
+      "prefill_tps": 5.925029490908505,
+      "decode_tps": null,
+      "peak_footprint_bytes": 1329760200,
+      "swap_delta_bytes": 0,
+      "allocated_bytes": 4084968672
+    }
+  },
+  {
+    "schema": "inference-efficiency-run/v1",
+    "run_id": "historical-zero-output-47727616128-chunked-generation",
+    "variant": "serial-1g",
+    "status": "observed",
+    "scope": "guarded_inference",
+    "identity_verified": true,
+    "comparable": false,
+    "prefill_strategy": "chunked",
+    "requested_prompt_tokens": null,
+    "source": "https://github.com/daniele21/local-runner-infra/actions/runs/47727616128",
+    "cleanup_complete": true,
+    "notes": "Physical regression PASS; same greedy ID 2695 in all prefill probes, 64/64 greedy generation match. No general numerical equivalence or serving claim.",
+    "metrics": {
+      "prompt_tokens": 10,
+      "completion_tokens": 64,
+      "prefill_tps": 3.90580907077287,
+      "decode_tps": 6.264359552760524,
+      "peak_footprint_bytes": 1328859080,
+      "swap_delta_bytes": 0,
+      "allocated_bytes": 4084968672
+    }
+  },
+  {
+    "schema": "inference-efficiency-run/v1",
+    "run_id": "historical-zero-output-47727616128-native-generation",
+    "variant": "serial-1g",
+    "status": "observed",
+    "scope": "guarded_inference",
+    "identity_verified": true,
+    "comparable": false,
+    "prefill_strategy": "native",
+    "requested_prompt_tokens": null,
+    "source": "https://github.com/daniele21/local-runner-infra/actions/runs/47727616128",
+    "cleanup_complete": true,
+    "notes": "Physical regression PASS; same greedy ID 2695 in all prefill probes, 64/64 greedy generation match. No general numerical equivalence or serving claim.",
+    "metrics": {
+      "prompt_tokens": 10,
+      "completion_tokens": 64,
+      "prefill_tps": 3.860465780638297,
+      "decode_tps": 6.284068629211224,
+      "peak_footprint_bytes": 1331021792,
+      "swap_delta_bytes": 0,
+      "allocated_bytes": 4084968672
+    }
   }
 ]

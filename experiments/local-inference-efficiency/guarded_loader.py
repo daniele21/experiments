@@ -24,6 +24,35 @@ METADATA=768*MIB
 SINGLE=2048*MIB
 TOTAL=5*1024*MIB
 PADDING=65536
+PROFILES={"serial-1g":(1024,0),"serial-2g":(2048,0),"pipeline-1w":(1024,1),"pipeline-2w":(1024,2),"pipeline-4w":(1024,4)}
+
+def profile_config(name):
+    if not isinstance(name,str) or name not in PROFILES:
+        raise Refusal("invalid_experiment_profile")
+    cache,workers=PROFILES[name]
+    return {"ctx":1024,"batch":32,"ubatch":8,"expert_cache_mib":cache,
+            "file_only_moe":True,"file_only_ple":True,"io_pipeline":bool(workers),
+            "io_workers":workers,"adaptive_prefill":False}
+
+def io_summary(raw):
+    # Match the cache owner's final bounded summary. Counts are logical
+    # selected reads, not physical SSD traffic; cumulative worker time is
+    # not elapsed wall time. Missing values remain unavailable.
+    names=("logical_bytes","staging_bytes","read_ranges","expert_slabs","pipeline","workers","cumulative_read_us","upload_us","file_only")
+    pattern=r"korgis_qwen_cache_pread: "+", ".join(n+r" = (\d+)" for n in names)
+    matches=list(re.finditer(pattern,raw))
+    if len(matches)!=1:
+        return None
+    data={n:int(v) for n,v in zip(names,matches[0].groups())}
+    if data["pipeline"] not in (0,1) or data["file_only"]!=1 or data["workers"] not in (0,1,2,4) or bool(data["workers"])!=bool(data["pipeline"]):
+        return None
+    counts=list(re.finditer(r"llama_moe_cache: ubatch\s+(?:<= 8|> 8): hits = (\d+), misses = (\d+) \((\d+) on the CPU\)",raw))
+    if counts:
+        data.update(cache_hits=sum(int(m[1]) for m in counts),cache_misses=sum(int(m[2]) for m in counts),cpu_misses=sum(int(m[3]) for m in counts))
+        total=data["cache_hits"]+data["cache_misses"]
+        data["cache_hit_rate"]=data["cache_hits"]/total if total else None
+    return data
+
 KEYS=("available_estimate_bytes","compressor_bytes","pageouts_bytes","swapouts_bytes","swap_bytes","total_bytes")
 
 class Refusal(ValueError):
@@ -65,8 +94,8 @@ def artifact(directory,source,tree,sha,*,generate=False):
               "upstream_commit":vi.UPSTREAM,"binary_sha256":sha,
               "scope":"isolated_actual_load_only","inference_exercised":False,"serving_authorized":False}
     if generate:
-        expected.update(schema="experiments-qwen4-guarded-loader-artifact-v7",
-                        scope="isolated_load_or_bounded_inference",max_generated_tokens=64,prefill_probe_tokens=[1,4,8,32],chunked_prefill_32=True,chunked_generation=True,boundary_outputs_probe=True,zero_output_graph_candidate=True)
+        expected.update(schema="experiments-qwen4-guarded-loader-artifact-v8",
+                        scope="isolated_load_or_bounded_inference",max_generated_tokens=64,prefill_probe_tokens=[1,4,8,32],chunked_prefill_32=True,chunked_generation=True,boundary_outputs_probe=True,zero_output_graph_candidate=True,experiment_profiles=list(PROFILES))
     if json.loads(receipt.read_text())!=expected or vi.digest_file(binary)[0]!=sha:
         raise Refusal("loader_identity_mismatch")
     return binary
@@ -108,7 +137,7 @@ class NativeDiagnostics:
             ("decode_error","decode failed"),("cache_error","cache pread")) if needle in raw]
         slot_rejections=[{"layer":int(m[1]),"tokens":int(m[2]),"routed":int(m[3]),"experts":int(m[4]),"slots":int(m[5]),"reason":m[6]} for m in re.finditer(r"LAB_MOE_SLOT_REJECT layer=(\d+) tokens=(\d+) routed=(\d+) experts=(\d+) slots=(\d+) reason=(zero_tokens|batch_limit|slot_capacity)",raw)][-8:]
         lookup_rejections=[{"layer":int(m[1]),"tokens":int(m[2]),"routed":int(m[3]),"reason":m[4]} for m in re.finditer(r"LAB_MOE_LOOKUP_REJECT layer=(\d+) tokens=(\d+) routed=(\d+) reason=(lora|slot_map|expert_binding|matmul_support|row_lookup_support)",raw)][-8:]
-        return {"moe_slot_rejections":slot_rejections,"moe_lookup_rejections":lookup_rejections,"stderr_bytes":self.bytes_read,"stderr_tail_truncated":self.bytes_read>self.LIMIT,
+        return {"cache_io":io_summary(raw),"moe_slot_rejections":slot_rejections,"moe_lookup_rejections":lookup_rejections,"stderr_bytes":self.bytes_read,"stderr_tail_truncated":self.bytes_read>self.LIMIT,
                 "stderr_drain_complete":not self.thread.is_alive(),"assertions":assertions[-8:],
                 "exception_codes":exception_codes[-8:],"categories":categories}
 
@@ -294,19 +323,23 @@ def run(args):
     probe_tokens=getattr(args,"prompt_tokens",1) if one else None
     strategy=getattr(args,"prefill_strategy","native")
     chunked=strategy=="chunked"
+    profile=getattr(args,"profile","serial-1g")
+    config=profile_config(profile)
+    if not generate and profile!="serial-1g":
+        raise Refusal("profile_requires_inference")
     if strategy not in ("native","chunked","boundary-outputs") or (chunked and (not generate or (one and probe_tokens!=32))) or (strategy=="boundary-outputs" and (not one or probe_tokens!=32)):
         raise Refusal("invalid_chunked_probe")
     if one and (type(probe_tokens) is not int or probe_tokens not in (1,4,8,32)):
         raise Refusal("invalid_prefill_probe_size")
     report={"schema":"inference-efficiency-run/v1","run_id":uuid.uuid4().hex,
             "created_at":dt.datetime.now(dt.timezone.utc).isoformat(),"campaign":"qwen4-35b-a3b",
-            "variant":"explicit-streaming-1g","runtime":"patched llama.cpp",
+            "variant":profile,"runtime":"patched llama.cpp",
             "workload":f"prefill-{probe_tokens}" if one else "raw-greedy-64" if generate else "load-only",
             "scope":"guarded_prefill_probe" if one else "guarded_inference" if generate else "guarded_actual_load","status":"blocked",
             "identity_verified":False,"comparable":False,"inference_exercised":False,
             "serving_authorized":False,"metrics":{},"timeline":[],"allocations":[],"phases":{},
             "cleanup_complete":False,"pending_request":None,
-            "requested_prompt_tokens":probe_tokens,"prefill_strategy":strategy,"effective_config":{"ctx":1024,"batch":32,"ubatch":8,"expert_cache_mib":1024,"file_only_moe":True,"file_only_ple":True,"io_pipeline":False,"adaptive_prefill":False}}
+            "requested_prompt_tokens":probe_tokens,"prefill_strategy":strategy,"effective_config":config,"experiment_profile":profile}
     child=None
     baseline=previous=None
     allowance=METADATA
@@ -382,8 +415,9 @@ def run(args):
             raise Refusal("bundle_changed")
         if vi.stamp(binary.stat())!=binary_stamp:
             raise Refusal("loader_binary_changed")
+        guard(previous,baseline,previous,pending=METADATA)
         with tempfile.TemporaryDirectory(prefix="inference-lab-") as tmp:
-            env={"PATH":"/usr/bin:/bin:/usr/sbin:/sbin","HOME":tmp,"TMPDIR":tmp,"LC_ALL":"C"}
+            env={"PATH":"/usr/bin:/bin:/usr/sbin:/sbin","HOME":tmp,"TMPDIR":tmp,"LC_ALL":"C","LAB_QWEN_PROFILE":profile}
             child=subprocess.Popen([str(binary),str(model)]+(["--prefill-32-chunked" if chunked else "--prefill-32-boundary-outputs" if strategy=="boundary-outputs" else "--prefill-one" if probe_tokens==1 else f"--prefill-{probe_tokens}"] if one else ["--infer-64-chunked" if chunked else "--infer-64"] if generate else []),cwd=tmp,env=env,stdin=subprocess.PIPE,
                                    stdout=subprocess.PIPE,stderr=subprocess.PIPE,bufsize=0,start_new_session=True)
             diag=NativeDiagnostics(child.stderr)
@@ -435,6 +469,16 @@ def run(args):
             report["metrics"]={"peak_footprint_bytes":max((r["footprint_bytes"] for r in rows if "footprint_bytes" in r),default=None),
                 "swap_delta_bytes":after["swap_bytes"]-baseline["swap_bytes"] if type(after.get("swap_bytes")) is int and type(baseline.get("swap_bytes")) is int else None,
                 "allocated_bytes":sum(r["allocated"]["bytes"] for r in report["allocations"])}
+        if baseline:
+            io=report.get("native_diagnostics",{}).get("cache_io")
+            rows=report["timeline"]
+            reads=[r["process_read_bytes"] for r in rows if type(r.get("process_read_bytes")) is int]
+            report["metrics"]["sampled_process_read_bytes"]=max(reads) if reads else None
+            report["metrics"]["peak_swap_growth_bytes"]=max((r["swap_bytes"]-baseline["swap_bytes"] for r in rows if type(r.get("swap_bytes")) is int),default=None) if type(baseline.get("swap_bytes")) is int else None
+            if io:
+                report["metrics"].update(expert_logical_read_bytes=io["logical_bytes"],expert_read_ranges=io["read_ranges"],cache_hit_rate=io.get("cache_hit_rate"),staging_bytes=io["staging_bytes"],cumulative_read_us=io["cumulative_read_us"],upload_us=io["upload_us"])
+            if generate and report["status"]=="observed" and (not io or io["pipeline"]!=int(config["io_pipeline"]) or io["workers"]!=config["io_workers"]):
+                report.update(status="blocked",reason="cache_io_evidence_missing_or_mismatch")
         if "generation" in report:
             gen=report["generation"]
             steps=[t["compute_us"] for t in gen["tokens"][1:]]

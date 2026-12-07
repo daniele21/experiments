@@ -181,3 +181,18 @@ class BoundaryGenerationTests(unittest.TestCase):
         r=d.result()
         self.assertEqual(r["moe_slot_rejections"][0]["reason"],"zero_tokens")
         self.assertEqual(r["moe_lookup_rejections"][0]["layer"],39)
+
+class ProfileTests(unittest.TestCase):
+    def test_fixed_profiles(self):
+        self.assertEqual(g.profile_config("serial-2g")["expert_cache_mib"],2048)
+        self.assertEqual(g.profile_config("pipeline-4w")["io_workers"],4)
+        self.assertFalse(g.profile_config("serial-1g")["io_pipeline"])
+        for name in ("serial-4g","pipeline-8w",None):
+            with self.assertRaises(g.Refusal): g.profile_config(name)
+    def test_io_summary(self):
+        line="korgis_qwen_cache_pread: logical_bytes = 100, staging_bytes = 64, read_ranges = 2, expert_slabs = 4, pipeline = 1, workers = 2, cumulative_read_us = 15, upload_us = 3, file_only = 1"
+        stats="llama_moe_cache: ubatch <= 8: hits = 3, misses = 1 (0 on the CPU), hit rate = 75.00%, uploaded = 1.00 MiB"
+        self.assertEqual(g.io_summary(stats+"\n"+line)["cache_hit_rate"],.75)
+        self.assertIsNone(g.io_summary(line+"\n"+line))
+        self.assertIsNone(g.io_summary(line.replace("workers = 2","workers = 0")))
+        self.assertIsNone(g.io_summary(""))
