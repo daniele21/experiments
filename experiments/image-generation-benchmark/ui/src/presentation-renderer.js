@@ -85,7 +85,7 @@ function draw(scene,frame,cover=false){
   if(!pair)throw Error("Model pair not loaded");
   const state=frameState(scene,frame);
   if(cover)state.split=.5;
-  const key=JSON.stringify([scene.model,scene.region?.x,scene.region?.y]);
+  const key=JSON.stringify([scene.model,scene.region?.x,scene.region?.y,scene.region?.zoom]);
   if(sceneCache?.key!==key)sceneCache={key,before:layer(pair[0],state.region),after:layer(pair[1],state.region)};
   ctx.fillStyle="#131619";ctx.fillRect(0,0,W,H);
   text("LOCAL AI  /  SUPER-RESOLUTION",X,62,24,"#b5bdc6",650);
@@ -104,8 +104,40 @@ function draw(scene,frame,cover=false){
   chip("Original · 1024²",X+18,Y+18);
   chip("Kandinsky · 4096²",X+S-18,Y+18,"right");
   if(scene.title!=="1024² → 4096²")text(scene.title,X,1241,34,"#fff",650);
-  text(scene.region?"Same region. Matched scale.":"16× output pixel count",X,1285,27,"#b5bdc6",500);
+  text(scene.region?.zoom?`Zoom ${scene.region.zoom}× · Same crop, matched scale`:scene.region?"Same region. Matched scale.":"16× output pixel count",X,1285,27,"#b5bdc6",500);
   // Canvas PNG is lossless before the final video encoder.
   return canvas.toDataURL("image/png").split(",")[1];
 }
-window.presentation={analyze,prepare,draw};
+// Compare the same normalized ROI against a conventional 4K control.
+async function review(p,count=2){
+  const images=await loadPair(p);
+  const control=await decode(p.control.url,p.control.sha256,4096);
+  const regions=[];
+  for(const zoom of [4,6,8]){
+    const ranked=await inspectImagePair(images,{count,cropFraction:1/zoom});
+    for(const r of ranked){
+      const region={...r,zoom};
+      regions.push({...region,editorial:{mobileDifference:mobileDifference(images,region)}});
+    }
+  }
+  const tile=340,step=tile+42,margin=18;
+  const sheet=document.createElement("canvas");
+  sheet.width=1080;sheet.height=100+step*regions.length;
+  const g=sheet.getContext("2d",{alpha:false});
+  g.fillStyle="#131619";g.fillRect(0,0,sheet.width,sheet.height);
+  g.fillStyle="#fff";g.font="600 24px system-ui";
+  g.fillText(p.promptId+" · "+MODEL_NAMES[p.model],margin,34);
+  ["Original 1024²","Lanczos 4096²","Kandinsky 4096²"].forEach((label,i)=>g.fillText(label,margin+i*(tile+12),74));
+  for(const [i,r] of regions.entries()){
+    const top=100+i*step;
+    g.fillStyle="#ddd";g.font="20px system-ui";
+    g.fillText("ROI "+(i+1)+" · zoom "+r.zoom+"× · visibility proxy "+r.editorial.mobileDifference.toFixed(2),margin,top+22);
+    for(const [j,img] of [images[0],control,images[1]].entries()){
+      const crop=cropRect(r,img.naturalWidth);
+      g.imageSmoothingEnabled=true;g.imageSmoothingQuality="high";
+      g.drawImage(img,crop.x,crop.y,crop.w,crop.h,margin+j*(tile+12),top+32,tile,tile);
+    }
+  }
+  return {regions,png:sheet.toDataURL("image/png").split(",")[1]};
+}
+window.presentation={analyze,prepare,draw,review};
