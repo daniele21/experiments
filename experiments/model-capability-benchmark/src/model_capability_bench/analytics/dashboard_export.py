@@ -537,6 +537,19 @@ def export_dashboard_data(
                         AS system_available_memory_bytes_min,
                     MAX(accelerator_memory_bytes_peak)
                         AS accelerator_memory_bytes_peak,
+                    MAX(system_swap_used_bytes_peak) AS system_swap_used_bytes_peak,
+                    MAX(system_swap_delta_bytes) AS system_swap_delta_bytes_max_per_case,
+                    CASE MAX(CASE host_memory_pressure_max
+                        WHEN 'normal' THEN 1 WHEN 'elevated' THEN 2 WHEN 'critical' THEN 3 END)
+                        WHEN 1 THEN 'normal' WHEN 2 THEN 'elevated' WHEN 3 THEN 'critical'
+                    END AS host_memory_pressure_max,
+                    COUNT(system_swap_delta_bytes) AS swap_delta_case_count,
+                    COUNT(host_memory_pressure_max) AS pressure_case_count,
+                    MAX(process_physical_footprint_bytes_peak) AS process_physical_footprint_bytes_peak,
+                    AVG(process_disk_read_bytes_per_second) AS process_disk_read_bytes_per_second_avg,
+                    MAX(process_disk_read_bytes_delta) AS process_disk_read_bytes_delta_max_per_case,
+                    MAX(process_pageins_delta) AS process_pageins_delta_max_per_case,
+                    COUNT(process_disk_read_bytes_delta) AS disk_read_case_count,
                     SUM(sampling_error_count) AS sampling_error_count
                 FROM resource_summaries
                 WHERE run_id = ?
@@ -544,6 +557,26 @@ def export_dashboard_data(
                 ORDER BY model_key, capability_id
                 """,
                 [run_id],
+            )
+            native_timings = _rows(
+                connection,
+                """
+                SELECT model_key, capability_id, source,
+                    COUNT(*) AS case_count,
+                    AVG(prefill_ms) AS prefill_ms_avg,
+                    AVG(decode_ms) AS decode_ms_avg,
+                    AVG(prefill_tokens_per_second) AS prefill_tokens_per_second_avg,
+                    AVG(decode_tokens_per_second) AS decode_tokens_per_second_avg,
+                    COUNT(prefill_tokens_per_second) AS prefill_rate_case_count,
+                    COUNT(decode_tokens_per_second) AS decode_rate_case_count,
+                    SUM(cached_prompt_tokens) AS cached_prompt_tokens,
+                    SUM(processed_prompt_tokens) AS processed_prompt_tokens,
+                    SUM(generated_tokens) AS generated_tokens
+                FROM native_llama_timings
+                WHERE run_id = ?
+                GROUP BY model_key, capability_id, source
+                ORDER BY model_key, capability_id, source
+                """, [run_id],
             )
             failures = _rows(
                 connection,
@@ -576,6 +609,7 @@ def export_dashboard_data(
                         "cells": run_cells,
                         "timeline": lifecycle_events,
                         "resources": run_resources,
+                        "native_timings": native_timings,
                         "failure_summary": failures,
                     },
                     indent=2,

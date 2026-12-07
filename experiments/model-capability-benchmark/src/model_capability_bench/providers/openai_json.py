@@ -18,6 +18,7 @@ from benchmark_core.transports import create_openai_compatible_client
 from openai import OpenAI
 
 from model_capability_bench.providers.parsing import parse_chat_response_content
+from model_capability_bench.telemetry.native_timings import native_llama_timings
 
 
 def _input_payload(request: InferenceRequest) -> str:
@@ -197,6 +198,16 @@ class OpenAICompatibleJsonProvider:
             output_format=output_format,
         )
         usage = getattr(response, "usage", None)
+        metadata: dict[str, Any] = {"protocol": "chat-completions"}
+        artifact = self.resolved.model.artifact
+        if (
+            self.provider_id == "korgis"
+            and artifact is not None
+            and artifact.metadata.get("required_response_cache_disabled") is True
+        ):
+            timings = native_llama_timings(response)
+            if timings:
+                metadata["native_llama_timings"] = timings
         return InferenceResult(
             provider_id=self.provider_id,
             model_id=self.model_id,
@@ -208,7 +219,7 @@ class OpenAICompatibleJsonProvider:
                 output_tokens=getattr(usage, "completion_tokens", None),
             ),
             estimated_cost_usd=_local_api_cost(self.resolved),
-            metadata={"protocol": "chat-completions"},
+            metadata=metadata,
         )
 
 

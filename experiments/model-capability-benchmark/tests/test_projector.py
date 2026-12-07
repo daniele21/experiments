@@ -28,6 +28,7 @@ def _write_run(
     deployment: str = "local",
     estimated_cost_usd: float | None = None,
     latency_ms: float = 100.0,
+    out_of_core: bool = False,
 ) -> Path:
     run_dir = results_root / "runs" / run_id
     run_dir.mkdir(parents=True)
@@ -240,6 +241,11 @@ def _write_run(
                     "system_available_memory_bytes_min": 8_000_000_000.0,
                     "accelerator_memory_bytes_peak": None,
                     "sampling_error_count": 0,
+                    **({
+                        "system_swap_used_bytes_peak": 700_000_000.0,
+                        "system_swap_delta_bytes": -20_000_000.0,
+                        "host_memory_pressure_max": "elevated",
+                    } if out_of_core else {}),
                 },
             },
         )
@@ -389,6 +395,10 @@ def test_dashboard_export_reads_current_projection(tmp_path: Path) -> None:
     assert resources["scope"] == "owned_backend_process"
     assert resources["process_cpu_percent_avg"] == 125.0
     assert resources["process_rss_bytes_peak"] == 1_200_000_000.0
+    assert resources["system_swap_used_bytes_peak"] is None
+    assert resources["system_swap_delta_bytes_max_per_case"] is None
+    assert resources["host_memory_pressure_max"] is None
+    assert resources["swap_delta_case_count"] == 0
     decision = overview["decision"]
     assert decision["quality_policy"]["quality_policy_id"] == "core-quality-v1"
     assert decision["model_summaries"][0]["overall_quality_score"] == 80.0
@@ -539,3 +549,49 @@ def test_decision_overview_aggregates_known_api_cost(tmp_path: Path) -> None:
     assert model["provider_cost_per_1k_cases_usd"] == 2.0
     assert model["provider_cost_pricing"]["as_of"] == "2026-09-20"
     assert model["provider_cost_pricing"]["source"] == "Fixture frozen pricing"
+
+
+def test_out_of_core_projection_preserves_host_scope_and_negative_delta(tmp_path: Path) -> None:
+    results = tmp_path / "results"
+    _write_run(results, run_id="run-lazy", completed_at="2026-10-05T09:00:00+00:00",
+               score=0.8, out_of_core=True)
+    summary = project_results(results_root=results, rebuild=True)
+    output = results / "analytics" / "dashboard"
+    exported = export_dashboard_data(database_path=Path(summary.database_path), output_dir=output)
+    overview = json.loads(Path(exported["overview"]).read_text())
+    cell = overview["cells"][0]["resource_summary"]
+    assert cell["system_swap_used_bytes_peak"] == 700_000_000.0
+    assert cell["system_swap_delta_bytes_max_per_case"] == -20_000_000.0
+    assert cell["host_memory_pressure_max"] == "elevated"
+    assert cell["swap_delta_case_count"] == 1
+    assert cell["pressure_case_count"] == 1
+    run = json.loads((output / "runs" / "run-lazy.json").read_text())
+    assert run["resources"][0]["system_swap_delta_bytes_max_per_case"] == -20_000_000.0
+    # Reuse an existing projection without dropping previously projected rows.
+    project_results(results_root=results, rebuild=False)
+    with duckdb.connect(summary.database_path, read_only=True) as db:
+        assert db.execute("SELECT COUNT(*) FROM resource_summaries").fetchone()[0] == 1
+
+
+def test_native_timing_projection_is_separate_from_quality(tmp_path: Path) -> None:
+    results = tmp_path / "results"
+    run_dir = _write_run(results, run_id="run-native", completed_at="2026-10-05T09:00:00+00:00",
+                         score=0.8)
+    path = run_dir / "raw.jsonl"
+    rows = [json.loads(line) for line in path.read_text().splitlines()]
+    rows[0]["record"].setdefault("metadata", {})["native_llama_timings"] = {
+        "source": "llama.cpp:response.timings", "prefill_tokens_per_second": 100.0,
+        "decode_tokens_per_second": 20.0, "cached_prompt_tokens": 4,
+        "processed_prompt_tokens": 12, "generated_tokens": 3,
+    }
+    path.write_text("".join(json.dumps(row) + "\n" for row in rows))
+    summary = project_results(results_root=results, rebuild=True)
+    output = results / "analytics" / "dashboard"
+    exported = export_dashboard_data(database_path=Path(summary.database_path), output_dir=output)
+    payload = json.loads((output / "runs" / "run-native.json").read_text())
+    timing = payload["native_timings"][0]
+    assert timing["prefill_tokens_per_second_avg"] == 100.0
+    assert timing["decode_tokens_per_second_avg"] == 20.0
+    assert timing["cached_prompt_tokens"] == 4
+    assert timing["decode_ms_avg"] is None
+    assert json.loads(Path(exported["overview"]).read_text())["cells"][0]["primary_value"] == 0.8

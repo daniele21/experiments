@@ -729,6 +729,55 @@ export function RunPage({ runId }: { runId: string }) {
               </div>
             ))}
           </div>
+          {!!payload?.native_timings?.length && (
+            <details className="timeline-details">
+              <summary>Native llama.cpp timings</summary>
+              <p className="muted">Mean of backend-reported per-case rates (not end-to-end throughput). Cached and processed prompt tokens remain separate; TTFT is not inferred.</p>
+              <div className="table-scroll">
+                <table>
+                  <thead><tr><th>Model / capability</th><th>Prefill tok/s</th><th>Decode tok/s</th><th>Cached / processed tokens</th><th>Cases with prefill / decode</th></tr></thead>
+                  <tbody>
+                    {payload.native_timings.map((row) => (
+                      <tr key={row.model_key + row.capability_id + row.source}>
+                        <td>{row.model_key} · {capabilityLabel(row.capability_id)}</td>
+                        <td>{row.prefill_tokens_per_second_avg?.toFixed(1) ?? '—'}</td>
+                        <td>{row.decode_tokens_per_second_avg?.toFixed(1) ?? '—'}</td>
+                        <td>{row.cached_prompt_tokens ?? '—'} / {row.processed_prompt_tokens ?? '—'}</td>
+                        <td>{row.prefill_rate_case_count} / {row.decode_rate_case_count}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </details>
+          )}
+          <details className="timeline-details">
+            <summary>Out-of-core · memory and process I/O evidence</summary>
+            <p className="muted">Host-wide sampled values, not model-attributed RAM or SSD throughput. Swap delta is the largest signed change within a sampled case; deltas are not summed across cases. Physical footprint and cumulative disk/page-in counters describe one owned backend process; read rates are OS-accounted I/O, not raw SSD bandwidth.</p>
+            <div className="table-scroll">
+              <table>
+                <thead><tr><th>Model / capability</th><th>Swap peak</th><th>Max case delta</th><th>Worst pressure</th><th>Cases with delta / pressure</th><th>Physical footprint peak</th><th>Process reads (mean case B/s)</th><th>Max case page-ins</th><th>Read cases</th></tr></thead>
+                <tbody>
+                  {payload?.resources.map((resource) => {
+                    const delta = resource.system_swap_delta_bytes_max_per_case;
+                    return (
+                      <tr key={resource.model_key + resource.capability_id}>
+                        <td>{resource.model_key} · {capabilityLabel(resource.capability_id)}</td>
+                        <td>{bytes(resource.system_swap_used_bytes_peak)}</td>
+                        <td>{delta == null ? '—' : `${delta < 0 ? '−' : '+'}${bytes(Math.abs(delta))}`}</td>
+                        <td>{resource.host_memory_pressure_max ?? '—'}</td>
+                        <td>{resource.swap_delta_case_count ?? '—'} / {resource.pressure_case_count ?? '—'}</td>
+                        <td>{bytes(resource.process_physical_footprint_bytes_peak)}</td>
+                        <td>{resource.process_disk_read_bytes_per_second_avg == null ? '—' : `${bytes(resource.process_disk_read_bytes_per_second_avg)}/s`}</td>
+                        <td>{resource.process_pageins_delta_max_per_case ?? '—'}</td>
+                        <td>{resource.disk_read_case_count ?? '—'}</td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </details>
         </div>
       </section>
       <section className="analysis-card">

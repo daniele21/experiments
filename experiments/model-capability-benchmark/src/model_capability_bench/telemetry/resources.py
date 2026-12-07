@@ -1,9 +1,11 @@
 from __future__ import annotations
 
 import dataclasses
+import math
 import threading
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
+from itertools import pairwise
 from typing import Any
 
 from benchmark_core import InferenceProvider, InferenceRequest, InferenceResult
@@ -14,13 +16,24 @@ _RESOURCE_SOURCE = "korgis:/api/v1/resources"
 def _number(value: Any) -> float | None:
     if isinstance(value, bool) or not isinstance(value, (int, float)):
         return None
-    return float(value)
+    try:
+        numeric = float(value)
+    except OverflowError:
+        return None
+    return numeric if math.isfinite(numeric) else None
 
 
 def _metric_value(value: Any) -> tuple[float | None, str]:
     if not isinstance(value, Mapping):
         return None, "unavailable"
     return _number(value.get("value")), str(value.get("source") or "unavailable")
+
+
+def _measured_counter(value: Any) -> int | None:
+    if not isinstance(value, Mapping) or value.get("source") != "measured":
+        return None
+    numeric = value.get("value")
+    return numeric if type(numeric) is int and 0 <= numeric < 2**64 else None
 
 
 @dataclass(frozen=True)
@@ -38,6 +51,12 @@ class ResourceSample:
     accelerator_memory_bytes: float | None
     sources: Mapping[str, str]
     platform: str | None = None
+    system_swap_used_bytes: float | None = None
+    host_memory_pressure: str | None = None
+    process_physical_footprint_bytes: float | None = None
+    process_disk_read_bytes: int | None = None
+    process_pageins: int | None = None
+    process_counter_epoch: int | None = None
 
     def to_record(self) -> dict[str, Any]:
         return dataclasses.asdict(self)
@@ -55,6 +74,13 @@ class ResourceSummary:
     system_available_memory_bytes_min: float | None
     accelerator_memory_bytes_peak: float | None
     sampling_error_count: int = 0
+    system_swap_used_bytes_peak: float | None = None
+    system_swap_delta_bytes: float | None = None
+    host_memory_pressure_max: str | None = None
+    process_physical_footprint_bytes_peak: float | None = None
+    process_disk_read_bytes_delta: int | None = None
+    process_disk_read_bytes_per_second: float | None = None
+    process_pageins_delta: int | None = None
 
     def to_record(self) -> dict[str, Any]:
         return dataclasses.asdict(self)
@@ -97,6 +123,20 @@ def parse_korgis_resource_sample(
     accelerator, accelerator_source = _metric_value(
         system.get("accelerator_memory_bytes")
     )
+    swap, swap_source = _metric_value(system.get("swap_used_bytes"))
+    footprint = _measured_counter(runtime.get("process_physical_footprint_bytes"))
+    disk_read = _measured_counter(runtime.get("process_disk_read_bytes"))
+    pageins = _measured_counter(runtime.get("process_pageins"))
+    epoch = _measured_counter(runtime.get("process_counter_epoch"))
+    # Shared server-process counters are not attributable to a model.
+    if runtime.get("scope") != "owned_backend_process":
+        footprint = disk_read = pageins = epoch = None
+    # Pressure is the host guard's own classification, not a Metal metric.
+    host = payload.get("host_memory")
+    pressure = host.get("pressure") if isinstance(host, Mapping) else None
+    if pressure not in ("normal", "elevated", "critical"):
+        pressure = None
+    pressure_source = str(host.get("source") or "unavailable") if pressure is not None else "unavailable"
     captured_monotonic = _number(observation.get("captured_at_monotonic"))
     if captured_monotonic is None:
         return None
@@ -119,8 +159,20 @@ def parse_korgis_resource_sample(
             "system_total_memory_bytes": total_source,
             "system_available_memory_bytes": available_source,
             "accelerator_memory_bytes": accelerator_source,
+            "system_swap_used_bytes": swap_source,
+            "host_memory_pressure": pressure_source,
+            "process_physical_footprint_bytes": "measured" if footprint is not None else "unavailable",
+            "process_disk_read_bytes": "measured" if disk_read is not None else "unavailable",
+            "process_pageins": "measured" if pageins is not None else "unavailable",
+            "process_counter_epoch": "measured" if epoch is not None else "unavailable",
         },
         platform=str(observation["platform"]) if observation.get("platform") else None,
+        system_swap_used_bytes=swap,
+        host_memory_pressure=pressure,
+        process_physical_footprint_bytes=footprint,
+        process_disk_read_bytes=disk_read,
+        process_pageins=pageins,
+        process_counter_epoch=epoch,
     )
 
 
@@ -174,7 +226,34 @@ def summarize_resource_samples(
         if len(ordered) > 1 and duration_seconds >= 0
         else None
     )
+    swap = [s.system_swap_used_bytes for s in ordered if s.system_swap_used_bytes is not None]
+    first_swap, last_swap = ordered[0].system_swap_used_bytes, ordered[-1].system_swap_used_bytes
+    swap_delta = (last_swap - first_swap if duration_seconds > 0
+                  and first_swap is not None and last_swap is not None else None)
+    levels = {"normal": 0, "elevated": 1, "critical": 2}
+    pressure = [s.host_memory_pressure for s in ordered if s.host_memory_pressure in levels]
     scopes = {sample.scope for sample in ordered}
+    same_process = (
+        scopes == {"owned_backend_process"}
+        and len({sample.runtime_key for sample in ordered}) == 1
+        and ordered[0].process_counter_epoch is not None
+        and ordered[0].process_counter_epoch > 0
+        and all(sample.process_counter_epoch == ordered[0].process_counter_epoch for sample in ordered)
+    )
+
+    def counter_delta(field: str) -> int | None:
+        if not same_process or duration_seconds <= 0:
+            return None
+        values = [getattr(sample, field) for sample in ordered]
+        if any(value is None for value in values):
+            return None
+        if any(right < left for left, right in pairwise(values)):
+            return None
+        return values[-1] - values[0]
+
+    footprint = [sample.process_physical_footprint_bytes for sample in ordered
+                 if sample.process_physical_footprint_bytes is not None]
+    disk_delta = counter_delta("process_disk_read_bytes")
     return ResourceSummary(
         source=_RESOURCE_SOURCE,
         scope=next(iter(scopes)) if len(scopes) == 1 else "mixed",
@@ -186,6 +265,13 @@ def summarize_resource_samples(
         system_available_memory_bytes_min=min(available) if available else None,
         accelerator_memory_bytes_peak=max(accelerator) if accelerator else None,
         sampling_error_count=sampling_error_count,
+        system_swap_used_bytes_peak=max(swap) if swap else None,
+        system_swap_delta_bytes=swap_delta,
+        host_memory_pressure_max=max(pressure, key=levels.__getitem__) if pressure else None,
+        process_physical_footprint_bytes_peak=max(footprint) if footprint and same_process else None,
+        process_disk_read_bytes_delta=disk_delta,
+        process_disk_read_bytes_per_second=disk_delta / duration_seconds if disk_delta is not None else None,
+        process_pageins_delta=counter_delta("process_pageins"),
     )
 
 
