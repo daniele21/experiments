@@ -217,3 +217,26 @@ class MappingRecoveryTests(unittest.TestCase):
         for row,reason in ((sample(native_pressure=2,pageouts_bytes=5*g.MIB),"mapping_warning_paging_growth"),(sample(native_pressure=2,compressor_bytes=257*g.MIB),"mapping_warning_compressor_growth"),(sample(native_pressure=1,swap_bytes=5*g.MIB),"mapping_warning_paging_growth")):
             r=g.MappingRecovery(); r.check(w,b,0,mapping=True)
             with self.assertRaisesRegex(g.Refusal,reason): r.check(row,w,1,mapping=True)
+
+class IdlePreflightTests(unittest.TestCase):
+    def wait(self,samples,reference=None):
+        rows=[]; ticks=[0]; it=iter(samples)
+        value=g.idle_preflight(rows,lambda:next(it),reference=reference,clock=lambda:ticks[0],sleep=lambda n:ticks.__setitem__(0,ticks[0]+n))
+        return rows,value
+    def test_waits_until_three_normal_stable_samples(self):
+        b=sample(); w=sample(native_pressure=2)
+        rows,end=self.wait([w,w,b,b,b])
+        self.assertEqual(len(rows),5)
+        self.assertEqual(end,b)
+    def test_persistent_warning_stops(self):
+        with self.assertRaisesRegex(g.Refusal,"preflight_warning_timeout"):
+            self.wait([sample(native_pressure=2)]*32)
+    def test_critical_unknown_or_paging_are_not_recoverable(self):
+        b=sample()
+        for row in (sample(native_pressure=4),sample(native_pressure=None),sample(pageouts_bytes=5*g.MIB)):
+            with self.assertRaises(g.Refusal): self.wait([b,row])
+        with self.assertRaisesRegex(g.Refusal,"preflight_paging_growth"):
+            self.wait([sample(swap_bytes=5*g.MIB)],reference=b)
+    def test_normal_but_insufficient_pending_metadata_headroom_stops(self):
+        with self.assertRaisesRegex(g.Refusal,"preflight_not_stable"):
+            self.wait([sample(available_estimate_bytes=g.FLOOR)]*32)

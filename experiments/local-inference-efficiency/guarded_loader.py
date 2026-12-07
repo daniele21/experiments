@@ -123,6 +123,34 @@ def stable(rows):
             and first["available_estimate_bytes"]-min(r["available_estimate_bytes"] for r in tail)<=128*MIB
             and all(max(r[k] for r in tail)-first[k]<=MIB for k in ("swap_bytes","pageouts_bytes","swapouts_bytes")))
 
+PREFLIGHT_WAIT_SECONDS=60
+PREFLIGHT_PAGING=4*MIB
+
+def idle_preflight(rows, sample, *, reference=None, clock=time.monotonic, sleep=time.sleep):
+    """Observe only: no child, hash, new memory grant or OS memory manipulation.
+    Require three stable normal samples, not merely a large available estimate.
+    Retain the original reference across bundle verification.
+    """
+    started=clock()
+    previous=reference
+    for i in range(32):
+        row=sample()
+        rows.append({"elapsed_s":clock()-started,**row})
+        if reference is None:
+            reference=row
+        if previous is None:
+            previous=row
+        guard(row,reference,previous,allow_mapping_warning=True)
+        if any(row[k]-reference[k]>PREFLIGHT_PAGING for k in ("swap_bytes","swapouts_bytes","pageouts_bytes")):
+            raise Refusal("preflight_paging_growth")
+        previous=row
+        if len(rows)>=3 and stable(rows) and all(r["available_estimate_bytes"]>=FLOOR+(3*METADATA+1)//2 for r in rows[-3:]):
+            return row
+        if clock()-started>=PREFLIGHT_WAIT_SECONDS or i==31:
+            break
+        sleep(min(2,max(0,PREFLIGHT_WAIT_SECONDS-(clock()-started))))
+    raise Refusal("preflight_warning_timeout" if row.get("native_pressure")==2 else "preflight_not_stable")
+
 def artifact(directory,source,tree,sha,*,generate=False):
     root=Path(directory).expanduser().resolve()
     binary=root/"korgis-qwen4-guarded-loader"
@@ -389,6 +417,17 @@ def run(args):
     start=time.monotonic()
     epoch=None
     recovery=MappingRecovery()
+    report["preflight_memory"]={"before_hash":[],"after_hash":[]}
+    def idle_sample():
+        row=host.sample()
+        if getattr(args,"require_single_runner",False):
+            row["runner_workers"]=host.runner_workers()
+        return row
+    def checked_idle_sample():
+        row=idle_sample()
+        if getattr(args,"require_single_runner",False) and row["runner_workers"]!=1:
+            raise Refusal("shared_runner_busy_or_unavailable")
+        return row
     def permit(n):
         nonlocal allowance
         allowance=n
@@ -439,8 +478,10 @@ def run(args):
         if getattr(args,"require_single_runner",False) and host.runner_workers()!=1:
             raise Refusal("shared_runner_busy_or_unavailable")
         binary=artifact(args.candidate_dir,args.expected_source,args.expected_tree,args.expected_binary_sha256,generate=generate)
-        model=Path(args.first_shard).expanduser().resolve()
-        # Explicit rehash; the observation baseline begins only after verification.
+        model=Path(args.first_shard).expanduser()
+        # Do not rehash 35GB while the machine is already under warning.
+        # These samples are separate from timed inference and native allocations.
+        pre_hash=idle_preflight(report["preflight_memory"]["before_hash"],checked_idle_sample)
         model_stamps=[vi.stamp((model.parent/n).stat()) for n in vi.SHARD_NAMES]
         vi.verify_bundle(model)
         if model_stamps!=[vi.stamp((model.parent/n).stat()) for n in vi.SHARD_NAMES]:
@@ -451,8 +492,9 @@ def run(args):
         report["identity_verified"]=True
         report["identity"]={"model_manifest_sha256":vi.MANIFEST,"binary_sha256":args.expected_binary_sha256,
                             "source":args.expected_source,"tree":args.expected_tree}
+        post_hash=idle_preflight(report["preflight_memory"]["after_hash"],checked_idle_sample,reference=pre_hash)
         start=time.monotonic()
-        baseline=previous=host.sample()
+        baseline=previous=post_hash
         report["memory_before"]=baseline
         guard(baseline,baseline,baseline,pending=METADATA)
         settle()
@@ -503,6 +545,11 @@ def run(args):
         report["mapping_warning_recovery"]={"warning_samples":recovery.samples,"recovered_transitions":recovery.recovered,"recovered_seconds":recovery.spent,"unresolved":recovery.started is not None,"max_warning_seconds":WARNING_SECONDS}
         if child is None:
             report["cleanup_complete"]=True
+        if baseline is None:
+            # Refusals before native start must not claim zero observed memory
+            # growth or hide the prehash / posthash samples.
+            report["metrics"]={"allocated_bytes":0,"peak_footprint_bytes":None,"swap_delta_bytes":None,
+                               "sampled_process_read_bytes":None,"peak_swap_growth_bytes":None}
         if baseline:
             after=host.sample()
             if getattr(args,"require_single_runner",False):

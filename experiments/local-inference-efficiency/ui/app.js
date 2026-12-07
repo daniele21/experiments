@@ -62,9 +62,18 @@ function showDetail(r){
  el("run-summary").textContent=[r.variant,r.status,r.scope,r.reason||"",r.cleanup_complete===true?"owned process cleanup confirmed":""].filter(Boolean).join(" · ");
  const timeline=el("timeline");timeline.replaceChildren();
  const rows=Array.isArray(r.timeline)?r.timeline.filter(x=>x&&typeof x==="object").slice(0,2048):[];
- if(!rows.length){timeline.textContent="No sampled timeline available for this observation.";}
+ if(!rows.length){timeline.textContent="No sampled native timeline available for this observation.";}
  else for(const [key,label,unit,scale,color] of [
  ["available_estimate_bytes","Host available estimate","GiB",1073741824,"#70dfc3"],["footprint_bytes","Owned process footprint","GiB",1073741824,"#78b8ff"],["compressor_bytes","System compressor","GiB",1073741824,"#eab676"],["swap_bytes","System swap","MiB",1048576,"#ef9b9b"],["process_read_bytes","Process cumulative reads","MiB",1048576,"#c0abff"],["native_pressure","Native pressure (1 normal, 2 warning, 4 critical)","level",1,"#eab676"]])timeline.append(timelinePlot(rows,key,label,unit,scale,color));
+ const preflight=r.preflight_memory;
+ if(preflight&&typeof preflight==="object"){
+   for(const [key,label] of [["before_hash","Before bundle hash"],["after_hash","After bundle hash"]]){
+     const samples=Array.isArray(preflight[key])?preflight[key].filter(x=>x&&typeof x==="object").slice(0,32):[];
+     if(!samples.length)continue;
+     const heading=document.createElement("h3");heading.textContent=label;timeline.append(heading);
+     for(const [field,title,unit,scale,color] of [["available_estimate_bytes","Available estimate","GiB",1073741824,"#70dfc3"],["compressor_bytes","System compressor","GiB",1073741824,"#eab676"],["native_pressure","Native pressure","level",1,"#eab676"]])timeline.append(timelinePlot(samples,field,title,unit,scale,color));
+   }
+ }
  const allocations=el("allocations");allocations.replaceChildren();
  const phases=r.phases&&typeof r.phases==="object"?r.phases:{};
  for(const name of ["model_loaded","context_ready","released"]){const p=document.createElement("p");p.textContent=name.replaceAll("_"," ")+": "+(phases[name]?"observed":"not observed");allocations.append(p);}
