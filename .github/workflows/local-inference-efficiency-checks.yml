@@ -1,0 +1,27 @@
+name: Local inference efficiency checks
+on:
+  pull_request:
+    paths:
+      - "experiments/local-inference-efficiency/**"
+      - ".github/workflows/local-inference-efficiency-checks.yml"
+  push:
+    branches: [main, feat/local-inference-efficiency]
+    paths:
+      - "experiments/local-inference-efficiency/**"
+      - ".github/workflows/local-inference-efficiency-checks.yml"
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: experiments/local-inference-efficiency
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python3 -m unittest discover -s tests -v
+      - run: python3 lab.py plan
+      - run: node --check ui/app.js
+      - name: Native reader smoke
+        run: python3 native/llama-cpp/scripts/native/run_expert_reader_smoke.py

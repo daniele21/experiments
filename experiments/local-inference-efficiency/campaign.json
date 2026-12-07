@@ -1,0 +1,269 @@
+{
+  "schema": "inference-efficiency-campaign/v1",
+  "id": "qwen4-35b-a3b",
+  "model": {
+    "id": "unsloth/Qwen4-35B-A3B-GGUF",
+    "quantization": "UD-Q4_K_M",
+    "manifest_sha256": "ec0f689348a300bad004fb50feccb67914a5ca1263111c33d544a2f2d82e250c",
+    "shards": 2,
+    "bytes": 35184587040
+  },
+  "upstream": "1579b02545274244eb159d204218d8dfab37baf0",
+  "variants": [
+    {
+      "id": "official-mmap",
+      "runtime": "llama.cpp",
+      "hypothesis": "OS-managed mmap",
+      "config": {
+        "lazy": "off",
+        "expert_placement": "auto"
+      }
+    },
+    {
+      "id": "official-lazy",
+      "runtime": "llama.cpp",
+      "hypothesis": "Lazy PLE + CPU mapped experts",
+      "config": {
+        "lazy": "on",
+        "expert_placement": "cpu"
+      }
+    },
+    {
+      "id": "official-cache-1g",
+      "runtime": "llama.cpp",
+      "hypothesis": "Native expert cache",
+      "config": {
+        "lazy": "on",
+        "expert_placement": "cpu",
+        "cache_mib": 1024
+      }
+    },
+    {
+      "id": "official-cache-2g",
+      "runtime": "llama.cpp",
+      "hypothesis": "Larger native expert cache",
+      "config": {
+        "lazy": "on",
+        "expert_placement": "cpu",
+        "cache_mib": 2048
+      }
+    },
+    {
+      "id": "explicit-streaming-1g",
+      "runtime": "patched llama.cpp",
+      "hypothesis": "Explicit PLE and expert reads",
+      "config": {
+        "cache_mib": 1024,
+        "file_only": true,
+        "ple_file_only": true,
+        "io_workers": 1
+      }
+    },
+    {
+      "id": "explicit-streaming-2g",
+      "runtime": "patched llama.cpp",
+      "hypothesis": "Cache budget sensitivity",
+      "config": {
+        "cache_mib": 2048,
+        "file_only": true,
+        "ple_file_only": true,
+        "io_workers": 1
+      }
+    },
+    {
+      "id": "explicit-pipeline",
+      "runtime": "patched llama.cpp",
+      "hypothesis": "Coalesced parallel reads and adaptive prefill",
+      "config": {
+        "cache_mib": 1024,
+        "file_only": true,
+        "ple_file_only": true,
+        "io_workers": 4,
+        "adaptive_prefill": true
+      }
+    },
+    {
+      "id": "korgis-managed",
+      "runtime": "Korgis",
+      "hypothesis": "Managed runtime overhead",
+      "config": {
+        "context": 1024
+      }
+    }
+  ],
+  "workloads": [
+    {
+      "id": "smoke",
+      "prompt": "Explain what local AI is.",
+      "max_tokens": 64
+    },
+    {
+      "id": "chat",
+      "input_tokens": 128,
+      "output_tokens": 128
+    },
+    {
+      "id": "document",
+      "input_tokens": 2048,
+      "output_tokens": 256
+    },
+    {
+      "id": "long-context",
+      "input_tokens": 8192,
+      "output_tokens": 256
+    }
+  ],
+  "future": [
+    "E1 independent PLE/MoE modes",
+    "E2 cache size sweep",
+    "E3 mmap/pread/F_NOCACHE",
+    "E4 cache policy traces",
+    "E5 prefill waves",
+    "E6 I/O overlap",
+    "E7 quantization",
+    "E8 persistent KV",
+    "E9 speculative decoding"
+  ],
+  "performance_screen": {
+    "scope": "guarded_raw_greedy_64",
+    "profiles": [
+      {
+        "id": "serial-1g",
+        "cache_mib": 1024,
+        "io_workers": 0,
+        "io_pipeline": false
+      },
+      {
+        "id": "serial-2g",
+        "cache_mib": 2048,
+        "io_workers": 0,
+        "io_pipeline": false
+      },
+      {
+        "id": "pipeline-1w",
+        "cache_mib": 1024,
+        "io_workers": 1,
+        "io_pipeline": true
+      },
+      {
+        "id": "pipeline-2w",
+        "cache_mib": 1024,
+        "io_workers": 2,
+        "io_pipeline": true
+      },
+      {
+        "id": "pipeline-4w",
+        "cache_mib": 1024,
+        "io_workers": 4,
+        "io_pipeline": true
+      },
+      {
+        "id": "pipeline-2w-2g",
+        "cache_mib": 2048,
+        "io_workers": 2,
+        "io_pipeline": true
+      },
+      {
+        "id": "pipeline-2w-4g",
+        "cache_mib": 4096,
+        "io_workers": 2,
+        "io_pipeline": true
+      },
+      {
+        "id": "pipeline-2w-6g",
+        "cache_mib": 6144,
+        "io_workers": 2,
+        "io_pipeline": true
+      },
+      {
+        "id": "pipeline-2w-8g",
+        "cache_mib": 8192,
+        "io_workers": 2,
+        "io_pipeline": true
+      },
+      {
+        "id": "prefill-adaptive",
+        "cache_mib": 1024,
+        "io_workers": 2,
+        "io_pipeline": true,
+        "ubatch": 32,
+        "prefill_mode": "adaptive"
+      },
+      {
+        "id": "prefill-compact",
+        "cache_mib": 1024,
+        "io_workers": 2,
+        "io_pipeline": true,
+        "ubatch": 32,
+        "prefill_mode": "compact"
+      },
+      {
+        "id": "prefill-lookahead",
+        "cache_mib": 1024,
+        "io_workers": 2,
+        "io_pipeline": true,
+        "ubatch": 32,
+        "prefill_mode": "lookahead"
+      }
+    ],
+    "workload": "fixed raw prompt 10 tokens, 64 greedy tokens; ctx1024 batch32 ubatch8; verified bundle rehash before each run",
+    "caps": {
+      "single_mib": 2048,
+      "cumulative_mib": 5120
+    },
+    "interpretation": "Screening only; same-source matched greedy output required; repeat promising profiles at least three times before ranking. 4/8GiB deferred pending separate bounded budget qualification.",
+    "follow_up": {
+      "profiles": [
+        "serial-2g",
+        "pipeline-2w-2g"
+      ],
+      "memory_policy": "reclaim-aware",
+      "reference_run": 47759237285,
+      "reference_profile": "serial-1g",
+      "reference_artifact": 16033178193,
+      "acceptance": "64 exact integer token IDs match reference; same workload, model and upstream; all guard limits unchanged; compare as screening, not repeated benchmark",
+      "headroom_policy": "3 GiB + pending for first 1.75–2 GiB buffer after model_loaded before context_ready, reclaim-aware 2 GiB only; other guards unchanged"
+    },
+    "sweep": {
+      "memory_policy": "reclaim-sweep",
+      "generation_profiles": [
+        "pipeline-2w",
+        "serial-2g",
+        "pipeline-2w-2g",
+        "pipeline-2w-4g",
+        "pipeline-2w-6g",
+        "pipeline-2w-8g"
+      ],
+      "prefill_profiles": [
+        "pipeline-2w",
+        "prefill-adaptive",
+        "prefill-compact",
+        "prefill-lookahead"
+      ],
+      "replicates_top": 2,
+      "repeat_additional": 2,
+      "single_max_mib": 8192,
+      "cumulative_max_mib": 12288,
+      "available_reserve_mib": 2048,
+      "scope": "screening then replicate, no production qualification",
+      "reference": {
+        "generation": {
+          "run_id": 47759237285,
+          "artifact_id": 16033178193,
+          "token_ids_sha256": "3a829d36c493c3ef82b8d4f5dca0843e0dc0b51569b94a500158c77671766b27"
+        },
+        "prefill": {
+          "run_id": 47727616128,
+          "artifact_id": 16020154104,
+          "token_id": 2695
+        }
+      },
+      "campaign_paging_cap_mib": 1024,
+      "trial_paging_cap_mib": 512,
+      "paging_window_mib": 256,
+      "paging_window_seconds": 5,
+      "hash_paging_cap_mib": 64,
+      "bundle_verification": "once_per_campaign_with_stamp_rechecks"
+    }
+  }
+}

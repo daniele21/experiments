@@ -1,0 +1,126 @@
+name: Inference lab native qualification
+on:
+  pull_request:
+    paths:
+      - experiments/local-inference-efficiency/native/**
+      - .github/workflows/inference-lab-native.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: inference-lab-native-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, macos-15]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: ggml-org/llama.cpp
+          ref: 1579b02545274244eb159d204218d8dfab37baf0
+          path: upstream
+          persist-credentials: false
+      - name: Build full patched serving candidate (synthetic only)
+        shell: bash
+        run: |
+          set -euo pipefail
+          git -C upstream worktree add --detach "$RUNNER_TEMP/serving-upstream" 1579b02545274244eb159d204218d8dfab37baf0
+          bash experiments/local-inference-efficiency/native/llama-cpp/scripts/build_qwen4_candidate.sh "$RUNNER_TEMP/serving-upstream" "$RUNNER_TEMP/serving-candidate"
+      - name: Retain exact serving candidate
+        if: matrix.os == 'macos-15'
+        uses: actions/upload-artifact@v4
+        with:
+          name: inference-lab-serving-${{ github.run_id }}
+          path: ${{ runner.temp }}/serving-candidate/
+          retention-days: 7
+          if-no-files-found: error
+      - name: Build isolated actual loader with guarded allocator
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash experiments/local-inference-efficiency/native/llama-cpp/scripts/apply_qwen4_cache_pread_candidate.sh "$PWD/upstream"
+          python3 experiments/local-inference-efficiency/native/llama-cpp/scripts/prepare_qwen4_guarded_loader.py "$PWD/upstream"
+          cat >> upstream/src/CMakeLists.txt <<'CMAKE'
+
+          add_executable(korgis-qwen4-guarded-loader korgis-qwen4-guarded-loader.cpp)
+          target_link_libraries(korgis-qwen4-guarded-loader PRIVATE llama-common llama)
+          target_compile_features(korgis-qwen4-guarded-loader PRIVATE cxx_std_17)
+          CMAKE
+          flags=(-DGGML_NATIVE=OFF -DGGML_METAL=OFF)
+          if [[ "$(uname -s)" == Darwin ]]; then
+            test "$(uname -m)" = arm64
+            flags=(-DGGML_NATIVE=OFF -DGGML_METAL=ON -DGGML_METAL_EMBED_LIBRARY=ON)
+          fi
+          cmake -S upstream -B "$RUNNER_TEMP/qwen4-loader-build" -DCMAKE_BUILD_TYPE=Release \
+            -DLLAMA_BUILD_TESTS=OFF -DLLAMA_BUILD_SERVER=OFF -DLLAMA_BUILD_IS_DEV=OFF \
+            -DLLAMA_BUILD_UI=OFF -DLLAMA_USE_PREBUILT_UI=OFF -DBUILD_SHARED_LIBS=OFF "${flags[@]}"
+          cmake --build "$RUNNER_TEMP/qwen4-loader-build" --target korgis-qwen4-guarded-loader --parallel 3
+      - name: Verify native allocator grants, refusal and release on CPU fixture
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json, os, subprocess
+          from pathlib import Path
+          binary = Path(os.environ["RUNNER_TEMP"]) / "qwen4-loader-build/bin/korgis-qwen4-guarded-loader"
+          def run(commands, check=False):
+              return subprocess.run([str(binary),"--fixture"], input=commands, capture_output=True,
+                                    text=True, timeout=30, check=check)
+          ok = run("begin\nadmit 1\ncontinue 1\ncontinue fixture_ready\ncontinue released\n", True)
+          events = [json.loads(x) for x in ok.stdout.splitlines()]
+          assert [e["event"] for e in events] == ["request","allocated","fixture_ready","released"]
+          assert events[0] == {"event":"request","id":1,"kind":"buffer","bytes":8*1024**2}
+          assert events[1]["bytes"] == 8*1024**2 and events[-1]["model_bytes"] == 0
+          for commands, expected in (("begin\nstop\n",["request"]),
+                                     ("begin\nadmit 1\nstop\n",["request","allocated"])):
+              stopped = run(commands)
+              assert stopped.returncode != 0
+              assert [json.loads(x)["event"] for x in stopped.stdout.splitlines()] == expected
+          caps = subprocess.run([str(binary),"--cap-fixture"], input="begin\nadmit 1\nadmit 2\n",
+                                capture_output=True,text=True,timeout=30)
+          assert caps.returncode != 0
+          caps_events = [json.loads(x) for x in caps.stdout.splitlines()]
+          assert caps_events == [
+              {"event":"request","id":1,"kind":"mapping","bytes":1671168000},
+              {"event":"request","id":2,"kind":"mapping","bytes":2048*1024**2},
+              {"event":"native_refusal","reason":"allocation_cap","bytes":2048*1024**2}]
+          large = subprocess.run([str(binary),"--large-cap-fixture"],input="begin\nadmit 1\nadmit 2\nadmit 3\n",capture_output=True,text=True,timeout=30)
+          assert large.returncode != 0
+          assert [json.loads(x) for x in large.stdout.splitlines()] == [
+              {"event":"request","id":1,"kind":"mapping","bytes":2048*1024**2},
+              {"event":"request","id":2,"kind":"buffer","bytes":8192*1024**2},
+              {"event":"request","id":3,"kind":"buffer","bytes":2048*1024**2},
+              {"event":"native_refusal","reason":"allocation_cap","bytes":1024**2}]
+          mapping = subprocess.run([str(binary),"--large-mapping-fixture"],input="begin\n",capture_output=True,text=True,timeout=30)
+          assert mapping.returncode != 0
+          assert [json.loads(x) for x in mapping.stdout.splitlines()] == [{"event":"native_refusal","reason":"allocation_cap","bytes":2049*1024**2}]
+          print("actual allocator grant/refusal fixture and profile caps PASS")
+          PY
+      - name: Package exact loader executable
+        if: matrix.os == 'macos-15'
+        shell: bash
+        run: |
+          set -euo pipefail
+          dest="$RUNNER_TEMP/qwen4-loader-candidate"
+          mkdir "$dest"
+          cp "$RUNNER_TEMP/qwen4-loader-build/bin/korgis-qwen4-guarded-loader" "$dest/"
+          sha="$(shasum -a 256 "$dest/korgis-qwen4-guarded-loader" | awk '{print $1}')"
+          jq -n --arg source "$(git rev-parse HEAD)" --arg tree "$(git rev-parse HEAD^{tree})" \
+            --arg sha "$sha" '{schema:"experiments-qwen4-guarded-loader-artifact-v10",single_cap_bytes:8589934592,payload_cap_bytes:12884901888,experiments_checkout_commit:$source,experiments_checkout_tree:$tree,upstream_commit:"1579b02545274244eb159d204218d8dfab37baf0",binary_sha256:$sha,scope:"isolated_load_or_bounded_inference",max_generated_tokens:64,prefill_probe_tokens:[1,4,8,32],chunked_prefill_32:true,chunked_generation:true,boundary_outputs_probe:true,zero_output_graph_candidate:true,experiment_profiles:["serial-1g","serial-2g","pipeline-1w","pipeline-2w","pipeline-4w","pipeline-2w-2g","pipeline-2w-4g","pipeline-2w-6g","pipeline-2w-8g","prefill-adaptive","prefill-compact","prefill-lookahead"],profile_caps:"cache-plus-4g-v1",prefill_modes:true,inference_exercised:false,serving_authorized:false}' > "$dest/identity.json"
+          cat "$dest/identity.json"
+      - name: Retain experimental loader
+        if: matrix.os == 'macos-15'
+        uses: actions/upload-artifact@v4
+        with:
+          name: inference-lab-guarded-infer-${{ github.run_id }}
+          path: ${{ runner.temp }}/qwen4-loader-candidate/
+          retention-days: 7
+          if-no-files-found: error
