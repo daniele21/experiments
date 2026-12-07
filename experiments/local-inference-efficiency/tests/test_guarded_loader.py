@@ -301,3 +301,24 @@ class CacheBufferHeadroomTests(unittest.TestCase):
         b=sample()
         for pending,aware in ((g.MIB,True),(g.SINGLE,False)):
             with self.assertRaises(g.Refusal):g.guard(b,b,b,pending=pending,reclaim_aware=aware,cache_buffer=True)
+
+class SweepTests(unittest.TestCase):
+    def test_profile_caps_and_modes(self):
+        for cache in (4,6,8):
+            cfg=g.profile_config(f"pipeline-2w-{cache}g")
+            self.assertEqual(cfg["single_cap_bytes"],cache*1024*g.MIB)
+            self.assertEqual(cfg["payload_cap_bytes"],(cache+4)*1024*g.MIB)
+        self.assertEqual(g.profile_caps("serial-1g"),(g.SINGLE,g.TOTAL))
+        self.assertEqual(g.profile_config("prefill-lookahead")["ubatch"],32)
+    def test_sweep_headroom_replays_real_refusal_but_respects_floor(self):
+        w=sample(native_pressure=2,available_estimate_bytes=6180896768)
+        pending=2144813056+g.PADDING
+        g.guard(w,w,w,pending=pending,reclaim_aware=True,sweep=True)
+        for row in (dict(w,native_pressure=4),dict(w,swap_bytes=129*g.MIB),dict(w,available_estimate_bytes=g.SWEEP_FLOOR+pending-1)):
+            with self.assertRaises(g.Refusal):g.guard(row,w,w,pending=pending,reclaim_aware=True,sweep=True)
+        with self.assertRaises(g.Refusal):g.guard(w,w,w,pending=pending,sweep=True)
+    def test_large_mapping_limit_remains(self):
+        class Channel:
+            def send(self,s): pass
+            def receive(self):return {"event":"request","id":1,"kind":"mapping","bytes":g.SINGLE+1}
+        with self.assertRaises(g.Refusal):g.protocol(Channel(),{"allocations":[],"phases":{}},lambda **kw:sample(),lambda n:None,lambda:None,single_cap=g.MAX_SINGLE,total_cap=g.MAX_TOTAL)

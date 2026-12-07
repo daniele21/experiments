@@ -162,6 +162,48 @@
         "cache_mib": 2048,
         "io_workers": 2,
         "io_pipeline": true
+      },
+      {
+        "id": "pipeline-2w-4g",
+        "cache_mib": 4096,
+        "io_workers": 2,
+        "io_pipeline": true
+      },
+      {
+        "id": "pipeline-2w-6g",
+        "cache_mib": 6144,
+        "io_workers": 2,
+        "io_pipeline": true
+      },
+      {
+        "id": "pipeline-2w-8g",
+        "cache_mib": 8192,
+        "io_workers": 2,
+        "io_pipeline": true
+      },
+      {
+        "id": "prefill-adaptive",
+        "cache_mib": 1024,
+        "io_workers": 2,
+        "io_pipeline": true,
+        "ubatch": 32,
+        "prefill_mode": "adaptive"
+      },
+      {
+        "id": "prefill-compact",
+        "cache_mib": 1024,
+        "io_workers": 2,
+        "io_pipeline": true,
+        "ubatch": 32,
+        "prefill_mode": "compact"
+      },
+      {
+        "id": "prefill-lookahead",
+        "cache_mib": 1024,
+        "io_workers": 2,
+        "io_pipeline": true,
+        "ubatch": 32,
+        "prefill_mode": "lookahead"
       }
     ],
     "workload": "fixed raw prompt 10 tokens, 64 greedy tokens; ctx1024 batch32 ubatch8; verified bundle rehash before each run",
@@ -181,6 +223,29 @@
       "reference_artifact": 16033178193,
       "acceptance": "64 exact integer token IDs match reference; same workload, model and upstream; all guard limits unchanged; compare as screening, not repeated benchmark",
       "headroom_policy": "3 GiB + pending for first 1.75–2 GiB buffer after model_loaded before context_ready, reclaim-aware 2 GiB only; other guards unchanged"
+    },
+    "sweep": {
+      "memory_policy": "reclaim-sweep",
+      "generation_profiles": [
+        "pipeline-2w",
+        "serial-2g",
+        "pipeline-2w-2g",
+        "pipeline-2w-4g",
+        "pipeline-2w-6g",
+        "pipeline-2w-8g"
+      ],
+      "prefill_profiles": [
+        "pipeline-2w",
+        "prefill-adaptive",
+        "prefill-compact",
+        "prefill-lookahead"
+      ],
+      "replicates_top": 2,
+      "repeat_additional": 2,
+      "single_max_mib": 8192,
+      "cumulative_max_mib": 12288,
+      "available_reserve_mib": 2048,
+      "scope": "screening then replicate, no production qualification"
     }
   }
 }

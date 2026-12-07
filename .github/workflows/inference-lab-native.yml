@@ -92,7 +92,17 @@ jobs:
               {"event":"request","id":1,"kind":"mapping","bytes":1671168000},
               {"event":"request","id":2,"kind":"mapping","bytes":2048*1024**2},
               {"event":"native_refusal","reason":"allocation_cap","bytes":2048*1024**2}]
-          print("actual allocator grant/refusal fixture and cumulative cap PASS")
+          large = subprocess.run([str(binary),"--large-cap-fixture"],input="begin\nadmit 1\nadmit 2\nadmit 3\n",capture_output=True,text=True,timeout=30)
+          assert large.returncode != 0
+          assert [json.loads(x) for x in large.stdout.splitlines()] == [
+              {"event":"request","id":1,"kind":"mapping","bytes":2048*1024**2},
+              {"event":"request","id":2,"kind":"buffer","bytes":8192*1024**2},
+              {"event":"request","id":3,"kind":"buffer","bytes":2048*1024**2},
+              {"event":"native_refusal","reason":"allocation_cap","bytes":1024**2}]
+          mapping = subprocess.run([str(binary),"--large-mapping-fixture"],input="begin\n",capture_output=True,text=True,timeout=30)
+          assert mapping.returncode != 0
+          assert [json.loads(x) for x in mapping.stdout.splitlines()] == [{"event":"native_refusal","reason":"allocation_cap","bytes":2049*1024**2}]
+          print("actual allocator grant/refusal fixture and profile caps PASS")
           PY
       - name: Package exact loader executable
         if: matrix.os == 'macos-15'
@@ -104,7 +114,7 @@ jobs:
           cp "$RUNNER_TEMP/qwen4-loader-build/bin/korgis-qwen4-guarded-loader" "$dest/"
           sha="$(shasum -a 256 "$dest/korgis-qwen4-guarded-loader" | awk '{print $1}')"
           jq -n --arg source "$(git rev-parse HEAD)" --arg tree "$(git rev-parse HEAD^{tree})" \
-            --arg sha "$sha" '{schema:"experiments-qwen4-guarded-loader-artifact-v9",single_cap_bytes:2147483648,payload_cap_bytes:5368709120,experiments_checkout_commit:$source,experiments_checkout_tree:$tree,upstream_commit:"1579b02545274244eb159d204218d8dfab37baf0",binary_sha256:$sha,scope:"isolated_load_or_bounded_inference",max_generated_tokens:64,prefill_probe_tokens:[1,4,8,32],chunked_prefill_32:true,chunked_generation:true,boundary_outputs_probe:true,zero_output_graph_candidate:true,experiment_profiles:["serial-1g","serial-2g","pipeline-1w","pipeline-2w","pipeline-4w","pipeline-2w-2g"],inference_exercised:false,serving_authorized:false}' > "$dest/identity.json"
+            --arg sha "$sha" '{schema:"experiments-qwen4-guarded-loader-artifact-v10",single_cap_bytes:8589934592,payload_cap_bytes:12884901888,experiments_checkout_commit:$source,experiments_checkout_tree:$tree,upstream_commit:"1579b02545274244eb159d204218d8dfab37baf0",binary_sha256:$sha,scope:"isolated_load_or_bounded_inference",max_generated_tokens:64,prefill_probe_tokens:[1,4,8,32],chunked_prefill_32:true,chunked_generation:true,boundary_outputs_probe:true,zero_output_graph_candidate:true,experiment_profiles:["serial-1g","serial-2g","pipeline-1w","pipeline-2w","pipeline-4w","pipeline-2w-2g","pipeline-2w-4g","pipeline-2w-6g","pipeline-2w-8g","prefill-adaptive","prefill-compact","prefill-lookahead"],profile_caps:"cache-plus-4g-v1",prefill_modes:true,inference_exercised:false,serving_authorized:false}' > "$dest/identity.json"
           cat "$dest/identity.json"
       - name: Retain experimental loader
         if: matrix.os == 'macos-15'

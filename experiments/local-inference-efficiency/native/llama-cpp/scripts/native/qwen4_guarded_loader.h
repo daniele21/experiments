@@ -12,8 +12,14 @@
 
 namespace korgis::load_guard {
 constexpr uint64_t mib = 1024*1024;
-constexpr uint64_t single_cap = 2048*mib;
-constexpr uint64_t total_cap = 5ull*1024*mib;
+constexpr uint64_t mapping_cap = 2048*mib;
+inline uint64_t single_cap = mapping_cap;
+inline uint64_t total_cap = 5ull*1024*mib;
+inline void configure(uint64_t cache_mib) {
+    if (cache_mib!=1024 && cache_mib!=2048 && cache_mib!=4096 && cache_mib!=6144 && cache_mib!=8192) throw std::runtime_error("invalid cache profile");
+    single_cap=cache_mib>2048 ? cache_mib*mib : mapping_cap;
+    total_cap=(cache_mib+4096)*mib;
+}
 inline bool active = false;
 inline uint64_t sequence = 0, requested = 0;
 inline std::thread::id owner;
@@ -41,7 +47,8 @@ inline void print_footprint() {
 inline uint64_t before(const char * kind, uint64_t bytes) {
     if (!active || !bytes) return 0;
     require(owner == std::this_thread::get_id(), "unqualified allocation thread");
-    if (bytes > single_cap || bytes > total_cap-requested || sequence >= 512) {
+    const uint64_t limit = std::string(kind)=="mapping" ? mapping_cap : single_cap;
+    if (bytes > limit || bytes > total_cap-requested || sequence >= 512) {
         std::cout << "{\"event\":\"native_refusal\",\"reason\":\"allocation_cap\",\"bytes\":" << bytes << "}" << std::endl;
         throw std::runtime_error("native allocation cap exceeded");
     }

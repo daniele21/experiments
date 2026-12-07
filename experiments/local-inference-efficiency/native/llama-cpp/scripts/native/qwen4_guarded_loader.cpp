@@ -115,7 +115,7 @@ static void infer(llama_model * model, llama_context * ctx, int probe_tokens, bo
     guard::command("continue generation_done");
 }
 
-static void load(const char * path, bool generate, int probe_tokens, bool chunked, bool boundary_outputs, size_t cache_mib) {
+static void load(const char * path, bool generate, int probe_tokens, bool chunked, bool boundary_outputs, size_t cache_mib, bool adaptive) {
     const llama_model_tensor_buft_override overrides[] = {
         llm_ffn_exps_cpu_override(), {nullptr, nullptr},
     };
@@ -144,7 +144,7 @@ static void load(const char * path, bool generate, int probe_tokens, bool chunke
     auto c = llama_context_default_params();
     c.n_ctx = 1024;
     c.n_batch = 32;
-    c.n_ubatch = 8;
+    c.n_ubatch = adaptive ? 32 : 8;
     c.n_seq_max = 1;
     c.n_rs_seq = 0;
     c.ctx_type = LLAMA_CONTEXT_TYPE_DEFAULT;
@@ -154,7 +154,7 @@ static void load(const char * path, bool generate, int probe_tokens, bool chunke
     c.moe_cache_size = cache_mib*guard::mib;
     c.moe_cache_cpu_share = 0.0f;
     llama_context_ptr ctx(llama_init_from_model(model.get(), c));
-    guard::require(ctx && ctx->get_memory() && ctx->n_ctx() == 1024 && ctx->n_ubatch() == 8,
+    guard::require(ctx && ctx->get_memory() && ctx->n_ctx() == 1024 && ctx->n_ubatch() >= 1 && ctx->n_ubatch() <= c.n_ubatch && (adaptive || ctx->n_ubatch()==8),
                    "unexpected actual context geometry");
     uint64_t model_actual = 0, context = 0, compute = 0;
     for (const auto & [_, row] : ctx->memory_breakdown()) {
@@ -165,6 +165,7 @@ static void load(const char * path, bool generate, int probe_tokens, bool chunke
     guard::require(model_actual && context && compute, "incomplete actual context");
     guard::checkpoint("context_ready", model_actual, context, compute);
     if (generate) infer(model.get(),ctx.get(),probe_tokens,chunked,boundary_outputs);
+    std::cerr << "LAB_CONTEXT_UBATCH requested=" << c.n_ubatch << " actual=" << ctx->n_ubatch() << std::endl;
     ctx.reset();
     model.reset();
     guard::checkpoint("released",0,0,0);
@@ -194,6 +195,21 @@ int main(int argc, char ** argv) {
             guard::before("mapping",guard::single_cap);
             return 2;
         }
+        if (!generate && !std::strcmp(argv[1],"--large-cap-fixture")) {
+            guard::configure(8192);
+            guard::start();
+            guard::before("mapping",2048*guard::mib);
+            guard::before("buffer",8192*guard::mib);
+            guard::before("buffer",2048*guard::mib);
+            guard::before("buffer",guard::mib);
+            return 2;
+        }
+        if (!generate && !std::strcmp(argv[1],"--large-mapping-fixture")) {
+            guard::configure(8192);
+            guard::start();
+            guard::before("mapping",2049*guard::mib);
+            return 2;
+        }
         if (!generate && !std::strcmp(argv[1],"--fixture")) {
             fixture();
             return 0;
@@ -213,17 +229,29 @@ int main(int argc, char ** argv) {
         if (!profile) profile = "serial-1g";
         size_t cache_mib = 1024;
         const char * workers = nullptr;
+        bool adaptive=false, compact=false, lookahead=false;
         if (!std::strcmp(profile,"serial-2g")) cache_mib = 2048;
         else if (!std::strcmp(profile,"pipeline-1w")) workers = "1";
         else if (!std::strcmp(profile,"pipeline-2w")) workers = "2";
         else if (!std::strcmp(profile,"pipeline-4w")) workers = "4";
         else if (!std::strcmp(profile,"pipeline-2w-2g")) { cache_mib = 2048; workers = "2"; }
+        else if (!std::strcmp(profile,"pipeline-2w-4g")) { cache_mib = 4096; workers = "2"; }
+        else if (!std::strcmp(profile,"pipeline-2w-6g")) { cache_mib = 6144; workers = "2"; }
+        else if (!std::strcmp(profile,"pipeline-2w-8g")) { cache_mib = 8192; workers = "2"; }
+        else if (!std::strcmp(profile,"prefill-adaptive")) { adaptive=true; workers="2"; }
+        else if (!std::strcmp(profile,"prefill-compact")) { adaptive=compact=true; workers="2"; }
+        else if (!std::strcmp(profile,"prefill-lookahead")) { adaptive=compact=lookahead=true; workers="2"; }
         else if (std::strcmp(profile,"serial-1g")) return 2;
         if (!generate && std::strcmp(profile,"serial-1g")) return 2;
         if (workers && (setenv("KORGIS_QWEN_IO_PIPELINE","1",1) ||
                         setenv("KORGIS_QWEN_IO_WORKERS",workers,1))) return 2;
+        if (adaptive && (probe_tokens!=32 || chunked || boundary_outputs)) return 2;
+        if ((adaptive && setenv("KORGIS_QWEN_ADAPTIVE_PREFILL","1",1)) ||
+            (compact && setenv("KORGIS_QWEN_COMPACT_PREFILL","1",1)) ||
+            (lookahead && setenv("KORGIS_QWEN_WAVE_LOOKAHEAD","1",1))) return 2;
+        guard::configure(cache_mib);
         llama_backend_init();
-        load(argv[1],generate,probe_tokens,chunked,boundary_outputs,cache_mib);
+        load(argv[1],generate,probe_tokens,chunked,boundary_outputs,cache_mib,adaptive);
         guard::active = false;
         llama_backend_free();
         return 0;
