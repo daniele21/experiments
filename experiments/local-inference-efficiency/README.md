@@ -114,3 +114,32 @@ The source-owned `sweep.py` executes the fixed matrix in one exclusive central M
 ### Sweep v2: bounded transient paging and one bundle verification
 
 [47784267987](https://github.com/daniele21/local-runner-infra/actions/runs/47784267987) stopped at the first 1 GiB cache allocation after admission, at 17.86 s: swap/swapped-out +28,966,912 B in a single sample, pressure warning, available estimate 5,579,325,440 B, cleanup confirmed. This is actual small paging, not an OOM or failed model inference. New sweep-only budget permits up to 256 MiB/5 s on the warning rolling window, 512 MiB cumulative per trial and 1 GiB cumulative across the entire campaign (swap usage growth, pageouts and swapouts each bounded); immediate critical/unknown pressure, 2 GiB floor + pending, per-profile native caps, device headroom and cleanup checks unchanged. Idle preflight still requires stability; posthash may tolerate up to 64 MiB paging before settling. Verified bundle bytes are hashed once per process-local campaign and file stamps (device, inode, size, mtime, ctime, non-symlink) rechecked on every trial before/after use; no persisted trust or bypass for standalone commands. This reduces repeated 35 GB reads; measurements are warm/mixed cache, not cold. Test replays the observed paging burst and refuses larger bursts, cumulative overflow, critical pressure and low headroom. Prior 16 MiB/3 s and 128 MiB limits remain for non-sweep modes. No production policy change.
+## M6 32 GiB backend comparison
+
+The comparison uses the verified text GGUF and one sequence. The upstream
+build uses v1.1.1 with guard hooks, lazy PLE, mmap and CPU-placed experts.
+The streaming build uses the same upstream revision and the experimental
+file-only loader, with a 1 GiB cache and either serial reads or two I/O workers.
+Both builds use the same strict host and native allocation guards. A guard
+refusal describes the attempted configuration and its limits.
+
+Build both from a clean checkout of the exact upstream pin in `verify_inputs.py`.
+Use new scratch destinations for each build and evidence directory.
+
+```sh
+python3 native/llama-cpp/scripts/build_qwen4_comparison.py "$LLAMA_CHECKOUT" "$SCRATCH/official" official
+python3 native/llama-cpp/scripts/build_qwen4_comparison.py "$LLAMA_CHECKOUT" "$SCRATCH/streaming" streaming
+python3 comparison.py --first-shard "$QWEN_FIRST_SHARD" \
+  --official-artifact "$SCRATCH/official/artifact" \
+  --streaming-artifact "$SCRATCH/streaming/artifact" \
+  --evidence-dir "$SCRATCH/comparison"
+```
+
+The same fixed short prompt and 64-token cap precede the document test, which
+uses 2,048 input tokens at context 4,096 and checks the decoded answer against a
+specific JSON object. Three interleaved observations per workload are required
+for a median, with successful cleanup and zero observed growth in host swap.
+TTFT starts when the guarded process is allowed to evaluate the first graph
+and ends when the supervisor observes the first token. The first bundle
+verification can warm the filesystem cache. Results describe raw text
+inference through the diagnostic process.

@@ -1,0 +1,41 @@
+import unittest
+
+import comparison
+import guarded_loader as guard
+
+
+class ComparisonTests(unittest.TestCase):
+    def test_native_cap_and_failed_cleanup_are_distinct(self):
+        report = {"cleanup_complete": True, "status": "blocked",
+                  "reason": "native_allocation_cap", "inference_exercised": False}
+        self.assertEqual(comparison.result(report, "official-lazy", "smoke"),
+                         ("refused", "native_allocation_cap"))
+        report["cleanup_complete"] = False
+        self.assertEqual(comparison.result(report, "official-lazy", "smoke"),
+                         ("stop", "cleanup_not_confirmed"))
+
+    def test_successful_decode_with_swap_does_not_rank(self):
+        report = {"cleanup_complete": True, "status": "observed", "identity_verified": True,
+                  "generation": {"complete": True, "quality_pass": True},
+                  "metrics": dict.fromkeys(comparison.TIMINGS, 1) |
+                             {"peak_swap_growth_bytes": 1, "swap_delta_bytes": 0}}
+        self.assertEqual(comparison.result(report, "serial-1g", "document"), ("excluded", "new_swap"))
+        report["metrics"]["peak_swap_growth_bytes"] = 0
+        report["generation"]["quality_pass"] = False
+        self.assertEqual(comparison.result(report, "serial-1g", "document"),
+                         ("excluded", "document_answer_failed"))
+
+    def test_three_successes_and_full_metrics_required_for_median(self):
+        trials = [{"profile": "official-lazy", "workload": "document", "outcome": "observed",
+                   "metrics": dict.fromkeys(comparison.TIMINGS, timing)} for timing in (1, 3, 5)]
+        self.assertEqual(comparison.summarize(trials[:2]), [])
+        self.assertEqual(comparison.summarize(trials)[0]["median"]["ttft_s"], 3)
+        trials[1]["outcome"] = "excluded"
+        self.assertEqual(comparison.summarize(trials), [])
+
+    def test_comparison_rejects_reclaim_and_larger_cache_before_preflight(self):
+        for profile, policy in (("official-lazy", "reclaim-aware"), ("serial-2g", "strict")):
+            args = type("Args", (), {"comparison": "smoke", "command": "guarded-infer",
+                                     "profile": profile, "memory_policy": policy})()
+            with self.assertRaisesRegex(guard.Refusal, "invalid_comparison_profile"):
+                guard.run(args)
