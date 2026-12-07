@@ -275,3 +275,29 @@ class LargerCacheProfilesTests(unittest.TestCase):
         self.assertTrue(cfg["io_pipeline"])
         self.assertEqual(g.TOTAL,5*1024*g.MIB)
         self.assertEqual(g.SINGLE,2048*g.MIB)
+
+class CacheBufferHeadroomTests(unittest.TestCase):
+    def test_replay_actual_refusal(self):
+        w=sample(native_pressure=2,available_estimate_bytes=6180896768,compressor_bytes=16146546688,pageouts_bytes=27131904)
+        pending=2144813056+g.PADDING
+        with self.assertRaisesRegex(g.Refusal,"host_headroom"):
+            g.guard(w,w,w,pending=pending,reclaim_aware=True)
+        g.guard(w,w,w,pending=pending,reclaim_aware=True,cache_buffer=True)
+        self.assertEqual(g.headroom_required(pending,cache_buffer=True),3*1024*g.MIB+pending)
+        for row in (dict(w,native_pressure=4),dict(w,swap_bytes=129*g.MIB),dict(w,available_estimate_bytes=5*g.MIB)):
+            with self.assertRaises(g.Refusal):g.guard(row,w,w,pending=pending,reclaim_aware=True,cache_buffer=True)
+    def test_scope_and_only_one_buffer(self):
+        from copy import deepcopy
+        report={"experiment_profile":"serial-2g","effective_config":{"expert_cache_mib":2048},"phases":{"model_loaded":{}},
+                "pending_request":{"kind":"buffer","bytes":2144813056},"allocations":[]}
+        p=2144813056+g.PADDING
+        self.assertTrue(g.eligible_cache_buffer(report,p,True))
+        self.assertFalse(g.eligible_cache_buffer(report,p,False))
+        self.assertFalse(g.eligible_cache_buffer(report,p-1,True))
+        for key,value in (("pending_request",{"kind":"mapping","bytes":2144813056}),("phases",{}),("experiment_profile","serial-1g"),("allocations",[{"request":{"kind":"buffer","bytes":2144813056}}])):
+            q=deepcopy(report);q[key]=value
+            self.assertFalse(g.eligible_cache_buffer(q,p,True))
+    def test_no_relaxation_in_strict_or_small_request(self):
+        b=sample()
+        for pending,aware in ((g.MIB,True),(g.SINGLE,False)):
+            with self.assertRaises(g.Refusal):g.guard(b,b,b,pending=pending,reclaim_aware=aware,cache_buffer=True)

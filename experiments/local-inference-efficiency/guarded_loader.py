@@ -24,6 +24,8 @@ METADATA=768*MIB
 SINGLE=2048*MIB
 TOTAL=5*1024*MIB
 PADDING=65536
+CACHE_BUFFER_FLOOR=3*1024*MIB
+CACHE_BUFFER_MIN=1792*MIB
 PROFILES={"serial-1g":(1024,0),"serial-2g":(2048,0),"pipeline-1w":(1024,1),"pipeline-2w":(1024,2),"pipeline-4w":(1024,4),"pipeline-2w-2g":(2048,2)}
 
 def profile_config(name):
@@ -58,14 +60,34 @@ KEYS=("available_estimate_bytes","compressor_bytes","pageouts_bytes","swapouts_b
 class Refusal(ValueError):
     pass
 
-def guard(current,baseline,previous,*,pending=0,allow_mapping_warning=False,reclaim_aware=False):
+def headroom_required(pending,*,cache_buffer=False):
+    if cache_buffer:
+        if not CACHE_BUFFER_MIN<=pending<=SINGLE+PADDING:
+            raise Refusal("invalid_cache_buffer_geometry")
+        return CACHE_BUFFER_FLOOR+pending
+    return FLOOR+(3*pending+1)//2
+
+def eligible_cache_buffer(report,pending,reclaim_aware):
+    request=report.get("pending_request") or {}
+    phases=report.get("phases",{})
+    return (reclaim_aware and report.get("experiment_profile") in ("serial-2g","pipeline-2w-2g")
+            and report.get("effective_config",{}).get("expert_cache_mib")==2048
+            and request.get("kind")=="buffer" and type(request.get("bytes")) is int
+            and CACHE_BUFFER_MIN<=request["bytes"]<=SINGLE
+            and pending==request["bytes"]+PADDING
+            and "model_loaded" in phases and "context_ready" not in phases
+            and not any(CACHE_BUFFER_MIN<=a["request"]["bytes"]<=SINGLE and a["request"]["kind"]=="buffer" for a in report.get("allocations",[])))
+
+def guard(current,baseline,previous,*,pending=0,allow_mapping_warning=False,reclaim_aware=False,cache_buffer=False):
     if any(type(r.get(k)) is not int or r[k]<0 for r in (current,baseline,previous) for k in KEYS):
         raise Refusal("host_counters_unavailable")
     if current.get("native_pressure")!=1 and not (current.get("native_pressure")==2 and (reclaim_aware or (allow_mapping_warning and pending==0))):
         raise Refusal("native_pressure_not_normal")
     if current["total_bytes"]!=baseline["total_bytes"] or current["available_estimate_bytes"]>current["total_bytes"]:
         raise Refusal("host_geometry_invalid")
-    if current["available_estimate_bytes"]<FLOOR+(3*pending+1)//2:
+    if cache_buffer and not reclaim_aware:
+        raise Refusal("invalid_cache_buffer_policy")
+    if current["available_estimate_bytes"]<headroom_required(pending,cache_buffer=cache_buffer):
         raise Refusal("host_headroom")
     for k in ("pageouts_bytes","swapouts_bytes"):
         if current[k]<previous[k] or current[k]-baseline[k]>128*MIB:
@@ -478,12 +500,15 @@ def run(args):
         if getattr(args,"require_single_runner",False):
             row["runner_workers"]=host.runner_workers()
         proc=host.process(child.pid) if child is not None and child.poll() is None else {}
+        cache_buffer=eligible_cache_buffer(report,pending,reclaim_aware)
         entry={"elapsed_s":time.monotonic()-start,**row,**{k:v for k,v in proc.items() if k!="epoch"}}
+        if pending:
+            entry.update(pending_bytes=pending,headroom_required_bytes=headroom_required(pending,cache_buffer=cache_buffer),headroom_policy="cache-buffer-2g" if cache_buffer else "standard")
         report["timeline"].append(entry)
         if getattr(args,"require_single_runner",False) and row["runner_workers"]!=1:
             raise Refusal("shared_runner_busy_or_unavailable")
         mapping=child is not None and pending==0 and (report.get("pending_request") or {}).get("kind")=="mapping"
-        guard(row,baseline,previous,pending=pending,allow_mapping_warning=mapping,reclaim_aware=reclaim_aware)
+        guard(row,baseline,previous,pending=pending,allow_mapping_warning=mapping,reclaim_aware=reclaim_aware,cache_buffer=cache_buffer)
         if reclaim_aware:
             reclaim.check(row,time.monotonic())
         else:
@@ -585,6 +610,7 @@ def run(args):
     except (OSError,ValueError,TypeError,KeyError,subprocess.SubprocessError):
         report.update(status="blocked",reason="input_or_supervisor_failure")
     finally:
+        report["headroom_observation"]={"cache_buffer_policy":"3g-plus-pending-v1","cache_buffer_samples":sum(r.get("headroom_policy")=="cache-buffer-2g" for r in report["timeline"]),"standard_floor_bytes":FLOOR,"cache_buffer_floor_bytes":CACHE_BUFFER_FLOOR}
         report["reclaim_observation"]={"warning_samples":reclaim.warning_samples,"warning_grants":reclaim.warning_grants,"paging_window_seconds":RECLAIM_PAGING_WINDOW_SECONDS,"paging_window_bytes":RECLAIM_PAGING_WINDOW_BYTES}
         report["mapping_warning_recovery"]={"warning_samples":recovery.samples,"recovered_transitions":recovery.recovered,"recovered_seconds":recovery.spent,"unresolved":recovery.started is not None,"max_warning_seconds":WARNING_SECONDS}
         if child is None:

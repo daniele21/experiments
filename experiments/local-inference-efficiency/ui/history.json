@@ -657,5 +657,32 @@
       "peak_footprint_bytes": null,
       "swap_delta_bytes": null
     }
+  },
+  {
+    "schema": "inference-efficiency-run/v1",
+    "run_id": "historical-cache-2g-47779944152-serial",
+    "variant": "serial-2g",
+    "status": "blocked",
+    "scope": "guarded_inference",
+    "identity_verified": true,
+    "comparable": false,
+    "cleanup_complete": true,
+    "memory_policy": "reclaim-aware",
+    "reason": "host_headroom",
+    "source": "https://github.com/daniele21/local-runner-infra/actions/runs/47779944152",
+    "pending_request": {
+      "event": "request",
+      "id": 6,
+      "kind": "buffer",
+      "bytes": 2144813056
+    },
+    "notes": "Model loaded; refused before cache allocation. Available estimate 6180896768 B, compressor 16146546688 B, native warning, zero swap. No inference or device allocation failure.",
+    "metrics": {
+      "allocated_bytes": 2910992896,
+      "peak_footprint_bytes": 137397040,
+      "swap_delta_bytes": 0,
+      "peak_swap_growth_bytes": 0,
+      "sampled_process_read_bytes": 2606546944
+    }
   }
 ]

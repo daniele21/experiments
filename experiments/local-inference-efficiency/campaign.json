@@ -179,7 +179,8 @@
       "reference_run": 47759237285,
       "reference_profile": "serial-1g",
       "reference_artifact": 16033178193,
-      "acceptance": "64 exact integer token IDs match reference; same workload, model and upstream; all guard limits unchanged; compare as screening, not repeated benchmark"
+      "acceptance": "64 exact integer token IDs match reference; same workload, model and upstream; all guard limits unchanged; compare as screening, not repeated benchmark",
+      "headroom_policy": "3 GiB + pending for first 1.75–2 GiB buffer after model_loaded before context_ready, reclaim-aware 2 GiB only; other guards unchanged"
     }
   }
 }
