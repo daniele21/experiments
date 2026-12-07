@@ -8,7 +8,7 @@ from dataclasses import replace
 from pathlib import Path
 from urllib.parse import urlparse
 
-from imagegen_bench.pipelines import HIGHRES_PROFILE, LOCAL_PROFILES, build_local_plan, describe_plan
+from imagegen_bench.pipelines import HIGHRES_PROFILES, LOCAL_PROFILES, build_local_plan, describe_plan
 
 
 def main() -> int:
@@ -56,7 +56,7 @@ def main() -> int:
         )
         print(json.dumps(report, indent=2))
         return 0 if report["ready_for_probe"] else 1
-    if args.profile == HIGHRES_PROFILE and not args.manage_local_models:
+    if args.profile in HIGHRES_PROFILES and not args.manage_local_models:
         parser.error("highres live runs require a dedicated managed Korgis instance to release generators before 4K SR")
     # Require explicit live capability results before any full experiment.
     arm_specs = description["arms"]
@@ -75,8 +75,8 @@ def main() -> int:
         valid = set(report.get("verified_arms", []))
         if not valid <= {m.model_key for m in plan.models}:
             parser.error("capability report contains unknown arms")
-        if args.profile == HIGHRES_PROFILE and valid != {m.model_key for m in plan.models}:
-            parser.error("highres requires all four verified arms; inspect the preflight failures")
+        if args.profile in HIGHRES_PROFILES and valid != {m.model_key for m in plan.models}:
+            parser.error("highres requires all verified arms; inspect the preflight failures")
         original = plan.models
         plan = replace(plan, models=tuple(
             m for m in original if m.model_key in valid
@@ -98,7 +98,7 @@ def main() -> int:
         def provider_factory(model, store, environ):
             if model.provider_type == "korgis-image":
                 manager.ensure(model.model_id)
-            elif args.profile == HIGHRES_PROFILE:
+            elif args.profile in HIGHRES_PROFILES and model.provider_type == "kandinsky-imagesr":
                 manager.release_generators()
             return efficiency_provider_factory(model, store, environ)
 
