@@ -752,7 +752,8 @@
       "actual_ubatch": 8
     },
     "comparable": true,
-    "notes": "Mac mini M6, 32 GiB. Guarded diagnostic; filesystem cache uncontrolled."
+    "notes": "Mac mini M6, 32 GiB. Guarded diagnostic; filesystem cache uncontrolled.",
+    "campaign": "mac-mini-m6-qwen4"
   },
   {
     "schema": "inference-efficiency-run/v1",
@@ -800,7 +801,8 @@
       "actual_ubatch": 8
     },
     "comparable": true,
-    "notes": "Mac mini M6, 32 GiB. Guarded diagnostic; filesystem cache uncontrolled."
+    "notes": "Mac mini M6, 32 GiB. Guarded diagnostic; filesystem cache uncontrolled.",
+    "campaign": "mac-mini-m6-qwen4"
   },
   {
     "schema": "inference-efficiency-run/v1",
@@ -848,7 +850,8 @@
       "actual_ubatch": 8
     },
     "comparable": true,
-    "notes": "Mac mini M6, 32 GiB. Guarded diagnostic; filesystem cache uncontrolled."
+    "notes": "Mac mini M6, 32 GiB. Guarded diagnostic; filesystem cache uncontrolled.",
+    "campaign": "mac-mini-m6-qwen4"
   },
   {
     "schema": "inference-efficiency-run/v1",
@@ -896,7 +899,8 @@
       "actual_ubatch": 8
     },
     "comparable": true,
-    "notes": "Mac mini M6, 32 GiB. Guarded diagnostic; filesystem cache uncontrolled."
+    "notes": "Mac mini M6, 32 GiB. Guarded diagnostic; filesystem cache uncontrolled.",
+    "campaign": "mac-mini-m6-qwen4"
   },
   {
     "schema": "inference-efficiency-run/v1",
@@ -944,7 +948,8 @@
       "actual_ubatch": 8
     },
     "comparable": true,
-    "notes": "Mac mini M6, 32 GiB. Guarded diagnostic; filesystem cache uncontrolled."
+    "notes": "Mac mini M6, 32 GiB. Guarded diagnostic; filesystem cache uncontrolled.",
+    "campaign": "mac-mini-m6-qwen4"
   },
   {
     "schema": "inference-efficiency-run/v1",
@@ -992,7 +997,8 @@
       "actual_ubatch": 8
     },
     "comparable": true,
-    "notes": "Mac mini M6, 32 GiB. Guarded diagnostic; filesystem cache uncontrolled."
+    "notes": "Mac mini M6, 32 GiB. Guarded diagnostic; filesystem cache uncontrolled.",
+    "campaign": "mac-mini-m6-qwen4"
   },
   {
     "schema": "inference-efficiency-run/v1",
@@ -1040,7 +1046,8 @@
       "actual_ubatch": 8
     },
     "comparable": true,
-    "notes": "Mac mini M6, 32 GiB. Guarded diagnostic; filesystem cache uncontrolled."
+    "notes": "Mac mini M6, 32 GiB. Guarded diagnostic; filesystem cache uncontrolled.",
+    "campaign": "mac-mini-m6-qwen4"
   },
   {
     "schema": "inference-efficiency-run/v1",
@@ -1088,7 +1095,8 @@
       "actual_ubatch": 8
     },
     "comparable": true,
-    "notes": "Mac mini M6, 32 GiB. Guarded diagnostic; filesystem cache uncontrolled."
+    "notes": "Mac mini M6, 32 GiB. Guarded diagnostic; filesystem cache uncontrolled.",
+    "campaign": "mac-mini-m6-qwen4"
   },
   {
     "schema": "inference-efficiency-run/v1",
@@ -1136,7 +1144,8 @@
       "actual_ubatch": 8
     },
     "comparable": true,
-    "notes": "Mac mini M6, 32 GiB. Guarded diagnostic; filesystem cache uncontrolled."
+    "notes": "Mac mini M6, 32 GiB. Guarded diagnostic; filesystem cache uncontrolled.",
+    "campaign": "mac-mini-m6-qwen4"
   },
   {
     "schema": "inference-efficiency-run/v1",
@@ -1184,7 +1193,8 @@
       "actual_ubatch": 8
     },
     "comparable": true,
-    "notes": "Mac mini M6, 32 GiB. Guarded diagnostic; filesystem cache uncontrolled."
+    "notes": "Mac mini M6, 32 GiB. Guarded diagnostic; filesystem cache uncontrolled.",
+    "campaign": "mac-mini-m6-qwen4"
   },
   {
     "schema": "inference-efficiency-run/v1",
@@ -1232,7 +1242,8 @@
       "actual_ubatch": 8
     },
     "comparable": true,
-    "notes": "Mac mini M6, 32 GiB. Guarded diagnostic; filesystem cache uncontrolled."
+    "notes": "Mac mini M6, 32 GiB. Guarded diagnostic; filesystem cache uncontrolled.",
+    "campaign": "mac-mini-m6-qwen4"
   },
   {
     "schema": "inference-efficiency-run/v1",
@@ -1280,7 +1291,8 @@
       "actual_ubatch": 8
     },
     "comparable": true,
-    "notes": "Mac mini M6, 32 GiB. Guarded diagnostic; filesystem cache uncontrolled."
+    "notes": "Mac mini M6, 32 GiB. Guarded diagnostic; filesystem cache uncontrolled.",
+    "campaign": "mac-mini-m6-qwen4"
   },
   {
     "schema": "inference-efficiency-run/v1",
@@ -1313,6 +1325,7 @@
       "payload_cap_bytes": 5368709120
     },
     "comparable": false,
-    "notes": "Mac mini M6, 32 GiB. Guarded diagnostic; filesystem cache uncontrolled. Upstream loader requested 18.77 GiB in one operation; the diagnostic limit refused it before generation."
+    "notes": "Mac mini M6, 32 GiB. Guarded diagnostic; filesystem cache uncontrolled. Upstream loader requested 18.77 GiB in one operation; the diagnostic limit refused it before generation.",
+    "campaign": "mac-mini-m6-qwen4"
   }
 ]
