@@ -217,6 +217,7 @@ int main(int argc, char ** argv) {
         else if (!std::strcmp(profile,"pipeline-1w")) workers = "1";
         else if (!std::strcmp(profile,"pipeline-2w")) workers = "2";
         else if (!std::strcmp(profile,"pipeline-4w")) workers = "4";
+        else if (!std::strcmp(profile,"pipeline-2w-2g")) { cache_mib = 2048; workers = "2"; }
         else if (std::strcmp(profile,"serial-1g")) return 2;
         if (!generate && std::strcmp(profile,"serial-1g")) return 2;
         if (workers && (setenv("KORGIS_QWEN_IO_PIPELINE","1",1) ||

@@ -156,6 +156,12 @@
         "cache_mib": 1024,
         "io_workers": 4,
         "io_pipeline": true
+      },
+      {
+        "id": "pipeline-2w-2g",
+        "cache_mib": 2048,
+        "io_workers": 2,
+        "io_pipeline": true
       }
     ],
     "workload": "fixed raw prompt 10 tokens, 64 greedy tokens; ctx1024 batch32 ubatch8; verified bundle rehash before each run",
@@ -163,6 +169,17 @@
       "single_mib": 2048,
       "cumulative_mib": 5120
     },
-    "interpretation": "Screening only; same-source matched greedy output required; repeat promising profiles at least three times before ranking. 4/8GiB deferred pending separate bounded budget qualification."
+    "interpretation": "Screening only; same-source matched greedy output required; repeat promising profiles at least three times before ranking. 4/8GiB deferred pending separate bounded budget qualification.",
+    "follow_up": {
+      "profiles": [
+        "serial-2g",
+        "pipeline-2w-2g"
+      ],
+      "memory_policy": "reclaim-aware",
+      "reference_run": 47759237285,
+      "reference_profile": "serial-1g",
+      "reference_artifact": 16033178193,
+      "acceptance": "64 exact integer token IDs match reference; same workload, model and upstream; all guard limits unchanged; compare as screening, not repeated benchmark"
+    }
   }
 }

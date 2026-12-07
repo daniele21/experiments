@@ -458,5 +458,204 @@
       "peak_swap_growth_bytes": null,
       "sampled_process_read_bytes": null
     }
+  },
+  {
+    "schema": "inference-efficiency-run/v1",
+    "run_id": "historical-reclaim-47759237285-serial-1g",
+    "variant": "serial-1g",
+    "status": "observed",
+    "scope": "guarded_inference",
+    "identity_verified": true,
+    "comparable": false,
+    "cleanup_complete": true,
+    "memory_policy": "reclaim-aware",
+    "prefill_strategy": "native",
+    "source": "https://github.com/daniele21/local-runner-infra/actions/runs/47759237285",
+    "notes": "Single observation under warning; identical 64 greedy IDs to serial control. Do not rank as replicated benchmark.",
+    "effective_config": {
+      "ctx": 1024,
+      "batch": 32,
+      "ubatch": 8,
+      "expert_cache_mib": 1024,
+      "io_workers": 0,
+      "io_pipeline": false,
+      "file_only_moe": true,
+      "file_only_ple": true,
+      "adaptive_prefill": false
+    },
+    "reclaim_observation": {
+      "warning_grants": 12
+    },
+    "metrics": {
+      "prompt_tokens": 10,
+      "completion_tokens": 64,
+      "prefill_tps": 3.3262097008905926,
+      "decode_tps": 5.308689777443714,
+      "peak_footprint_bytes": 1315669984,
+      "swap_delta_bytes": 0,
+      "peak_swap_growth_bytes": 0,
+      "allocated_bytes": 4084968672,
+      "sampled_process_read_bytes": 11670065152,
+      "expert_logical_read_bytes": 21841346560,
+      "expert_read_ranges": 33351,
+      "cache_hit_rate": 0.49873748760032466,
+      "staging_bytes": 860160,
+      "cumulative_read_us": 4300498,
+      "upload_us": null
+    }
+  },
+  {
+    "schema": "inference-efficiency-run/v1",
+    "run_id": "historical-reclaim-47759237285-pipeline-1w",
+    "variant": "pipeline-1w",
+    "status": "observed",
+    "scope": "guarded_inference",
+    "identity_verified": true,
+    "comparable": false,
+    "cleanup_complete": true,
+    "memory_policy": "reclaim-aware",
+    "prefill_strategy": "native",
+    "source": "https://github.com/daniele21/local-runner-infra/actions/runs/47759237285",
+    "notes": "Single observation under warning; identical 64 greedy IDs to serial control. Do not rank as replicated benchmark.",
+    "effective_config": {
+      "ctx": 1024,
+      "batch": 32,
+      "ubatch": 8,
+      "expert_cache_mib": 1024,
+      "io_workers": 1,
+      "io_pipeline": true,
+      "file_only_moe": true,
+      "file_only_ple": true,
+      "adaptive_prefill": false
+    },
+    "reclaim_observation": {
+      "warning_grants": 12
+    },
+    "metrics": {
+      "prompt_tokens": 10,
+      "completion_tokens": 64,
+      "prefill_tps": 6.375355426065003,
+      "decode_tps": 6.238458233373593,
+      "peak_footprint_bytes": 1321732016,
+      "swap_delta_bytes": 0,
+      "peak_swap_growth_bytes": 0,
+      "allocated_bytes": 4084968672,
+      "sampled_process_read_bytes": 10851426304,
+      "expert_logical_read_bytes": 21841346560,
+      "expert_read_ranges": 32547,
+      "cache_hit_rate": 0.49873748760032466,
+      "staging_bytes": 6881280,
+      "cumulative_read_us": 4113775,
+      "upload_us": 6689014
+    }
+  },
+  {
+    "schema": "inference-efficiency-run/v1",
+    "run_id": "historical-reclaim-47759237285-pipeline-2w",
+    "variant": "pipeline-2w",
+    "status": "observed",
+    "scope": "guarded_inference",
+    "identity_verified": true,
+    "comparable": false,
+    "cleanup_complete": true,
+    "memory_policy": "reclaim-aware",
+    "prefill_strategy": "native",
+    "source": "https://github.com/daniele21/local-runner-infra/actions/runs/47759237285",
+    "notes": "Single observation under warning; identical 64 greedy IDs to serial control. Do not rank as replicated benchmark.",
+    "effective_config": {
+      "ctx": 1024,
+      "batch": 32,
+      "ubatch": 8,
+      "expert_cache_mib": 1024,
+      "io_workers": 2,
+      "io_pipeline": true,
+      "file_only_moe": true,
+      "file_only_ple": true,
+      "adaptive_prefill": false
+    },
+    "reclaim_observation": {
+      "warning_grants": 12
+    },
+    "metrics": {
+      "prompt_tokens": 10,
+      "completion_tokens": 64,
+      "prefill_tps": 6.536985939596943,
+      "decode_tps": 6.576663118052355,
+      "peak_footprint_bytes": 1324435424,
+      "swap_delta_bytes": 0,
+      "peak_swap_growth_bytes": 0,
+      "allocated_bytes": 4084968672,
+      "sampled_process_read_bytes": 10793177088,
+      "expert_logical_read_bytes": 21841346560,
+      "expert_read_ranges": 32547,
+      "cache_hit_rate": 0.49873748760032466,
+      "staging_bytes": 10321920,
+      "cumulative_read_us": 4529515,
+      "upload_us": 6683447
+    }
+  },
+  {
+    "schema": "inference-efficiency-run/v1",
+    "run_id": "historical-reclaim-47759237285-pipeline-4w",
+    "variant": "pipeline-4w",
+    "status": "observed",
+    "scope": "guarded_inference",
+    "identity_verified": true,
+    "comparable": false,
+    "cleanup_complete": true,
+    "memory_policy": "reclaim-aware",
+    "prefill_strategy": "native",
+    "source": "https://github.com/daniele21/local-runner-infra/actions/runs/47759237285",
+    "notes": "Single observation under warning; identical 64 greedy IDs to serial control. Do not rank as replicated benchmark.",
+    "effective_config": {
+      "ctx": 1024,
+      "batch": 32,
+      "ubatch": 8,
+      "expert_cache_mib": 1024,
+      "io_workers": 4,
+      "io_pipeline": true,
+      "file_only_moe": true,
+      "file_only_ple": true,
+      "adaptive_prefill": false
+    },
+    "reclaim_observation": {
+      "warning_grants": 12
+    },
+    "metrics": {
+      "prompt_tokens": 10,
+      "completion_tokens": 64,
+      "prefill_tps": 6.7924261731199245,
+      "decode_tps": 6.37022278792497,
+      "peak_footprint_bytes": 1333495752,
+      "swap_delta_bytes": 0,
+      "peak_swap_growth_bytes": 0,
+      "allocated_bytes": 4084968672,
+      "sampled_process_read_bytes": 10027679744,
+      "expert_logical_read_bytes": 21841346560,
+      "expert_read_ranges": 32547,
+      "cache_hit_rate": 0.49873748760032466,
+      "staging_bytes": 17203200,
+      "cumulative_read_us": 5363593,
+      "upload_us": 6748529
+    }
+  },
+  {
+    "schema": "inference-efficiency-run/v1",
+    "run_id": "historical-reclaim-47759237285-serial-2g",
+    "variant": "serial-2g",
+    "status": "blocked",
+    "scope": "guarded_inference",
+    "identity_verified": false,
+    "comparable": false,
+    "cleanup_complete": true,
+    "memory_policy": "strict",
+    "reason": "preflight_warning_timeout",
+    "source": "https://github.com/daniele21/local-runner-infra/actions/runs/47759237285",
+    "notes": "Strict policy refused before hash or native launch; not a 2 GiB cache capacity failure.",
+    "metrics": {
+      "allocated_bytes": 0,
+      "peak_footprint_bytes": null,
+      "swap_delta_bytes": null
+    }
   }
 ]

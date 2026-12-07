@@ -266,3 +266,12 @@ class ReclaimAwareTests(unittest.TestCase):
         m.check(w,0)
         m.check(sample(native_pressure=2,compressor_bytes=15*1024*g.MIB),1)
         with self.assertRaisesRegex(g.Refusal,"reclaim_paging_growth"):m.check(sample(native_pressure=2,swapouts_bytes=17*g.MIB),2)
+
+class LargerCacheProfilesTests(unittest.TestCase):
+    def test_combined_profile(self):
+        cfg=g.profile_config("pipeline-2w-2g")
+        self.assertEqual(cfg["expert_cache_mib"],2048)
+        self.assertEqual(cfg["io_workers"],2)
+        self.assertTrue(cfg["io_pipeline"])
+        self.assertEqual(g.TOTAL,5*1024*g.MIB)
+        self.assertEqual(g.SINGLE,2048*g.MIB)

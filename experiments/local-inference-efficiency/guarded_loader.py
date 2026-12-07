@@ -24,7 +24,7 @@ METADATA=768*MIB
 SINGLE=2048*MIB
 TOTAL=5*1024*MIB
 PADDING=65536
-PROFILES={"serial-1g":(1024,0),"serial-2g":(2048,0),"pipeline-1w":(1024,1),"pipeline-2w":(1024,2),"pipeline-4w":(1024,4)}
+PROFILES={"serial-1g":(1024,0),"serial-2g":(2048,0),"pipeline-1w":(1024,1),"pipeline-2w":(1024,2),"pipeline-4w":(1024,4),"pipeline-2w-2g":(2048,2)}
 
 def profile_config(name):
     if not isinstance(name,str) or name not in PROFILES:
@@ -194,7 +194,7 @@ def artifact(directory,source,tree,sha,*,generate=False):
               "upstream_commit":vi.UPSTREAM,"binary_sha256":sha,
               "scope":"isolated_actual_load_only","inference_exercised":False,"serving_authorized":False}
     if generate:
-        expected.update(schema="experiments-qwen4-guarded-loader-artifact-v8",
+        expected.update(schema="experiments-qwen4-guarded-loader-artifact-v9",
                         scope="isolated_load_or_bounded_inference",max_generated_tokens=64,prefill_probe_tokens=[1,4,8,32],chunked_prefill_32=True,chunked_generation=True,boundary_outputs_probe=True,zero_output_graph_candidate=True,experiment_profiles=list(PROFILES))
     if json.loads(receipt.read_text())!=expected or vi.digest_file(binary)[0]!=sha:
         raise Refusal("loader_identity_mismatch")
@@ -432,7 +432,7 @@ def run(args):
     config=profile_config(profile)
     policy=getattr(args,"memory_policy","strict")
     reclaim_aware=policy=="reclaim-aware"
-    if policy not in ("strict","reclaim-aware") or (reclaim_aware and (not generate or config["expert_cache_mib"]!=1024)):
+    if policy not in ("strict","reclaim-aware") or (reclaim_aware and not generate):
         raise Refusal("invalid_memory_policy")
     if not generate and profile!="serial-1g":
         raise Refusal("profile_requires_inference")
