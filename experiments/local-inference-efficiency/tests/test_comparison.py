@@ -52,3 +52,21 @@ class ComparisonTests(unittest.TestCase):
         with self.assertRaisesRegex(guard.Refusal, "native_allocation_cap"):
             guard.protocol(Channel(), report, None, None, lambda: None)
         self.assertEqual(report["native_refusal"]["requested_bytes"], 6 * 1024**3)
+
+    def test_comparison_settles_before_first_allocation_grant(self):
+        order = []
+
+        class Channel:
+            def send(self, command):
+                order.append(command)
+
+            def receive(self):
+                return {"event": "request", "id": 1, "kind": "buffer", "bytes": guard.MIB}
+
+        def refuse_unsettled(*, pending):
+            order.append(pending)
+            raise guard.Refusal("memory_not_settled")
+
+        with self.assertRaisesRegex(guard.Refusal, "memory_not_settled"):
+            guard.protocol(Channel(), {}, None, None, refuse_unsettled, generate=True, comparison="smoke")
+        self.assertEqual(order, ["begin", guard.MIB + guard.PADDING])

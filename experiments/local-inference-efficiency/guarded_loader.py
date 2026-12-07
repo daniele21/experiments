@@ -347,7 +347,8 @@ def protocol(channel,report,observe,permit,settle,*,generate=False,one=False,pro
     load_start=time.monotonic()
     request_start=None
     channel.send("begin")
-    settle()
+    if not comparison:
+        settle()
     while True:
         event=channel.receive()
         kind=event.get("event")
@@ -367,7 +368,12 @@ def protocol(channel,report,observe,permit,settle,*,generate=False,one=False,pro
                 or not 0<size<=(SINGLE if event["kind"]=="mapping" else single_cap) or requested+size>total_cap or sequence>=512):
                 raise Refusal("invalid_allocation_request")
             report["pending_request"]=event
-            if before_grant is None:
+            if comparison and sequence==0:
+                # The child can still be reading metadata immediately after
+                # begin. Observe that work continuously, then require the
+                # same stable window with the child paused at its first grant.
+                settle(pending=size+PADDING)
+            elif before_grant is None:
                 observe(pending=size+PADDING)
             else:
                 before_grant(size+PADDING)

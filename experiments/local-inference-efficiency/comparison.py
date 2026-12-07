@@ -86,14 +86,19 @@ def main():
     parser.add_argument("--official-artifact", type=Path)
     parser.add_argument("--streaming-artifact", type=Path)
     parser.add_argument("--preflight-only", action="store_true")
+    parser.add_argument("--streaming-only", action="store_true",
+                        help="Replicate serial and two-worker profiles after the upstream capacity test")
     parser.add_argument("--require-single-runner", action="store_true")
     args = parser.parse_args()
-    if not args.preflight_only and not all((args.first_shard, args.official_artifact, args.streaming_artifact)):
-        parser.error("comparison requires the exact local bundle and both artifacts")
+    supplied = {"streaming": args.streaming_artifact}
+    if not args.streaming_only:
+        supplied["official"] = args.official_artifact
+    if not args.preflight_only and (not args.first_shard or not all(supplied.values())):
+        parser.error("comparison requires the exact local bundle and the selected artifacts")
     args.evidence_dir.mkdir()
     rows = []
     trials = []
-    excluded = set()
+    excluded = {"official-lazy"} if args.streaming_only else set()
     reason = None
     bundle_session = verify_inputs.BundleSession()
     identity = {}
@@ -105,7 +110,6 @@ def main():
             source = git("rev-parse", "HEAD")
             tree = git("rev-parse", "HEAD:./native")
             identity = {"supervisor_source": source, "native_tree": tree}
-            supplied = {"official": args.official_artifact, "streaming": args.streaming_artifact}
             shas = {kind: verify_inputs.digest_file(directory / "korgis-qwen4-guarded-loader")[0]
                     for kind, directory in supplied.items()}
             for kind, directory in supplied.items():
@@ -144,6 +148,7 @@ def main():
         rankable = reason is None and sum(row["workload"] == "document" for row in replicated) >= 2
         summary = {"schema": "qwen4-m6-comparison/v1", "identity": identity,
                    "preflight": rows, "preflight_only": args.preflight_only,
+                   "streaming_only": args.streaming_only,
                    "completed": reason is None, "stopped_reason": reason, "trials": trials,
                    "replicated": replicated, "rankable": rankable, "serving_authorized": False}
         write(args.evidence_dir / "summary.json", summary)
