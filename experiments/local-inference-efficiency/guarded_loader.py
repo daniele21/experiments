@@ -497,6 +497,10 @@ def run(args):
     recovery=MappingRecovery()
     reclaim=ReclaimMonitor()
     report["preflight_memory"]={"before_hash":[],"after_hash":[]}
+    campaign_reference=getattr(args,"campaign_reference",None)
+    def campaign_guard(row):
+        if campaign_reference is not None:
+            guard(row,campaign_reference,campaign_reference,reclaim_aware=True,sweep=True)
     def idle_sample():
         row=host.sample()
         if getattr(args,"require_single_runner",False):
@@ -506,6 +510,7 @@ def run(args):
         row=idle_sample()
         if getattr(args,"require_single_runner",False) and row["runner_workers"]!=1:
             raise Refusal("shared_runner_busy_or_unavailable")
+        campaign_guard(row)
         return row
     def permit(n):
         nonlocal allowance
@@ -525,6 +530,7 @@ def run(args):
         report["timeline"].append(entry)
         if getattr(args,"require_single_runner",False) and row["runner_workers"]!=1:
             raise Refusal("shared_runner_busy_or_unavailable")
+        campaign_guard(row)
         mapping=child is not None and pending==0 and (report.get("pending_request") or {}).get("kind")=="mapping"
         guard(row,baseline,previous,pending=pending,allow_mapping_warning=mapping,reclaim_aware=reclaim_aware,cache_buffer=cache_buffer,sweep=sweep)
         if reclaim_aware:
@@ -646,6 +652,7 @@ def run(args):
                     report.update(status="blocked",reason="shared_runner_busy_or_unavailable")
             report["memory_after"]=after
             try:
+                campaign_guard(after)
                 guard(after,baseline,previous,reclaim_aware=reclaim_aware,sweep=sweep)
                 if reclaim_aware:
                     reclaim.check(after,time.monotonic())

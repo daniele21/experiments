@@ -245,7 +245,20 @@
       "single_max_mib": 8192,
       "cumulative_max_mib": 12288,
       "available_reserve_mib": 2048,
-      "scope": "screening then replicate, no production qualification"
+      "scope": "screening then replicate, no production qualification",
+      "reference": {
+        "generation": {
+          "run_id": 47759237285,
+          "artifact_id": 16033178193,
+          "token_ids_sha256": "3a829d36c493c3ef82b8d4f5dca0843e0dc0b51569b94a500158c77671766b27"
+        },
+        "prefill": {
+          "run_id": 47727616128,
+          "artifact_id": 16020154104,
+          "token_id": 2695
+        }
+      },
+      "campaign_paging_cap_mib": 128
     }
   }
 }
