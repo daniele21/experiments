@@ -240,3 +240,29 @@ class IdlePreflightTests(unittest.TestCase):
     def test_normal_but_insufficient_pending_metadata_headroom_stops(self):
         with self.assertRaisesRegex(g.Refusal,"preflight_not_stable"):
             self.wait([sample(available_estimate_bytes=g.FLOOR)]*32)
+
+class ReclaimAwareTests(unittest.TestCase):
+    def test_stable_warning_eligible_but_critical_and_pending_floor_not(self):
+        w=sample(native_pressure=2,compressor_bytes=14*1024*g.MIB)
+        g.guard(w,w,w,pending=g.MIB,reclaim_aware=True)
+        self.assertTrue(g.stable([w,w,w],reclaim_aware=True))
+        self.assertFalse(g.stable([w,w,w]))
+        for row in (sample(native_pressure=4),sample(native_pressure=None),sample(native_pressure=2,available_estimate_bytes=g.FLOOR),sample(native_pressure=2,swap_bytes=129*g.MIB)):
+            with self.assertRaises(g.Refusal):g.guard(row,w,w,pending=g.MIB,reclaim_aware=True)
+    def test_warning_preflight_allowed_only_explicitly(self):
+        w=sample(native_pressure=2); ticks=[0]; rows=[]
+        self.assertEqual(g.idle_preflight(rows,lambda:w,reclaim_aware=True,clock=lambda:ticks[0],sleep=lambda n:ticks.__setitem__(0,ticks[0]+n)),w)
+        self.assertEqual(len(rows),3)
+    def test_warning_grant_must_wait_and_recheck_pending(self):
+        w=sample(native_pressure=2); calls=[]; m=g.ReclaimMonitor()
+        g.qualify_grant(42,lambda **kw:(calls.append(("observe",kw)),w)[1],lambda **kw:(calls.append(("settle",kw)),w)[1],m)
+        self.assertEqual(calls,[("observe",{"pending":42}),("settle",{"pending":42})])
+        self.assertEqual(m.warning_grants,1)
+        def refused(**kw): raise g.Refusal("host_headroom")
+        with self.assertRaises(g.Refusal):g.qualify_grant(42,lambda **kw:w,refused,m)
+        self.assertEqual(m.warning_grants,1)
+    def test_paging_trend_not_absolute_compressor(self):
+        m=g.ReclaimMonitor(); w=sample(native_pressure=2,compressor_bytes=14*1024*g.MIB)
+        m.check(w,0)
+        m.check(sample(native_pressure=2,compressor_bytes=15*1024*g.MIB),1)
+        with self.assertRaisesRegex(g.Refusal,"reclaim_paging_growth"):m.check(sample(native_pressure=2,swapouts_bytes=17*g.MIB),2)

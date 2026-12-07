@@ -146,6 +146,7 @@ def main():
         if command!="guarded-load":
             from guarded_loader import PROFILES
             loader.add_argument("--profile",choices=tuple(PROFILES),default="serial-1g")
+            loader.add_argument("--memory-policy",choices=("strict","reclaim-aware"),default="strict",help="Reclaim-aware: bounded 1 GiB cache experiment only")
         if command=="guarded-prefill":
             loader.add_argument("--prompt-tokens",type=int,choices=(1,4,8,32),default=1)
             loader.add_argument("--prefill-strategy",choices=("native","chunked","boundary-outputs"),default="native")

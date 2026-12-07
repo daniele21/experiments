@@ -58,10 +58,10 @@ KEYS=("available_estimate_bytes","compressor_bytes","pageouts_bytes","swapouts_b
 class Refusal(ValueError):
     pass
 
-def guard(current,baseline,previous,*,pending=0,allow_mapping_warning=False):
+def guard(current,baseline,previous,*,pending=0,allow_mapping_warning=False,reclaim_aware=False):
     if any(type(r.get(k)) is not int or r[k]<0 for r in (current,baseline,previous) for k in KEYS):
         raise Refusal("host_counters_unavailable")
-    if current.get("native_pressure")!=1 and not (allow_mapping_warning and pending==0 and current.get("native_pressure")==2):
+    if current.get("native_pressure")!=1 and not (current.get("native_pressure")==2 and (reclaim_aware or (allow_mapping_warning and pending==0))):
         raise Refusal("native_pressure_not_normal")
     if current["total_bytes"]!=baseline["total_bytes"] or current["available_estimate_bytes"]>current["total_bytes"]:
         raise Refusal("host_geometry_invalid")
@@ -113,12 +113,13 @@ class MappingRecovery:
             self.started=self.first=self.before=None
             self.recovered+=1
 
-def stable(rows):
+def stable(rows,*,reclaim_aware=False):
     if len(rows)<3:
         return False
     tail=rows[-3:]
     first=tail[0]
-    return (all(r.get("native_pressure")==1 for r in tail)
+    allowed=(1,2) if reclaim_aware else (1,)
+    return (first.get("native_pressure") in allowed and all(r.get("native_pressure")==first["native_pressure"] for r in tail)
             and max(r["compressor_bytes"] for r in tail)-first["compressor_bytes"]<=64*MIB
             and first["available_estimate_bytes"]-min(r["available_estimate_bytes"] for r in tail)<=128*MIB
             and all(max(r[k] for r in tail)-first[k]<=MIB for k in ("swap_bytes","pageouts_bytes","swapouts_bytes")))
@@ -126,9 +127,10 @@ def stable(rows):
 PREFLIGHT_WAIT_SECONDS=60
 PREFLIGHT_PAGING=4*MIB
 
-def idle_preflight(rows, sample, *, reference=None, clock=time.monotonic, sleep=time.sleep):
+def idle_preflight(rows, sample, *, reference=None, reclaim_aware=False, clock=time.monotonic, sleep=time.sleep):
     """Observe only: no child, hash, new memory grant or OS memory manipulation.
-    Require three stable normal samples, not merely a large available estimate.
+    Require three stable normal samples (or stable warning in the explicit
+    reclaim-aware experiment), not merely a large available estimate.
     Retain the original reference across bundle verification.
     """
     started=clock()
@@ -144,12 +146,41 @@ def idle_preflight(rows, sample, *, reference=None, clock=time.monotonic, sleep=
         if any(row[k]-reference[k]>PREFLIGHT_PAGING for k in ("swap_bytes","swapouts_bytes","pageouts_bytes")):
             raise Refusal("preflight_paging_growth")
         previous=row
-        if len(rows)>=3 and stable(rows) and all(r["available_estimate_bytes"]>=FLOOR+(3*METADATA+1)//2 for r in rows[-3:]):
+        if len(rows)>=3 and stable(rows,reclaim_aware=reclaim_aware) and all(r["available_estimate_bytes"]>=FLOOR+(3*METADATA+1)//2 for r in rows[-3:]):
             return row
         if clock()-started>=PREFLIGHT_WAIT_SECONDS or i==31:
             break
         sleep(min(2,max(0,PREFLIGHT_WAIT_SECONDS-(clock()-started))))
     raise Refusal("preflight_warning_timeout" if row.get("native_pressure")==2 else "preflight_not_stable")
+
+RECLAIM_PAGING_WINDOW_SECONDS=3
+RECLAIM_PAGING_WINDOW_BYTES=16*MIB
+
+class ReclaimMonitor:
+    """Track actual paging while warning persists; compression alone is not refusal."""
+    def __init__(self):
+        self.rows=[]
+        self.warning_samples=0
+        self.warning_grants=0
+    def check(self,row,now):
+        if row.get("native_pressure")==2:
+            self.warning_samples+=1
+        self.rows.append((now,row))
+        while len(self.rows)>1 and self.rows[1][0]<=now-RECLAIM_PAGING_WINDOW_SECONDS:
+            self.rows.pop(0)
+        if any(r["native_pressure"]==2 for _,r in self.rows):
+            reference=self.rows[0][1]
+            if any(row[k]-reference[k]>RECLAIM_PAGING_WINDOW_BYTES for k in ("swap_bytes","swapouts_bytes","pageouts_bytes")):
+                raise Refusal("reclaim_paging_growth")
+
+def qualify_grant(size,observe,settle,monitor):
+    # The native child is blocked waiting for admit. Recheck pending
+    # headroom throughout a warning stability window before granting.
+    row=observe(pending=size)
+    if row["native_pressure"]==2:
+        row=settle(pending=size)
+        if row["native_pressure"]==2:
+            monitor.warning_grants+=1
 
 def artifact(directory,source,tree,sha,*,generate=False):
     root=Path(directory).expanduser().resolve()
@@ -241,7 +272,7 @@ class Channel:
         self.observe()
         return value
 
-def protocol(channel,report,observe,permit,settle,*,generate=False,one=False,probe_tokens=None,chunked=False):
+def protocol(channel,report,observe,permit,settle,*,generate=False,one=False,probe_tokens=None,chunked=False,before_grant=None):
     if chunked and (probe_tokens not in (None,32) or not generate):
         raise Refusal("invalid_chunked_probe")
     if one and probe_tokens is None:
@@ -272,7 +303,10 @@ def protocol(channel,report,observe,permit,settle,*,generate=False,one=False,pro
                 or not 0<size<=SINGLE or requested+size>TOTAL or sequence>=512):
                 raise Refusal("invalid_allocation_request")
             report["pending_request"]=event
-            observe(pending=size+PADDING)
+            if before_grant is None:
+                observe(pending=size+PADDING)
+            else:
+                before_grant(size+PADDING)
             sequence+=1
             requested+=size
             allowance+=size+PADDING
@@ -396,6 +430,10 @@ def run(args):
     chunked=strategy=="chunked"
     profile=getattr(args,"profile","serial-1g")
     config=profile_config(profile)
+    policy=getattr(args,"memory_policy","strict")
+    reclaim_aware=policy=="reclaim-aware"
+    if policy not in ("strict","reclaim-aware") or (reclaim_aware and (not generate or config["expert_cache_mib"]!=1024)):
+        raise Refusal("invalid_memory_policy")
     if not generate and profile!="serial-1g":
         raise Refusal("profile_requires_inference")
     if strategy not in ("native","chunked","boundary-outputs") or (chunked and (not generate or (one and probe_tokens!=32))) or (strategy=="boundary-outputs" and (not one or probe_tokens!=32)):
@@ -410,13 +448,14 @@ def run(args):
             "identity_verified":False,"comparable":False,"inference_exercised":False,
             "serving_authorized":False,"metrics":{},"timeline":[],"allocations":[],"phases":{},
             "cleanup_complete":False,"pending_request":None,
-            "requested_prompt_tokens":probe_tokens,"prefill_strategy":strategy,"effective_config":config,"experiment_profile":profile}
+            "requested_prompt_tokens":probe_tokens,"prefill_strategy":strategy,"effective_config":config,"experiment_profile":profile,"memory_policy":policy}
     child=None
     baseline=previous=None
     allowance=METADATA
     start=time.monotonic()
     epoch=None
     recovery=MappingRecovery()
+    reclaim=ReclaimMonitor()
     report["preflight_memory"]={"before_hash":[],"after_hash":[]}
     def idle_sample():
         row=host.sample()
@@ -444,8 +483,11 @@ def run(args):
         if getattr(args,"require_single_runner",False) and row["runner_workers"]!=1:
             raise Refusal("shared_runner_busy_or_unavailable")
         mapping=child is not None and pending==0 and (report.get("pending_request") or {}).get("kind")=="mapping"
-        guard(row,baseline,previous,pending=pending,allow_mapping_warning=mapping)
-        recovery.check(row,previous,time.monotonic(),mapping=mapping)
+        guard(row,baseline,previous,pending=pending,allow_mapping_warning=mapping,reclaim_aware=reclaim_aware)
+        if reclaim_aware:
+            reclaim.check(row,time.monotonic())
+        else:
+            recovery.check(row,previous,time.monotonic(),mapping=mapping)
         previous=row
         if child is not None and child.poll() is None:
             if not proc or (epoch is not None and proc["epoch"]!=epoch):
@@ -454,15 +496,15 @@ def run(args):
             if proc["footprint_bytes"]>allowance:
                 raise Refusal("footprint_allowance_exceeded")
         return row
-    def settle():
+    def settle(*,pending=0):
         rows=[]
         mapping=(report.get("pending_request") or {}).get("kind")=="mapping"
-        for i in range(14 if mapping else 6):
+        for i in range(14 if mapping or reclaim_aware else 6):
             if i:
                 time.sleep(1)
-            rows.append(observe())
-            if stable(rows):
-                return
+            rows.append(observe(pending=pending))
+            if stable(rows,reclaim_aware=reclaim_aware):
+                return rows[-1]
             if i>=5 and not any(r.get("native_pressure")==2 for r in rows) and recovery.started is None:
                 break
         raise Refusal("memory_not_settled")
@@ -479,9 +521,10 @@ def run(args):
             raise Refusal("shared_runner_busy_or_unavailable")
         binary=artifact(args.candidate_dir,args.expected_source,args.expected_tree,args.expected_binary_sha256,generate=generate)
         model=Path(args.first_shard).expanduser()
-        # Do not rehash 35GB while the machine is already under warning.
+        # Do not hash on an unqualified host; stable warning is admissible
+        # only in the explicit reclaim-aware experiment.
         # These samples are separate from timed inference and native allocations.
-        pre_hash=idle_preflight(report["preflight_memory"]["before_hash"],checked_idle_sample)
+        pre_hash=idle_preflight(report["preflight_memory"]["before_hash"],checked_idle_sample,reclaim_aware=reclaim_aware)
         model_stamps=[vi.stamp((model.parent/n).stat()) for n in vi.SHARD_NAMES]
         vi.verify_bundle(model)
         if model_stamps!=[vi.stamp((model.parent/n).stat()) for n in vi.SHARD_NAMES]:
@@ -492,11 +535,11 @@ def run(args):
         report["identity_verified"]=True
         report["identity"]={"model_manifest_sha256":vi.MANIFEST,"binary_sha256":args.expected_binary_sha256,
                             "source":args.expected_source,"tree":args.expected_tree}
-        post_hash=idle_preflight(report["preflight_memory"]["after_hash"],checked_idle_sample,reference=pre_hash)
+        post_hash=idle_preflight(report["preflight_memory"]["after_hash"],checked_idle_sample,reference=pre_hash,reclaim_aware=reclaim_aware)
         start=time.monotonic()
         baseline=previous=post_hash
         report["memory_before"]=baseline
-        guard(baseline,baseline,baseline,pending=METADATA)
+        guard(baseline,baseline,baseline,pending=METADATA,reclaim_aware=reclaim_aware)
         settle()
         # Retain original baseline; refuse a changing/paging preflight.
         for k in ("pageouts_bytes","swapouts_bytes","swap_bytes"):
@@ -506,14 +549,14 @@ def run(args):
             raise Refusal("bundle_changed")
         if vi.stamp(binary.stat())!=binary_stamp:
             raise Refusal("loader_binary_changed")
-        guard(previous,baseline,previous,pending=METADATA)
+        guard(previous,baseline,previous,pending=METADATA,reclaim_aware=reclaim_aware)
         with tempfile.TemporaryDirectory(prefix="inference-lab-") as tmp:
             env={"PATH":"/usr/bin:/bin:/usr/sbin:/sbin","HOME":tmp,"TMPDIR":tmp,"LC_ALL":"C","LAB_QWEN_PROFILE":profile}
             child=subprocess.Popen([str(binary),str(model)]+(["--prefill-32-chunked" if chunked else "--prefill-32-boundary-outputs" if strategy=="boundary-outputs" else "--prefill-one" if probe_tokens==1 else f"--prefill-{probe_tokens}"] if one else ["--infer-64-chunked" if chunked else "--infer-64"] if generate else []),cwd=tmp,env=env,stdin=subprocess.PIPE,
                                    stdout=subprocess.PIPE,stderr=subprocess.PIPE,bufsize=0,start_new_session=True)
             diag=NativeDiagnostics(child.stderr)
             try:
-                protocol(Channel(child,observe),report,observe,permit,settle,generate=generate,probe_tokens=probe_tokens,chunked=chunked)
+                protocol(Channel(child,observe),report,observe,permit,settle,generate=generate,probe_tokens=probe_tokens,chunked=chunked,before_grant=(lambda size:qualify_grant(size,observe,settle,reclaim)) if reclaim_aware else None)
                 if child.wait(timeout=5)!=0:
                     raise Refusal("loader_exit_failure")
                 if model_stamps!=[vi.stamp((model.parent/n).stat()) for n in vi.SHARD_NAMES]:
@@ -542,6 +585,7 @@ def run(args):
     except (OSError,ValueError,TypeError,KeyError,subprocess.SubprocessError):
         report.update(status="blocked",reason="input_or_supervisor_failure")
     finally:
+        report["reclaim_observation"]={"warning_samples":reclaim.warning_samples,"warning_grants":reclaim.warning_grants,"paging_window_seconds":RECLAIM_PAGING_WINDOW_SECONDS,"paging_window_bytes":RECLAIM_PAGING_WINDOW_BYTES}
         report["mapping_warning_recovery"]={"warning_samples":recovery.samples,"recovered_transitions":recovery.recovered,"recovered_seconds":recovery.spent,"unresolved":recovery.started is not None,"max_warning_seconds":WARNING_SECONDS}
         if child is None:
             report["cleanup_complete"]=True
@@ -558,7 +602,9 @@ def run(args):
                     report.update(status="blocked",reason="shared_runner_busy_or_unavailable")
             report["memory_after"]=after
             try:
-                guard(after,baseline,previous)
+                guard(after,baseline,previous,reclaim_aware=reclaim_aware)
+                if reclaim_aware:
+                    reclaim.check(after,time.monotonic())
             except Refusal:
                 if report["status"]=="observed":
                     report.update(status="blocked",reason="post_cleanup_guard")
