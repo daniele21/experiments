@@ -110,7 +110,8 @@ export function frameState(scene,frame){
 }
 export function cropRect(region,size,imageSize=FORMAT.imageSize){
   if(!region)return {x:0,y:0,w:size,h:size};
-  const fraction=imageSize/4096;
+  const fraction=region.zoom===undefined?imageSize/4096:1/region.zoom;
+  if(region.zoom!==undefined&&![4,6,8].includes(region.zoom))throw Error("Invalid detail zoom");
   const span=size*fraction;
   const clamp=v=>Math.max(0,Math.min(size-span,v));
   return {x:clamp(region.x*size-span/2),y:clamp(region.y*size-span/2),w:span,h:span};
