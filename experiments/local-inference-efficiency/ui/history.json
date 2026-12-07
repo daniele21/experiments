@@ -684,5 +684,26 @@
       "peak_swap_growth_bytes": 0,
       "sampled_process_read_bytes": 2606546944
     }
+  },
+  {
+    "schema": "inference-efficiency-run/v1",
+    "run_id": "historical-sweep-47784267987-01",
+    "variant": "pipeline-2w",
+    "status": "blocked",
+    "scope": "guarded_inference",
+    "identity_verified": true,
+    "comparable": false,
+    "cleanup_complete": true,
+    "memory_policy": "reclaim-sweep",
+    "reason": "reclaim_paging_growth",
+    "source": "https://github.com/daniele21/local-runner-infra/actions/runs/47784267987",
+    "notes": "27.625 MiB swap burst immediately after cache grant; no critical pressure or completed inference.",
+    "metrics": {
+      "allocated_bytes": 2910992896,
+      "peak_footprint_bytes": 137265992,
+      "swap_delta_bytes": 28966912,
+      "peak_swap_growth_bytes": 28966912,
+      "sampled_process_read_bytes": 2605035520
+    }
   }
 ]

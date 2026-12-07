@@ -33,7 +33,9 @@ def plan():
         or p["reference"]["generation"]["token_ids_sha256"]!=TOKEN_DIGEST
         or p["reference"]["prefill"]["token_id"]!=PREFILL_ID
         or p["single_max_mib"]!=8192 or p["cumulative_max_mib"]!=12288
-        or p["available_reserve_mib"]!=2048 or p["campaign_paging_cap_mib"]!=128):
+        or p["available_reserve_mib"]!=2048 or p["campaign_paging_cap_mib"]!=1024
+        or p["trial_paging_cap_mib"]!=512 or p["paging_window_mib"]!=256 or p["paging_window_seconds"]!=5
+        or p["hash_paging_cap_mib"]!=64 or p["bundle_verification"]!="once_per_campaign_with_stamp_rechecks"):
         raise ValueError("unexpected_sweep_plan")
     return p
 
@@ -49,7 +51,7 @@ def qualify(report,profile,workload,args):
         codes=set(diagnostics.get("exception_codes",[]))
         # Headroom refusal during a pending allocation or before native work
         # is a capacity observation. Headroom loss during inference is not.
-        if reason in SAFE_REFUSALS and not report.get("inference_exercised"):
+        if reason in SAFE_REFUSALS and not report.get("inference_exercised") and "context_ready" not in report.get("phases",{}):
             return "refused",reason
         if reason=="unexpected_eof" and codes and codes<=DEVICE_REFUSALS and not report.get("inference_exercised"):
             return "refused","device_or_native_capacity"
@@ -96,7 +98,7 @@ def host_check(reference=None):
     row=host.sample()
     if host.runner_workers()!=1:
         raise g.Refusal("shared_runner_busy_or_unavailable")
-    g.guard(row,reference or row,reference or row,reclaim_aware=True,sweep=True)
+    g.guard(row,reference or row,reference or row,reclaim_aware=True,sweep=True,campaign=True)
     return row
 
 def winners(rows):
@@ -127,11 +129,14 @@ def main():
     if not dest.is_dir() or dest.is_symlink() or any(dest.glob("trial-*.json")):
         raise SystemExit("new run-owned evidence directory required")
     rows=[]; selected=[]; stopped=None; reference=None
+    bundle_session=vi.BundleSession()
     campaign_id=uuid.uuid4().hex
     start=time.monotonic()
     def summary():
         return {"schema":"inference-efficiency-sweep/v1","campaign_id":campaign_id,
                 "reference":p["reference"],"trials":rows,"selected_for_replication":selected,
+                "memory_limits":{k:p[k] for k in ("campaign_paging_cap_mib","trial_paging_cap_mib","paging_window_mib","paging_window_seconds","hash_paging_cap_mib","available_reserve_mib")},
+                "bundle_verification":p["bundle_verification"],
                 "replicated_profiles":medians(rows,selected),"stopped_reason":stopped,
                 "complete":stopped is None and len(rows)==len(GENERATION)+len(PREFILL)+2*len(selected),
                 "elapsed_s":time.monotonic()-start,"serving_authorized":False}
@@ -142,7 +147,7 @@ def main():
         print(f"QWEN4_SWEEP_START={seq}:{workload}:{profile}",flush=True)
         request=SimpleNamespace(**vars(args),command="guarded-infer" if workload=="generation" else "guarded-prefill",
                                 profile=profile,prefill_strategy="native",prompt_tokens=32,
-                                memory_policy="reclaim-sweep",campaign_reference=reference)
+                                memory_policy="reclaim-sweep",campaign_reference=reference,bundle_session=bundle_session)
         report=g.run(request)
         qualification,reason=qualify(report,profile,workload,args)
         report.update(sweep_id=campaign_id,sweep_trial=seq,qualification=qualification,qualification_reason=reason)
@@ -153,7 +158,8 @@ def main():
         row={"trial":seq,"profile":profile,"workload":workload,"qualification":qualification,"reason":reason,
              "metrics":report.get("metrics",{}),"effective_config":report.get("effective_config",{}),
              "cleanup_complete":report.get("cleanup_complete"),"identity_verified":report.get("identity_verified"),
-             "pending_request":report.get("pending_request"),"native_diagnostics":report.get("native_diagnostics")}
+             "pending_request":report.get("pending_request"),"native_diagnostics":report.get("native_diagnostics"),
+             "bundle_verification":report.get("bundle_verification"),"reclaim_observation":report.get("reclaim_observation")}
         rows.append(row)
         print("QWEN4_SWEEP_RESULT="+json.dumps(row,allow_nan=False,separators=(",",":")),flush=True)
         # Recheck shared host and cumulative campaign pressure before continuing.

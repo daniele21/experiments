@@ -42,6 +42,34 @@ def manifest_digest(files):
     payload={"schema":"gguf-numbered-shards-v1","files":files}
     return hashlib.sha256(json.dumps(payload,sort_keys=True,separators=(",",":")).encode()).hexdigest()
 
+def bundle_stamps(first_shard):
+    first=Path(first_shard).expanduser()
+    if first.name!=SHARD_NAMES[0]:
+        raise ValueError("expected first numbered Qwen4 shard")
+    paths=[first.parent/name for name in SHARD_NAMES]
+    if any(path.is_symlink() for path in paths):
+        raise ValueError("symlink not accepted")
+    return [stamp(path.stat()) for path in paths]
+
+class BundleSession:
+    """Process-local verified bundle; no persisted receipt or path-only trust."""
+    def __init__(self):
+        self.path=None
+        self.stamps=None
+    def verify(self,first_shard):
+        first=Path(first_shard).expanduser()
+        stamps=bundle_stamps(first)
+        if self.stamps is None:
+            verify_bundle(first)
+            if bundle_stamps(first)!=stamps:
+                raise ValueError("bundle changed during verification")
+            self.path=first
+            self.stamps=tuple(stamps)
+            return stamps,"full_rehash"
+        if first!=self.path or tuple(stamps)!=self.stamps:
+            raise ValueError("verified campaign bundle changed")
+        return stamps,"campaign_verified_unchanged"
+
 def verify_bundle(first_shard):
     first=Path(first_shard).expanduser()
     if first.name!=SHARD_NAMES[0]:

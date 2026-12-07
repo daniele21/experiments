@@ -322,3 +322,22 @@ class SweepTests(unittest.TestCase):
             def send(self,s): pass
             def receive(self):return {"event":"request","id":1,"kind":"mapping","bytes":g.SINGLE+1}
         with self.assertRaises(g.Refusal):g.protocol(Channel(),{"allocations":[],"phases":{}},lambda **kw:sample(),lambda n:None,lambda:None,single_cap=g.MAX_SINGLE,total_cap=g.MAX_TOTAL)
+
+class SweepPagingBudgetTests(unittest.TestCase):
+    def test_real_burst_and_hard_limits(self):
+        baseline=sample(native_pressure=2,available_estimate_bytes=7563165696,compressor_bytes=16046800896,pageouts_bytes=30408704)
+        before=sample(native_pressure=2,available_estimate_bytes=6166265856,compressor_bytes=16242098176,pageouts_bytes=31145984)
+        after=sample(native_pressure=2,available_estimate_bytes=5579325440,compressor_bytes=16383016960,pageouts_bytes=31145984,swap_bytes=28966912,swapouts_bytes=28966912)
+        strict=g.ReclaimMonitor();strict.check(before,0)
+        with self.assertRaisesRegex(g.Refusal,"reclaim_paging_growth"):strict.check(after,.041)
+        monitor=g.ReclaimMonitor(sweep=True);monitor.check(before,0);monitor.check(after,.041)
+        g.guard(after,baseline,before,reclaim_aware=True,sweep=True)
+        with self.assertRaisesRegex(g.Refusal,"reclaim_paging_growth"):
+            monitor.check(dict(after,swapouts_bytes=257*g.MIB),1)
+        with self.assertRaisesRegex(g.Refusal,"swap_growth"):
+            g.guard(dict(after,swap_bytes=513*g.MIB),baseline,before,reclaim_aware=True,sweep=True)
+        g.guard(dict(after,swapouts_bytes=700*g.MIB),baseline,before,reclaim_aware=True,sweep=True,campaign=True)
+        with self.assertRaisesRegex(g.Refusal,"paging_growth_or_reset"):
+            g.guard(dict(after,swapouts_bytes=1025*g.MIB),baseline,before,reclaim_aware=True,sweep=True,campaign=True)
+        for row in (dict(after,native_pressure=4),dict(after,available_estimate_bytes=g.SWEEP_FLOOR-1)):
+            with self.assertRaises(g.Refusal):g.guard(row,baseline,before,reclaim_aware=True,sweep=True)

@@ -39,3 +39,19 @@ class SweepTests(unittest.TestCase):
         self.assertEqual(sweep.medians(rows,["a"])[0]["median_decode_tps"],3)
         rows[0]["qualification"]="refused"
         self.assertEqual(sweep.medians(rows,["a"]),[])
+
+    def test_bundle_verified_once_and_mutation_refused(self):
+        from tempfile import TemporaryDirectory
+        from pathlib import Path
+        from unittest.mock import patch
+        with TemporaryDirectory() as td:
+            first=Path(td)/vi.SHARD_NAMES[0]
+            for name in vi.SHARD_NAMES:(Path(td)/name).write_bytes(b"fixture")
+            session=vi.BundleSession()
+            with patch.object(vi,"verify_bundle") as verify:
+                self.assertEqual(session.verify(first)[1],"full_rehash")
+                self.assertEqual(session.verify(first)[1],"campaign_verified_unchanged")
+                verify.assert_called_once_with(first)
+                (Path(td)/vi.SHARD_NAMES[1]).write_bytes(b"changed longer")
+                with self.assertRaises(ValueError):session.verify(first)
+                verify.assert_called_once_with(first)

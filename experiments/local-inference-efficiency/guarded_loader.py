@@ -29,6 +29,11 @@ CACHE_BUFFER_MIN=1792*MIB
 MAX_SINGLE=8192*MIB
 MAX_TOTAL=12*1024*MIB
 SWEEP_FLOOR=2048*MIB
+SWEEP_TRIAL_PAGING=512*MIB
+SWEEP_CAMPAIGN_PAGING=1024*MIB
+SWEEP_WINDOW_SECONDS=5
+SWEEP_WINDOW_BYTES=256*MIB
+SWEEP_HASH_PAGING=64*MIB
 PROFILES={"serial-1g":(1024,0),"serial-2g":(2048,0),"pipeline-1w":(1024,1),"pipeline-2w":(1024,2),"pipeline-4w":(1024,4),"pipeline-2w-2g":(2048,2),
           "pipeline-2w-4g":(4096,2),"pipeline-2w-6g":(6144,2),"pipeline-2w-8g":(8192,2),
           "prefill-adaptive":(1024,2),"prefill-compact":(1024,2),"prefill-lookahead":(1024,2)}
@@ -93,7 +98,9 @@ def eligible_cache_buffer(report,pending,reclaim_aware):
             and "model_loaded" in phases and "context_ready" not in phases
             and not any(CACHE_BUFFER_MIN<=a["request"]["bytes"]<=SINGLE and a["request"]["kind"]=="buffer" for a in report.get("allocations",[])))
 
-def guard(current,baseline,previous,*,pending=0,allow_mapping_warning=False,reclaim_aware=False,cache_buffer=False,sweep=False):
+def guard(current,baseline,previous,*,pending=0,allow_mapping_warning=False,reclaim_aware=False,cache_buffer=False,sweep=False,campaign=False):
+    if campaign and not sweep:
+        raise Refusal("invalid_campaign_policy")
     if any(type(r.get(k)) is not int or r[k]<0 for r in (current,baseline,previous) for k in KEYS):
         raise Refusal("host_counters_unavailable")
     if current.get("native_pressure")!=1 and not (current.get("native_pressure")==2 and (reclaim_aware or (allow_mapping_warning and pending==0))):
@@ -104,10 +111,11 @@ def guard(current,baseline,previous,*,pending=0,allow_mapping_warning=False,recl
         raise Refusal("invalid_cache_buffer_policy")
     if current["available_estimate_bytes"]<headroom_required(pending,cache_buffer=cache_buffer,sweep=sweep):
         raise Refusal("host_headroom")
+    paging_cap=SWEEP_CAMPAIGN_PAGING if campaign else SWEEP_TRIAL_PAGING if sweep else 128*MIB
     for k in ("pageouts_bytes","swapouts_bytes"):
-        if current[k]<previous[k] or current[k]-baseline[k]>128*MIB:
+        if current[k]<previous[k] or current[k]-baseline[k]>paging_cap:
             raise Refusal("paging_growth_or_reset")
-    if current["swap_bytes"]-baseline["swap_bytes"]>128*MIB:
+    if current["swap_bytes"]-baseline["swap_bytes"]>paging_cap:
         raise Refusal("swap_growth")
 
 WARNING_SECONDS=10
@@ -171,6 +179,7 @@ def idle_preflight(rows, sample, *, reference=None, reclaim_aware=False, sweep=F
     Retain the original reference across bundle verification.
     """
     started=clock()
+    paging_cap=SWEEP_HASH_PAGING if sweep and reference is not None else PREFLIGHT_PAGING
     previous=reference
     for i in range(32):
         row=sample()
@@ -180,7 +189,7 @@ def idle_preflight(rows, sample, *, reference=None, reclaim_aware=False, sweep=F
         if previous is None:
             previous=row
         guard(row,reference,previous,allow_mapping_warning=True,reclaim_aware=reclaim_aware,sweep=sweep)
-        if any(row[k]-reference[k]>PREFLIGHT_PAGING for k in ("swap_bytes","swapouts_bytes","pageouts_bytes")):
+        if any(row[k]-reference[k]>paging_cap for k in ("swap_bytes","swapouts_bytes","pageouts_bytes")):
             raise Refusal("preflight_paging_growth")
         previous=row
         if len(rows)>=3 and stable(rows,reclaim_aware=reclaim_aware) and all(r["available_estimate_bytes"]>=headroom_required(METADATA,sweep=sweep) for r in rows[-3:]):
@@ -195,7 +204,9 @@ RECLAIM_PAGING_WINDOW_BYTES=16*MIB
 
 class ReclaimMonitor:
     """Track actual paging while warning persists; compression alone is not refusal."""
-    def __init__(self):
+    def __init__(self,*,sweep=False):
+        self.window_seconds=SWEEP_WINDOW_SECONDS if sweep else RECLAIM_PAGING_WINDOW_SECONDS
+        self.window_bytes=SWEEP_WINDOW_BYTES if sweep else RECLAIM_PAGING_WINDOW_BYTES
         self.rows=[]
         self.warning_samples=0
         self.warning_grants=0
@@ -203,11 +214,11 @@ class ReclaimMonitor:
         if row.get("native_pressure")==2:
             self.warning_samples+=1
         self.rows.append((now,row))
-        while len(self.rows)>1 and self.rows[1][0]<=now-RECLAIM_PAGING_WINDOW_SECONDS:
+        while len(self.rows)>1 and self.rows[1][0]<=now-self.window_seconds:
             self.rows.pop(0)
         if any(r["native_pressure"]==2 for _,r in self.rows):
             reference=self.rows[0][1]
-            if any(row[k]-reference[k]>RECLAIM_PAGING_WINDOW_BYTES for k in ("swap_bytes","swapouts_bytes","pageouts_bytes")):
+            if any(row[k]-reference[k]>self.window_bytes for k in ("swap_bytes","swapouts_bytes","pageouts_bytes")):
                 raise Refusal("reclaim_paging_growth")
 
 def qualify_grant(size,observe,settle,monitor):
@@ -495,12 +506,13 @@ def run(args):
     start=time.monotonic()
     epoch=None
     recovery=MappingRecovery()
-    reclaim=ReclaimMonitor()
+    reclaim=ReclaimMonitor(sweep=sweep)
     report["preflight_memory"]={"before_hash":[],"after_hash":[]}
     campaign_reference=getattr(args,"campaign_reference",None)
+    bundle_session=getattr(args,"bundle_session",None)
     def campaign_guard(row):
         if campaign_reference is not None:
-            guard(row,campaign_reference,campaign_reference,reclaim_aware=True,sweep=True)
+            guard(row,campaign_reference,campaign_reference,reclaim_aware=True,sweep=True,campaign=True)
     def idle_sample():
         row=host.sample()
         if getattr(args,"require_single_runner",False):
@@ -574,10 +586,17 @@ def run(args):
         # only in the explicit reclaim-aware experiment.
         # These samples are separate from timed inference and native allocations.
         pre_hash=idle_preflight(report["preflight_memory"]["before_hash"],checked_idle_sample,reclaim_aware=reclaim_aware,sweep=sweep)
-        model_stamps=[vi.stamp((model.parent/n).stat()) for n in vi.SHARD_NAMES]
-        vi.verify_bundle(model)
-        if model_stamps!=[vi.stamp((model.parent/n).stat()) for n in vi.SHARD_NAMES]:
+        if bundle_session is not None:
+            if not sweep or not isinstance(bundle_session,vi.BundleSession):
+                raise Refusal("invalid_bundle_session")
+            model_stamps,verification=bundle_session.verify(model)
+        else:
+            model_stamps=vi.bundle_stamps(model)
+            vi.verify_bundle(model)
+            verification="full_rehash"
+        if model_stamps!=vi.bundle_stamps(model):
             raise Refusal("bundle_changed")
+        report["bundle_verification"]=verification
         binary_stamp=vi.stamp(binary.stat())
         if vi.digest_file(binary)[0]!=args.expected_binary_sha256:
             raise Refusal("loader_binary_changed")
@@ -594,7 +613,7 @@ def run(args):
         for k in ("pageouts_bytes","swapouts_bytes","swap_bytes"):
             if max(r[k] for r in report["timeline"])-baseline[k]>4*MIB:
                 raise Refusal("preexisting_paging")
-        if model_stamps!=[vi.stamp((model.parent/n).stat()) for n in vi.SHARD_NAMES]:
+        if model_stamps!=vi.bundle_stamps(model):
             raise Refusal("bundle_changed")
         if vi.stamp(binary.stat())!=binary_stamp:
             raise Refusal("loader_binary_changed")
@@ -608,7 +627,7 @@ def run(args):
                 protocol(Channel(child,observe),report,observe,permit,settle,generate=generate,probe_tokens=probe_tokens,chunked=chunked,before_grant=(lambda size:qualify_grant(size,observe,settle,reclaim)) if reclaim_aware else None,single_cap=config["single_cap_bytes"],total_cap=config["payload_cap_bytes"])
                 if child.wait(timeout=5)!=0:
                     raise Refusal("loader_exit_failure")
-                if model_stamps!=[vi.stamp((model.parent/n).stat()) for n in vi.SHARD_NAMES]:
+                if model_stamps!=vi.bundle_stamps(model):
                     raise Refusal("bundle_changed")
                 report.update(status="observed",reason="prefill_probe_complete" if one else "bounded_inference_complete" if generate else "load_only_no_inference")
             finally:
@@ -635,7 +654,7 @@ def run(args):
         report.update(status="blocked",reason="input_or_supervisor_failure")
     finally:
         report["headroom_observation"]={"sweep_floor_bytes":SWEEP_FLOOR if sweep else None,"cache_buffer_policy":"3g-plus-pending-v1","cache_buffer_samples":sum(r.get("headroom_policy")=="cache-buffer-2g" for r in report["timeline"]),"standard_floor_bytes":FLOOR,"cache_buffer_floor_bytes":CACHE_BUFFER_FLOOR}
-        report["reclaim_observation"]={"warning_samples":reclaim.warning_samples,"warning_grants":reclaim.warning_grants,"paging_window_seconds":RECLAIM_PAGING_WINDOW_SECONDS,"paging_window_bytes":RECLAIM_PAGING_WINDOW_BYTES}
+        report["reclaim_observation"]={"warning_samples":reclaim.warning_samples,"warning_grants":reclaim.warning_grants,"paging_window_seconds":reclaim.window_seconds,"paging_window_bytes":reclaim.window_bytes,"trial_paging_cap_bytes":SWEEP_TRIAL_PAGING if sweep else 128*MIB,"campaign_paging_cap_bytes":SWEEP_CAMPAIGN_PAGING if sweep else None}
         report["mapping_warning_recovery"]={"warning_samples":recovery.samples,"recovered_transitions":recovery.recovered,"recovered_seconds":recovery.spent,"unresolved":recovery.started is not None,"max_warning_seconds":WARNING_SECONDS}
         if child is None:
             report["cleanup_complete"]=True

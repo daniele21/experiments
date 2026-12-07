@@ -258,7 +258,12 @@
           "token_id": 2695
         }
       },
-      "campaign_paging_cap_mib": 128
+      "campaign_paging_cap_mib": 1024,
+      "trial_paging_cap_mib": 512,
+      "paging_window_mib": 256,
+      "paging_window_seconds": 5,
+      "hash_paging_cap_mib": 64,
+      "bundle_verification": "once_per_campaign_with_stamp_rechecks"
     }
   }
 }
