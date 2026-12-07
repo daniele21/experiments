@@ -19,7 +19,7 @@ def stamp(info):
         raise ValueError("regular file required")
     return info.st_dev,info.st_ino,info.st_size,info.st_mtime_ns,info.st_ctime_ns
 
-def digest_file(path, expected_size=None):
+def digest_file(path, expected_size=None, *, avoid_cache=False):
     if path.is_symlink():
         raise ValueError("symlink not accepted")
     before=stamp(path.stat())
@@ -28,6 +28,11 @@ def digest_file(path, expected_size=None):
     h=hashlib.sha256()
     with path.open("rb") as stream:
         import os
+        if avoid_cache:
+            import fcntl
+            # Ask Darwin not to populate its file cache with this full
+            # verification read. This does not evict already cached pages.
+            fcntl.fcntl(stream.fileno(), fcntl.F_NOCACHE, 1)
         if stamp(os.fstat(stream.fileno()))!=before:
             raise ValueError("file changed before hash")
         for chunk in iter(lambda:stream.read(1024*1024),b""):
@@ -53,24 +58,28 @@ def bundle_stamps(first_shard):
 
 class BundleSession:
     """Process-local verified bundle; no persisted receipt or path-only trust."""
-    def __init__(self):
+    def __init__(self, *, avoid_cache=False):
         self.path=None
         self.stamps=None
+        self.avoid_cache=avoid_cache
     def verify(self,first_shard):
         first=Path(first_shard).expanduser()
         stamps=bundle_stamps(first)
         if self.stamps is None:
-            verify_bundle(first)
+            if self.avoid_cache:
+                verify_bundle(first, avoid_cache=True)
+            else:
+                verify_bundle(first)
             if bundle_stamps(first)!=stamps:
                 raise ValueError("bundle changed during verification")
             self.path=first
             self.stamps=tuple(stamps)
-            return stamps,"full_rehash"
+            return stamps,"full_rehash_nocache_requested" if self.avoid_cache else "full_rehash"
         if first!=self.path or tuple(stamps)!=self.stamps:
             raise ValueError("verified campaign bundle changed")
         return stamps,"campaign_verified_unchanged"
 
-def verify_bundle(first_shard):
+def verify_bundle(first_shard, *, avoid_cache=False):
     first=Path(first_shard).expanduser()
     if first.name!=SHARD_NAMES[0]:
         raise ValueError("expected first numbered Qwen4 shard")
@@ -80,7 +89,7 @@ def verify_bundle(first_shard):
         raise ValueError("unexpected shard sizes")
     files=[]
     for path,size,old in zip(paths,SHARD_SIZES,before):
-        digest,actual=digest_file(path,size)
+        digest,actual=digest_file(path,size,avoid_cache=avoid_cache)
         if actual!=old:
             raise ValueError("bundle changed during verification")
         files.append({"sha256":digest,"size_bytes":size})

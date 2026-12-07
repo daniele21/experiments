@@ -142,6 +142,7 @@ object. Use `--streaming-only --document-only` for a follow-up limited to docume
 trials after the smoke screen. Three interleaved observations per workload are required
 for a median, with successful cleanup and zero observed growth in host swap.
 TTFT starts when the guarded process is allowed to evaluate the first graph
-and ends when the supervisor observes the first token. The first bundle
-verification can warm the filesystem cache. Results describe raw text
-inference through the diagnostic process.
+and ends when the supervisor observes the first token. The full bundle
+verification requests Darwin's no-cache read flag to limit file-cache pollution.
+Existing cached pages can still affect timings. Results describe text inference
+through the diagnostic process.

@@ -101,7 +101,7 @@ def main():
     trials = []
     excluded = {"official-lazy"} if args.streaming_only else set()
     reason = None
-    bundle_session = verify_inputs.BundleSession()
+    bundle_session = verify_inputs.BundleSession(avoid_cache=True)
     identity = {}
     try:
         preflight(rows, 1 if args.require_single_runner else 0)
