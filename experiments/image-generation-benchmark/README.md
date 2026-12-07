@@ -1028,3 +1028,72 @@ npm run demo:render -- --storyboard ../results/presentation-videos/<id>/storyboa
 
 This explicit conversion does not rerank regions or rebuild the timeline. For V1 use
 `--revise` to rebuild a current storyboard.
+
+
+## Kandinsky detail showcase (editorial, multi-case)
+
+The independent `highres_showcase` profile runs ten detail-oriented prompts (eye,
+feathers, watch, fabric, animal fur, Gothic stone, leaf, insect, electronics,
+wood), one seed and two existing local generators. Each original 1024² is
+paired with Kandinsky creativity 4 at 4096² and a deterministic Pillow
+Lanczos 4096² control. Total: 20 original, 20 Kandinsky, 20 controls. The
+existing highres_pilot and visual-quality video preset are unchanged.
+
+Run on the dedicated admin-enabled loopback Korgis service with the existing
+optional ImageSR runtime:
+
+```bash
+export KORGIS_BASE_URL=http://127.0.0.1:1235
+uv run --no-sync python scripts/run_efficiency.py --profile highres_showcase --dry-run
+uv run --no-sync python scripts/run_efficiency.py --profile highres_showcase --preflight \
+  --manage-local-models --capability-report results/showcase-capabilities.json
+uv run --no-sync python scripts/run_efficiency.py --profile highres_showcase --execute \
+  --manage-local-models --capability-report results/showcase-capabilities.json
+```
+
+A fresh report path is required for preflight; all six arms must verify.
+Use the run ID printed/created under results, not the preflight run ID.
+A checkpointed run can be resumed with the same report and `--resume DIR`.
+Review skips incomplete or unmatched triplets instead of substituting images.
+
+From ui (Playwright and FFmpeg prerequisites are the same as demo:render):
+
+```bash
+npm run demo:detail -- --run RUN_ID --output ../results/showcase-review-01
+open ../results/showcase-review-01/index.html
+```
+
+The review contains one contact sheet per verified triplet with up to two
+candidate regions at each of 4×, 6× and 8× zoom (normalized crop width 1/zoom).
+Original, Lanczos and Kandinsky are displayed at the same size and location.
+SHA-256 and decoded dimensions are verified from the local artifact API.
+The visibility proxy is exploratory; it is not an improvement/fidelity score.
+Inspect naturalness, geometry and mobile visibility; exclude artifacts.
+Review the sheets and enter 2–5 distinct prompt candidates in selection.json,
+strongest first. Example only; choose actual IDs from candidates.json:
+
+```json
+{"selections":[{"id":"pair-01:roi2","label":"Eye detail"},{"id":"pair-03:roi4","label":"Feather detail"}]}
+```
+
+For five selected candidates, the default 24-second cut contains six
+four-second scenes: five zoomed reveals and a centered hold of the hook.
+No full image scenes. All reveals move right to left. The review baseline
+is not part of the final video. The render verifies candidate artifact
+identities against the run; it loads one image pair at a time and rechecks
+the original and Kandinsky hashes and dimensions. It uses the shared
+lossless frame encoder and the existing presentation canvas.
+
+```bash
+npm run demo:detail -- --review ../results/showcase-review-01 \
+  --selection ../results/showcase-review-01/selection.json \
+  --output ../results/showcase-plan-01 --plan-only
+npm run demo:detail -- --review ../results/showcase-review-01 \
+  --selection ../results/showcase-review-01/selection.json \
+  --output ../results/showcase-video-01
+```
+
+Output directories must be new. Plan-only saves every scene preview, storyboard
+and metadata without encoding. The full command adds the verified MP4.
+This is a selected editorial showcase, not a population-wide quality
+benchmark or proof of recovered ground-truth detail.
