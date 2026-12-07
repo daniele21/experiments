@@ -2,6 +2,10 @@
 
 Research lab for native inference engineering, independent of Korgis. First campaign: Qwen4-35B-A3B UD-Q4_K_M on Apple Silicon. Keep the existing two GGUF shards; no automatic download, conversion, cache purge or production policy changes.
 
+## Public results dashboard
+
+[Qwen4 on Mac mini M6](https://daniele21.github.io/experiments/) shows the published comparison. The React app reads the curated history at build time. For local development, run `npm ci` and `npm run dev` in `web/`. The diagnostic UI below accepts local evidence files.
+
 ## First slice
 
 Python 3.11+ standard library; no installation or Korgis submodule required. From this directory:

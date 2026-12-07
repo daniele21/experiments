@@ -1,0 +1,58 @@
+name: Qwen4 dashboard
+on:
+  pull_request:
+    paths:
+      - experiments/local-inference-efficiency/web/**
+      - experiments/local-inference-efficiency/ui/history.json
+      - .github/workflows/qwen4-dashboard.yml
+  push:
+    branches: [main]
+    paths:
+      - experiments/local-inference-efficiency/web/**
+      - experiments/local-inference-efficiency/ui/history.json
+      - .github/workflows/qwen4-dashboard.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: qwen4-dashboard-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: experiments/local-inference-efficiency/web
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: experiments/local-inference-efficiency/web/package-lock.json
+      - run: npm ci
+      - run: npm run build
+      - uses: actions/upload-pages-artifact@v3
+        if: github.ref == 'refs/heads/main'
+        with:
+          path: experiments/local-inference-efficiency/web/dist
+
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy dashboard
+        id: deployment
+        uses: actions/deploy-pages@v4
