@@ -35,6 +35,44 @@ static void stage(const char * name) {
     guard::command(std::string("continue stage ")+name);
 }
 
+static std::vector<llama_token> document_tokens(llama_model * model) {
+    const auto * vocab = llama_model_get_vocab(model);
+    auto templates = common_chat_templates_init(model, "");
+    guard::require(templates && common_chat_templates_was_explicit(templates.get()), "missing model chat template");
+    // Choose the length after rendering. Tokenization of the numbered filler
+    // and role delimiters can add more tokens than a word count predicts.
+    int lo = 40, hi = 128;
+    while (lo <= hi) {
+        const int lines = (lo + hi) / 2;
+        std::string source;
+        for (int section = 1; section <= lines; ++section) {
+            source += "Log entry " + std::to_string(section) +
+                ": The maintenance team inspected the ventilation system and recorded the results in the shared register.\n";
+        }
+        source += "\nThe final inspection found that the east wing reopened on Tuesday.\n"
+            "Which day did the east wing reopen? Reply with a JSON object with just the key day.";
+        common_chat_templates_inputs input;
+        input.enable_thinking = false;
+        common_chat_msg message;
+        message.role = "user";
+        message.content = std::move(source);
+        input.messages.push_back(std::move(message));
+        const auto rendered = common_chat_templates_apply(templates.get(), input).prompt.str();
+        std::vector<llama_token> tokens(8192);
+        const int count = llama_tokenize(vocab, rendered.data(), rendered.size(), tokens.data(), tokens.size(), false, true);
+        guard::require(count != 0, "document tokenization");
+        if (count < 0 || count > 2112) {
+            hi = lines - 1;
+        } else if (count < 1984) {
+            lo = lines + 1;
+        } else {
+            tokens.resize(count);
+            return tokens;
+        }
+    }
+    throw std::runtime_error("document prompt geometry");
+}
+
 static void infer(llama_model * model, llama_context * ctx, int probe_tokens, bool chunked,
                   bool boundary_outputs, bool document) {
     stage("tokenize");
@@ -43,33 +81,16 @@ static void infer(llama_model * model, llama_context * ctx, int probe_tokens, bo
     const char * probe_prompt = "Explain what local AI is, how a model running on a personal computer processes text, and how local inference differs from a remote cloud service. Discuss privacy, hardware resources, memory usage, latency, throughput, energy, model quality and practical limitations. Give concrete examples.\nAnswer:";
     const auto * vocab = llama_model_get_vocab(model);
     if (probe_tokens) prompt=probe_prompt;
-    std::string source;
+    std::vector<llama_token> tokens;
     if (document) {
-        for (int section = 1; section <= 105; ++section) {
-            source += "Log entry " + std::to_string(section) +
-                ": The maintenance team inspected the ventilation system and recorded the results in the shared register.\n";
-        }
-        source += "\nThe final inspection found that the east wing reopened on Tuesday.\n"
-            "Which day did the east wing reopen? Reply with a JSON object with just the key day.";
-        auto templates = common_chat_templates_init(model, "");
-        guard::require(templates && common_chat_templates_was_explicit(templates.get()), "missing model chat template");
-        common_chat_templates_inputs input;
-        input.enable_thinking = false;
-        common_chat_msg message;
-        message.role = "user";
-        message.content = std::move(source);
-        input.messages.push_back(std::move(message));
-        source = common_chat_templates_apply(templates.get(), input).prompt.str();
-        prompt = source.c_str();
+        tokens = document_tokens(model);
+    } else {
+        tokens.resize(probe_tokens ? 256 : 32);
+        const int count = llama_tokenize(vocab, prompt, std::strlen(prompt), tokens.data(), tokens.size(), true, false);
+        guard::require(count > 0 && count <= int(tokens.size()) && (!probe_tokens || count >= probe_tokens), "prompt geometry");
+        tokens.resize(probe_tokens ? probe_tokens : count);
     }
-    std::vector<llama_token> tokens(document ? 8192 : probe_tokens ? 256 : 32);
-    int count = llama_tokenize(vocab, prompt, std::strlen(prompt), tokens.data(), tokens.size(), !document, document);
-    guard::require(count > 0 && count <= int(tokens.size()) && (!probe_tokens || count >= probe_tokens), "prompt geometry");
-    if (document) {
-        guard::require(count >= 1920 && count <= 2304, "prompt geometry");
-    }
-    if (probe_tokens) count=probe_tokens;
-    tokens.resize(count);
+    const int count = tokens.size();
     stage("batch_init");
     std::unique_ptr<llama_batch_ext, decltype(&llama_batch_ext_free)> batch(llama_batch_ext_init(ctx), llama_batch_ext_free);
     std::unique_ptr<llama_sampler, decltype(&llama_sampler_free)> sampler(llama_sampler_init_greedy(), llama_sampler_free);
@@ -229,9 +250,25 @@ int main(int argc, char ** argv) {
         if (!std::strcmp(argv[2],"--infer-64-chunked")) chunked=true;
     }
     const bool document = argc == 3 && !std::strcmp(argv[2],"--compare-document");
+    const bool vocab_fixture = argc == 3 && !std::strcmp(argv[2],"--document-geometry") && argv[1][0]=='/';
     const bool generate = probe_tokens || chunked || document || (argc==3 && !std::strcmp(argv[2],"--infer-64"));
-    if (argc != 2 && !generate) return 2;
+    if (argc != 2 && !generate && !vocab_fixture) return 2;
     try {
+        if (vocab_fixture) {
+            auto params = llama_model_default_params();
+            params.vocab_only = true;
+            params.n_gpu_layers = 0;
+            params.load_mtp = false;
+            llama_backend_init();
+            {
+                llama_model_ptr model(llama_model_load_from_file(argv[1], params));
+                guard::require(model != nullptr && llama_model_has_encoder(model.get()) == false,
+                               "document vocabulary unavailable");
+                std::cout << "{\"prompt_tokens\":" << document_tokens(model.get()).size() << "}" << std::endl;
+            }
+            llama_backend_free();
+            return 0;
+        }
         if (!generate && !std::strcmp(argv[1],"--cap-fixture")) {
             // Exercise the real protocol limits without allocating GiB buffers.
             guard::start();
@@ -310,7 +347,8 @@ int main(int argc, char ** argv) {
         const std::string message=exc.what();
         // Fixed public diagnostic categories; no model path or arbitrary exception text.
         const char * code="other_exception";
-        for (const char * known : {"prompt geometry","missing model chat template","inference resources","batch geometry","decode failed",
+        for (const char * known : {"prompt geometry","missing model chat template","document prompt geometry","document tokenization",
+                "document vocabulary unavailable","inference resources","batch geometry","decode failed",
                 "missing logits","invalid sampled token","output piece geometry","unqualified allocation thread",
                 "native allocation cap exceeded","unqualified custom buffer allocator",
                 "guard refused","device headroom unavailable","mapped device headroom unavailable",
