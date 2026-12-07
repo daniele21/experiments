@@ -1,4 +1,4 @@
-// Actual file-only loader; explicit bounded greedy diagnostic, never a server.
+// Actual guarded loader and bounded greedy diagnostic.
 #include "../ggml/src/korgis-guarded-loader.h"
 #include "llama.h"
 #include "llama-cpp.h"
@@ -8,6 +8,7 @@
 #include "ggml-cpu.h"
 #include "ggml-cpp.h"
 #include "common.h"
+#include "../vendor/nlohmann/json.hpp"
 #include <cstring>
 #include <algorithm>
 #include <chrono>
@@ -33,16 +34,34 @@ static void stage(const char * name) {
     guard::command(std::string("continue stage ")+name);
 }
 
-static void infer(llama_model * model, llama_context * ctx, int probe_tokens, bool chunked, bool boundary_outputs) {
+static void infer(llama_model * model, llama_context * ctx, int probe_tokens, bool chunked,
+                  bool boundary_outputs, bool document) {
     stage("tokenize");
     constexpr int limit = 64;
     const char * prompt = "Explain what local AI is.\nAnswer:";
     const char * probe_prompt = "Explain what local AI is, how a model running on a personal computer processes text, and how local inference differs from a remote cloud service. Discuss privacy, hardware resources, memory usage, latency, throughput, energy, model quality and practical limitations. Give concrete examples.\nAnswer:";
     const auto * vocab = llama_model_get_vocab(model);
     if (probe_tokens) prompt=probe_prompt;
-    std::vector<llama_token> tokens(probe_tokens ? 256 : 32);
+    std::string source;
+    if (document) {
+        for (int section = 1; section <= 105; ++section) {
+            source += "Log entry " + std::to_string(section) +
+                ": The maintenance team inspected the ventilation system and recorded the results in the shared register.\n";
+        }
+        prompt = source.c_str();
+    }
+    std::vector<llama_token> tokens(document ? 8192 : probe_tokens ? 256 : 32);
     int count = llama_tokenize(vocab, prompt, std::strlen(prompt), tokens.data(), tokens.size(), true, false);
     guard::require(count > 0 && count <= int(tokens.size()) && (!probe_tokens || count >= probe_tokens), "prompt geometry");
+    if (document) {
+        const char * query = "\nThe final inspection found that the east wing reopened on Tuesday.\n"
+            "Which day did the east wing reopen? Reply with a JSON object with just the key day.\nAnswer:";
+        llama_token suffix[128];
+        const int length = llama_tokenize(vocab, query, std::strlen(query), suffix, 128, false, false);
+        guard::require(length > 0 && length <= 128 && count + length >= 2048, "prompt geometry");
+        std::copy_n(suffix, length, tokens.begin() + 2048 - length);
+        count = 2048;
+    }
     if (probe_tokens) count=probe_tokens;
     tokens.resize(count);
     stage("batch_init");
@@ -65,10 +84,11 @@ static void infer(llama_model * model, llama_context * ctx, int probe_tokens, bo
     };
     stage("first_graph");
     int64_t prefill=0;
-    if (chunked) {
-        for (int offset=0; offset<count; offset+=8) {
-            const int n=std::min(8,count-offset);
-            const int i=offset/8;
+    if (chunked || document) {
+        const int chunk_size = document ? 32 : 8;
+        for (int offset=0; offset<count; offset+=chunk_size) {
+            const int n=std::min(chunk_size,count-offset);
+            const int i=offset/chunk_size;
             const auto us=eval(tokens.data()+offset,n,offset);
             prefill+=us;
             std::cout << "{\"event\":\"prefill_chunk\",\"index\":" << i+1
@@ -94,6 +114,7 @@ static void infer(llama_model * model, llama_context * ctx, int probe_tokens, bo
     int generated=0;
     int64_t previous_us=0;
     bool eog=false;
+    std::string answer;
     for (int i=0; i<limit; ++i) {
         const auto * logits=llama_get_logits_ith(ctx,-1);
         guard::require(logits!=nullptr,"missing logits");
@@ -104,6 +125,12 @@ static void infer(llama_model * model, llama_context * ctx, int probe_tokens, bo
             break;
         }
         ++generated;
+        if (document) {
+            char piece[512];
+            const int bytes = llama_token_to_piece(vocab, id, piece, sizeof(piece), 0, false);
+            guard::require(bytes >= 0 && bytes <= int(sizeof(piece)), "output piece geometry");
+            answer.append(piece, bytes);
+        }
         std::cout << "{\"event\":\"token\",\"index\":" << generated
                   << ",\"token_id\":" << id << ",\"compute_us\":" << previous_us << "}" << std::endl;
         guard::command("continue token "+std::to_string(generated));
@@ -111,11 +138,19 @@ static void infer(llama_model * model, llama_context * ctx, int probe_tokens, bo
     }
     std::cout << "{\"event\":\"generation_done\",\"generated\":" << generated
               << ",\"stop\":\"" << (eog?"eog":"limit") << "\",\"terminal_compute_us\":"
-              << (eog?previous_us:0) << "}" << std::endl;
+              << (eog?previous_us:0);
+    if (document) {
+        const auto value = nlohmann::json::parse(answer, nullptr, false);
+        const bool passed = value.is_object() && value.size() == 1 && value.contains("day") &&
+            (value["day"] == "Tuesday" || value["day"] == "tuesday");
+        std::cout << ",\"quality_pass\":" << (passed ? "true" : "false");
+    }
+    std::cout << "}" << std::endl;
     guard::command("continue generation_done");
 }
 
-static void load(const char * path, bool generate, int probe_tokens, bool chunked, bool boundary_outputs, size_t cache_mib, bool adaptive) {
+static void load(const char * path, bool generate, int probe_tokens, bool chunked,
+                 bool boundary_outputs, size_t cache_mib, bool adaptive, bool document) {
     const llama_model_tensor_buft_override overrides[] = {
         llm_ffn_exps_cpu_override(), {nullptr, nullptr},
     };
@@ -131,7 +166,10 @@ static void load(const char * path, bool generate, int probe_tokens, bool chunke
     guard::start();
     llama_model_ptr model(llama_model_load_from_file(path, m));
     guard::require(model && !model->no_alloc() && model->arch == LLM_ARCH_QWEN4EXP &&
-                   model->has_file_only_experts() && llama_model_n_devices(model.get()) == 1,
+#ifndef LAB_QWEN_OFFICIAL_BASELINE
+                   model->has_file_only_experts() &&
+#endif
+                   llama_model_n_devices(model.get()) == 1,
                    "unexpected actual model placement");
     const auto dev = llama_model_get_device(model.get(), 0);
     guard::require(dev && (ggml_backend_dev_type(dev) == GGML_BACKEND_DEVICE_TYPE_GPU ||
@@ -142,7 +180,7 @@ static void load(const char * path, bool generate, int probe_tokens, bool chunke
     for (const auto & [_, bytes] : model->memory_breakdown()) model_bytes += bytes;
     guard::checkpoint("model_loaded", model_bytes, 0, 0);
     auto c = llama_context_default_params();
-    c.n_ctx = 1024;
+    c.n_ctx = document ? 4096 : 1024;
     c.n_batch = 32;
     c.n_ubatch = adaptive ? 32 : 8;
     c.n_seq_max = 1;
@@ -154,7 +192,7 @@ static void load(const char * path, bool generate, int probe_tokens, bool chunke
     c.moe_cache_size = cache_mib*guard::mib;
     c.moe_cache_cpu_share = 0.0f;
     llama_context_ptr ctx(llama_init_from_model(model.get(), c));
-    guard::require(ctx && ctx->get_memory() && ctx->n_ctx() == 1024 && ctx->n_ubatch() >= 1 && ctx->n_ubatch() <= c.n_ubatch && (adaptive || ctx->n_ubatch()==8),
+    guard::require(ctx && ctx->get_memory() && ctx->n_ctx() == c.n_ctx && ctx->n_ubatch() >= 1 && ctx->n_ubatch() <= c.n_ubatch && (adaptive || ctx->n_ubatch()==8),
                    "unexpected actual context geometry");
     uint64_t model_actual = 0, context = 0, compute = 0;
     for (const auto & [_, row] : ctx->memory_breakdown()) {
@@ -164,7 +202,7 @@ static void load(const char * path, bool generate, int probe_tokens, bool chunke
     }
     guard::require(model_actual && context && compute, "incomplete actual context");
     guard::checkpoint("context_ready", model_actual, context, compute);
-    if (generate) infer(model.get(),ctx.get(),probe_tokens,chunked,boundary_outputs);
+    if (generate) infer(model.get(),ctx.get(),probe_tokens,chunked,boundary_outputs,document);
     std::cerr << "LAB_CONTEXT_UBATCH requested=" << c.n_ubatch << " actual=" << ctx->n_ubatch() << std::endl;
     ctx.reset();
     model.reset();
@@ -184,7 +222,8 @@ int main(int argc, char ** argv) {
         if (!std::strcmp(argv[2],"--prefill-32-boundary-outputs")) { probe_tokens=32; boundary_outputs=true; }
         if (!std::strcmp(argv[2],"--infer-64-chunked")) chunked=true;
     }
-    const bool generate = probe_tokens || chunked || (argc==3 && !std::strcmp(argv[2],"--infer-64"));
+    const bool document = argc == 3 && !std::strcmp(argv[2],"--compare-document");
+    const bool generate = probe_tokens || chunked || document || (argc==3 && !std::strcmp(argv[2],"--infer-64"));
     if (argc != 2 && !generate) return 2;
     try {
         if (!generate && !std::strcmp(argv[1],"--cap-fixture")) {
@@ -220,12 +259,17 @@ int main(int argc, char ** argv) {
                 "KORGIS_QWEN_IO_PIPELINE", "KORGIS_QWEN_IO_WORKERS"}) {
             if (std::getenv(name)) return 2;
         }
+        const char * profile = std::getenv("LAB_QWEN_PROFILE");
+#ifdef LAB_QWEN_OFFICIAL_BASELINE
+        if (!generate || probe_tokens || chunked || !profile || std::strcmp(profile,"official-lazy")) return 2;
+        constexpr size_t cache_mib = 0;
+        constexpr bool adaptive = false;
+#else
         if (setenv("KORGIS_QWEN_FILE_ONLY","1",1) || setenv("KORGIS_QWEN_PLE_PREAD","1",1) ||
             setenv("KORGIS_QWEN_PLE_FILE_ONLY","1",1)) return 2;
         // Only fixed, reviewed profiles are accepted. No arbitrary cache sizes
         // or inherited experimental runtime settings. Native allocation caps
         // and supervisor admission are identical for every profile.
-        const char * profile = std::getenv("LAB_QWEN_PROFILE");
         if (!profile) profile = "serial-1g";
         size_t cache_mib = 1024;
         const char * workers = nullptr;
@@ -250,8 +294,9 @@ int main(int argc, char ** argv) {
             (compact && setenv("KORGIS_QWEN_COMPACT_PREFILL","1",1)) ||
             (lookahead && setenv("KORGIS_QWEN_WAVE_LOOKAHEAD","1",1))) return 2;
         guard::configure(cache_mib);
+#endif
         llama_backend_init();
-        load(argv[1],generate,probe_tokens,chunked,boundary_outputs,cache_mib,adaptive);
+        load(argv[1],generate,probe_tokens,chunked,boundary_outputs,cache_mib,adaptive,document);
         guard::active = false;
         llama_backend_free();
         return 0;
@@ -260,7 +305,7 @@ int main(int argc, char ** argv) {
         // Fixed public diagnostic categories; no model path or arbitrary exception text.
         const char * code="other_exception";
         for (const char * known : {"prompt geometry","inference resources","batch geometry","decode failed",
-                "missing logits","invalid sampled token","unqualified allocation thread",
+                "missing logits","invalid sampled token","output piece geometry","unqualified allocation thread",
                 "native allocation cap exceeded","unqualified custom buffer allocator",
                 "guard refused","device headroom unavailable","mapped device headroom unavailable",
                 "Qwen file-only expert escaped the cache graph","Qwen file-only payload escaped the compact graph",

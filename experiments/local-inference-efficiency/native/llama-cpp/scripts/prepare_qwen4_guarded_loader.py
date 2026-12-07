@@ -13,7 +13,7 @@ def replace_once(text: str, old: str, new: str) -> str:
     return text.replace(old, new)
 
 
-def apply(root: Path) -> None:
+def apply(root: Path, *, official_baseline: bool = False) -> None:
     if subprocess.check_output(["git", "-C", str(root), "rev-parse", "HEAD"], text=True).strip() != PIN:
         raise ValueError("unexpected upstream")
     src = Path(__file__).parent / "native"
@@ -73,6 +73,16 @@ def apply(root: Path) -> None:
     text_model = '#include "../ggml/src/korgis-guarded-loader.h"\n' + model.read_text()
     text_model = replace_once(text_model, "ml.init_mappings(true, use_mlock ? &pimpl->mlock_mmaps : nullptr);",
         "ml.init_mappings(!korgis::load_guard::active, use_mlock ? &pimpl->mlock_mmaps : nullptr);")
+    backend.write_text(text)
+    model.write_text(text_model)
+    shutil.copyfile(src / "qwen4_guarded_loader.h", root / "ggml/src/korgis-guarded-loader.h")
+    shutil.copyfile(src / "qwen4_guarded_loader.cpp", root / "src/korgis-qwen4-guarded-loader.cpp")
+    if not official_baseline:
+        instrument_streaming_graph(root)
+    subprocess.run(["git", "-C", str(root), "diff", "--check"], check=True)
+
+
+def instrument_streaming_graph(root: Path) -> None:
     # Diagnostic build only: distinguish all strict cache graph refusal sites.
     # Preserve the original guards and fallback behavior.
     cache = root / "src/llama-moe-cache.cpp"
@@ -136,11 +146,6 @@ def apply(root: Path) -> None:
     if (crop_after_nextn(inp_out_ids)) {
         res_hc = ggml_reshape_2d(ctx0, res_hc, n_embd*hc, res_hc->ne[2]);""")
     qwen.write_text(qwen_text)
-    backend.write_text(text)
-    model.write_text(text_model)
-    shutil.copyfile(src / "qwen4_guarded_loader.h", root / "ggml/src/korgis-guarded-loader.h")
-    shutil.copyfile(src / "qwen4_guarded_loader.cpp", root / "src/korgis-qwen4-guarded-loader.cpp")
-    subprocess.run(["git", "-C", str(root), "diff", "--check"], check=True)
 
 
 if __name__ == "__main__":
