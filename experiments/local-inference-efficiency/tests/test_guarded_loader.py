@@ -314,7 +314,7 @@ class SweepTests(unittest.TestCase):
         w=sample(native_pressure=2,available_estimate_bytes=6180896768)
         pending=2144813056+g.PADDING
         g.guard(w,w,w,pending=pending,reclaim_aware=True,sweep=True)
-        for row in (dict(w,native_pressure=4),dict(w,swap_bytes=129*g.MIB),dict(w,available_estimate_bytes=g.SWEEP_FLOOR+pending-1)):
+        for row in (dict(w,native_pressure=4),dict(w,swap_bytes=g.SWEEP_TRIAL_PAGING+1),dict(w,available_estimate_bytes=g.SWEEP_FLOOR+pending-1)):
             with self.assertRaises(g.Refusal):g.guard(row,w,w,pending=pending,reclaim_aware=True,sweep=True)
         with self.assertRaises(g.Refusal):g.guard(w,w,w,pending=pending,sweep=True)
     def test_large_mapping_limit_remains(self):
