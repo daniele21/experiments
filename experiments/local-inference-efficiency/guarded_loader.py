@@ -352,6 +352,12 @@ def protocol(channel,report,observe,permit,settle,*,generate=False,one=False,pro
         event=channel.receive()
         kind=event.get("event")
         if kind=="native_refusal":
+            size=event.get("bytes")
+            if (set(event)!={"event","reason","bytes"} or event.get("reason")!="allocation_cap"
+                    or type(size) is not int or not 0<size<2**63):
+                raise Refusal("invalid_native_refusal")
+            report["native_refusal"]={"reason":"allocation_cap","requested_bytes":size,
+                                      "single_cap_bytes":single_cap,"total_cap_bytes":total_cap}
             raise Refusal("native_allocation_cap")
         if kind=="request":
             size=event.get("bytes")
@@ -555,6 +561,7 @@ def run(args):
     def checked_idle_sample():
         row=idle_sample()
         if worker_count is not None and row["runner_workers"]!=worker_count:
+            report["runner_refusal"]={"observed_workers":row["runner_workers"],"expected_workers":worker_count}
             raise Refusal("shared_runner_busy_or_unavailable")
         campaign_guard(row)
         return row

@@ -125,6 +125,9 @@ def main():
                         outcome, explanation = result(report, profile, workload)
                         row = {"profile": profile, "workload": workload, "outcome": outcome,
                                "reason": explanation, "metrics": report["metrics"]}
+                        for key in ("native_refusal", "runner_refusal"):
+                            if key in report:
+                                row[key] = report[key]
                         trials.append(row)
                         write(args.evidence_dir / f"trial-{len(trials):02d}.json", report)
                         print(json.dumps(row, allow_nan=False), flush=True)

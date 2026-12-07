@@ -39,3 +39,16 @@ class ComparisonTests(unittest.TestCase):
                                      "profile": profile, "memory_policy": policy})()
             with self.assertRaisesRegex(guard.Refusal, "invalid_comparison_profile"):
                 guard.run(args)
+
+    def test_native_cap_report_keeps_the_requested_bytes(self):
+        class Channel:
+            def send(self, command):
+                self.command = command
+
+            def receive(self):
+                return {"event": "native_refusal", "reason": "allocation_cap", "bytes": 6 * 1024**3}
+
+        report = {}
+        with self.assertRaisesRegex(guard.Refusal, "native_allocation_cap"):
+            guard.protocol(Channel(), report, None, None, lambda: None)
+        self.assertEqual(report["native_refusal"]["requested_bytes"], 6 * 1024**3)
