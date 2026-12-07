@@ -12,7 +12,9 @@ from imagegen_bench.planning import ImageRunPlan, build_run_plan
 
 PROFILES = ("efficiency_smoke", "efficiency_pilot", "efficiency_robust")
 HIGHRES_PROFILE = "highres_pilot"
-LOCAL_PROFILES = (*PROFILES, HIGHRES_PROFILE)
+SHOWCASE_PROFILE = "highres_showcase"
+HIGHRES_PROFILES = (HIGHRES_PROFILE, SHOWCASE_PROFILE)
+LOCAL_PROFILES = (*PROFILES, *HIGHRES_PROFILES)
 
 
 def build_efficiency_plan(root: Path, profile: str) -> ImageRunPlan:
@@ -98,8 +100,8 @@ def build_efficiency_plan(root: Path, profile: str) -> ImageRunPlan:
 
 
 def build_highres_plan(root: Path, profile: str = HIGHRES_PROFILE) -> ImageRunPlan:
-    """Independent 1024 → 4096 enhancement; no interpolation arms."""
-    if profile != HIGHRES_PROFILE:
+    """Independent 1024 → 4096 enhancement; showcase adds a matched Lanczos control."""
+    if profile not in HIGHRES_PROFILES:
         raise ValueError(f"unknown highres profile: {profile}")
     specs = yaml.safe_load((root / "pipelines.yaml").read_text())
     generators = specs["generators"]
@@ -133,13 +135,26 @@ def build_highres_plan(root: Path, profile: str = HIGHRES_PROFILE) -> ImageRunPl
                 "base_model": key, "final_candidate": True,
             },
         )))
+        if profile == SHOWCASE_PROFILE:
+            arms.append(replace(
+                source, model_key=key + "-lanczos4", model_id="pillow-lanczos",
+                provider_key="pillow-lanczos", provider_type="pillow-lanczos",
+                runtime_key="pillow-local", api_key_env=None, base_url_env=None,
+                model_path_env=None, base_model_key=key, base_model=source,
+                generation={"upscale_factor": 4, "output_format": "png"},
+                benchmark_mapping={
+                    **source.benchmark_mapping, "treatment": "lanczos",
+                    "target_size": 4096, "resolution": "4096x4096",
+                    "upscale_factor": 4, "base_model": key, "final_candidate": True,
+                },
+            ))
     if len({a.model_key for a in arms}) != len(arms):
         raise ValueError("duplicate resolved highres arm ID")
     return replace(template, models=tuple(arms))
 
 
 def build_local_plan(root: Path, profile: str) -> ImageRunPlan:
-    if profile == HIGHRES_PROFILE:
+    if profile in HIGHRES_PROFILES:
         return build_highres_plan(root, profile)
     return build_efficiency_plan(root, profile)
 
