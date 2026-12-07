@@ -15,19 +15,21 @@ const {values:a}=parseArgs({options:{
   regions:{type:"string",default:"2"},duration:{type:"string",default:"24"},
   "plan-only":{type:"boolean"},crf:{type:"string",default:"16"},preset:{type:"string",default:"slow"},
 }});
-if(!a.output||Boolean(a.review)!==Boolean(a.selection)||(!a.review&&!a.run))throw Error("Review: --run ID --output NEW_DIR; render: --review REVIEW_DIR --selection FILE --output NEW_DIR");
+if(!a.output||Boolean(a.review)!==Boolean(a.selection))throw Error("Review: [--run ID] --output NEW_DIR; render: --review REVIEW_DIR --selection FILE --output NEW_DIR");
 const count=Number(a.regions),duration=Number(a.duration),crf=Number(a.crf);
 if(!Number.isInteger(count)||count<1||count>3||!Number.isInteger(crf)||crf<0||crf>51||!["fast","medium","slow","slower"].includes(a.preset))throw Error("Invalid regions or encoding settings");
 const catalog=a.review?JSON.parse(await readFile(join(a.review,"candidates.json"),"utf8")):null;
 const selection=a.selection?JSON.parse(await readFile(a.selection,"utf8")):null;
 if(catalog&&a.run&&a.run!==catalog.runId)throw Error("Run mismatch");
 if(catalog&&catalog.version!==1)throw Error("Unsupported catalog");
-const runId=catalog?.runId??a.run;
+let runId=catalog?.runId??a.run;
 const output=resolve(a.output);
 if(catalog&&!a["plan-only"])await checkEncoder();
 const ui=await acquireDemoUi(a.url);
 let browser,encoder;
 try{
+  if(!runId)runId=ui.runs.runs.find(r=>r.profile==="highres_showcase"&&r.prompts===10&&r.total===60&&r.valid===60)?.runId;
+  if(!runId)throw Error("No complete 60-artifact showcase run; use --run ID for explicit partial review");
   const run=ui.runs.runs.find(r=>r.runId===runId);
   if(!run||!["highres_showcase","highres_pilot"].includes(run.profile))throw Error("Select an existing highres run");
   const response=await fetch(new URL("/api/run?run="+encodeURIComponent(runId),ui.url),{redirect:"error",signal:AbortSignal.timeout(15000)});
