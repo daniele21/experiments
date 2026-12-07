@@ -1,0 +1,15 @@
+{
+  "profile": {
+    "id": "highres_showcase",
+    "prompt_suite": "prompt_suites/highres_showcase_v1.yaml",
+    "seed": 42,
+    "categories": {
+      "portraits": 1,
+      "nature": 4,
+      "products": 2,
+      "microtextures": 2,
+      "architecture": 1
+    },
+    "outputs_per_prompt": 1
+  }
+}
