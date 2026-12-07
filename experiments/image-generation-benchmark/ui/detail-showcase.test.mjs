@@ -1,0 +1,46 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {collectTriplets,resolveSelections,makeDetailScenes} from "./src/detail-showcase.js";
+import {cropRect,frameState} from "./src/presentation-model.js";
+const row=(id,model_key,provider_metadata={})=>({valid:true,artifact_id:id,artifact_sha256:"a".repeat(64),artifact_url:"/api/artifact",model_key,provider_metadata});
+const c=(id,model="flux")=>({id,promptId:id,families:[{base:row(id,"hr-"+model+"-native-1024"),refined:row(id+"-sr","sr",{kandinsky_imagesr:{source_artifact_id:id}}),control:row(id+"-l","l",{interpolation:{source_artifact_id:id}})}]});
+const get=(cases)=>collectTriplets(cases,{},f=>f.refined,f=>f.control);
+function setup(){
+  const pairs=get([c("one"),c("two","qwen")]);
+  const catalog={candidates:pairs.map((pair,i)=>({id:"roi"+i,pairKey:pair.key,region:{x:.5,y:.6,zoom:i?8:4},artifacts:Object.fromEntries(["original","refined","control"].map(k=>[k,{id:pair[k].id,sha256:pair[k].sha256}]))}))};
+  const selection={selections:[{id:"roi0",label:"Eye"},{id:"roi1",label:"Feather"}]};
+  return {pairs,catalog,selection};
+}
+test("reject unmatched or absent same-source controls",()=>{
+  const broken=c("one");broken.families[0].control.provider_metadata.interpolation.source_artifact_id="different";
+  assert.equal(get([broken]).length,0);
+  delete broken.families[0].control;
+  assert.equal(get([broken]).length,0);
+});
+test("all zoom crops stay aligned and bounded",()=>{
+  for(const zoom of [4,6,8])for(const x of [0,.5,1]){
+    const a=cropRect({x,y:x,zoom},1024),b=cropRect({x,y:x,zoom},4096);
+    for(const k of ["x","y","w","h"])assert.ok(Math.abs(a[k]*4-b[k])<1e-8);
+    assert.ok(b.x>=0&&b.x+b.w<=4096+1e-8);
+    assert.ok(Math.abs(b.w-4096/zoom)<1e-8);
+  }
+  assert.throws(()=>cropRect({x:.5,y:.5,zoom:3},1024));
+});
+test("multi-case cut is zoom-only and exactly 24 seconds; final holds the hook",()=>{
+  const {pairs,catalog,selection}=setup();
+  const scenes=makeDetailScenes(resolveSelections(catalog,selection,pairs),24);
+  assert.equal(scenes.reduce((n,s)=>n+s.frames,0),600);
+  assert.ok(scenes.every(s=>s.region&&s.kind!=="full"));
+  assert.equal(scenes[1].model,"qwen");
+  assert.equal(scenes.at(-1).pair.key,scenes[0].pair.key);
+  for(const s of scenes.slice(0,-1))assert.ok(frameState(s,0).split>frameState(s,s.frames-1).split);
+  assert.equal(frameState(scenes.at(-1),10).split,.5);
+});
+test("reject duplicate prompts, changed provenance, and arbitrary zoom",()=>{
+  const {pairs,catalog,selection}=setup();
+  assert.throws(()=>resolveSelections(catalog,{selections:[selection.selections[0],selection.selections[0]]},pairs));
+  const changed=structuredClone(catalog);changed.candidates[0].artifacts.refined.sha256="b".repeat(64);
+  assert.throws(()=>resolveSelections(changed,selection,pairs),/identity changed/);
+  catalog.candidates[0].region.zoom=3;
+  assert.throws(()=>resolveSelections(catalog,selection,pairs),/Invalid reviewed crop/);
+});
