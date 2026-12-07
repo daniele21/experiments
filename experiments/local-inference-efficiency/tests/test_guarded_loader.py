@@ -196,3 +196,24 @@ class ProfileTests(unittest.TestCase):
         self.assertIsNone(g.io_summary(line+"\n"+line))
         self.assertIsNone(g.io_summary(line.replace("workers = 2","workers = 0")))
         self.assertIsNone(g.io_summary(""))
+
+class MappingRecoveryTests(unittest.TestCase):
+    def test_warning_does_not_authorize_another_mapping(self):
+        b=sample(); w=sample(native_pressure=2)
+        g.guard(w,b,b,allow_mapping_warning=True)
+        for row,pending in ((w,g.MIB),(sample(native_pressure=4),0),(sample(native_pressure=None),0),(sample(native_pressure=2,swap_bytes=129*g.MIB),0)):
+            with self.assertRaises(g.Refusal): g.guard(row,b,b,pending=pending,allow_mapping_warning=True)
+        self.assertFalse(g.stable([b,w,b]))
+        self.assertTrue(g.stable([b,b,b]))
+    def test_recovers_warning_but_caps_cumulative_time(self):
+        r=g.MappingRecovery(); b=sample(); w=sample(native_pressure=2)
+        r.check(w,b,0,mapping=True); r.check(b,w,3,mapping=True)
+        self.assertEqual(r.recovered,1)
+        r.check(w,b,4,mapping=True)
+        with self.assertRaisesRegex(g.Refusal,"mapping_warning_timeout"): r.check(w,w,11,mapping=True)
+    def test_warning_growth_and_no_mapping(self):
+        b=sample(); w=sample(native_pressure=2)
+        with self.assertRaises(g.Refusal): g.MappingRecovery().check(w,b,0,mapping=False)
+        for row,reason in ((sample(native_pressure=2,pageouts_bytes=5*g.MIB),"mapping_warning_paging_growth"),(sample(native_pressure=2,compressor_bytes=257*g.MIB),"mapping_warning_compressor_growth"),(sample(native_pressure=1,swap_bytes=5*g.MIB),"mapping_warning_paging_growth")):
+            r=g.MappingRecovery(); r.check(w,b,0,mapping=True)
+            with self.assertRaisesRegex(g.Refusal,reason): r.check(row,w,1,mapping=True)

@@ -58,10 +58,10 @@ KEYS=("available_estimate_bytes","compressor_bytes","pageouts_bytes","swapouts_b
 class Refusal(ValueError):
     pass
 
-def guard(current,baseline,previous,*,pending=0):
+def guard(current,baseline,previous,*,pending=0,allow_mapping_warning=False):
     if any(type(r.get(k)) is not int or r[k]<0 for r in (current,baseline,previous) for k in KEYS):
         raise Refusal("host_counters_unavailable")
-    if current.get("native_pressure")!=1:
+    if current.get("native_pressure")!=1 and not (allow_mapping_warning and pending==0 and current.get("native_pressure")==2):
         raise Refusal("native_pressure_not_normal")
     if current["total_bytes"]!=baseline["total_bytes"] or current["available_estimate_bytes"]>current["total_bytes"]:
         raise Refusal("host_geometry_invalid")
@@ -73,12 +73,53 @@ def guard(current,baseline,previous,*,pending=0):
     if current["swap_bytes"]-baseline["swap_bytes"]>128*MIB:
         raise Refusal("swap_growth")
 
+WARNING_SECONDS=10
+WARNING_PAGING=4*MIB
+WARNING_COMPRESSOR=256*MIB
+
+class MappingRecovery:
+    """Only for an already admitted mapping; never authorize work on warning."""
+    def __init__(self):
+        self.started=None
+        self.first=None
+        self.before=None
+        self.samples=0
+        self.recovered=0
+        self.spent=0.0
+    def check(self,row,previous,now,*,mapping):
+        if row.get("native_pressure")==2:
+            if not mapping:
+                raise Refusal("native_pressure_not_normal")
+            if self.started is None:
+                self.started=now
+                self.first=row
+                self.before=previous
+            self.samples+=1
+            if self.spent+now-self.started>=WARNING_SECONDS:
+                raise Refusal("mapping_warning_timeout")
+            if any(row[k]-self.before[k]>WARNING_PAGING for k in ("swap_bytes","pageouts_bytes","swapouts_bytes")):
+                raise Refusal("mapping_warning_paging_growth")
+            if row["compressor_bytes"]-self.first["compressor_bytes"]>WARNING_COMPRESSOR:
+                raise Refusal("mapping_warning_compressor_growth")
+        elif self.started is not None:
+            # Also check the transition sample; do not hide paging during recovery.
+            if self.spent+now-self.started>=WARNING_SECONDS:
+                raise Refusal("mapping_warning_timeout")
+            if any(row[k]-self.before[k]>WARNING_PAGING for k in ("swap_bytes","pageouts_bytes","swapouts_bytes")):
+                raise Refusal("mapping_warning_paging_growth")
+            if row["compressor_bytes"]-self.first["compressor_bytes"]>WARNING_COMPRESSOR:
+                raise Refusal("mapping_warning_compressor_growth")
+            self.spent+=now-self.started
+            self.started=self.first=self.before=None
+            self.recovered+=1
+
 def stable(rows):
     if len(rows)<3:
         return False
     tail=rows[-3:]
     first=tail[0]
-    return (max(r["compressor_bytes"] for r in tail)-first["compressor_bytes"]<=64*MIB
+    return (all(r.get("native_pressure")==1 for r in tail)
+            and max(r["compressor_bytes"] for r in tail)-first["compressor_bytes"]<=64*MIB
             and first["available_estimate_bytes"]-min(r["available_estimate_bytes"] for r in tail)<=128*MIB
             and all(max(r[k] for r in tail)-first[k]<=MIB for k in ("swap_bytes","pageouts_bytes","swapouts_bytes")))
 
@@ -216,8 +257,10 @@ def protocol(channel,report,observe,permit,settle,*,generate=False,one=False,pro
                 or not 0<done["footprint_bytes"]<=allowance):
                 raise Refusal("invalid_allocation_completion")
             report["allocations"].append({"request":event,"allocated":done})
-            report["pending_request"]=None
+            # Keep the already-granted mapping visible until three normal,
+            # stable samples; the child is blocked at its allocation ACK.
             settle()
+            report["pending_request"]=None
             channel.send("continue "+str(sequence))
             continue
         if generate and kind=="native_stage":
@@ -345,6 +388,7 @@ def run(args):
     allowance=METADATA
     start=time.monotonic()
     epoch=None
+    recovery=MappingRecovery()
     def permit(n):
         nonlocal allowance
         allowance=n
@@ -360,7 +404,9 @@ def run(args):
         report["timeline"].append(entry)
         if getattr(args,"require_single_runner",False) and row["runner_workers"]!=1:
             raise Refusal("shared_runner_busy_or_unavailable")
-        guard(row,baseline,previous,pending=pending)
+        mapping=child is not None and pending==0 and (report.get("pending_request") or {}).get("kind")=="mapping"
+        guard(row,baseline,previous,pending=pending,allow_mapping_warning=mapping)
+        recovery.check(row,previous,time.monotonic(),mapping=mapping)
         previous=row
         if child is not None and child.poll() is None:
             if not proc or (epoch is not None and proc["epoch"]!=epoch):
@@ -371,12 +417,15 @@ def run(args):
         return row
     def settle():
         rows=[]
-        for i in range(6):
+        mapping=(report.get("pending_request") or {}).get("kind")=="mapping"
+        for i in range(14 if mapping else 6):
             if i:
                 time.sleep(1)
             rows.append(observe())
             if stable(rows):
                 return
+            if i>=5 and not any(r.get("native_pressure")==2 for r in rows) and recovery.started is None:
+                break
         raise Refusal("memory_not_settled")
     lock=None
     try:
@@ -451,6 +500,7 @@ def run(args):
     except (OSError,ValueError,TypeError,KeyError,subprocess.SubprocessError):
         report.update(status="blocked",reason="input_or_supervisor_failure")
     finally:
+        report["mapping_warning_recovery"]={"warning_samples":recovery.samples,"recovered_transitions":recovery.recovered,"recovered_seconds":recovery.spent,"unresolved":recovery.started is not None,"max_warning_seconds":WARNING_SECONDS}
         if child is None:
             report["cleanup_complete"]=True
         if baseline:

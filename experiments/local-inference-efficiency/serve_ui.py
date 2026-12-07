@@ -25,7 +25,7 @@ def reports(root=ROOT):
                 # Only fields defined by the lab report contract. No file paths or arbitrary payloads.
                 out.append({k:data[k] for k in ("schema","run_id","created_at","campaign","variant","runtime",
                     "workload","scope","identity_verified","comparable","status","host","memory_before",
-                    "memory_after","metrics","reason","identity","timeline","allocations","phases","pending_request","cleanup_complete","inference_exercised","serving_authorized","generation","native_stages","native_exit","native_diagnostics","requested_prompt_tokens","effective_config","prefill_strategy","prefill_chunks") if k in data})
+                    "memory_after","metrics","reason","identity","timeline","allocations","phases","pending_request","cleanup_complete","inference_exercised","serving_authorized","generation","native_stages","native_exit","native_diagnostics","requested_prompt_tokens","effective_config","prefill_strategy","prefill_chunks","experiment_profile","mapping_warning_recovery") if k in data})
         except (OSError,ValueError,TypeError):
             continue
     return out

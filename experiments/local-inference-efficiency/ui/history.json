@@ -418,5 +418,25 @@
       "swap_delta_bytes": 0,
       "allocated_bytes": 4084968672
     }
+  },
+  {
+    "schema": "inference-efficiency-run/v1",
+    "run_id": "historical-performance-screen-47756596809-serial-1g",
+    "variant": "serial-1g",
+    "status": "blocked",
+    "scope": "guarded_inference",
+    "identity_verified": true,
+    "comparable": false,
+    "reason": "native_pressure_not_normal",
+    "cleanup_complete": true,
+    "source": "https://github.com/daniele21/local-runner-infra/actions/runs/47756596809",
+    "notes": "Third mapping in flight; warning 2, swap zero, pageouts +16 KiB, no inference.",
+    "metrics": {
+      "allocated_bytes": 698487296,
+      "peak_footprint_bytes": 135037768,
+      "swap_delta_bytes": 0,
+      "peak_swap_growth_bytes": 0,
+      "sampled_process_read_bytes": 2064736256
+    }
   }
 ]
