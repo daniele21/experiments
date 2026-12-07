@@ -8,6 +8,7 @@
 #include "ggml-cpu.h"
 #include "ggml-cpp.h"
 #include "common.h"
+#include "chat.h"
 #include "../vendor/nlohmann/json.hpp"
 #include <cstring>
 #include <algorithm>
@@ -48,19 +49,24 @@ static void infer(llama_model * model, llama_context * ctx, int probe_tokens, bo
             source += "Log entry " + std::to_string(section) +
                 ": The maintenance team inspected the ventilation system and recorded the results in the shared register.\n";
         }
+        source += "\nThe final inspection found that the east wing reopened on Tuesday.\n"
+            "Which day did the east wing reopen? Reply with a JSON object with just the key day.";
+        auto templates = common_chat_templates_init(model, "");
+        guard::require(templates && common_chat_templates_was_explicit(templates.get()), "missing model chat template");
+        common_chat_templates_inputs input;
+        input.enable_thinking = false;
+        common_chat_msg message;
+        message.role = "user";
+        message.content = std::move(source);
+        input.messages.push_back(std::move(message));
+        source = common_chat_templates_apply(templates.get(), input).prompt.str();
         prompt = source.c_str();
     }
     std::vector<llama_token> tokens(document ? 8192 : probe_tokens ? 256 : 32);
-    int count = llama_tokenize(vocab, prompt, std::strlen(prompt), tokens.data(), tokens.size(), true, false);
+    int count = llama_tokenize(vocab, prompt, std::strlen(prompt), tokens.data(), tokens.size(), !document, document);
     guard::require(count > 0 && count <= int(tokens.size()) && (!probe_tokens || count >= probe_tokens), "prompt geometry");
     if (document) {
-        const char * query = "\nThe final inspection found that the east wing reopened on Tuesday.\n"
-            "Which day did the east wing reopen? Reply with a JSON object with just the key day.\nAnswer:";
-        llama_token suffix[128];
-        const int length = llama_tokenize(vocab, query, std::strlen(query), suffix, 128, false, false);
-        guard::require(length > 0 && length <= 128 && count + length >= 2048, "prompt geometry");
-        std::copy_n(suffix, length, tokens.begin() + 2048 - length);
-        count = 2048;
+        guard::require(count >= 1920 && count <= 2304, "prompt geometry");
     }
     if (probe_tokens) count=probe_tokens;
     tokens.resize(count);
@@ -304,7 +310,7 @@ int main(int argc, char ** argv) {
         const std::string message=exc.what();
         // Fixed public diagnostic categories; no model path or arbitrary exception text.
         const char * code="other_exception";
-        for (const char * known : {"prompt geometry","inference resources","batch geometry","decode failed",
+        for (const char * known : {"prompt geometry","missing model chat template","inference resources","batch geometry","decode failed",
                 "missing logits","invalid sampled token","output piece geometry","unqualified allocation thread",
                 "native allocation cap exceeded","unqualified custom buffer allocator",
                 "guard refused","device headroom unavailable","mapped device headroom unavailable",

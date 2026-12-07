@@ -88,6 +88,7 @@ def main():
     parser.add_argument("--preflight-only", action="store_true")
     parser.add_argument("--streaming-only", action="store_true",
                         help="Replicate serial and two-worker profiles after the upstream capacity test")
+    parser.add_argument("--document-only", action="store_true", help="Run the document fixture after the smoke screen")
     parser.add_argument("--require-single-runner", action="store_true")
     args = parser.parse_args()
     supplied = {"streaming": args.streaming_artifact}
@@ -114,7 +115,7 @@ def main():
                     for kind, directory in supplied.items()}
             for kind, directory in supplied.items():
                 guard.artifact(directory, source, tree, shas[kind], generate=True, comparison_kind=kind)
-            for workload in ("smoke", "document"):
+            for workload in (("document",) if args.document_only else ("smoke", "document")):
                 for order in ORDERS:
                     for profile in order:
                         if profile in excluded:
@@ -148,7 +149,7 @@ def main():
         rankable = reason is None and sum(row["workload"] == "document" for row in replicated) >= 2
         summary = {"schema": "qwen4-m6-comparison/v1", "identity": identity,
                    "preflight": rows, "preflight_only": args.preflight_only,
-                   "streaming_only": args.streaming_only,
+                   "streaming_only": args.streaming_only, "document_only": args.document_only,
                    "completed": reason is None, "stopped_reason": reason, "trials": trials,
                    "replicated": replicated, "rankable": rankable, "serving_authorized": False}
         write(args.evidence_dir / "summary.json", summary)

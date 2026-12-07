@@ -136,8 +136,10 @@ python3 comparison.py --first-shard "$QWEN_FIRST_SHARD" \
 ```
 
 The same fixed short prompt and 64-token cap precede the document test, which
-uses 2,048 input tokens at context 4,096 and checks the decoded answer against a
-specific JSON object. Three interleaved observations per workload are required
+uses the model chat template with thinking disabled at context 4,096. It validates
+roughly 2,000 input tokens and checks the decoded answer against a specific JSON
+object. Use `--streaming-only --document-only` for a follow-up limited to document
+trials after the smoke screen. Three interleaved observations per workload are required
 for a median, with successful cleanup and zero observed growth in host swap.
 TTFT starts when the guarded process is allowed to evaluate the first graph
 and ends when the supervisor observes the first token. The first bundle

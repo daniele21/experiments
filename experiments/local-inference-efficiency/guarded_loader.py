@@ -343,7 +343,7 @@ def protocol(channel,report,observe,permit,settle,*,generate=False,one=False,pro
     chunks=[]
     document=comparison=="document"
     chunk_size=32 if document else 8
-    expected_prompt=2048 if document else 10 if comparison=="smoke" else None
+    expected_prompt=10 if comparison=="smoke" else None
     load_start=time.monotonic()
     request_start=None
     channel.send("begin")
@@ -409,9 +409,9 @@ def protocol(channel,report,observe,permit,settle,*,generate=False,one=False,pro
             continue
         if (chunked or document) and phase=="prefill" and kind=="prefill_chunk":
             if (set(event)!={"event","index","tokens","compute_us"} or type(event["index"]) is not int
-                or event["index"]!=len(chunks)+1 or len(chunks)>=(64 if document else 4)
+                or event["index"]!=len(chunks)+1 or len(chunks)>=(72 if document else 4)
                 or type(event["tokens"]) is not int or not 1<=event["tokens"]<=chunk_size
-                or (chunks and chunks[-1]["tokens"]!=chunk_size) or (document and event["tokens"]!=chunk_size)
+                or (chunks and chunks[-1]["tokens"]!=chunk_size)
                 or (probe_tokens==32 and event["tokens"]!=8)
                 or type(event["compute_us"]) is not int
                 or not 0<event["compute_us"]<=180_000_000 or stages!=["tokenize","batch_init","first_graph"]):
@@ -422,7 +422,8 @@ def protocol(channel,report,observe,permit,settle,*,generate=False,one=False,pro
             continue
         if generate and phase=="prefill" and kind=="prefill":
             if (set(event)!={"event","prompt_tokens","compute_us"} or type(event["prompt_tokens"]) is not int
-                or not 1<=event["prompt_tokens"]<=(2048 if document else 32) or (one and event["prompt_tokens"]!=probe_tokens)
+                or not 1<=event["prompt_tokens"]<=(2304 if document else 32) or (one and event["prompt_tokens"]!=probe_tokens)
+                or (document and event["prompt_tokens"]<1920)
                 or (expected_prompt is not None and event["prompt_tokens"]!=expected_prompt)
                 or (one and stages!=["tokenize","batch_init","first_graph"]) or type(event["compute_us"]) is not int
                 or not 0<event["compute_us"]<=(600_000_000 if document else 180_000_000)
@@ -540,7 +541,7 @@ def run(args):
     report={"schema":"inference-efficiency-run/v1","run_id":uuid.uuid4().hex,
             "created_at":dt.datetime.now(dt.timezone.utc).isoformat(),"campaign":"qwen4-35b-a3b",
             "variant":profile,"runtime":"upstream llama.cpp with guard hooks" if official else "patched llama.cpp",
-            "workload":"document-2048-json" if comparison=="document" else f"prefill-{probe_tokens}" if one else "raw-greedy-64" if generate else "load-only",
+            "workload":"document-chat-json" if comparison=="document" else f"prefill-{probe_tokens}" if one else "raw-greedy-64" if generate else "load-only",
             "scope":"guarded_prefill_probe" if one else "guarded_inference" if generate else "guarded_actual_load","status":"blocked",
             "identity_verified":False,"comparable":False,"inference_exercised":False,
             "serving_authorized":False,"metrics":{},"timeline":[],"allocations":[],"phases":{},
