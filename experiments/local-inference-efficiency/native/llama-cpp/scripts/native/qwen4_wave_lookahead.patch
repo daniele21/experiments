@@ -200,10 +200,13 @@ diff --git a/src/llama-moe-cache.cpp b/src/llama-moe-cache.cpp
                              // The LRU plan has already reserved slots. Never continue with a partial fill.
                              GGML_ABORT("Qwen cache pread failed");
                          }
-@@ -1137,9 +1189,7 @@
+@@ -1136,10 +1188,10 @@
++                        const auto upload_start = std::chrono::steady_clock::now();
+                         ggml_backend_tensor_set_async(backend, bank, expert_staging.data(),
                              fill.slot*expert_size, expert_size);
                          // Staging must not be overwritten while Metal still consumes it.
                          ggml_backend_synchronize(backend);
++                        upload_us += std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now() - upload_start).count();
 -                        logical_pread_bytes += expert_size;
 -                        logical_read_ranges++;
 -                        expert_slabs_read++;
@@ -211,7 +214,7 @@ diff --git a/src/llama-moe-cache.cpp b/src/llama-moe-cache.cpp
                      }
                  } else {
                      ggml_backend_tensor_set_async(backend, bank, (const uint8_t *) w->data + fills[i].expert*expert_size, fills[i].slot*expert_size, n*expert_size);
-@@ -1176,11 +1226,41 @@
+@@ -1176,11 +1228,41 @@
              }
              ggml_backend_tensor_set_async(backend, dst, masked.data(), 0, ggml_nbytes(dst));
              ggml_backend_synchronize(backend); // snapshot has local lifetime
@@ -258,7 +261,7 @@ diff --git a/src/llama-moe-cache.cpp b/src/llama-moe-cache.cpp
          } else {
              // the next copy synchronizes the backend before it changes the slot map again
              ggml_backend_tensor_set_async(backend, dst, l.slot_map->data, 0, ggml_nbytes(l.slot_map));
-@@ -1202,6 +1282,6 @@
+@@ -1202,6 +1284,6 @@
          log("ubatch  > 8", stats_large);
          if (pread_qwen) {
              LLAMA_LOG_INFO("korgis_qwen_cache_pread: logical_bytes = %zu, staging_bytes = %zu, read_ranges = %zu, expert_slabs = %zu, pipeline = %d, workers = %zu, cumulative_read_us = %llu, upload_us = %llu, file_only = %d\n",
@@ -267,7 +270,7 @@ diff --git a/src/llama-moe-cache.cpp b/src/llama-moe-cache.cpp
 +                logical_pread_bytes.load(std::memory_order_relaxed), accounted_staging_bytes,
 +                logical_read_ranges.load(std::memory_order_relaxed), expert_slabs_read.load(std::memory_order_relaxed), int(bool(read_pipeline)),
                  read_pipeline ? read_pipeline->worker_count() : 0,
-@@ -1208,5 +1288,10 @@
+@@ -1208,5 +1290,10 @@
 -                (unsigned long long) read_us.load(std::memory_order_relaxed), (unsigned long long) upload_us, int(source_model.has_file_only_experts()));
 -        }
 +                (unsigned long long) read_us.load(std::memory_order_relaxed), (unsigned long long) upload_us, int(source_model.has_file_only_experts()));
@@ -280,7 +283,7 @@ diff --git a/src/llama-moe-cache.cpp b/src/llama-moe-cache.cpp
          if (stats_copy.hits > 0) {
              LLAMA_LOG_INFO("llama_moe_cache: large batches: %zu experts copied from the cache, %.2f MiB\n", stats_copy.hits, stats_copy.bytes/1024.0/1024.0);
          }
-@@ -1441,8 +1526,7 @@
+@@ -1441,8 +1528,7 @@
          res[ggml_backend_buffer_get_type(pimpl->buf_host.get())] += pimpl->buf_host_size;
      }
      if (pimpl->pread_qwen) {
