@@ -12,3 +12,21 @@ Duplicate expert requests within one lookup are counted once. Atomic batches tha
 exceed capacity are infeasible, not silently split. No device performance, memory
 admission, production runtime or policy changes. Next: verify native trace parity,
 then select candidates for the existing exclusive Mac campaign.
+
+## Native trace import
+
+The exact upstream commit 1579b02545274244eb159d204218d8dfab37baf0 already writes
+MCT1 via LLAMA_MOE_CACHE_TRACE. The importer validates bank/layer topology,
+payload strides and route IDs, with explicit input-size and record bounds:
+
+```sh
+python3 native_trace.py /local/public-fixture.mct --confirm-standard-public-fixture > trace.jsonl
+python3 cache_replay.py trace.jsonl --slots 54 108 216 432
+```
+
+The diagnostic launcher deliberately does not enable that environment variable
+yet. Wire opt-in capture only into a reviewed public fixture campaign and
+retain locally; routing traces can still reveal information about inputs.
+Do not enable on user prompts or publish trace files. Use the standard path,
+not compact waves (IDs are modified before the trace hook). The converter
+does not reconstruct actual allocated slot counts; collect those separately.
