@@ -135,7 +135,7 @@ test("domain summary includes non-showcase fixtures and common verified coverage
 
 test("readable detection labels come from recorded model types, not gold labels",()=>{
   const f=fixtures[0],d=document(f,0);
-  d.models[COMPARE[1]].redactions[0].pii_type="lifestyle_info";
+  d.models[COMPARE[1]].redactions=d.models[COMPARE[1]].redactions.map(s=>({...s,pii_type:"lifestyle_info"}));
   const c=projectCase(f,d),v=c.variants[1];
   assert.deepEqual(c.expectedTypes,["Health condition"]);
   assert.deepEqual(v.detectedTypes,["Lifestyle information"]);
