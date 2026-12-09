@@ -1,0 +1,106 @@
+diff --git a/src/llama-moe-cache.cpp b/src/llama-moe-cache.cpp
+--- a/src/llama-moe-cache.cpp
++++ b/src/llama-moe-cache.cpp
+@@ -400,4 +400,7 @@
+     std::atomic<uint64_t> read_us{0};
+     uint64_t upload_us = 0;
++    bool batched_upload = false;
++    size_t upload_chunks = 0;
++    size_t upload_fences = 0;
+     const ggml_tensor * lookahead_weight = nullptr;
+     korgis::ssd::selected_range lookahead_range{};
+@@ -553,4 +556,12 @@
+         }
+         const bool pipelined = staging_bytes && pipeline_mode && strcmp(pipeline_mode, "1") == 0;
++        const char * batch_mode = std::getenv("KORGIS_QWEN_BATCHED_UPLOAD");
++        if (batch_mode && strcmp(batch_mode, "0") != 0 && strcmp(batch_mode, "1") != 0) {
++            throw std::runtime_error("invalid batched upload mode");
++        }
++        batched_upload = batch_mode && strcmp(batch_mode, "1") == 0;
++        if (batched_upload && (!pread_qwen || !pipelined || compact_prefill)) {
++            throw std::runtime_error("batched upload requires standard file-only pipeline");
++        }
+         const char * ahead_mode = std::getenv("KORGIS_QWEN_WAVE_LOOKAHEAD");
+         if (pread_qwen && ahead_mode && strcmp(ahead_mode, "0") != 0 && strcmp(ahead_mode, "1") != 0) {
+@@ -1137,35 +1148,44 @@
+                 using clock = std::chrono::steady_clock;
+-                const bool ok = read_pipeline->run(chunks,
+-                    [&](const korgis::ssd::expert_chunk & c, void * staging, size_t capacity) {
+-                        auto read = [&](size_t first, size_t count, void * dst, size_t cap) {
+-                            return read_selected(w, first, count, dst, cap);
+-                        };
+-                        if (w != lookahead_weight) return read(c.expert, c.count, staging, capacity);
+-                        size_t reused = 0;
+-                        const bool ok = korgis::ssd::read_with_lookahead(c.expert, c.count, expert_size,
+-                            staging, capacity, lookahead_range, read_pipeline->lookahead_data(),
+-                            read_pipeline->lookahead_capacity(), reused, read);
+-                        if (ok) prefetch_reused_bytes.fetch_add(reused, std::memory_order_relaxed);
+-                        return ok;
+-                    },
+-                    [&](const korgis::ssd::expert_chunk & c, const void * staging) {
+-                        const auto start = clock::now();
+-                        const size_t nbytes = c.count*expert_size;
+-                        ggml_backend_tensor_set_async(backend, bank, staging, c.slot*expert_size, nbytes);
+-                        for (int k = 0; k < LLAMA_MOE_CACHE_SCALE_COUNT; ++k) {
+-                            if (ggml_tensor * scale_bank = g.scale_banks[ip][k]) {
+-                                const int64_t rows = g.scale_rows[ip][k];
+-                                const size_t scale_size = rows*sizeof(float);
+-                                ggml_backend_tensor_set_async(backend, scale_bank,
+-                                    l.scales[ip][k].data() + c.expert*rows, c.slot*scale_size, c.count*scale_size);
+-                                bytes += c.count*scale_size;
+-                            }
+-                        }
+-                        // A different slab can be read concurrently; the current
+-                        // slab and its destination slots must stay valid until sync.
+-                        ggml_backend_synchronize(backend);
+-                        upload_us += std::chrono::duration_cast<std::chrono::microseconds>(clock::now() - start).count();
+-                        bytes += nbytes;
++                auto read_chunk = [&](const korgis::ssd::expert_chunk & c, void * staging, size_t capacity) {
++                        auto read = [&](size_t first, size_t count, void * dst, size_t cap) {
++                            return read_selected(w, first, count, dst, cap);
++                        };
++                        if (w != lookahead_weight) return read(c.expert, c.count, staging, capacity);
++                        size_t reused = 0;
++                        const bool ok = korgis::ssd::read_with_lookahead(c.expert, c.count, expert_size,
++                            staging, capacity, lookahead_range, read_pipeline->lookahead_data(),
++                            read_pipeline->lookahead_capacity(), reused, read);
++                        if (ok) prefetch_reused_bytes.fetch_add(reused, std::memory_order_relaxed);
++                        return ok;
++                    };
++                auto enqueue_chunk = [&](const korgis::ssd::expert_chunk & c, const void * staging) {
++                        const auto start = clock::now();
++                        const size_t nbytes = c.count*expert_size;
++                        ggml_backend_tensor_set_async(backend, bank, staging, c.slot*expert_size, nbytes);
++                        for (int k = 0; k < LLAMA_MOE_CACHE_SCALE_COUNT; ++k) {
++                            if (ggml_tensor * scale_bank = g.scale_banks[ip][k]) {
++                                const int64_t rows = g.scale_rows[ip][k];
++                                const size_t scale_size = rows*sizeof(float);
++                                ggml_backend_tensor_set_async(backend, scale_bank,
++                                    l.scales[ip][k].data() + c.expert*rows, c.slot*scale_size, c.count*scale_size);
++                                bytes += c.count*scale_size;
++                            }
++                        }
++                        upload_us += std::chrono::duration_cast<std::chrono::microseconds>(clock::now() - start).count();
++                        bytes += nbytes;
++                        ++upload_chunks;
++                    };
++                auto fence = [&]() noexcept {
++                    const auto start = clock::now();
++                    ggml_backend_synchronize(backend);
++                    upload_us += std::chrono::duration_cast<std::chrono::microseconds>(clock::now() - start).count();
++                    ++upload_fences;
++                };
++                const bool ok = batched_upload ?
++                    read_pipeline->run_fenced(chunks, read_pipeline->slot_count(), read_chunk, enqueue_chunk, fence) :
++                    read_pipeline->run(chunks, read_chunk, [&](const korgis::ssd::expert_chunk & c, const void * staging) {
++                        enqueue_chunk(c, staging);
++                        fence();
+                     });
+                 if (!ok) {
+                     GGML_ABORT("Qwen cache pread pipeline failed");
+@@ -1288,3 +1308,5 @@
+                 (unsigned long long) read_us.load(std::memory_order_relaxed), (unsigned long long) upload_us, int(source_model.has_file_only_experts()));
++            LLAMA_LOG_INFO("korgis_qwen_upload_fences: batched = %d, chunks = %zu, fences = %zu\n",
++                int(batched_upload), upload_chunks, upload_fences);
+             if (lookahead_bytes) {
+                 LLAMA_LOG_INFO("korgis_qwen_wave_lookahead: reserved_bytes = %zu, jobs = %zu, prefetched_bytes = %zu, reused_bytes = %zu, wait_us = %llu\n",

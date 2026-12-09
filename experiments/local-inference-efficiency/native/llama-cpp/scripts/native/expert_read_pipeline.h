@@ -12,6 +12,7 @@
 #include <mutex>
 #include <stdexcept>
 #include <thread>
+#include <type_traits>
 #include <utility>
 #include <vector>
 
@@ -243,6 +244,41 @@ public:
         } catch (...) {
             drain();
             throw;
+        }
+        return true;
+    }
+
+    // Experimental grouped fences. A group never exceeds the number of
+    // owned slabs, so run() cannot recycle a slab before fence() completes.
+    // The enqueue callback may return before the device consumes its source;
+    // fence MUST be noexcept and finish all enqueued uploads, including a
+    // partially enqueued operation that threw. No cache plan recovery here.
+    template <class Read, class Enqueue, class Fence>
+    bool run_fenced(const std::vector<expert_chunk> & chunks, std::size_t max_inflight,
+                    Read read, Enqueue enqueue, Fence fence) {
+        static_assert(std::is_nothrow_invocable_v<Fence &>, "upload fence must be noexcept");
+        if (!max_inflight) throw std::invalid_argument("zero upload group");
+        if (lookahead_future_.valid()) throw std::logic_error("SSD lookahead must be joined before upload");
+        const auto group_size = std::min(max_inflight, slots_);
+        for (std::size_t start = 0; start < chunks.size();) {
+            const auto count = std::min(group_size, chunks.size()-start);
+            const std::vector<expert_chunk> group(chunks.begin()+start, chunks.begin()+start+count);
+            bool issued = false;
+            bool ok = false;
+            try {
+                ok = run(group, [&](const expert_chunk & c, void * dst, std::size_t cap) {
+                    return read(c, dst, cap);
+                }, [&](const expert_chunk & c, const void * data) {
+                    issued = true; // enqueue may throw after submitting a copy
+                    enqueue(c, data);
+                });
+            } catch (...) {
+                if (issued) fence();
+                throw;
+            }
+            if (issued) fence();
+            if (!ok) return false;
+            start += count;
         }
         return true;
     }

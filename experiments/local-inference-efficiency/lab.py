@@ -151,6 +151,7 @@ def main():
             loader.add_argument("--prompt-tokens",type=int,choices=(1,4,8,32),default=1)
             loader.add_argument("--prefill-strategy",choices=("native","chunked","boundary-outputs"),default="native")
         if command=="guarded-infer":
+            loader.add_argument("--capture-public-trace", action="store_true", help="Opt-in fixed public smoke trace; aggregate only")
             loader.add_argument("--prefill-strategy",choices=("native","chunked"),default="native")
     smoke = sub.add_parser("smoke")
     for arg in ("endpoint","model","variant"):
