@@ -4,12 +4,16 @@ import {createRequire} from "node:module";
 import {mkdir,writeFile} from "node:fs/promises";
 import {resolve,dirname,join} from "node:path";
 import {createHash} from "node:crypto";
-import {FORMAT,SCENES,totalFrames,sceneStart} from "./src/presentation/model.js";
+import {FORMAT,SCENES as ILLUSTRATIVE_SCENES,totalFrames as illustrativeTotalFrames,sceneStart as illustrativeSceneStart} from "./src/presentation/model.js";
+import {MEASURED_SCENES,measuredTotalFrames} from "./src/presentation/measured-renderer.js";
 import {evidence} from "./src/presentation/evidence.js";
 import {checkEncoder,createFrameEncoder} from "../../../packages/demo-director/src/encoder.mjs";
 import {archiveOutput} from "../../../packages/demo-director/src/archive.mjs";
-const {values:a}=parseArgs({options:{url:{type:"string",default:"http://127.0.0.1:5173"},output:{type:"string"},"plan-only":{type:"boolean"}}});
+const {values:a}=parseArgs({options:{url:{type:"string",default:"http://127.0.0.1:5173"},output:{type:"string"},"plan-only":{type:"boolean"},measured:{type:"boolean"}}});
 if(!a.output)throw Error("Specify --output NEW_DIRECTORY");
+const SCENES=a.measured?MEASURED_SCENES:ILLUSTRATIVE_SCENES;
+const totalFrames=a.measured?measuredTotalFrames:illustrativeTotalFrames;
+const sceneStart=i=>a.measured?i*125:illustrativeSceneStart(i);
 const url=new URL(a.url);
 if(!["127.0.0.1","localhost","[::1]"].includes(url.hostname)||url.protocol!=="http:"||url.username||url.password||url.pathname!=="/"||url.search||url.hash)throw Error("Use a local HTTP UI origin");
 const require=createRequire(new URL("../../../packages/demo-director/package.json",import.meta.url));
@@ -23,12 +27,13 @@ try{
   browser=await chromium.launch({headless:true});
   const page=await browser.newPage({viewport:{width:FORMAT.width,height:FORMAT.height},deviceScaleFactor:1});
   await page.route("**/*",route=>new URL(route.request().url()).origin===url.origin?route.continue():route.abort());
-  await page.goto(new URL("/presentation.html?capture=1",url).href);
+  if(a.measured){const response=await fetch(new URL("/api/presentation-evidence",url),{redirect:"error",signal:AbortSignal.timeout(30000)});if(!response.ok)throw Error((await response.json()).error??"Measured evidence unavailable");}
+  await page.goto(new URL("/presentation.html?capture=1&mode="+(a.measured?"measured":"illustrative"),url).href);
   await page.waitForFunction(()=>window.presentation?.totalFrames>0);
-  const contract=await page.evaluate(()=>({format:window.presentation.format,totalFrames:window.presentation.totalFrames}));
-  if(JSON.stringify(contract.format)!==JSON.stringify(FORMAT)||contract.totalFrames!==totalFrames)throw Error("Presentation contract mismatch");
+  const contract=await page.evaluate(()=>({format:window.presentation.format,totalFrames:window.presentation.totalFrames,mode:window.presentation.mode,source:window.presentation.source}));
+  if(JSON.stringify(contract.format)!==JSON.stringify(FORMAT)||contract.totalFrames!==totalFrames||contract.mode!==(a.measured?"measured":"illustrative"))throw Error("Presentation contract mismatch");
   const frame=async n=>Buffer.from(await page.evaluate(n=>window.presentation.draw(n),n),"base64");
-  const storyboard={version:1,profile:"redactguard-visual-prototype",...FORMAT,totalFrames,scenes:SCENES.map((s,i)=>({...s,startFrame:sceneStart(i),frames:s.seconds*FORMAT.fps,evidence:i===3?"published-aggregate":"fictional-illustration"})),source:evidence};
+  const storyboard={version:1,profile:a.measured?"redactguard-measured-showcase-v2":"redactguard-visual-prototype",...FORMAT,totalFrames,scenes:SCENES.map((s,i)=>({...s,startFrame:sceneStart(i),frames:s.seconds*FORMAT.fps,evidence:i===3?"published-aggregate":a.measured?"actual-synthetic-model-mask":"fictional-illustration",...(a.measured&&i<3?{caseId:contract.source.selected[i]}:{})})),source:evidence,caseSelection:contract.source};
   await save("storyboard.json",storyboard);
   for(const [i,s] of SCENES.entries()){
     for(const [phase,fraction] of [["start",0],["mid",.5],["end",1]]){
@@ -37,7 +42,7 @@ try{
     }
     console.log("Reviewed",s.id);
   }
-  await writeFile(join(output,"thumbnail.png"),await frame(sceneStart(0)+125),{flag:"wx"});
+  await writeFile(join(output,"thumbnail.png"),await frame(sceneStart(0)+Math.min(100,SCENES[0].seconds*FORMAT.fps-1)),{flag:"wx"});
   if(!a["plan-only"]){
     encoder=createFrameEncoder({output,...FORMAT,frames:totalFrames,preset:"fast",crf:17});
     for(let n=0;n<totalFrames;n++){
@@ -46,6 +51,6 @@ try{
     }
   }
   const media=encoder?await encoder.finish():null;
-  await save("metadata.json",{status:media?"complete":"plan-only",frames:totalFrames,durationSeconds:totalFrames/FORMAT.fps,media,sourceBlob:evidence.sourceBlob,storyboardSha256:createHash("sha256").update(JSON.stringify(storyboard)).digest("hex"),publicationStatus:"illustrative prototype; scenes 1–3 are not measured predictions"});
+  await save("metadata.json",{status:media?"complete":"plan-only",frames:totalFrames,durationSeconds:totalFrames/FORMAT.fps,media,sourceBlob:evidence.sourceBlob,storyboardSha256:createHash("sha256").update(JSON.stringify(storyboard)).digest("hex"),publicationStatus:a.measured?"review required; selected synthetic case masks and aggregate snapshot":"illustrative prototype; scenes 1–3 are not measured predictions"});
   console.log("Review bundle:",await archiveOutput(output));
 }finally{try{if(encoder)await encoder.close();}finally{if(browser)await browser.close();}}
