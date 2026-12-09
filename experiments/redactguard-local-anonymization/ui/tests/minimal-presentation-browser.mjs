@@ -11,18 +11,22 @@ try{
   const page=await browser.newPage({viewport:{width:1080,height:1350}});
   await page.goto("http://127.0.0.1:5173/presentation.html");
   const result=await page.evaluate(async fixtures=>{
-    const {COMPARE,CASE_SLOTS,projectCase,selectCases,matchesSlot,ALLOWED_CASES}=await import("/src/presentation/measured-evidence.js");
+    const {COMPARE,CASE_SLOTS,projectCase,selectCases,matchesSlot,ALLOWED_CASES,summarizeDomains}=await import("/src/presentation/measured-evidence.js");
     const {drawMeasuredFrame,measuredSceneStart,measuredVisualFrame}=await import("/src/presentation/measured-renderer.js");
-    const cases=fixtures.filter(f=>ALLOWED_CASES.includes(f.id)).map(f=>{
+    const docs={};
+    const cases=fixtures.map(f=>{
       const gold=f.entities.map(e=>({...e,start:f.text.indexOf(e.value),end:f.text.indexOf(e.value)+e.value.length}));
       const models=Object.fromEntries(COMPARE.map((model,i)=>{
         const redactions=i===0?[]:i===1?gold:i===2?gold.slice(0,1):gold.length?gold:[{start:0,end:Math.min(5,f.text.length),value:f.text.slice(0,5)}];
         return [model,{valid:true,redactions,redactionsCount:redactions.length}];
       }));
-      const c=projectCase(f,{text:f.text,textStatus:"verified",gold,models});
+      docs[f.id]={text:f.text,textStatus:"verified",gold,models};
+      if(!ALLOWED_CASES.includes(f.id))return null;
+      const c=projectCase(f,docs[f.id]);
       if(!c)throw Error("Test fixture projection failed: "+f.id);
       return c;
-    });
+    }).filter(Boolean);
+    const domains=summarizeDomains(fixtures,docs);
     const defaults=selectCases(cases).map(c=>c.id);
     const canvas=document.createElement("canvas");
     canvas.width=1080;canvas.height=1350;
@@ -46,16 +50,17 @@ try{
       const selected=[...defaults];selected[i]=c.id;
       const start=measuredSceneStart(i);
       for(const f of [start,start+15,start+99]){
-        drawMeasuredFrame(canvas,f,{cases,selected});
+        drawMeasuredFrame(canvas,f,{cases,selected,domains});
         count++;
         const image=canvas.toDataURL();
         drawMeasuredFrame(canvas,measuredVisualFrame(f),{cases,selected});
         if(image!==canvas.toDataURL())throw Error("Visual cache mismatch: "+current+" "+f);
       }
     }
+    current="domains";
+    drawMeasuredFrame(canvas,500,{cases,selected:defaults,domains});count++;
     current="verdict";
-    drawMeasuredFrame(canvas,500,{cases,selected:defaults});
-    count++;
+    drawMeasuredFrame(canvas,625,{cases,selected:defaults,domains});count++;
     return {count,fixtureCount:cases.length,errors};
   },fixtures);
   assert.ok(result.fixtureCount>=20);
