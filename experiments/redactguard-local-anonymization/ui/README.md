@@ -82,16 +82,16 @@ npm run demo:presentation -- --output ../results/presentation-video-01
 
 Full rendering requires ffmpeg/ffprobe. Both commands produce storyboard, metadata, 12 phase PNGs, a thumbnail and a sibling ZIP. Full render adds verified 1080×1350 H.264 MP4. Use new output paths. The review prototype is not a publish-ready case-level comparison; case selection, true prediction overlays, and a validated source-only adapter are subsequent increments.
 
-### Single-document research showcase (v6, 30 seconds)
+### Readable detection research showcase (v7, 30 seconds)
 
-The preferred mode is `/presentation.html?mode=measured`. Five four-second cases cover healthcare private records, healthcare public knowledge, finance, legal, and general personal information, followed by a five-second domain overview and a five-second decision guide. One document stays in place while the recorded model mask is revealed. All four models are compared; the privacy-first case leader is shown, with explicit ties and plain-language outcomes for the other three variants.
+The preferred mode is `/presentation.html?mode=measured`. Five four-second cases cover healthcare private records, healthcare public knowledge, finance, legal, and general personal information, followed by a five-second domain overview and a five-second decision guide. One document stays in place while recorded detection highlights animate behind readable glyphs. This is a diagnostic view of synthetic test input, not an anonymized output. Detected PII categories come from recorded findings, not the expected gold annotations. Typed-span mismatches are explicitly indicated. All four models are compared; the privacy-first case leader is shown, with explicit ties and plain-language outcomes for the other three variants.
 
-The domain overview counts cases with no exposed sensitive characters and no extra masked characters, over the common verified subset of the full 46-case pinned synthetic dataset, not the five chosen examples. Each row shows its verified/expected coverage; cases with unavailable or invalid evidence for any model are excluded for all models. Green marks tied or unique leaders by this exact-mask criterion, which is not span precision. The last scene uses the published same-run leakage and precision aggregates. No real-world guarantee is claimed.
+The domain overview counts cases with exact character mask coverage (no exposed sensitive characters and no extra masked characters), over the common verified subset of the full 46-case pinned synthetic dataset, not the five chosen examples. Each row shows its verified/expected coverage; cases with unavailable or invalid evidence for any model are excluded for all models. Green marks tied or unique leaders by this exact-mask criterion, which is not span precision. The last scene uses the published same-run leakage and precision aggregates. No real-world guarantee is claimed.
 
 Only the exact reviewed Hard Cases quality run and pinned public synthetic fixtures are used. Only allowlisted text may reach the video; domain summaries contain counts only. No fictional substitution is allowed.
 
 ```sh
-npm run demo:presentation -- --measured --output ../results/presentation-domains-06
+npm run demo:presentation -- --measured --output ../results/presentation-detection-07
 ```
 
 Add `--plan-only` for preview frames, or `--cases id1,id2,id3,id4,id5` in the fixed sector order. 750 frames / 122 distinct captures. Review before sharing. Raw archives remain private.
