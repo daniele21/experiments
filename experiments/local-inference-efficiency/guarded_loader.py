@@ -509,7 +509,21 @@ def cleanup(child):
             child.wait(timeout=5)
     return child.poll() is not None
 
+def trace_requested(args):
+    enabled = getattr(args, "capture_public_trace", False)
+    if enabled and (getattr(args, "command", None) != "guarded-infer"
+                    or getattr(args, "comparison", None) is not None
+                    or getattr(args, "profile", "serial-1g") not in ("serial-1g", "pipeline-2w")
+                    or getattr(args, "memory_policy", "strict") != "strict"
+                    or getattr(args, "prefill_strategy", "native") != "native"
+                    or getattr(args, "require_single_runner", False) is not True):
+        raise Refusal("invalid_public_trace_profile")
+    return enabled
+
+
 def run(args):
+    capture_trace = trace_requested(args)
+    trace_path = None
     one=getattr(args,"command","guarded-load")=="guarded-prefill"
     generate=one or getattr(args,"command","guarded-load")=="guarded-infer"
     probe_tokens=getattr(args,"prompt_tokens",1) if one else None
@@ -577,6 +591,8 @@ def run(args):
         allowance=n
     def observe(*,pending=0):
         nonlocal previous,epoch
+        if trace_path is not None and trace_path.exists() and trace_path.stat().st_size > 4*MIB:
+            raise Refusal("public_trace_size_cap")
         elapsed_limit,sample_limit=(600,4096) if comparison=="document" else (180,2048)
         if time.monotonic()-start>elapsed_limit or len(report["timeline"])>=sample_limit:
             raise Refusal("total_timeout_or_sample_cap")
@@ -671,6 +687,9 @@ def run(args):
         guard(previous,baseline,previous,pending=METADATA,reclaim_aware=reclaim_aware,sweep=sweep)
         with tempfile.TemporaryDirectory(prefix="inference-lab-") as tmp:
             env={"PATH":"/usr/bin:/bin:/usr/sbin:/sbin","HOME":tmp,"TMPDIR":tmp,"LC_ALL":"C","LAB_QWEN_PROFILE":profile}
+            if capture_trace:
+                trace_path = Path(tmp) / "public-fixture.mct"
+                env["LLAMA_MOE_CACHE_TRACE"] = str(trace_path)
             command=[str(binary),str(model)]
             if comparison=="document":
                 command.append("--compare-document")
@@ -706,6 +725,15 @@ def run(args):
                     child.stdin.close()
                     child.stdout.close()
                     child.stderr.close()
+            if capture_trace and report["status"] == "observed" and report["cleanup_complete"]:
+                from native_trace import summarize_public_trace
+                # Child is stopped. No raw routes leave this private temporary directory.
+                report["status"] = "blocked"
+                try:
+                    report["public_trace"] = summarize_public_trace(trace_path)
+                except (OSError, ValueError, TypeError):
+                    raise Refusal("public_trace_missing_or_invalid")
+                report.update(status="observed", reason="bounded_inference_complete")
     except Refusal as exc:
         report["reason"]=str(exc)
     except (OSError,ValueError,TypeError,KeyError,subprocess.SubprocessError):
