@@ -1,0 +1,21 @@
+name: Synthetic Metal shared buffer transfer
+on:
+  pull_request:
+    paths:
+      - experiments/local-inference-efficiency/prototypes/metal/**
+      - .github/workflows/inference-metal-transfer-probe.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  metal:
+    runs-on: macos-15
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: |
+          set -euo pipefail
+          clang++ -std=c++17 -O2 -fobjc-arc -Wall -Wextra -Werror -framework Foundation -framework Metal experiments/local-inference-efficiency/prototypes/metal/shared_transfer.mm -o "$RUNNER_TEMP/shared-transfer"
+          "$RUNNER_TEMP/shared-transfer" --allow-no-metal
