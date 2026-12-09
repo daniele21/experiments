@@ -5,7 +5,7 @@ import {mkdir,writeFile} from "node:fs/promises";
 import {resolve,dirname,join} from "node:path";
 import {createHash} from "node:crypto";
 import {FORMAT,SCENES as ILLUSTRATIVE_SCENES,totalFrames as illustrativeTotalFrames,sceneStart as illustrativeSceneStart} from "./src/presentation/model.js";
-import {MEASURED_SCENES,measuredTotalFrames,measuredVisualFrame} from "./src/presentation/measured-renderer.js";
+import {MEASURED_SCENES,measuredTotalFrames,measuredVisualFrame,measuredSceneStart} from "./src/presentation/measured-renderer.js";
 import {evidence} from "./src/presentation/evidence.js";
 import {checkEncoder,createFrameEncoder} from "../../../packages/demo-director/src/encoder.mjs";
 import {archiveOutput} from "../../../packages/demo-director/src/archive.mjs";
@@ -14,7 +14,7 @@ if(!a.output)throw Error("Specify --output NEW_DIRECTORY");
 if(a.cases&&!a.measured)throw Error("--cases requires --measured");
 const SCENES=a.measured?MEASURED_SCENES:ILLUSTRATIVE_SCENES;
 const totalFrames=a.measured?measuredTotalFrames:illustrativeTotalFrames;
-const sceneStart=i=>a.measured?i*125:illustrativeSceneStart(i);
+const sceneStart=i=>a.measured?measuredSceneStart(i):illustrativeSceneStart(i);
 const url=new URL(a.url);
 if(!["127.0.0.1","localhost","[::1]"].includes(url.hostname)||url.protocol!=="http:"||url.username||url.password||url.pathname!=="/"||url.search||url.hash)throw Error("Use a local HTTP UI origin");
 const require=createRequire(new URL("../../../packages/demo-director/package.json",import.meta.url));
@@ -36,7 +36,7 @@ try{
   const contract=await page.evaluate(()=>({format:window.presentation.format,totalFrames:window.presentation.totalFrames,mode:window.presentation.mode,source:window.presentation.source}));
   if(JSON.stringify(contract.format)!==JSON.stringify(FORMAT)||contract.totalFrames!==totalFrames||contract.mode!==(a.measured?"measured":"illustrative"))throw Error("Presentation contract mismatch");
   const frame=async n=>Buffer.from(await page.evaluate(n=>window.presentation.draw(n),n),"base64");
-  const storyboard={version:1,profile:a.measured?"redactguard-measured-showcase-v2":"redactguard-visual-prototype",...FORMAT,totalFrames,scenes:SCENES.map((s,i)=>({...s,startFrame:sceneStart(i),frames:s.seconds*FORMAT.fps,evidence:i===3?"published-aggregate":a.measured?"actual-synthetic-model-mask":"fictional-illustration",...(a.measured&&i<3?{caseId:contract.source.selected[i]}:{})})),source:evidence,caseSelection:contract.source};
+  const storyboard={version:1,profile:a.measured?"redactguard-sector-showcase-v3":"redactguard-visual-prototype",...FORMAT,totalFrames,scenes:SCENES.map((s,i)=>({...s,startFrame:sceneStart(i),frames:s.seconds*FORMAT.fps,evidence:i===SCENES.length-1?"published-aggregate":a.measured?"actual-synthetic-model-mask":"fictional-illustration",...(a.measured&&i<SCENES.length-1?{caseId:contract.source.selected[i]}:{})})),source:evidence,caseSelection:contract.source};
   await save("storyboard.json",storyboard);
   for(const [i,s] of SCENES.entries()){
     for(const [phase,fraction] of [["start",0],["mid",.5],["end",1]]){
