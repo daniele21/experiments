@@ -58,6 +58,7 @@ jobs:
           tests/test_aggregation.py
           tests/test_runtime_providers.py
           tests/test_runner_manifest.py
+          tests/test_dashboard_publication.py
 
       - name: CLI catalog smoke
         env:
