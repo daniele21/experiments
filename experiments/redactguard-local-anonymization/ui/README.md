@@ -68,3 +68,16 @@ The library does not load document payloads or silently select a benchmark.
 Technical diagnostics remain under **Analisi tecnica**. Existing model/document
 URLs remain valid, and the selected run is preserved through document navigation.
 The workspace supports light/dark/system appearance and responsive layouts.
+
+## Presentation Studio (visual prototype)
+
+Open `http://127.0.0.1:5173/presentation.html` while `npm run dev -- --host 127.0.0.1 --port 5173 --strictPort` is running. The sidebar also links to the studio. Four portrait scenes use one deterministic 775-frame clock, with a scene picker, playback, scrubber and PNG export. Scenes 1–3 are fictional design examples, not inference results. Scene 4 uses a small allowlisted projection of the public Hard Cases snapshot (source blob, run and cohort pinned in `src/presentation/evidence.js`). The studio does not read local private data or invoke inference.
+
+Install the existing shared director dependencies in `../../../packages/demo-director` with `npm install` and `npx playwright install chromium` (Node >=22.18). From this UI directory, with Vite running:
+
+```sh
+npm run demo:presentation -- --output ../results/presentation-review-01 --plan-only
+npm run demo:presentation -- --output ../results/presentation-video-01
+```
+
+Full rendering requires ffmpeg/ffprobe. Both commands produce storyboard, metadata, 12 phase PNGs, a thumbnail and a sibling ZIP. Full render adds verified 1080×1350 H.264 MP4. Use new output paths. The review prototype is not a publish-ready case-level comparison; case selection, true prediction overlays, and a validated source-only adapter are subsequent increments.
