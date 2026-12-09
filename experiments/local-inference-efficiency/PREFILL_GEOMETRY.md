@@ -13,3 +13,6 @@ supports arbitrary wave counts; the graph builder and copy lifecycle do not.
 Next: generalize those together with exact route ownership, wave-specific slot
 maps, failure atomicity, quantized Metal equivalence and graph cap calibration.
 No serving or allocation changes in this slice.
+
+## Three-wave candidate
+The opt-in `prefill-compact-3w` profile keeps the current 32-token request ceiling and 1 GiB cache, allocates a third independent slot map, checks strict copy order, advances the recency clock only on the last wave, and keeps the existing two-wave default. Lookahead is intentionally incompatible with three waves for the first experiment. Native build, graph execution on physical Metal, numerical parity and actual microbatch size still require qualification. No production settings or memory policies change.
