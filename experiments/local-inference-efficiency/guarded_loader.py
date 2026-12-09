@@ -544,6 +544,9 @@ def run(args):
             or strategy!="native" or policy!="strict" or profile not in ("official-lazy","serial-1g","pipeline-2w","pipeline-batched-2w")):
         raise Refusal("invalid_comparison_profile")
     official=comparison is not None and profile=="official-lazy"
+    guarded_streaming=getattr(args,"guarded_streaming_artifact",False)
+    if guarded_streaming and (comparison is None or official or getattr(args,"require_single_runner",False) is not True):
+        raise Refusal("invalid_guarded_streaming_comparison")
     config=profile_config("serial-1g" if official else profile)
     if official:
         config.update(expert_cache_mib=0,file_only_moe=False,file_only_ple=False)
@@ -651,7 +654,7 @@ def run(args):
             raise Refusal("lab_already_running")
         if worker_count is not None and host.runner_workers()!=worker_count:
             raise Refusal("shared_runner_busy_or_unavailable")
-        kind=("official" if official else "streaming") if comparison else None
+        kind=("official" if official else "streaming") if comparison and not guarded_streaming else None
         binary=artifact(args.candidate_dir,args.expected_source,args.expected_tree,args.expected_binary_sha256,
                         generate=generate,comparison_kind=kind)
         model=Path(args.first_shard).expanduser()
@@ -677,7 +680,8 @@ def run(args):
         report["identity"]={"model_manifest_sha256":vi.MANIFEST,"binary_sha256":args.expected_binary_sha256,
                             "source":args.expected_source,"tree":args.expected_tree}
         if comparison:
-            report["identity"].update(artifact_kind=kind,tree_scope="native_subtree")
+            report["identity"].update(artifact_kind="guarded_streaming" if guarded_streaming else kind,
+                                      tree_scope="repository_tree" if guarded_streaming else "native_subtree")
         post_hash=idle_preflight(report["preflight_memory"]["after_hash"],checked_idle_sample,reference=pre_hash,reclaim_aware=reclaim_aware,sweep=sweep)
         start=time.monotonic()
         baseline=previous=post_hash

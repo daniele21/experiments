@@ -198,6 +198,14 @@ class ProfileTests(unittest.TestCase):
         self.assertTrue(summary["batched_upload"])
         self.assertIsNone(g.io_summary(line+"\nkorgis_qwen_upload_fences: batched = 0, chunks = 3, fences = 1"))
 
+    def test_guarded_comparison_requires_exclusive_streaming(self):
+        from types import SimpleNamespace
+        for fields in ({"comparison":None,"profile":"pipeline-2w","require_single_runner":True},
+                       {"comparison":"smoke","profile":"official-lazy","require_single_runner":True},
+                       {"comparison":"smoke","profile":"pipeline-2w","require_single_runner":False}):
+            with self.assertRaisesRegex(g.Refusal,"invalid_guarded_streaming_comparison"):
+                g.run(SimpleNamespace(command="guarded-infer",guarded_streaming_artifact=True,**fields))
+
     def test_three_wave_profile(self):
         config=g.profile_config("prefill-compact-3w")
         self.assertEqual(config["compact_wave_limit"],3)
