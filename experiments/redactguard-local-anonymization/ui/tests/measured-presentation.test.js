@@ -2,8 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {FORMAT} from "../src/presentation/model.js";
 import {evidence} from "../src/presentation/evidence.js";
-import {COMPARE,CASE_SLOTS,validSelection,projectCase,projectMeasuredRun,selectCases} from "../src/presentation/measured-evidence.js";
-import {measuredFrameState,measuredVisualFrame,drawMeasuredFrame,measuredTotalFrames,measuredSceneStart,casePresentation} from "../src/presentation/measured-renderer.js";
+import {COMPARE,CASE_SLOTS,validSelection,projectCase,projectMeasuredRun,selectCases,summarizeDomains} from "../src/presentation/measured-evidence.js";
+import {measuredFrameState,measuredVisualFrame,drawMeasuredFrame,measuredTotalFrames,measuredSceneStart,casePresentation,outcome} from "../src/presentation/measured-renderer.js";
 
 // Test fixtures only. These invented masks never enter the studio's evidence API.
 const fixture=(id,profile,text,value)=>({id,profile,text,gold_version:"challenge_v0.1",human_reviewed:false,entities:value?[{pii_type:"health_condition",value}]:[]});
@@ -73,15 +73,16 @@ test("select five sector-specific cases and require exact measured cohort",()=>{
     const d=detail();mutate(d);assert.throws(()=>projectMeasuredRun(d,fixtures));
   }
 });
-test("25-second sector renderer holds masks and reuses identical visual frames",()=>{
-  assert.equal(measuredTotalFrames,625);
+test("30-second sector renderer holds masks and reuses identical visual frames",()=>{
+  assert.equal(measuredTotalFrames,750);
   assert.equal(measuredSceneStart(5),500);
-  assert.equal(measuredFrameState(624).index,5);
+  assert.equal(measuredFrameState(749).index,6);
   assert.equal(measuredFrameState(99).reveal,1);
   assert.equal(measuredFrameState(100).reveal,0);
   assert.equal(measuredVisualFrame(99),27);
   assert.equal(measuredVisualFrame(624),500);
-  assert.throws(()=>measuredFrameState(625));
+  assert.equal(measuredVisualFrame(749),625);
+  assert.throws(()=>measuredFrameState(750));
   const bundle=projectMeasuredRun(detail(),fixtures);
   const fake=()=>{
     const calls=[];
@@ -91,17 +92,18 @@ test("25-second sector renderer holds masks and reuses identical visual frames",
     });
     return {calls,canvas:{...FORMAT,getContext:()=>ctx}};
   };
-  for(let n=0;n<625;n++){
+  for(let n=0;n<750;n++){
     const a=measuredFrameState(n),b=measuredFrameState(measuredVisualFrame(n));
     assert.equal(a.index,b.index);
-    if(a.id!=="verdict")assert.equal(a.reveal,b.reveal);
+    if(a.id.startsWith("case-"))assert.equal(a.reveal,b.reveal);
   }
-  for(const n of [0,20,99,100,199,200,299,300,399,400,499,500,624]){
+  for(const n of [0,20,99,100,199,200,299,300,399,400,499,500,624,625,749]){
     const a=fake();drawMeasuredFrame(a.canvas,n,bundle);
     assert.ok(a.calls.some(c=>c[0]==="fillText"));
-    if(n===0){assert.equal(a.calls.filter(c=>c[0]==="fillText"&&c[1]==="—").length,2);assert.ok(!a.calls.some(c=>c[0]==="fillText"&&c[1]==="0"&&c[3]===878));}
-    if(n===99){assert.ok(a.calls.some(c=>c[0]==="fillText"&&c[1]==="0"&&c[3]===878));assert.ok(a.calls.some(c=>c[1]==="OTHER MODELS"));}
-    if(n===624){assert.ok(a.calls.some(c=>c[1]==="Two priorities."));assert.ok(a.calls.some(c=>c[1]==="Two choices."));assert.ok(a.calls.some(c=>c[1]==="Trade-off: 11.9% observed leakage"));assert.ok(!a.calls.some(c=>c[1]==="SUPPORTING EVIDENCE"));}
+    if(n===0){assert.ok(a.calls.some(c=>c[1]==="Applying recorded mask…"));assert.ok(!a.calls.some(c=>c[1]==="All sensitive text covered"));}
+    if(n===99){assert.ok(a.calls.some(c=>c[1]==="All sensitive text covered"));assert.ok(a.calls.some(c=>c[1]==="No unnecessary masking"));assert.ok(a.calls.some(c=>c[1]==="OTHER TESTED MODELS"));}
+    if(n===500){assert.ok(a.calls.some(c=>c[1]==="Performance by domain"));assert.ok(a.calls.some(c=>c[1]==="5 of 5 cases verified across all four models"));}
+    if(n===749){assert.ok(a.calls.some(c=>c[1]==="Two priorities."));assert.ok(a.calls.some(c=>c[1]==="Two choices."));assert.ok(a.calls.some(c=>c[1]==="Trade-off: 11.9% observed leakage"));assert.ok(!a.calls.some(c=>c[1]==="SUPPORTING EVIDENCE"));}
   }
 });
 
@@ -115,4 +117,18 @@ test("one hero and three compact competitor rows preserve joint leaders",()=>{
   assert.equal(b.ties.length,3);
   assert.equal(b.others.filter(v=>b.ties.includes(v.model)).length,2);
   assert.equal(new Set([b.hero.model,...b.others.map(v=>v.model)]).size,4);
+});
+
+test("domain summary includes non-showcase fixtures and common verified coverage only",()=>{
+  const extra=fixture("hc06-pos","healthcare","Record: A42","A42");
+  const data=detail();const all=[...fixtures,extra];data.docSpans[extra.id]=document(extra,0);
+  const summary=summarizeDomains(all,data.docSpans);
+  assert.equal(summary[0].expected,3);assert.equal(summary[0].verified,3);
+  assert.equal(projectCase(extra,data.docSpans[extra.id]),null);
+  data.docSpans[extra.id].models[COMPARE[0]].valid=false;
+  const incomplete=summarizeDomains(all,data.docSpans)[0];
+  assert.equal(incomplete.expected,3);assert.equal(incomplete.verified,2);
+  assert.deepEqual(incomplete.rows,summarizeDomains(fixtures,data.docSpans)[0].rows);
+  assert.equal(outcome({missed:0,extra:0}).label,"No masking errors");
+  assert.equal(outcome({missed:3,extra:0}).label,"3 sensitive chars exposed");
 });
