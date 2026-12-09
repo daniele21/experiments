@@ -34,12 +34,14 @@ export function resolveSelections(catalog,selection,pairs){
     return {pair,region:r,title:s.label.trim(),candidateId:s.id};
   });
 }
-export function makeDetailScenes(selected,duration=24,motion="reveal-only"){
+export function makeDetailScenes(selected,duration=24,motion="reveal-only",ending="hook-split"){
+  if(!["hook-split","last-reveal"].includes(ending))throw Error("Invalid detail ending");
   if(!["reveal-only","push-in"].includes(motion))throw Error("Invalid detail motion");
-  if(motion==="push-in"&&duration/(selected.length+1)<3)throw Error("Push-in requires at least three seconds per scene");
   if(selected.length<2||selected.length>5||!Number.isFinite(duration)||duration<6||duration>60)throw Error("Expected 2–5 reviewed details and 6–60 seconds");
   const frames=Math.round(duration*FORMAT.fps);
-  // One reveal per image, followed by a static split on the strongest (first).
-  const cut=[...selected.map((s,i)=>({...s,kind:i===0?"hook":"detail",direction:"reveal",...(motion==="push-in"?{motion}:{})})),{...selected[0],kind:"final"}];
+  // One reveal per image. Keep the historical hook split unless explicitly omitted.
+  const cut=selected.map((s,i)=>({...s,kind:i===0?"hook":"detail",direction:"reveal",...(motion==="push-in"?{motion}:{})}));
+  if(ending==="hook-split")cut.push({...selected[0],kind:"final"});
+  if(motion==="push-in"&&duration/cut.length<3)throw Error("Push-in requires at least three seconds per scene");
   return cut.map((s,i)=>({...s,model:s.pair.model,frames:Math.round((i+1)*frames/cut.length)-Math.round(i*frames/cut.length)}));
 }
