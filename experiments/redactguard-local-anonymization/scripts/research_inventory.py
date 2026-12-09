@@ -32,8 +32,6 @@ FIELDS = (
     "latency_p50_ms", "latency_p95_ms", "latency_p99_ms",
 )
 PROFILES = ("general", "healthcare", "financial", "legal")
-DATASETS = ("realistic", "healthcare", "ambiguous", "challenge", "smoke",
-            "documents", "document-e2e", "spaccc", "asq", "e3c")
 IDENT = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,95}(?:/[A-Za-z0-9][A-Za-z0-9_.-]{0,95})?")
 HEX = re.compile(r"[0-9a-f]{40}|[0-9a-f]{64}")
 RUN = re.compile(r"\d{8}T\d{6}Z-[A-Za-z0-9-]{1,100}")
@@ -68,6 +66,10 @@ def scalar_metrics(value):
 
 def dataset_family(value):
     s = str(value or "").lower().replace("\\", "/")
+    if "hc-synthetic" in s:
+        return "healthcare"
+    if "amb-synthetic" in s:
+        return "ambiguous"
     for prefix in ("spaccc", "asq", "e3c", "realistic", "healthcare",
                    "ambiguous", "challenge", "smoke", "document-e2e", "documents"):
         if re.search(r"(?:^|[/_-])" + re.escape(prefix) + r"(?:$|[/_.-])", s):
@@ -112,9 +114,18 @@ def collect_run(manifest, metrics, rows, suite, location_kind):
     manifest = manifest if isinstance(manifest, dict) else {}
     metrics = metrics if isinstance(metrics, dict) else {}
     suite = suite if isinstance(suite, dict) else {}
-    if not manifest and not metrics and not suite:
+    if not (manifest.get("run_id") or suite.get("suite_id") or any(
+            isinstance(v, dict) and ("cases" in v or "micro" in v)
+            for v in metrics.values())):
         return None
     family, version = dataset_identity(manifest, suite)
+    if version is None and isinstance(rows, list):
+        versions = {r.get("gold_version") for r in rows if isinstance(r, dict)
+                    and isinstance(r.get("gold_version"), str)}
+        if len(versions) == 1:
+            candidate = next(iter(versions))
+            if dataset_family(candidate) == family != "unknown" and re.fullmatch(r"[A-Za-z0-9_.-]{1,120}", candidate):
+                version = candidate
     run_id = manifest.get("run_id") or suite.get("suite_id")
     run_id = run_id if isinstance(run_id, str) and RUN.fullmatch(run_id) else "unknown-" + digest(run_id)[:12]
     date = manifest.get("created_at") or suite.get("completed_at") or suite.get("started_at")
@@ -176,6 +187,7 @@ def collect_run(manifest, metrics, rows, suite, location_kind):
             "model": safe_id(model), "status": state,
             "quality_available": quality if type(quality) is bool else None,
             "full_accounting": full,
+            "has_metrics": bool(m),
             "input_fingerprint": fp, "candidate_cohort": cohort,
             "inference_settings_sha256": digest(settings) if isinstance(settings, dict) else None,
             "metrics": values,
@@ -274,7 +286,7 @@ def inventory(root):
                 errors["unreadable_archive"] += 1
 
     records = sorted(runs.values(), key=lambda r: (r["created_at"] or "", r["run_id"], r["evidence_id"]), reverse=True)
-    by_dataset = defaultdict(lambda: {"runs": 0, "quality_runs": 0, "model_ids": set(), "evaluations": 0})
+    by_dataset = defaultdict(lambda: {"runs": 0, "quality_runs": 0, "model_ids": set(), "evaluations": 0, "complete_quality_model_records": 0})
     candidates = defaultdict(list)
     for r in records:
         g = by_dataset[r["dataset_family"]]
@@ -282,8 +294,9 @@ def inventory(root):
         g["quality_runs"] += r["kind"] == "quality"
         for m in r["models"]:
             g["model_ids"].add(m["model"])
-            if r["kind"] == "quality":
+            if r["kind"] == "quality" and m["has_metrics"]:
                 g["evaluations"] += 1
+                g["complete_quality_model_records"] += m["full_accounting"]
             if m["candidate_cohort"]:
                 candidates[m["candidate_cohort"]].append({
                     "evidence_id": r["evidence_id"], "model": m["model"],
@@ -300,7 +313,8 @@ def inventory(root):
             "Partial runs without stored metrics are inventoried without deriving quality from raw output. Nested archives are not expanded.",
         ],
         "counts": {"unique_run_records": len(records), "archives_scanned": archive_count,
-                   "quality_model_evaluations": sum(len(r["models"]) for r in records if r["kind"] == "quality"),
+                   "quality_model_evaluations": sum(m["has_metrics"] for r in records if r["kind"] == "quality" for m in r["models"]),
+                   "fully_accounted_quality_records": sum(m["full_accounting"] for r in records if r["kind"] == "quality" for m in r["models"]),
                    "issues": dict(errors)},
         "datasets": {k: {**v, "model_ids": sorted(v["model_ids"])} for k, v in sorted(by_dataset.items())},
         "candidate_cohorts": [{"id": k, "members": v} for k, v in sorted(candidates.items())],
