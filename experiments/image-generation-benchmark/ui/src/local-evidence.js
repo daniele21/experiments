@@ -38,3 +38,14 @@ export function timeLabel(seconds){
   if(!Number.isFinite(seconds)||seconds<0)throw Error("Invalid duration");
   const n=Math.round(seconds);return Math.floor(n/60)+"m "+String(n%60).padStart(2,"0")+"s";
 }
+
+ // Count the optional thumbnail opener separately so the five scene timings
+ // and the measured evidence hold are unchanged.
+export function editorialTiming(scenes,evidence,coldOpen,fps){
+  if(!Array.isArray(scenes)||!scenes.length||!Number.isInteger(fps)||fps<=0||
+     scenes.some(s=>!Number.isInteger(s.frames)||s.frames<1)||
+     (evidence&&(!Number.isInteger(evidence.frames)||evidence.frames<1)))
+    throw Error("Invalid editorial timing");
+  const openingFrames=coldOpen?fps:0;
+  return {openingFrames,frames:scenes.reduce((n,s)=>n+s.frames,0)+(evidence?.frames??0)+openingFrames};
+}
