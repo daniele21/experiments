@@ -189,6 +189,13 @@ class ProfileTests(unittest.TestCase):
         self.assertFalse(g.profile_config("serial-1g")["io_pipeline"])
         for name in ("serial-4g","pipeline-8w",None):
             with self.assertRaises(g.Refusal): g.profile_config(name)
+    def test_three_wave_profile(self):
+        config=g.profile_config("prefill-compact-3w")
+        self.assertEqual(config["compact_wave_limit"],3)
+        self.assertEqual(config["ubatch"],32)
+        self.assertEqual(g.profile_config("prefill-compact")["compact_wave_limit"],2)
+        self.assertEqual(g.profile_config("pipeline-2w")["compact_wave_limit"],0)
+
     def test_io_summary(self):
         line="korgis_qwen_cache_pread: logical_bytes = 100, staging_bytes = 64, read_ranges = 2, expert_slabs = 4, pipeline = 1, workers = 2, cumulative_read_us = 15, upload_us = 3, file_only = 1"
         stats="llama_moe_cache: ubatch <= 8: hits = 3, misses = 1 (0 on the CPU), hit rate = 75.00%, uploaded = 1.00 MiB"

@@ -36,8 +36,8 @@ SWEEP_WINDOW_BYTES=256*MIB
 SWEEP_HASH_PAGING=64*MIB
 PROFILES={"serial-1g":(1024,0),"serial-2g":(2048,0),"pipeline-1w":(1024,1),"pipeline-2w":(1024,2),"pipeline-4w":(1024,4),"pipeline-2w-2g":(2048,2),
           "pipeline-2w-4g":(4096,2),"pipeline-2w-6g":(6144,2),"pipeline-2w-8g":(8192,2),
-          "prefill-adaptive":(1024,2),"prefill-compact":(1024,2),"prefill-lookahead":(1024,2)}
-PREFILL_MODES={"prefill-adaptive":"adaptive","prefill-compact":"compact","prefill-lookahead":"lookahead"}
+          "prefill-adaptive":(1024,2),"prefill-compact":(1024,2),"prefill-compact-3w":(1024,2),"prefill-lookahead":(1024,2)}
+PREFILL_MODES={"prefill-adaptive":"adaptive","prefill-compact":"compact","prefill-compact-3w":"compact","prefill-lookahead":"lookahead"}
 
 def profile_caps(name):
     cache,_=PROFILES[name]
@@ -52,7 +52,7 @@ def profile_config(name):
     return {"ctx":1024,"batch":32,"ubatch":32 if mode!="standard" else 8,"expert_cache_mib":cache,
             "file_only_moe":True,"file_only_ple":True,"io_pipeline":bool(workers),
             "io_workers":workers,"adaptive_prefill":mode!="standard",
-            "prefill_mode":mode,"single_cap_bytes":single,"payload_cap_bytes":total}
+            "prefill_mode":mode,"compact_wave_limit":3 if name=="prefill-compact-3w" else 2 if mode in ("compact","lookahead") else 0,"single_cap_bytes":single,"payload_cap_bytes":total}
 
 def io_summary(raw):
     # Match the cache owner's final bounded summary. Counts are logical
