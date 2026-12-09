@@ -1,0 +1,241 @@
+diff --git a/src/llama-moe-cache.h b/src/llama-moe-cache.h
+--- a/src/llama-moe-cache.h
++++ b/src/llama-moe-cache.h
+@@ -25,6 +25,7 @@
+     ggml_tensor * slots   = nullptr; // [n_expert_used, n_tokens] slots of the selected experts in the MoE cache, nullptr if the layer does not read the cache
+     ggml_tensor * cpu_ids = nullptr; // [n_expert_used, n_tokens] misses computed from the host experts, -1 for the other experts, or nullptr
+     ggml_tensor * second_wave_map = nullptr; // optional independent host weight, never the canonical LRU map
++    ggml_tensor * third_wave_map = nullptr; // experimental third independent lookup
+ };
+ 
+ // builds the experts selected by mm_ids up to the down projection, from the MoE cache if cached: [n_embd, n_expert_used, n_tokens]
+diff --git a/src/llama-moe-cache.cpp b/src/llama-moe-cache.cpp
+--- a/src/llama-moe-cache.cpp
++++ b/src/llama-moe-cache.cpp
+@@ -359,7 +359,7 @@
+     struct layer {
+         int32_t ig = -1;                    // -1 if the layer is not cached
+         ggml_tensor * slot_map = nullptr;   // I32 [1, n_expert] in host memory
+-        std::array<ggml_tensor *, 2> wave_maps{}; // independent masked lookup weights
++        std::array<ggml_tensor *, 3> wave_maps{}; // independent masked lookup weights
+         ggml_tensor * slot_map_cpu = nullptr; // looked up in place of slot_map by the graphs with a CPU part, if cpu_share > 0, its data is not used
+         ggml_tensor * cpu_map  = nullptr;   // I32 [1, n_expert] in host memory, if cpu_share > 0
+         std::vector<int32_t> cpu_experts;   // experts set in cpu_map
+@@ -388,6 +388,8 @@
+     const llama_model & source_model;
+     const bool pread_qwen;
+     bool compact_prefill = false;
++    int32_t compact_wave_limit = 2;
++    int32_t pending_next_wave = 0;
+     size_t expected_wave_copies = 0;
+     size_t completed_wave_copies = 0;
+     int32_t pending_wave_layer = -1;
+@@ -456,6 +458,14 @@
+                 throw std::runtime_error("KORGIS_QWEN_COMPACT_PREFILL must be 0 or 1");
+             }
+             compact_prefill = mode && strcmp(mode, "1") == 0;
++            const char * wave_limit = std::getenv("KORGIS_QWEN_COMPACT_WAVES");
++            if (wave_limit && strcmp(wave_limit, "2") != 0 && strcmp(wave_limit, "3") != 0) {
++                throw std::runtime_error("invalid compact wave count");
++            }
++            if (wave_limit && strcmp(wave_limit, "3") == 0) {
++                if (!compact_prefill) throw std::runtime_error("three waves require compact prefill");
++                compact_wave_limit = 3;
++            }
+             const char * adaptive = std::getenv("KORGIS_QWEN_ADAPTIVE_PREFILL");
+             if (compact_prefill && (!adaptive || strcmp(adaptive, "1") != 0)) {
+                 throw std::runtime_error("Qwen compact prefill requires adaptive prefill");
+@@ -556,7 +566,7 @@
+             throw std::runtime_error("KORGIS_QWEN_WAVE_LOOKAHEAD must be 0 or 1");
+         }
+         if (pread_qwen && ahead_mode && strcmp(ahead_mode, "1") == 0) {
+-            if (!compact_prefill || !pipelined) {
++            if (!compact_prefill || !pipelined || compact_wave_limit != 2) {
+                 throw std::runtime_error("Qwen wave lookahead requires compact prefill and I/O pipeline");
+             }
+             // Reserve inside the existing expert staging ceiling, not in addition.
+@@ -672,7 +682,7 @@
+                 n_scales += std::count_if(rows.begin(), rows.end(), [](int64_t r) { return r > 0; });
+             }
+             n_tensors[g.id] += (g.ref.size() + n_scales)*(1 + g.layers.size()) + g.n_scalar;
+-            n_tensors_host  += g.layers.size()*((n_zero > 0 ? 3 : 1) + (compact_prefill ? 2 : 0)); // slot maps and CPU map
++            n_tensors_host  += g.layers.size()*((n_zero > 0 ? 3 : 1) + (compact_prefill ? compact_wave_limit : 0)); // slot maps and CPU map
+         }
+         if (n_tensors_host == 0) {
+             throw std::runtime_error("MoE cache is too small to hold the experts of one token");
+@@ -762,7 +772,7 @@
+                 layer_of[l.slot_map] = { il, false };
+                 buf_host_size += GGML_PAD(ggml_nbytes(l.slot_map), alignment_host);
+                 if (compact_prefill) {
+-                    for (int32_t wave = 0; wave < 2; ++wave) {
++                    for (int32_t wave = 0; wave < compact_wave_limit; ++wave) {
+                         auto * map = ggml_new_tensor_2d(ctx_host.get(), GGML_TYPE_I32, 1, g.ref[0]->ne[2]);
+                         ggml_format_name(map, "moe_cache.wave_map-%d-%d", il, wave);
+                         l.wave_maps[wave] = map;
+@@ -1071,8 +1081,9 @@
+         const auto reused_before = prefetch_reused_bytes.load(std::memory_order_relaxed);
+         if (is_wave) {
+             if (completed_wave_copies >= expected_wave_copies ||
++                    wave < 0 || wave >= compact_wave_limit || wave != pending_next_wave ||
+                     (wave == 0 && pending_wave_layer != -1) ||
+-                    (wave == 1 && (pending_wave_layer != il || pending_wave_ids != ids))) {
++                    (wave > 0 && (pending_wave_layer != il || pending_wave_ids != ids))) {
+                 GGML_ABORT("Qwen compact prefill: unexpected wave sequence");
+             }
+             if (wave == 0) {
+@@ -1083,7 +1094,7 @@
+             // planning/overwriting any cache slot. Only selected IDs are read.
+             const auto planned = korgis::ssd::plan_expert_waves(
+                 ids, static_cast<uint32_t>(g.ref[0]->ne[2]), static_cast<uint32_t>(g.n_slots));
+-            if (planned.size() > 2) GGML_ABORT("Qwen compact prefill: too many waves");
++            if (planned.size() > static_cast<size_t>(compact_wave_limit)) GGML_ABORT("Qwen compact prefill: too many waves");
+             if (wave == 0 && lookahead_bytes && planned.size() == 2) next_wave = planned[1].experts;
+             ids = wave < static_cast<int32_t>(planned.size()) ?
+                 planned[wave].experts : std::vector<int32_t>{};
+@@ -1108,9 +1119,9 @@
+             return (size_t) (acc >> 16);
+         };
+         size_t n_hit = 0;
+-        // A two-wave batch is still one batch for the layer's recency clock.
++        // A multi-wave batch is still one batch for the layer's recency clock.
+         // CPU sharing is forbidden here, so the compact ID list is sufficient.
+-        if (!g.lru.plan(il, ids.data(), ids.size(), is_wave && wave == 0 ? 0 : n_tokens, n_used, n_zero, n_cpu, fills, cpu, n_hit)) {
++        if (!g.lru.plan(il, ids.data(), ids.size(), is_wave && wave + 1 < compact_wave_limit ? 0 : n_tokens, n_used, n_zero, n_cpu, fills, cpu, n_hit)) {
+             GGML_ABORT("the MoE cache is too small for the experts selected in layer %d", il);
+         }
+         if (has_cpu) {
+@@ -1227,7 +1238,8 @@
+             ggml_backend_tensor_set_async(backend, dst, masked.data(), 0, ggml_nbytes(dst));
+             ggml_backend_synchronize(backend); // snapshot has local lifetime
+             ++completed_wave_copies;
+-            if (wave == 1) {
++            ++pending_next_wave;
++            if (wave + 1 == compact_wave_limit) {
+                 if (lookahead_weight) {
+                     if (prefetch_reused_bytes.load(std::memory_order_relaxed)-reused_before !=
+                             lookahead_range.count*lookahead_weight->nb[2]) {
+@@ -1238,6 +1250,7 @@
+                     lookahead_range = {};
+                 }
+                 pending_wave_layer = -1;
++                pending_next_wave = 0;
+                 pending_wave_ids.clear();
+             } else if (!next_wave.empty()) {
+                 // Inspect canonical residency AFTER wave 0's complete plan.
+@@ -1312,7 +1325,7 @@
+         const auto total = static_cast<uint32_t>(g.ref[0]->ne[2]);
+         const auto slots = static_cast<uint32_t>(g.n_slots);
+         const auto cover = pimpl->compact_prefill ?
+-            static_cast<uint32_t>(std::min<uint64_t>(total, 2ull*slots)) : slots;
++            static_cast<uint32_t>(std::min<uint64_t>(total, static_cast<uint64_t>(pimpl->compact_wave_limit)*slots)) : slots;
+         capacity = korgis::ssd::safe_prefill_tokens(
+             cover, total,
+             static_cast<uint32_t>(pimpl->n_expert_used), capacity);
+@@ -1326,19 +1339,19 @@
+ 
+ void llama_moe_cache::begin_compact_graph(ggml_cgraph * graph) {
+     if (!pimpl->compact_prefill) return;
+-    if (pimpl->pending_wave_layer != -1) GGML_ABORT("Qwen compact prefill: unfinished graph");
++    if (pimpl->pending_wave_layer != -1 || pimpl->pending_next_wave != 0) GGML_ABORT("Qwen compact prefill: unfinished graph");
+     pimpl->expected_wave_copies = 0;
+     pimpl->completed_wave_copies = 0;
+     for (int i = 0; i < ggml_graph_n_nodes(graph); ++i) {
+         pimpl->expected_wave_copies += impl::is_wave_lookup(ggml_graph_node(graph, i));
+     }
+-    if (pimpl->expected_wave_copies % 2) GGML_ABORT("Qwen compact prefill: incomplete wave graph");
++    if (pimpl->expected_wave_copies % pimpl->compact_wave_limit) GGML_ABORT("Qwen compact prefill: incomplete wave graph");
+ }
+ 
+ void llama_moe_cache::finish_compact_graph(bool success) {
+     if (!pimpl->compact_prefill || !pimpl->expected_wave_copies) return;
+     if (!success || pimpl->completed_wave_copies != pimpl->expected_wave_copies ||
+-            pimpl->pending_wave_layer != -1) {
++            pimpl->pending_wave_layer != -1 || pimpl->pending_next_wave != 0) {
+         GGML_ABORT("Qwen compact prefill: missing wave execution");
+     }
+     pimpl->expected_wave_copies = pimpl->completed_wave_copies = 0;
+@@ -1370,18 +1383,21 @@
+     ggml_tensor * cpu_map  = cpu_part ? pimpl->get_cpu_map(il, selected_experts->ne[1]) : nullptr;
+     ggml_tensor * slot_map = pimpl->get_slot_map(il, selected_experts->ne[1], selected_experts->ne[0], cpu_map != nullptr);
+     ggml_tensor * second_wave_map = nullptr;
++    ggml_tensor * third_wave_map = nullptr;
+     if (!slot_map && pimpl->compact_prefill && cpu_part && !cpu_map &&
+             il >= 0 && il < static_cast<int32_t>(pimpl->layers.size())) {
+         const auto & l = pimpl->layers[il];
+-        if (l.ig >= 0 && l.wave_maps[0] && l.wave_maps[1]) {
++        if (l.ig >= 0 && l.wave_maps[0] && l.wave_maps[1] &&
++                (pimpl->compact_wave_limit != 3 || l.wave_maps[2])) {
+             const auto & group = pimpl->groups[l.ig];
+             const auto worst = std::min(selected_experts->ne[0]*selected_experts->ne[1], l.slot_map->ne[1]);
+             if (selected_experts->ne[1] > 0 && selected_experts->ne[1] <= impl::max_batch &&
+-                    worst > group.n_slots && worst <= 2ll*group.n_slots &&
++                    worst > group.n_slots && worst <= static_cast<int64_t>(pimpl->compact_wave_limit)*group.n_slots &&
+                     !ggml_backend_supports_buft(pimpl->backend(il), ggml_backend_cpu_buffer_type())) {
+                 // Both maps must be copied by the scheduler, not read directly.
+                 slot_map = l.wave_maps[0];
+                 second_wave_map = l.wave_maps[1];
++                if (pimpl->compact_wave_limit == 3) third_wave_map = l.wave_maps[2];
+             }
+         }
+     }
+@@ -1433,7 +1449,7 @@
+         cpu_ids = ggml_reshape_2d(ctx0, cpu_ids, selected_experts->ne[0], selected_experts->ne[1]);
+     }
+ 
+-    return { il, ggml_reshape_2d(ctx0, slots, selected_experts->ne[0], selected_experts->ne[1]), cpu_ids, second_wave_map };
++    return { il, ggml_reshape_2d(ctx0, slots, selected_experts->ne[0], selected_experts->ne[1]), cpu_ids, second_wave_map, third_wave_map };
+ }
+ 
+ ggml_tensor * llama_moe_cache::build_experts(const llm_graph_context & g, const llama_moe_cache_lookup & lookup,
+@@ -1467,21 +1483,25 @@
+         auto * ids = selected_experts;
+         if (!ggml_is_contiguous(ids)) ids = ggml_cont(g.ctx0, ids);
+         ids = ggml_reshape_1d(g.ctx0, ids, ggml_nelements(ids));
+-        auto * slots = ggml_get_rows(g.ctx0, lookup.second_wave_map, ids);
+-        if (!ggml_backend_supports_op(backend, slots)) {
+-            throw std::runtime_error("Qwen compact prefill: unsupported second lookup");
++        const std::array<ggml_tensor *, 2> extra_maps{lookup.second_wave_map, lookup.third_wave_map};
++        for (size_t w = 0; w < extra_maps.size(); ++w) {
++            if (!extra_maps[w]) continue;
++            auto * slots = ggml_get_rows(g.ctx0, extra_maps[w], ids);
++            if (!ggml_backend_supports_op(backend, slots)) {
++                throw std::runtime_error("Qwen compact prefill: unsupported second lookup");
++            }
++            ggml_backend_sched_set_tensor_backend(g.sched, slots, backend);
++            g.cb(slots, "ffn_moe_slots", lookup.il);
++            ggml_format_name(slots, "korgis_qwen_wave_%d_%d", lookup.il, static_cast<int>(w+1));
++            ggml_build_forward_expand(g.gf, slots);
++            slots = ggml_reshape_2d(g.ctx0, slots, selected_experts->ne[0], selected_experts->ne[1]);
++            const int wave_start = ggml_graph_n_nodes(g.gf);
++            auto * other = build(cur, selected_experts, slots, true, user_data);
++            expand_and_pin(other, wave_start);
++            // Merge per-route contributions before original weighted reduction.
++            experts = ggml_add(g.ctx0, experts, other);
++            ggml_build_forward_expand(g.gf, experts);
+         }
+-        ggml_backend_sched_set_tensor_backend(g.sched, slots, backend);
+-        g.cb(slots, "ffn_moe_slots", lookup.il);
+-        ggml_format_name(slots, "korgis_qwen_wave_%d_1", lookup.il);
+-        ggml_build_forward_expand(g.gf, slots);
+-        slots = ggml_reshape_2d(g.ctx0, slots, selected_experts->ne[0], selected_experts->ne[1]);
+-        const int second_start = ggml_graph_n_nodes(g.gf);
+-        auto * other = build(cur, selected_experts, slots, true, user_data);
+-        expand_and_pin(other, second_start);
+-        // Each route is nonzero in exactly one wave. Merge per-route outputs
+-        // BEFORE the original bias/weight/reduction path.
+-        experts = ggml_add(g.ctx0, experts, other);
+         g.cb(experts, "ffn_moe_wave_merged", lookup.il);
+         return experts;
+     }
+diff --git a/src/llama-context.cpp b/src/llama-context.cpp
+--- a/src/llama-context.cpp
++++ b/src/llama-context.cpp
+@@ -2966,7 +2966,7 @@
+     // the MoE cache adds a lookup to each MoE layer, and a second expert path with a CPU share (up to ~16 tensors per layer),
+     // which the per-tensor estimates above do not cover for models with few tensors per layer
+     if (cparams.moe_cache_size > 0) {
+-        res += (moe_cache && moe_cache->compact_prefill_enabled() ? 64u : 32u)*model.hparams.n_layer_all;
++        res += (moe_cache && moe_cache->compact_prefill_enabled() ? 96u : 32u)*model.hparams.n_layer_all;
+     }
+ 
+     // a quantized KV cache may rotate Q and K (K cache) and V and the attention output (V cache) of each layer,
