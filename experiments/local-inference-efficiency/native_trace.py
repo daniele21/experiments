@@ -87,7 +87,7 @@ def read_trace(stream, *, include_tokens=False):
     return geometry, rows
 
 
-def summarize_public_trace(path):
+def summarize_public_trace(path, native_geometry=None, native_counts=None):
     """Bounded smoke-only replay; export no per-route IDs or file paths."""
     from cache_replay import replay
     from class_lru_replay import replay_class_lru
@@ -104,10 +104,27 @@ def summarize_public_trace(path):
                for slots in (54, 108, 216, 432) for policy in ("lru", "lfu", "belady")]
     results += [{"slots_per_bank": slots, "policy": "native-class-lru-approx", **replay_class_lru(rows, slots)}
                 for slots in (54, 108, 216, 432)]
+    from bank_geometry import match_trace
+    verified_geometry = match_trace(banks,native_geometry)
+    # The raw trace remains local and is deleted by the supervisor. Export
+    # only aggregate comparisons. Equal total counters do not prove parity.
+    actual_replay = None
+    if verified_geometry is not None:
+        from native_policy_replay import compare
+        actual_replay = compare(rows,banks,native_geometry)
+        baseline = actual_replay["results"][0]
+        if (baseline.get("status")=="simulated" and native_counts and
+                native_counts.get("cpu_misses")==0 and type(native_counts.get("cache_hits")) is int
+                and type(native_counts.get("cache_misses")) is int):
+            actual_replay["baseline_counter_check"]={
+                "native_hits":native_counts["cache_hits"],"native_misses":native_counts["cache_misses"],
+                "aggregate_match":baseline["hits"]==native_counts["cache_hits"] and baseline["misses"]==native_counts["cache_misses"],
+                "native_parity_verified":False}
     return {"schema": "expert-public-trace-summary/v1", "records": len(rows),
             "routes": sum(len(row["experts"]) for row in rows),
             "banks": len(banks), "simulation_only": True,
-            "actual_slots_verified": False, "results": results}
+            "actual_slots_verified": verified_geometry is not None, "native_bank_geometry":verified_geometry,
+            "native_parity_verified":False, "actual_geometry_replay":actual_replay, "results": results}
 
 
 def main():
