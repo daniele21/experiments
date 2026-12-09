@@ -30,3 +30,6 @@ retain locally; routing traces can still reveal information about inputs.
 Do not enable on user prompts or publish trace files. Use the standard path,
 not compact waves (IDs are modified before the trace hook). The converter
 does not reconstruct actual allocated slot counts; collect those separately.
+
+## Guarded capture
+The fixed public raw-greedy smoke can now opt in with `lab.py guarded-infer ... --profile pipeline-2w --require-single-runner --capture-public-trace`. Strict policy only, exact existing binary checks, no user prompts, no document/compact mode. The raw MCT1 remains in the child temporary directory; only aggregate hypothetical replay results appear in the report. It is not a timing-comparable run or native-policy parity proof. File/route caps bound the smoke replay. A separately reviewed central runner request is still required.
