@@ -48,8 +48,20 @@ def verify_checkout_identity(args):
     reviewed = args.reviewed_source or args.expected_source
     if not vi.ishex(reviewed,40) or not vi.ishex(args.expected_source,40):
         raise ValueError("invalid source commit pin")
-    if git("rev-parse","HEAD") != reviewed or git("rev-parse","HEAD^{tree}") != args.expected_tree:
+    reviewed_tree = getattr(args,"reviewed_tree",None) or args.expected_tree
+    if not vi.ishex(reviewed_tree,40):
+        raise ValueError("invalid reviewed tree pin")
+    if git("rev-parse","HEAD") != reviewed or git("rev-parse","HEAD^{tree}") != reviewed_tree:
         raise ValueError("source identity mismatch")
+    if reviewed_tree != args.expected_tree:
+        # Central verifies these exact subtree/blob IDs against the immutable
+        # artifact checkout tree via GitHub before invoking this process.
+        native = getattr(args,"artifact_native_tree",None)
+        recipe = getattr(args,"artifact_recipe_blob",None)
+        if not (vi.ishex(native,40) and vi.ishex(recipe,40)
+                and git("rev-parse","HEAD:./native")==native
+                and git("rev-parse","HEAD:.github/workflows/inference-lab-native.yml")==recipe):
+            raise ValueError("artifact native equivalence mismatch")
     return reviewed
 
 
@@ -151,7 +163,7 @@ def run(args):
         uploads = comparison.summarize(rows, comparison.BATCHED_PROFILES)
         return {"schema": "qwen4-optimization-campaign/v1", "phase": args.phase,
                 "source": reviewed, "build_checkout_commit": args.expected_source,
-                "tree": args.expected_tree,
+                "tree": args.expected_tree, "reviewed_tree": args.reviewed_tree or args.expected_tree,
                 "binary_sha256": args.expected_binary_sha256,
                 "planned_trials": len(expected), "trials": rows,
                 "upload_memory_policy": "reclaim-aware",
@@ -257,7 +269,10 @@ def main():
     for key in ("first-shard","candidate-dir","expected-source","expected-tree",
                 "expected-binary-sha256","evidence-dir"):
         parser.add_argument("--"+key)
-    parser.add_argument("--reviewed-source", help="Reviewed source commit; must have exactly the artifact full tree")
+    parser.add_argument("--reviewed-source", help="Reviewed source commit")
+    parser.add_argument("--reviewed-tree", help="Exact reviewed supervisor tree for native-equivalent reuse")
+    parser.add_argument("--artifact-native-tree", help="Native subtree from immutable artifact checkout tree")
+    parser.add_argument("--artifact-recipe-blob", help="Native build recipe blob from immutable artifact checkout tree")
     parser.add_argument("--confirm-isolated-campaign", action="store_true")
     parser.add_argument("--require-single-runner", action="store_true")
     args = parser.parse_args()

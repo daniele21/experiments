@@ -29,3 +29,5 @@ Hosted pull-request merge receipts may name a different build commit. The option
 ## Reclaim-aware retry
 
 Both matched upload profiles and the fixed public trace use the existing bounded reclaim-aware policy (normal or stable warning, 4 GiB standard reserve, 128 MiB trial paging cap, 16 MiB/3s warning paging window). Critical/unknown pressure still refuses, and the upload comparison still excludes any new swap and incorrect output. Strict comparison outside this exclusive fixed guarded-artifact scope is unchanged. Only known pre-context capacity refusals with verified cleanup, known noncritical pressure and single worker can continue after a new stable host check against the original counters. Partial inference or unexplained refusal stops. No native change.
+
+Supervisor-only retries can additionally use the original immutable native artifact when the reviewed source full tree is pinned separately and the central workflow verifies both native subtree and build recipe blob against the artifact checkout. The supervisor independently checks the reviewed tree and both local native identities. No arbitrary binary substitution.
