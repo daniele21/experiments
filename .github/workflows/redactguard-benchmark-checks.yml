@@ -84,7 +84,7 @@ jobs:
         run: |
           npm ci --no-audit --no-fund
           cd ../../../packages/demo-director
-          npm ci --no-audit --no-fund
+          npm install --no-audit --no-fund
           npx playwright install --with-deps chromium
       - name: Start local preview
         run: |
