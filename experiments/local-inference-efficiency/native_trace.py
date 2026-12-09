@@ -57,7 +57,7 @@ def header(stream):
     return active, mapping, geometry
 
 
-def read_trace(stream):
+def read_trace(stream, *, include_tokens=False):
     active, mapping, geometry = header(stream)
     rows = []
     total_routes = 0
@@ -78,7 +78,10 @@ def read_trace(stream):
         if any(e < 0 or e >= experts for e in ids):
             raise ValueError("invalid expert ID")
         total_routes += count
-        rows.append({"bank": bank, "layer": layer, "experts": list(ids)})
+        row = {"bank": bank, "layer": layer, "experts": list(ids)}
+        if include_tokens:
+            row["tokens"] = count // used
+        rows.append(row)
     if not rows:
         raise ValueError("empty trace records")
     return geometry, rows
@@ -87,17 +90,20 @@ def read_trace(stream):
 def summarize_public_trace(path):
     """Bounded smoke-only replay; export no per-route IDs or file paths."""
     from cache_replay import replay
+    from class_lru_replay import replay_class_lru
     path = Path(path)
     if path.is_symlink() or not path.is_file() or path.stat().st_size > 4*1024*1024:
         raise ValueError("invalid public trace file")
     with path.open("rb") as stream:
-        banks, rows = read_trace(stream)
+        banks, rows = read_trace(stream, include_tokens=True)
     if len(rows) > 10000 or sum(len(row["experts"]) for row in rows) > 100000:
         raise ValueError("public smoke trace exceeds route cap")
     batches = [(row["bank"], tuple(dict.fromkeys((row["layer"], e)
                for e in row["experts"]))) for row in rows]
     results = [{"slots_per_bank": slots, "policy": policy, **replay(batches, slots, policy)}
                for slots in (54, 108, 216, 432) for policy in ("lru", "lfu", "belady")]
+    results += [{"slots_per_bank": slots, "policy": "native-class-lru-approx", **replay_class_lru(rows, slots)}
+                for slots in (54, 108, 216, 432)]
     return {"schema": "expert-public-trace-summary/v1", "records": len(rows),
             "routes": sum(len(row["experts"]) for row in rows),
             "banks": len(banks), "simulation_only": True,
