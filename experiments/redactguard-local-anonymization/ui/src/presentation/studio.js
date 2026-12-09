@@ -1,12 +1,28 @@
 import {FORMAT,SCENES as ILLUSTRATIVE_SCENES,totalFrames as illustrativeTotalFrames,sceneStart as illustrativeSceneStart,frameState as illustrativeFrameState} from "./model.js";
 import {MEASURED_SCENES,measuredTotalFrames,measuredFrameState,measuredSceneStart,drawMeasuredFrame} from "./measured-renderer.js";
 import {drawFrame} from "./renderer.js";
+import {RESEARCH_SCENES,researchTotalFrames,researchFrameState,researchSceneStart,drawResearchFrame} from "./research-renderer.js";
 import {CASE_SLOTS,matchesSlot,validSelection} from "./measured-evidence.js";
 async function initialize(){
 const $=id=>document.getElementById(id);
 const query=new URLSearchParams(location.search);
 const measured=query.get("mode")==="measured";
+const research=query.get("mode")==="research";
 let bundle=null,selected=null;
+if(research){
+  $("studio-title").textContent="Privacy is contextual.";
+  $("studio-description").textContent="Five measured synthetic examples, seven matched workload cohorts and practical model selection.";
+  $("scope-duration").textContent=(researchTotalFrames/FORMAT.fps)+" seconds · 25 fps";
+  $("evidence-notice").textContent="Recorded detections from pinned public synthetic fixtures. Clinical corpora are aggregate-only. Cross-run cohort comparisons remain conditional on annotation and runtime comparability.";
+  try{
+    const response=await fetch("/api/research-presentation",{cache:"no-store"});
+    bundle=await response.json();
+    if(!response.ok||bundle.version!==1)throw Error(bundle.error??"Research evidence unavailable");
+  }catch(error){
+    $("studio-error").hidden=false;$("studio-error").textContent=error.message;
+    $("stage").hidden=true;document.querySelectorAll(".transport,.timeline,#save-frame").forEach(el=>el.hidden=true);throw error;
+  }
+}
 if(measured){
   $("studio-title").textContent="One document. Measured detection.";
   $("studio-description").textContent="Five measured synthetic use cases, model performance by domain and a risk-based decision guide.";
@@ -26,10 +42,10 @@ if(measured){
     throw error;
   }
 }
-const SCENES=measured?MEASURED_SCENES:ILLUSTRATIVE_SCENES;
-const totalFrames=measured?measuredTotalFrames:illustrativeTotalFrames;
-const sceneStart=i=>measured?measuredSceneStart(i):illustrativeSceneStart(i);
-const frameState=measured?measuredFrameState:illustrativeFrameState;
+const SCENES=research?RESEARCH_SCENES:measured?MEASURED_SCENES:ILLUSTRATIVE_SCENES;
+const totalFrames=research?researchTotalFrames:measured?measuredTotalFrames:illustrativeTotalFrames;
+const sceneStart=i=>research?researchSceneStart(i):measured?measuredSceneStart(i):illustrativeSceneStart(i);
+const frameState=research?researchFrameState:measured?measuredFrameState:illustrativeFrameState;
 const stage=$("stage"),seek=$("seek"),play=$("play");
 seek.max=String(totalFrames-1);
 const capture=new URLSearchParams(location.search).get("capture")==="1";
@@ -38,7 +54,7 @@ let frame=0,playing=false,raf=0,startTime=0,startFrame=0;
 const clock=n=>"00:"+String(Math.floor(n/FORMAT.fps)).padStart(2,"0");
 const setFrame=n=>{
   frame=Math.max(0,Math.min(totalFrames-1,Math.floor(n)));
-  const state=measured?drawMeasuredFrame(stage,frame,bundle,selected):drawFrame(stage,frame);
+  const state=research?drawResearchFrame(stage,frame,bundle):measured?drawMeasuredFrame(stage,frame,bundle,selected):drawFrame(stage,frame);
   seek.value=String(frame);$("clock").textContent=clock(frame)+" / "+clock(totalFrames);
   $("scene-title").textContent=measured&&state.index<CASE_SLOTS.length?bundle.cases.find(c=>c.id===selected[state.index]).profile+" · "+selected[state.index]:SCENES[state.index].title;
   document.querySelectorAll("[data-scene]").forEach(b=>b.setAttribute("aria-pressed",String(Number(b.dataset.scene)===state.index)));
@@ -81,7 +97,7 @@ if(measured){
 }
 setFrame(0);
 // Local, read-only capture contract. No access to private benchmark data.
-window.presentation={format:FORMAT,totalFrames,mode:measured?"measured":"illustrative",source:measured?{runId:bundle.runId,sourceBlob:bundle.sourceBlob,selected:[...selected],domains:bundle.domains}:null,draw(n){pause();setFrame(n);return stage.toDataURL("image/png").split(",")[1];}};
+window.presentation={format:FORMAT,totalFrames,mode:research?"research":measured?"measured":"illustrative",source:research?{groups:bundle.groups,models:bundle.models,inputs:bundle.inputs,annotations:bundle.annotations,selected:bundle.cases.map(d=>({family:d.family,caseId:d.id,fixtureBlob:d.fixtureBlob,models:d.variants.map(v=>({model:v.model,runId:v.runId}))}))}:measured?{runId:bundle.runId,sourceBlob:bundle.sourceBlob,selected:[...selected],domains:bundle.domains}:null,draw(n){pause();setFrame(n);return stage.toDataURL("image/png").split(",")[1];}};
 
 }
 initialize().catch(error=>{console.error("Presentation initialization failed",error);});
