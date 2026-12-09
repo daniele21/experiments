@@ -84,6 +84,26 @@ def read_trace(stream):
     return geometry, rows
 
 
+def summarize_public_trace(path):
+    """Bounded smoke-only replay; export no per-route IDs or file paths."""
+    from cache_replay import replay
+    path = Path(path)
+    if path.is_symlink() or not path.is_file() or path.stat().st_size > 4*1024*1024:
+        raise ValueError("invalid public trace file")
+    with path.open("rb") as stream:
+        banks, rows = read_trace(stream)
+    if len(rows) > 10000 or sum(len(row["experts"]) for row in rows) > 100000:
+        raise ValueError("public smoke trace exceeds route cap")
+    batches = [(row["bank"], tuple(dict.fromkeys((row["layer"], e)
+               for e in row["experts"]))) for row in rows]
+    results = [{"slots_per_bank": slots, "policy": policy, **replay(batches, slots, policy)}
+               for slots in (54, 108, 216, 432) for policy in ("lru", "lfu", "belady")]
+    return {"schema": "expert-public-trace-summary/v1", "records": len(rows),
+            "routes": sum(len(row["experts"]) for row in rows),
+            "banks": len(banks), "simulation_only": True,
+            "actual_slots_verified": False, "results": results}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("trace", type=Path)
