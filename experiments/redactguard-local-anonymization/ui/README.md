@@ -82,14 +82,14 @@ npm run demo:presentation -- --output ../results/presentation-video-01
 
 Full rendering requires ffmpeg/ffprobe. Both commands produce storyboard, metadata, 12 phase PNGs, a thumbnail and a sibling ZIP. Full render adds verified 1080×1350 H.264 MP4. Use new output paths. The review prototype is not a publish-ready case-level comparison; case selection, true prediction overlays, and a validated source-only adapter are subsequent increments.
 
-### Decision-oriented sector showcase (v4, 25 seconds)
+### Minimal Research sector showcase (v5, 25 seconds)
 
 The preferred mode is `/presentation.html?mode=measured`. Five four-second cases cover healthcare private records, healthcare public knowledge, finance, legal, and general personal information, followed by a five-second same-run verdict. All four model masks are evaluated per case. Display only the privacy-first case leader's full-size output (fewest exposed characters, then fewest extra masked characters), with the other three variants in a compact evidence table. Joint leaders are explicit. Final hero counts appear only after the actual mask has been revealed. This is a selected example, not a sector-wide ranking.
 
 Only the exact reviewed Hard Cases quality run and a pinned allowlist of public synthetic fixtures can enter the video. Original text hashes, gold and actual offsets, and all four aggregate rows must match. If a sector lacks verified evidence, restore the original local run `20261013T082146Z-suite-6c00207c-quality`; no fictional substitution.
 
 ```sh
-npm run demo:presentation -- --measured --output ../results/presentation-decision-04
+npm run demo:presentation -- --measured --output ../results/presentation-minimal-05
 ```
 
-Add `--plan-only` for preview frames, or `--cases id1,id2,id3,id4,id5` in the fixed sector order using the Studio. The browser URL reflects the chosen case IDs. The last scene presents two risk-based choices, both with the benefit and residual risk, plus a compact four-model table. No global winner or real-world guarantee is claimed. Identical held frames are reused during encoding (121 distinct visual frames for 625 output frames). Review the ZIP before publication; raw archives remain private.
+Add `--plan-only` for preview frames, or `--cases id1,id2,id3,id4,id5` in the fixed sector order using the Studio. The browser URL reflects the chosen case IDs. Minimal editorial design: only the input and output use document surfaces, connected by a short downward arrow. Two large error counts and three unboxed competitor rows support the leading result. The last scene presents two risk-based choices with large typography, benefits and residual risks, without a repeated benchmark table. The full aggregate evidence remains in the workspace and storyboard. Uses the existing locally available Arial fallback without network-loaded fonts. No global winner or real-world guarantee is claimed. Identical held frames are reused during encoding (121 distinct visual frames for 625 output frames). Review the ZIP before publication; raw archives remain private.
