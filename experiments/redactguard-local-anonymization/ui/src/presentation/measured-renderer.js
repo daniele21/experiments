@@ -154,7 +154,7 @@ function drawDomains(ctx,bundle){
     const y=497+i*152;
     const best=Math.max(...d.rows.map(r=>r.clean));
     const label={healthcare:"Healthcare",financial:"Finance",legal:"Legal",general:"Personal data"}[d.profile];
-    text(ctx,label,56,y,36,C.white,700);
+    fit(ctx,label,56,y,172,36,C.white,700);
     text(ctx,d.verified+"/"+d.expected+" verified",56,y+49,26,C.muted);
     d.rows.forEach((r,j)=>{
       const leader=d.verified>0&&r.clean===best;
@@ -178,9 +178,9 @@ function drawVerdict(ctx,s){
 
   text(ctx,"01  /  MINIMIZE SENSITIVE DATA EXPOSURE",56,371,27,C.mint,700);
   text(ctx,NAME[low.model],56,420,48,C.white,700);
-  text(ctx,formatPercent(low.leakage),56,489,116,C.mint,700);
-  text(ctx,"Observed leakage",56,624,35,C.white,600);
-  text(ctx,"Trade-off: "+formatPercent(low.precision)+" precision",56,676,32,C.muted);
+  text(ctx,formatPercent(low.recall),56,489,116,C.mint,700);
+  text(ctx,"System PII recall",56,624,35,C.white,600);
+  text(ctx,formatPercent(low.leakage)+" observed leakage · "+formatPercent(low.precision)+" precision",56,676,32,C.muted);
   rule(ctx,742);
 
   text(ctx,"02  /  MINIMIZE FALSE DETECTIONS",56,773,27,C.blue,700);
