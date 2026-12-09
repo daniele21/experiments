@@ -12,7 +12,7 @@ import {checkEncoder,createFrameEncoder} from "../../../packages/demo-director/s
 const {values:a}=parseArgs({options:{
   url:{type:"string",default:"http://127.0.0.1:5173"},run:{type:"string"},
   review:{type:"string"},selection:{type:"string"},output:{type:"string"},
-  regions:{type:"string",default:"2"},duration:{type:"string",default:"24"},
+  regions:{type:"string",default:"2"},duration:{type:"string",default:"24"},motion:{type:"string",default:"reveal-only"},
   "plan-only":{type:"boolean"},crf:{type:"string",default:"16"},preset:{type:"string",default:"slow"},
 }});
 if(!a.output||Boolean(a.review)!==Boolean(a.selection))throw Error("Review: [--run ID] --output NEW_DIR; render: --review REVIEW_DIR --selection FILE --output NEW_DIR");
@@ -62,8 +62,8 @@ try{
     console.log("Review:",join(output,"index.html"),"candidate count:",candidates.length);
   }else{
     const selected=resolveSelections(catalog,selection,pairs);
-    const scenes=makeDetailScenes(selected,duration);
-    await save("storyboard.json",{version:1,profile:"detail-showcase",runId,...FORMAT,scenes:scenes.map(({pair,...scene})=>({...scene,pairKey:pair.key,artifacts:Object.fromEntries(["original","refined","control"].map(k=>[k,{id:pair[k].id,sha256:pair[k].sha256}]))}))});
+    const scenes=makeDetailScenes(selected,duration,a.motion);
+    await save("storyboard.json",{version:1,profile:"detail-showcase",motion:a.motion,runId,...FORMAT,scenes:scenes.map(({pair,...scene})=>({...scene,pairKey:pair.key,artifacts:Object.fromEntries(["original","refined","control"].map(k=>[k,{id:pair[k].id,sha256:pair[k].sha256}]))}))});
     const frames=scenes.reduce((n,s)=>n+s.frames,0);
     const draw=async(scene,frame,cover=false)=>Buffer.from(await page.evaluate(({scene,frame,cover})=>window.presentation.draw(scene,frame,cover),{scene,frame,cover}),"base64");
     let loaded=null;
@@ -74,6 +74,9 @@ try{
       const preview=await draw(visual,Math.floor(scene.frames/2),true);
       await writeFile(join(output,"scene-"+(i+1)+".png"),preview,{flag:"wx"});
       if(i===0)await writeFile(join(output,"thumbnail.png"),preview,{flag:"wx"});
+      if(scene.motion==="push-in")for(const [phase,fraction] of [["original",0],["zoom",.28],["arrive",.46],["reveal",.69],["end",1]]){
+        await writeFile(join(output,`scene-${i+1}-${phase}.png`),await draw(visual,Math.round((scene.frames-1)*fraction)),{flag:"wx"});
+      }
       if(encoder)for(let f=0;f<scene.frames;f++)await encoder.write(await draw(visual,f));
       console.log("Scene",i+1,"/",scenes.length,scene.title);
     }
