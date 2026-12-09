@@ -70,10 +70,15 @@ function drawDocument(ctx,doc,parts,x,y,width,reveal){
     }
     for(const g of groups){
       const first=g.chars[0],last=g.chars.at(-1),w=last.x+last.w-first.x;
-      // Preserve exact glyph positions while the measured mask is applied.
+      // Diagnostic view: animate the recorded mask BEHIND the original
+      // glyphs. This is intentionally readable synthetic evidence, not
+      // a safe-to-share anonymized document.
       if(g.kind==="protected"||g.kind==="missed")rect(ctx,first.x-1,first.y-2,w+2,size+9,g.kind==="missed"&&reveal>=1?"#fecaca":"#fde7a5",3);
+      if(g.kind==="protected"||g.kind==="extra"){
+        rect(ctx,first.x-1,first.y-2,(w+2)*reveal,size+9,g.kind==="extra"?"#fcdca0":"#b9ead9",3);
+        rect(ctx,first.x-1,first.y+size+4,(w+2)*reveal,3,g.kind==="extra"?"#93621a":"#147d65",1);
+      }
       for(const c of g.chars)text(ctx,c.ch,c.x,c.y,size,g.kind==="missed"&&reveal>=1?"#991b1b":C.ink,500);
-      if(g.kind==="protected"||g.kind==="extra")rect(ctx,first.x-1,first.y-2,(w+2)*reveal,size+9,g.kind==="extra"?"#93621a":"#142342",3);
     }
   }
 }
@@ -89,7 +94,7 @@ export function casePresentation(doc){
 function rule(ctx,y){rect(ctx,56,y,968,2,C.line);}
 // One document, one visual transformation, one plain-language verdict.
 export function outcome(v){
-  if(v.missed===0&&v.extra===0)return {label:"No masking errors",color:C.mint};
+  if(v.missed===0&&v.extra===0)return {label:"Exact mask coverage",color:C.mint};
   if(v.missed>0&&v.extra>0)return {label:v.missed+" exposed · "+v.extra+" extra masked",color:C.red};
   if(v.missed>0)return {label:v.missed+" sensitive chars exposed",color:C.red};
   return {label:v.extra+" extra chars masked",color:C.amber};
@@ -102,26 +107,27 @@ function drawCase(ctx,s,doc){
   fit(ctx,TOPICS[doc.id.split("-")[0]]??"Contextual privacy",56,101,968,66,C.white,700);
   text(ctx,doc.kind==="private"?"Protect sensitive information":"Preserve public information",56,188,34,C.muted);
   text(ctx,"MEASURED SYNTHETIC CASE",56,260,27,C.mint,700);
-  text(ctx,ready?"Recorded model mask":"Original test input",1024,260,27,C.muted,500,"right");
+  text(ctx,ready?"Model detection overlay":"Original test input",1024,260,27,C.muted,500,"right");
   rect(ctx,56,310,968,230,C.paper,10);
   drawDocument(ctx,doc,hero.parts,80,345,920,s.reveal);
-  const key=ready?(doc.kind==="private"?["Black: protected"]:["Public text: preserve"]):(doc.kind==="private"?["Yellow: sensitive text"]:["No sensitive text expected"]);
-  if(ready&&hero.missed)key.push("Red: exposed");
-  if(ready&&hero.extra)key.push("Amber: unnecessary mask");
-  fit(ctx,key.join("  ·  "),56,560,968,28,C.muted);
-
-  text(ctx,ties.length>1?"JOINT BEST RESULT":"BEST OBSERVED RESULT",56,635,27,C.mint,700);
-  if(ties.length>1)text(ctx,ties.length+" of "+COMPARE.length+" tied",1024,635,27,C.muted,500,"right");
-  fit(ctx,NAME[hero.model]??hero.model,56,678,968,55,C.white,700);
+  const categories=ready?hero.detectedTypes:doc.expectedTypes;
+  text(ctx,ready?"PII TYPES RETURNED BY MODEL":"EXPECTED PII TYPES",56,558,24,C.muted,700);
+  fit(ctx,categories.length?categories.join(" · "):"None",56,590,968,31,ready?C.mint:C.white,600);
+  if(ready&&hero.unmatchedTypes){
+    fit(ctx,"Type / span mismatch · expected: "+(doc.expectedTypes.join(" · ")||"none"),56,625,968,27,C.amber);
+  }
+    text(ctx,ties.length>1?"JOINT BEST RESULT":"BEST OBSERVED RESULT",56,672,27,C.mint,700);
+  if(ties.length>1)text(ctx,ties.length+" of "+COMPARE.length+" tied",1024,672,27,C.muted,500,"right");
+  fit(ctx,NAME[hero.model]??hero.model,56,711,968,48,C.white,700);
   if(ready){
-    const first=doc.kind==="public"?"No sensitive text expected":hero.missed===0?"All sensitive text covered":hero.missed+" sensitive chars exposed";
-    const second=hero.extra===0?"No unnecessary masking":hero.extra+" useful chars masked";
-    text(ctx,doc.kind==="public"?"·":hero.missed===0?"✓":"!",56,758,35,doc.kind==="public"?C.muted:hero.missed?C.red:C.mint,700);
-    fit(ctx,first,103,758,921,40,doc.kind==="public"?C.muted:hero.missed?C.red:C.mint,600);
-    text(ctx,hero.extra===0?"✓":"!",56,813,35,hero.extra?C.amber:C.mint,700);
-    fit(ctx,second,103,813,921,40,hero.extra?C.amber:C.mint,600);
+    const first=doc.kind==="public"?"No sensitive text expected":hero.missed===0?"All sensitive text selected":hero.missed+" sensitive chars exposed";
+    const second=hero.extra===0?"No unnecessary selection":hero.extra+" extra chars selected";
+    text(ctx,doc.kind==="public"?"·":hero.missed===0?"✓":"!",56,773,32,doc.kind==="public"?C.muted:hero.missed?C.red:C.mint,700);
+    fit(ctx,first,103,773,921,35,doc.kind==="public"?C.muted:hero.missed?C.red:C.mint,600);
+    text(ctx,hero.extra===0?"✓":"!",56,816,32,hero.extra?C.amber:C.mint,700);
+    fit(ctx,second,103,816,921,35,hero.extra?C.amber:C.mint,600);
   }else{
-    text(ctx,"Applying recorded mask…",56,779,38,C.muted,500);
+    text(ctx,"Applying recorded mask…",56,791,34,C.muted,500);
   }
   rule(ctx,886);
   text(ctx,"OTHER TESTED MODELS",56,909,26,C.muted,700);
@@ -132,14 +138,14 @@ function drawCase(ctx,s,doc){
     fit(ctx,o.label,1024,y,454,29,o.color,600,"right");
     if(i<2)rect(ctx,56,y+49,968,1,C.line);
   });
-  text(ctx,"Ranked by least exposure, then least extra masking",56,1197,26,C.muted);
+  fit(ctx,"Green: detected · Red: missed · Amber: extra",56,1197,968,26,C.muted);
 }
 const SHORT={"nemotron-nano-4b":["Nemotron","4B Q4"],"nemotron-nano-4b-q8":["Nemotron","4B Q8"],"qwen3.5-4b-q4km":["Qwen 3.5","4B Q4"],"qwen3.5-9b-q4km":["Qwen 3.5","9B Q4"]};
 function drawDomains(ctx,bundle){
   text(ctx,"REDACTGUARD / MEASURED RESULTS",56,42,26,C.mint,700);
   text(ctx,"Performance by domain",56,101,63,C.white,700);
-  text(ctx,"Cases without masking errors",56,187,39,C.white,600);
-  text(ctx,"All sensitive text covered + no extra masking",56,242,30,C.muted);
+  text(ctx,"Cases with exact character coverage",56,187,39,C.white,600);
+  text(ctx,"No exposed PII characters or extra masked text",56,242,30,C.muted);
   const domains=bundle.domains;
   const total=domains.reduce((n,d)=>n+d.verified,0),expected=domains.reduce((n,d)=>n+d.expected,0);
   text(ctx,total+" of "+expected+" cases verified across all four models",56,303,29,C.muted);
@@ -165,7 +171,7 @@ function drawDomains(ctx,bundle){
     rect(ctx,56,y+119,968,1,C.line);
   });
   text(ctx,"Higher is better · green marks the domain leaders",56,1131,29,C.mint,600);
-  text(ctx,"Only common verified cases; ties are retained.",56,1183,27,C.muted);
+  text(ctx,"Character coverage, not PII type accuracy.",56,1183,27,C.muted);
 }
 function drawVerdict(ctx,s){
   text(ctx,"REDACTGUARD / RESEARCH FINDINGS",56,42,26,C.mint,700);
@@ -203,7 +209,7 @@ export function drawMeasuredFrame(canvas,n,bundle,selected=bundle.selected){
     drawCase(ctx,s,doc);
   }
   rect(ctx,56,1235,968,2,C.line);
-  text(ctx,s.id==="verdict"?"SYNTHETIC BENCHMARK · VALIDATE BEFORE DEPLOYMENT":s.id==="domains"?"SAME RUN · SYNTHETIC HARD CASES":"ACTUAL MODEL MASK · SYNTHETIC BENCHMARK",56,1261,24,C.muted,600);
+  text(ctx,s.id==="verdict"?"SYNTHETIC BENCHMARK · VALIDATE BEFORE DEPLOYMENT":s.id==="domains"?"SAME RUN · SYNTHETIC HARD CASES":"RECORDED DETECTIONS · READABLE SYNTHETIC PREVIEW",56,1261,24,C.muted,600);
   text(ctx,String(s.index+1).padStart(2,"0")+" / "+String(MEASURED_SCENES.length).padStart(2,"0"),1024,1261,24,C.muted,700,"right");
   ctx.restore();return s;
 }
