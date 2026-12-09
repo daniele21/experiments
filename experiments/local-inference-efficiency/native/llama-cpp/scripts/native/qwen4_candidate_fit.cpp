@@ -130,7 +130,7 @@ int main(int argc, char ** argv) {
     for (const char * name : {"KORGIS_QWEN_FILE_ONLY", "KORGIS_QWEN_PLE_PREAD", "KORGIS_QWEN_PLE_FILE_ONLY",
             "KORGIS_QWEN_COMPACT_PREFILL", "KORGIS_QWEN_WAVE_LOOKAHEAD",
             "KORGIS_QWEN_ADAPTIVE_PREFILL", "KORGIS_QWEN_IO_PIPELINE", "KORGIS_QWEN_IO_WORKERS",
-            "KORGIS_QWEN_COMPACT_WAVES", "KORGIS_QWEN_BATCHED_UPLOAD"}) {
+            "KORGIS_QWEN_COMPACT_WAVES", "KORGIS_QWEN_BATCHED_UPLOAD", "KORGIS_QWEN_PREDICTIVE_LOOKAHEAD"}) {
         if (std::getenv(name)) return 2;
     }
     const bool file_only = argc == 5;
@@ -155,7 +155,7 @@ int main(int argc, char ** argv) {
     for (const char * name : {"KORGIS_QWEN_FILE_ONLY", "KORGIS_QWEN_PLE_PREAD", "KORGIS_QWEN_PLE_FILE_ONLY",
             "KORGIS_QWEN_COMPACT_PREFILL", "KORGIS_QWEN_WAVE_LOOKAHEAD",
             "KORGIS_QWEN_ADAPTIVE_PREFILL", "KORGIS_QWEN_IO_PIPELINE", "KORGIS_QWEN_IO_WORKERS",
-            "KORGIS_QWEN_COMPACT_WAVES", "KORGIS_QWEN_BATCHED_UPLOAD"}) {
+            "KORGIS_QWEN_COMPACT_WAVES", "KORGIS_QWEN_BATCHED_UPLOAD", "KORGIS_QWEN_PREDICTIVE_LOOKAHEAD"}) {
         if (std::getenv(name)) return 2;
     }
     // The CPU-only protocol fixture must not enumerate or initialize Metal.
