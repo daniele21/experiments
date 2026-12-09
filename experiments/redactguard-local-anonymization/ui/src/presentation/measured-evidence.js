@@ -14,6 +14,17 @@ export const ALLOWED_CASES = Object.freeze([
   "fc01-pos","fc02-pos","fc02-neg","fc03-pos","fc03-neg","fc06-pos",
   "lc01-pos","lc01-neg","lc02-pos","lc02-neg","lc04-pos","lc04-neg",
 ]);
+// Vocabulary from the benchmark's pinned config/profiles.yaml. Never present
+// arbitrary model-generated labels or substitute gold categories for predictions.
+export const PII_LABELS=Object.freeze({
+  private_person:"Person name",private_email:"Email address",private_phone:"Phone number",
+  private_address:"Personal address",private_date:"Private date",private_url:"Private link",
+  account_number:"Record / account ID",personal_demographic:"Demographic data",secret:"Confidential credential",
+  health_condition:"Health condition",health_treatment:"Medical treatment",health_lab_result:"Lab result",
+  personal_measurement:"Body measurement",lifestyle_info:"Lifestyle information",
+});
+function safeType(value){return typeof value==="string"&&Object.hasOwn(PII_LABELS,value)?value:"unclassified";}
+export function typeLabels(spans){return [...new Set(spans.map(s=>safeType(s.pii_type)))].map(t=>PII_LABELS[t]??"Unclassified");}
 const allow=new Set(ALLOWED_CASES);
 function check(ok,message){if(!ok)throw Error(message);}
 const validSpan=(text,s)=>Number.isInteger(s?.start)&&Number.isInteger(s?.end)&&s.start>=0&&s.end>s.start&&s.end<=text.length&&text.slice(s.start,s.end)===s.value;
@@ -57,7 +68,21 @@ function projectVerifiedFixture(fixture,doc){
     if(!pred)return null;
     const parts=segments(gold,pred);
     const count=kind=>parts.filter(p=>p.kind===kind).reduce((n,p)=>n+p.end-p.start,0);
-    variants.push({model,parts,missed:count("missed"),extra:count("extra"),protected:count("protected")});
+    const findings=raw.redactions.map(s=>({start:s.start,end:s.end,pii_type:safeType(s.pii_type)}));
+    // Match exact typed spans first, then typed overlaps (benchmark v3).
+    const remainingGold=new Set(expected.map((_,i)=>i)),remainingPred=new Set(findings.map((_,i)=>i));
+    for(const exact of [true,false]){
+      for(const i of [...remainingPred]){
+        const p=findings[i];
+        const j=[...remainingGold].find(j=>{
+          const g=expected[j];
+          return p.pii_type===g.pii_type&&(exact?p.start===g.start&&p.end===g.end:p.start<g.end&&g.start<p.end);
+        });
+        if(j!==undefined){remainingGold.delete(j);remainingPred.delete(i);}
+      }
+    }
+    variants.push({model,parts,findings,detectedTypes:typeLabels(findings),unmatchedTypes:remainingGold.size+remainingPred.size,
+      missed:count("missed"),extra:count("extra"),protected:count("protected")});
   }
   // Privacy-first ranking is explicitly case-level; never call it global precision.
   const sorted=[...variants].sort((a,b)=>a.missed-b.missed||a.extra-b.extra||a.model.localeCompare(b.model));
@@ -68,7 +93,7 @@ function projectVerifiedFixture(fixture,doc){
   return {id:fixture.id,profile:fixture.profile,text:fixture.text,variants,
     displayed:[contrast.model,best.model],bestModels:peers.map(v=>v.model),
     kind:gold.some(Boolean)?"private":"public",
-    gold:segments(gold,Array(gold.length).fill(false)),
+    gold:segments(gold,Array(gold.length).fill(false)),expectedTypes:typeLabels(expected),
     score:Math.abs(contrast.missed-best.missed)*2+Math.abs(contrast.extra-best.extra)+Number(disagreement)*10,
     disagreement};
 }
@@ -125,5 +150,5 @@ export function projectMeasuredRun(detail,fixtures){
   const cases=selectCases(candidates);
   check(validSelection(candidates,cases.map(c=>c.id)),"Missing verified case evidence for one or more sector slots. No illustrative substitution.");
   const domains=summarizeDomains(fixtures,detail.docSpans);
-  return {version:4,runId:evidence.runId,sourceBlob:evidence.sourceBlob,domains,cases:candidates.map(({score,...c})=>c),selected:cases.map(c=>c.id)};
+  return {version:5,runId:evidence.runId,sourceBlob:evidence.sourceBlob,domains,cases:candidates.map(({score,...c})=>c),selected:cases.map(c=>c.id)};
 }
