@@ -555,7 +555,12 @@ def run(args):
         config.update(expert_cache_mib=0,file_only_moe=False,file_only_ple=False)
     if comparison=="document":
         config["ctx"]=4096
-    worker_count=1 if getattr(args,"require_single_runner",False) else 0 if comparison else None
+    local_campaign=getattr(args,"local_campaign",False)
+    if local_campaign is not False and (local_campaign is not True or os.environ.get("GITHUB_ACTIONS")
+            or getattr(args,"require_single_runner",False) or comparison is not None
+            or not generate or one or strategy!="native" or policy!="reclaim-sweep" or capture_trace):
+        raise Refusal("invalid_local_campaign_scope")
+    worker_count=1 if getattr(args,"require_single_runner",False) else 0 if comparison or local_campaign else None
     sweep=policy=="reclaim-sweep"
     reclaim_aware=policy in ("reclaim-aware","reclaim-sweep")
     if policy not in ("strict","reclaim-aware","reclaim-sweep") or (reclaim_aware and not generate) or (config["expert_cache_mib"]>2048 and not sweep) or (profile in PREFILL_MODES and (not one or probe_tokens!=32 or strategy!="native" or not sweep)):
