@@ -135,3 +135,17 @@ function pushInState(scene,t){
     focusOpacity:1-smooth((t-.12)/.10),
     phase:t<.12?"orient":t<.42?"zoom":t<.50?"arrive":"reveal"};
 }
+
+// The image dimensions are enforced by the artifact decoder. View zoom is
+// independent of the model's linear upscaling factor and follows the camera.
+export function presentationFacts(scene,state){
+  const generator=MODEL_NAMES[scene.model];
+  if(!generator)throw Error("Unknown image generator");
+  const viewport=state.viewport??cropRect(state.region,1);
+  const zoom=1/viewport.w;
+  return {generator,enhancer:"Kandinsky ImageSR 2.0",
+    method:"AI SUPER-RESOLUTION",upscaleLabel:"4× upscale",
+    sourceSize:"1024 × 1024",outputSize:"4096 × 4096",
+    zoomLabel:(Math.round(zoom*10)/10).toFixed(1).replace(/\.0$/,"")+"×",
+    phase:state.showSlider===false?(state.phase==="orient"?"Full image · Target detail":state.phase==="zoom"?"Zooming into the original":"Original detail · Ready to compare"):"Same region · Matched scale"};
+}
