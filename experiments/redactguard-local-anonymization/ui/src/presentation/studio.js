@@ -8,8 +8,8 @@ const query=new URLSearchParams(location.search);
 const measured=query.get("mode")==="measured";
 let bundle=null,selected=null;
 if(measured){
-  $("studio-title").textContent="Which local model protects data better?";
-  $("studio-description").textContent="Five real synthetic cases across healthcare, finance, legal and personal data.";
+  $("studio-title").textContent="Choose the model by the cost of errors.";
+  $("studio-description").textContent="Five measured synthetic use cases, one leading output per case, and a risk-based decision guide.";
   $("scope-duration").textContent="25 seconds · 25 fps";
   $("evidence-notice").textContent="Verified original synthetic cases and actual model masks from the exact reviewed Hard Cases run. Character coverage is not span precision. Review before sharing.";
   try {
