@@ -95,3 +95,21 @@ test("mobile header separates 4× upscale from actual live view zoom and model r
     assert.equal(presentationFacts(legacy,frameState(legacy,0)).zoomLabel,"4.3×");
   }
 });
+
+test("last-reveal ends on the last distinct subject with exactly five seconds per scene",()=>{
+  const {pairs,catalog,selection}=setup();
+  const base=resolveSelections(catalog,selection,pairs);
+  const selected=Array.from({length:5},(_,i)=>({...base[i%2],pair:{...base[i%2].pair,key:"case"+i},candidateId:"roi"+i}));
+  const scenes=makeDetailScenes(selected,25,"push-in","last-reveal");
+  assert.equal(scenes.length,5);
+  assert.equal(scenes.reduce((n,s)=>n+s.frames,0),625);
+  assert.ok(scenes.every(s=>s.frames===125&&s.motion==="push-in"&&s.direction==="reveal"));
+  assert.deepEqual(scenes.map(s=>s.candidateId),selected.map(s=>s.candidateId));
+  const last=scenes.at(-1);
+  assert.equal(last.kind,"detail");
+  assert.equal(frameState(last,0).showSlider,false);
+  assert.ok(Math.abs(frameState(last,last.frames-1).split-.08)<1e-8);
+  assert.equal(makeDetailScenes(selected,30,"push-in").length,6);
+  assert.throws(()=>makeDetailScenes(selected,14,"push-in","last-reveal"),/three seconds/);
+  assert.throws(()=>makeDetailScenes(selected,25,"push-in","unknown"),/ending/);
+});
