@@ -1,4 +1,4 @@
-import {buildLocalEvidence,timeLabel} from "./src/local-evidence.js";
+import {buildLocalEvidence,timeLabel,editorialTiming} from "./src/local-evidence.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {collectTriplets,resolveSelections,makeDetailScenes} from "./src/detail-showcase.js";
@@ -135,4 +135,14 @@ test("local evidence uses all matched samples and median of per-case stage sums"
   assert.throws(()=>buildLocalEvidence({...input,rows:rows.slice(1)}),/Incomplete/);
   rows[0].latency_ms=0;
   assert.throws(()=>buildLocalEvidence(input),/invalid matched stage/);
+});
+
+test("optional one-second thumbnail opener preserves all five scene durations and the evidence card",()=>{
+  const scenes=Array.from({length:5},()=>({frames:125}));
+  const card={frames:125};
+  assert.deepEqual(editorialTiming(scenes,card,false,25),{openingFrames:0,frames:750});
+  assert.deepEqual(editorialTiming(scenes,card,true,25),{openingFrames:25,frames:775});
+  assert.deepEqual(editorialTiming(scenes,null,true,25),{openingFrames:25,frames:650});
+  assert.ok(scenes.every(s=>s.frames===125));
+  assert.throws(()=>editorialTiming([],card,true,25),/Invalid editorial timing/);
 });
