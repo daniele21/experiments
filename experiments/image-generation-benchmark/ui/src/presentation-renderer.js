@@ -1,5 +1,5 @@
 import {inspectImagePair} from "./demo-roi.js";
-import {FORMAT,MODEL_NAMES,REVIEW_ZOOMS,frameState,cropRect} from "./presentation-model.js";
+import {FORMAT,MODEL_NAMES,REVIEW_ZOOMS,frameState,cropRect,presentationFacts} from "./presentation-model.js";
 
 const canvas=document.querySelector("#presentation");
 const ctx=canvas.getContext("2d",{alpha:false});
@@ -71,6 +71,23 @@ function chip(value,x,y,align="left"){
   ctx.fillStyle="#101216dd";ctx.beginPath();ctx.roundRect(left,y,width,49,9);ctx.fill();
   text(value,left+18,y+33,25,"#fff",600);
 }
+// Mobile-first hierarchy: technique and viewing magnification are distinct;
+// the two model names are primary, with their roles and sizes directly above/below.
+function drawHeader(facts){
+  const right=X+S,mid=W/2,accent="#a8e8d8",muted="#b5bdc6";
+  text(facts.method,X,32,25,muted,650);
+  text(facts.upscaleLabel,X,84,55,"#fff",750);
+  text("VIEW ZOOM",right,32,25,muted,650,"right");
+  text(facts.zoomLabel,right,84,62,accent,750,"right");
+  ctx.fillStyle="#343c43";ctx.fillRect(X,100,S,1);
+  text("IMAGE GENERATOR",X,129,24,muted,650);
+  text("SUPER-RESOLUTION MODEL",mid+38,129,24,muted,650);
+  text(facts.generator,X,168,34,"#fff",700);
+  text(facts.enhancer,mid+38,168,34,"#fff",700);
+  text("→",mid,167,34,muted,600,"center");
+  text(facts.sourceSize,X,202,26,muted,550);
+  text(facts.outputSize,mid+38,202,26,muted,550);
+}
 function layer(img,region,viewport){
   const c=document.createElement("canvas");c.width=S;c.height=S;
   const g=c.getContext("2d",{alpha:false});
@@ -90,9 +107,8 @@ function draw(scene,frame,cover=false){
   if(sceneCache?.key!==key)sceneCache={key,before:layer(pair[0],state.region,state.viewport),after:null};
   if(showSlider&&!sceneCache.after)sceneCache.after=layer(pair[1],state.region,state.viewport);
   ctx.fillStyle="#131619";ctx.fillRect(0,0,W,H);
-  text("LOCAL AI  /  SUPER-RESOLUTION",X,62,24,"#b5bdc6",650);
-  text("1024² → 4096²",X,142,66,"#fff",750);
-  text(MODEL_NAMES[scene.model]+" + Kandinsky",X,190,29,"#c6cdd5",500);
+  const facts=presentationFacts(scene,state);
+  drawHeader(facts);
   ctx.drawImage(sceneCache.before,X,Y);
   if(showSlider){
   const cut=Math.min(S-2,Math.max(2,Math.round(S*state.split)));
@@ -104,7 +120,7 @@ function draw(scene,frame,cover=false){
   const cx=X+cut,cy=Y+S/2;
   ctx.moveTo(cx-7,cy-7);ctx.lineTo(cx-14,cy);ctx.lineTo(cx-7,cy+7);
   ctx.moveTo(cx+7,cy-7);ctx.lineTo(cx+14,cy);ctx.lineTo(cx+7,cy+7);ctx.stroke();
-  chip("Kandinsky · 4096²",X+S-18,Y+18,"right");
+  chip("AFTER · AI upscaled",X+S-18,Y+18,"right");
   }else if(state.focusOpacity>0){
     // ROI locator is drawn only during orientation and fades during push-in.
     const r=cropRect(scene.region,1),v=state.viewport;
@@ -113,11 +129,10 @@ function draw(scene,frame,cover=false){
     ctx.strokeRect(X+(r.x-v.x)/v.w*S,Y+(r.y-v.y)/v.h*S,r.w/v.w*S,r.h/v.h*S);
     ctx.restore();
   }
-  chip("Original · 1024²",X+18,Y+18);
-  if(scene.title!=="1024² → 4096²")text(scene.title,X,1241,34,"#fff",650);
-  const zoom=state.viewport?1/state.viewport.w:scene.region?.zoom;
-  const footer=!showSlider?(state.phase==="orient"?"Full image · Locate the detail":`Zoom ${zoom.toFixed(1)}× · Original image`):scene.region?.zoom?`Zoom ${scene.region.zoom}× · Same crop, matched scale`:scene.region?"Same region. Matched scale.":"16× output pixel count";
-  text(footer,X,1285,27,"#b5bdc6",500);
+  chip("BEFORE · Original",X+18,Y+18);
+  if(scene.title!=="1024² → 4096²")text(scene.title,X,1241,38,"#fff",650);
+  text(facts.phase,X,1285,29,"#b5bdc6",500);
+  text("LOCAL AI · ON-DEVICE",X,1322,20,"#b5bdc6",600);
   // Canvas PNG is lossless before the final video encoder.
   return canvas.toDataURL("image/png").split(",")[1];
 }
