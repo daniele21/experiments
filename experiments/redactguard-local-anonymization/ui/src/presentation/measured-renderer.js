@@ -130,10 +130,10 @@ function drawCase(ctx,s,doc){
     text(ctx,String(v.extra),1024,y,29,v.extra?C.amber:C.muted,600,"right");
   });
   // Only surface the colour key when the corresponding error is visible.
-  const key=["Yellow: sensitive","Black: protected"];
+  const key=doc.kind==="private"?["Yellow: sensitive","Black: protected"]:["Public text: preserve"];
   if(hero.missed)key.push("Red: exposed");
   if(hero.extra)key.push("Amber: extra");
-  fit(ctx,key.join("  ·  "),56,1197,968,24,C.muted);
+  fit(ctx,key.join("  ·  "),56,1197,968,26,C.muted);
 }
 function drawVerdict(ctx,s){
   text(ctx,"REDACTGUARD / RESEARCH FINDINGS",56,42,26,C.mint,700);
