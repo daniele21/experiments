@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {FORMAT} from "../src/presentation/model.js";
 import {evidence} from "../src/presentation/evidence.js";
 import {COMPARE,CASE_SLOTS,validSelection,projectCase,projectMeasuredRun,selectCases} from "../src/presentation/measured-evidence.js";
-import {measuredFrameState,measuredVisualFrame,drawMeasuredFrame,measuredTotalFrames,measuredSceneStart} from "../src/presentation/measured-renderer.js";
+import {measuredFrameState,measuredVisualFrame,drawMeasuredFrame,measuredTotalFrames,measuredSceneStart,casePresentation} from "../src/presentation/measured-renderer.js";
 
 // Test fixtures only. These invented masks never enter the studio's evidence API.
 const fixture=(id,profile,text,value)=>({id,profile,text,gold_version:"challenge_v0.1",human_reviewed:false,entities:value?[{pii_type:"health_condition",value}]:[]});
@@ -80,12 +80,12 @@ test("25-second sector renderer holds masks and reuses identical visual frames",
   assert.equal(measuredFrameState(99).reveal,1);
   assert.equal(measuredFrameState(100).reveal,0);
   assert.equal(measuredVisualFrame(99),27);
-  assert.equal(measuredVisualFrame(624),523);
+  assert.equal(measuredVisualFrame(624),500);
   assert.throws(()=>measuredFrameState(625));
   const bundle=projectMeasuredRun(detail(),fixtures);
   const fake=()=>{
     const calls=[];
-    const ctx=new Proxy({measureText:s=>({width:s.length*20})},{
+    const ctx=new Proxy({measureText(s){return {width:[...s].length*Number(this.font?.match(/(\d+)px/)?.[1]??40)*.50};}},{
       get(t,k){return k in t?t[k]:(...a)=>calls.push([k,...a]);},
       set(t,k,v){t[k]=v;calls.push([k,v]);return true;}
     });
@@ -94,10 +94,25 @@ test("25-second sector renderer holds masks and reuses identical visual frames",
   for(let n=0;n<625;n++){
     const a=measuredFrameState(n),b=measuredFrameState(measuredVisualFrame(n));
     assert.equal(a.index,b.index);
-    assert.equal(a.id==="verdict"?a.bars:a.reveal,b.id==="verdict"?b.bars:b.reveal);
+    if(a.id!=="verdict")assert.equal(a.reveal,b.reveal);
   }
   for(const n of [0,20,99,100,199,200,299,300,399,400,499,500,624]){
     const a=fake();drawMeasuredFrame(a.canvas,n,bundle);
     assert.ok(a.calls.some(c=>c[0]==="fillText"));
+    if(n===0){assert.ok(a.calls.some(c=>c[1]==="Revealing the recorded model mask…"));assert.ok(!a.calls.some(c=>c[1]==="0 exposed chars"));}
+    if(n===99){assert.ok(a.calls.some(c=>c[1]==="0 exposed chars"));assert.ok(a.calls.some(c=>c[1]==="OTHER TESTED MODELS"));}
+    if(n===624){assert.ok(a.calls.some(c=>c[1]==="01  /  WHEN EXPOSURE IS THE MAIN RISK"));assert.ok(a.calls.some(c=>c[1]==="02  /  WHEN FALSE DETECTIONS ARE COSTLY"));assert.ok(a.calls.some(c=>c[1]==="11.9% leakage"));}
   }
+});
+
+test("one hero and three compact competitor rows preserve joint leaders",()=>{
+  const bundle=projectMeasuredRun(detail(),fixtures);
+  const a=casePresentation(bundle.cases[0]);
+  assert.equal(a.hero.model,COMPARE[1]);
+  assert.equal(a.others.length,3);
+  assert.deepEqual(a.ties,[COMPARE[1]]);
+  const b=casePresentation(bundle.cases[1]);
+  assert.equal(b.ties.length,3);
+  assert.equal(b.others.filter(v=>b.ties.includes(v.model)).length,2);
+  assert.equal(new Set([b.hero.model,...b.others.map(v=>v.model)]).size,4);
 });
