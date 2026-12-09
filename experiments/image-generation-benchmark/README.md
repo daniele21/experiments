@@ -1110,3 +1110,40 @@ the first crop at a centered static split. The default `reveal-only` mode
 is retained for compatibility. No model calls are made. `--plan-only`
 also exports original, zoom, arrival, reveal and end snapshots for each
 push-in scene so the motion can be inspected before encoding.
+
+### Local AI evidence overlay and results card
+
+The optional `--local-evidence FILE` flag preserves the reviewed crops, scene
+timing, slider and model labels, adds the operator-confirmed computer to the
+header, and appends a five-second evidence card after the requested scene
+duration. The input JSON binds the hardware description to the exact run ID;
+do not infer the benchmark machine from the rendering machine.
+
+Example for the measured December 9 showcase run (substitute verified values
+for other runs):
+
+```json
+{"runId":"bc9ce5f3-9bac-47bc-9953-5e92a6335da8","computer":"Mac mini M6","memoryGiB":32}
+```
+
+With a saved selection of five distinct subjects in the desired order:
+
+```bash
+npm run demo:detail -- --review ../results/showcase-review-deepzoom-02 \
+  --selection ../results/showcase-review-deepzoom-02/selection-evidence.json \
+  --local-evidence ../results/showcase-hardware.json \
+  --output ../results/showcase-video-evidence-01 \
+  --motion push-in --ending last-reveal --duration 25
+```
+
+The resulting duration is 30 seconds. The card requires the complete
+`highres_showcase` cohort (60 successful rows; 20 matched native/SR/control
+triplets), verifies the evidence matches the run and referenced artifact IDs
+and hashes, and computes medians from all 20 stage measurements. Combined
+time is the median of matched per-image sums, not the sum of stage medians.
+Hardware is supplied from the experiment's hardware report; installed memory
+is not peak memory. External model switching is excluded; zero paid API calls
+does not mean zero electricity/hardware cost. Native 4K generation is not
+compared in this card. `results-card.png` and `results-card.json` are exported
+alongside the storyboard and MP4, also in plan-only mode. Omitting the flag
+preserves the old visual layout and duration.
