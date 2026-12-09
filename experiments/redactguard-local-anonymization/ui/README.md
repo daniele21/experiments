@@ -81,3 +81,13 @@ npm run demo:presentation -- --output ../results/presentation-video-01
 ```
 
 Full rendering requires ffmpeg/ffprobe. Both commands produce storyboard, metadata, 12 phase PNGs, a thumbnail and a sibling ZIP. Full render adds verified 1080×1350 H.264 MP4. Use new output paths. The review prototype is not a publish-ready case-level comparison; case selection, true prediction overlays, and a validated source-only adapter are subsequent increments.
+
+### Measured showcase (v2, 20 seconds)
+
+The new preferred mode is `/presentation.html?mode=measured`. It loads only the exact reviewed Hard Cases quality run and selects three differing cases from an allowlist of public synthetic fixtures. It uses actual model redaction offsets (including partial coverage), not inferred missing/identified spans. The source text must match the pinned public dataset and verified run digest; all gold/actual offsets and the four aggregate rows must match. If unavailable, restore the original local run `20261013T082146Z-suite-6c00207c-quality`; no automatic substitution with made-up model predictions.
+
+```sh
+npm run demo:presentation -- --measured --output ../results/presentation-measured-02
+```
+
+Add `--plan-only` for preview frames, or `--cases id1,id2,id3` using verified case IDs from the Studio. The browser URL reflects the chosen case IDs. Case comparisons show Q8 precision leader and Qwen 9B privacy-first leader. Character coverage is distinct from entity precision. The last scene compares all four models and explains the trade-off; no overall winner is claimed. Identical held frames are reused during encoding. Review the ZIP before any public use; raw archives remain private.
