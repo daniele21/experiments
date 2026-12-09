@@ -8,22 +8,34 @@ from collections import defaultdict, OrderedDict
 import math
 
 
-def replay_class_lru(rows, slots):
-    if type(slots) is not int or not 1 <= slots <= 65536:
+def replay_class_lru(rows, slots, mode="class-lru"):
+    if mode not in ("class-lru","age","decay"):
+        raise ValueError("invalid victim score")
+    if type(slots) is int:
+        if not 1 <= slots <= 65536:
+            raise ValueError("invalid capacity")
+        capacities = defaultdict(lambda: slots)
+    elif isinstance(slots,dict) and slots and all(type(k) is int and k>=0 and type(v) is int and 1<=v<=65536 for k,v in slots.items()):
+        capacities = slots
+    else:
         raise ValueError("invalid capacity")
     banks = {}
     clocks = defaultdict(int)
     scores = {}
     last = {}
     hits = misses = evictions = 0
+    bank_counts = defaultdict(lambda: {"hits":0,"misses":0,"evictions":0})
     for i, row in enumerate(rows):
         bank, layer = row["bank"], row["layer"]
+        if bank not in capacities and not isinstance(capacities,defaultdict):
+            raise ValueError("missing bank capacity")
+        capacity = capacities[bank]
         token_count = row["tokens"]
         if type(token_count) is not int or token_count <= 0:
             raise ValueError("invalid token count")
         keys = tuple(dict.fromkeys((layer, e) for e in row["experts"]))
         selected = set(keys)
-        if len(selected) > slots:
+        if len(selected) > capacity:
             return {"status": "infeasible", "batch": i, "required_slots": len(selected)}
         classes, resident = banks.setdefault(bank, ([OrderedDict() for _ in range(8)], {}))
         clock = clocks[bank, layer]
@@ -36,14 +48,16 @@ def replay_class_lru(rows, slots):
             cls = min(7, int(math.log2(score)))
             if key in resident:
                 hits += 1
+                bank_counts[bank]["hits"] += 1
                 del classes[resident[key]][key]
                 classes[cls][key] = None
                 resident[key] = cls
             else:
                 misses += 1
+                bank_counts[bank]["misses"] += 1
                 pending.append((key, cls))
         for key, cls in sorted(pending):
-            if len(resident) == slots:
+            if len(resident) == capacity:
                 victim, best = None, -1.0
                 # One oldest eligible candidate per class; score age / 2^class.
                 # On ties the native loop retains the lower-class candidate.
@@ -53,12 +67,17 @@ def replay_class_lru(rows, slots):
                         continue
                     age = clocks[bank, candidate[0]] - last[bank, candidate]
                     score = math.ldexp(float(age), -c)
+                    if mode == "age":
+                        score = float(age)
+                    elif mode == "decay":
+                        score = float(age)/(1.0+scores[bank,candidate]*math.exp2(-age/128.0))
                     if score > best:
                         victim, best = candidate, score
                 if victim is None:
                     raise ValueError("no eligible victim")
                 del classes[resident.pop(victim)][victim]
                 evictions += 1
+                bank_counts[bank]["evictions"] += 1
             resident[key] = cls
             classes[cls][key] = None
         clocks[bank, layer] += token_count
@@ -66,4 +85,5 @@ def replay_class_lru(rows, slots):
         raise ValueError("empty trace")
     return {"status": "simulated", "hits": hits, "misses": misses,
             "hit_rate": hits/(hits+misses), "evictions": evictions,
+            "victim_mode":mode,"banks":{str(k):v for k,v in sorted(bank_counts.items())},
             "native_parity_verified": False}
