@@ -11,7 +11,7 @@ production settings, memory safety caps, model download, or serving changes.
 - five cache capacity screens (1, 2, 4, 6, 8 GiB; same existing reclaim-sweep limits).
 
 `--phase screen` or `--phase upload-replicated` separates shorter campaigns
-if the 45-minute central job window cannot fit all trials. The 38-minute
+if the 90-minute dedicated central job window cannot fit all trials. The 78-minute
 start-budget is checked between children; the child guard still enforces
 existing timeouts, pressure, paging, identity and allocation bounds.
 All raw reports and incremental summary are retained in a new run-owned
@@ -25,3 +25,7 @@ automatic dispatch. The standard source local-test.sh remains static.
 No performance claims until physical evidence is available.
 
 Hosted pull-request merge receipts may name a different build commit. The optional `--reviewed-source` must match the checkout HEAD and its full Git tree must exactly equal the artifact tree; the receipt and binary digest still bind the build commit. Central owner-reviewed main ancestry is independently required. No partial tree or arbitrary supervisor substitution.
+
+## Reclaim-aware retry
+
+Both matched upload profiles and the fixed public trace use the existing bounded reclaim-aware policy (normal or stable warning, 4 GiB standard reserve, 128 MiB trial paging cap, 16 MiB/3s warning paging window). Critical/unknown pressure still refuses, and the upload comparison still excludes any new swap and incorrect output. Strict comparison outside this exclusive fixed guarded-artifact scope is unchanged. Only known pre-context capacity refusals with verified cleanup, known noncritical pressure and single worker can continue after a new stable host check against the original counters. Partial inference or unexplained refusal stops. No native change.

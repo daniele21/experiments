@@ -77,7 +77,54 @@ def upload_result(report, profile, workload):
         if (type(chunks) is not int or type(fences) is not int or not 0 < fences <= chunks
                 or (profile == "pipeline-2w" and fences != chunks)):
             return "excluded", "missing_or_invalid_upload_fence_evidence"
+    if outcome == "observed" and report.get("memory_policy") == "reclaim-aware":
+        return outcome, "reclaim_aware_guard_and_output_checks_passed"
     return outcome, reason
+
+
+# Only bounded pre-inference refusals can be retried after stable cleanup.
+# Never treat a pressure-critical event, paging growth, runner contention,
+# runtime failure, or partial generation as a harmless capacity refusal.
+RECOVERABLE_CAPACITY = {"host_headroom", "native_allocation_cap",
+                        "memory_not_settled", "preflight_not_stable",
+                        "preflight_warning_timeout"}
+
+
+def recoverable_capacity(report):
+    if (report.get("status") == "observed" or report.get("reason") not in RECOVERABLE_CAPACITY
+            or report.get("cleanup_complete") is not True
+            or report.get("inference_exercised") or "context_ready" in report.get("phases", {})):
+        return False
+    samples = list(report.get("timeline", []))
+    for phase in report.get("preflight_memory", {}).values():
+        samples.extend(phase)
+    if report.get("memory_after") is not None:
+        samples.append(report["memory_after"])
+    return bool(samples) and all(row.get("native_pressure") in (1, 2)
+                                and row.get("runner_workers") == 1 for row in samples)
+
+
+def recover_host(report, campaign_reference):
+    # Preserve the pre-refusal counters to prevent resetting paging budgets.
+    before = report.get("memory_before")
+    if before is None:
+        samples = report.get("preflight_memory", {}).get("before_hash", [])
+        before = samples[0] if samples else None
+    if before is None:
+        raise guard.Refusal("missing_recovery_reference")
+    def sample():
+        row = host.sample()
+        row["runner_workers"] = host.runner_workers()
+        if row["runner_workers"] != 1:
+            raise guard.Refusal("shared_runner_busy_or_unavailable")
+        if campaign_reference is not None:
+            guard.guard(row,campaign_reference,campaign_reference,
+                        reclaim_aware=True,sweep=True,campaign=True)
+        return row
+    rows = []
+    guard.idle_preflight(rows, sample, reference=before, reclaim_aware=True,
+                         sweep=report.get("memory_policy") == "reclaim-sweep")
+    return rows
 
 
 def run(args):
@@ -96,7 +143,7 @@ def run(args):
     skipped = set()
     started = time.monotonic()
     stop = None
-    strict_session = vi.BundleSession(avoid_cache=True)
+    comparison_session = vi.BundleSession(avoid_cache=True)
     sweep_session = vi.BundleSession()
     reference = None
 
@@ -107,6 +154,7 @@ def run(args):
                 "tree": args.expected_tree,
                 "binary_sha256": args.expected_binary_sha256,
                 "planned_trials": len(expected), "trials": rows,
+                "upload_memory_policy": "reclaim-aware",
                 "replicated_uploads": uploads, "stopped_reason": stop,
                 "complete": len(rows) == len(expected) and stop is None,
                 "elapsed_s": time.monotonic()-started, "serving_authorized": False}
@@ -118,10 +166,10 @@ def run(args):
 
     try:
         for index, (workload, profile) in enumerate(expected, 1):
-            # Leave time for guarded cleanup before the existing 45 minute
-            # central job deadline. Do not start a child if insufficient time.
-            limit = 600 if workload == "document" else 180
-            if time.monotonic()-started + limit > 38*60:
+            # Existing dedicated central Qwen4 lane has a 90-minute timeout.
+            # Reserve 12 minutes for cleanup and evidence, plus preflight.
+            limit = (600 if workload == "document" else 180) + 120
+            if time.monotonic()-started + limit > 78*60:
                 raise guard.Refusal("campaign_time_budget")
             if host.runner_workers() != 1:
                 raise guard.Refusal("shared_runner_busy_or_unavailable")
@@ -134,13 +182,14 @@ def run(args):
                 first_shard=args.first_shard, candidate_dir=args.candidate_dir,
                 expected_source=args.expected_source, expected_tree=args.expected_tree,
                 expected_binary_sha256=args.expected_binary_sha256,
-                require_single_runner=True, memory_policy="strict", prefill_strategy="native")
+                require_single_runner=True, memory_policy="reclaim-aware", prefill_strategy="native")
             if workload in ("smoke", "document"):
                 request.comparison = workload
                 request.guarded_streaming_artifact = True
-                request.bundle_session = strict_session
+                request.bundle_session = comparison_session
             elif workload == "trace":
                 request.capture_public_trace = True
+                request.bundle_session = comparison_session
             else:
                 if reference is None:
                     reference = sweep.host_check()
@@ -163,10 +212,15 @@ def run(args):
             else:
                 outcome, reason = sweep.qualify(report, profile,
                     "prefill" if workload == "prefill" else "generation", args)
+            if recoverable_capacity(report):
+                outcome, reason = "refused", report["reason"]
             row = {"trial": index, "workload": workload, "profile": profile,
                    "outcome": outcome, "reason": reason, "metrics": report.get("metrics", {}),
                    "effective_config": report.get("effective_config", {}),
-                   "cleanup_complete": report.get("cleanup_complete")}
+                   "cleanup_complete": report.get("cleanup_complete"),
+                   "memory_policy": report.get("memory_policy"),
+                   "reclaim_observation": report.get("reclaim_observation"),
+                   "last_native_pressure": (report.get("timeline") or [{}])[-1].get("native_pressure")}
             if workload == "trace":
                 row["public_trace"] = report.get("public_trace")
             rows.append(row)
@@ -175,6 +229,13 @@ def run(args):
             if outcome in ("fatal", "regression", "stop", "excluded"):
                 raise guard.Refusal(reason)
             if outcome == "refused":
+                if recoverable_capacity(report):
+                    row["recovery_samples"] = recover_host(report, reference)
+                    save_summary()
+                elif reason not in sweep.SAFE_REFUSALS:
+                    raise guard.Refusal(reason)
+                else:
+                    raise guard.Refusal("capacity_recovery_not_verified")
                 skipped.add((workload, profile))
             if reference is not None:
                 sweep.host_check(reference)

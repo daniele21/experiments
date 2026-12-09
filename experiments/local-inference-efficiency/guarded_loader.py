@@ -522,7 +522,7 @@ def trace_requested(args):
     if enabled and (getattr(args, "command", None) != "guarded-infer"
                     or getattr(args, "comparison", None) is not None
                     or getattr(args, "profile", "serial-1g") not in ("serial-1g", "pipeline-2w")
-                    or getattr(args, "memory_policy", "strict") != "strict"
+                    or getattr(args, "memory_policy", "strict") not in ("strict", "reclaim-aware")
                     or getattr(args, "prefill_strategy", "native") != "native"
                     or getattr(args, "require_single_runner", False) is not True):
         raise Refusal("invalid_public_trace_profile")
@@ -540,11 +540,14 @@ def run(args):
     profile=getattr(args,"profile","serial-1g")
     comparison=getattr(args,"comparison",None)
     policy=getattr(args,"memory_policy","strict")
+    guarded_streaming=getattr(args,"guarded_streaming_artifact",False)
+    reclaim_comparison=(policy=="reclaim-aware" and guarded_streaming is True
+                        and getattr(args,"require_single_runner",False) is True
+                        and profile in ("pipeline-2w","pipeline-batched-2w"))
     if comparison is not None and (comparison not in ("smoke","document") or not generate or one
-            or strategy!="native" or policy!="strict" or profile not in ("official-lazy","serial-1g","pipeline-2w","pipeline-batched-2w")):
+            or strategy!="native" or (policy!="strict" and not reclaim_comparison) or profile not in ("official-lazy","serial-1g","pipeline-2w","pipeline-batched-2w")):
         raise Refusal("invalid_comparison_profile")
     official=comparison is not None and profile=="official-lazy"
-    guarded_streaming=getattr(args,"guarded_streaming_artifact",False)
     if guarded_streaming and (comparison is None or official or getattr(args,"require_single_runner",False) is not True):
         raise Refusal("invalid_guarded_streaming_comparison")
     config=profile_config("serial-1g" if official else profile)
@@ -663,7 +666,7 @@ def run(args):
         # These samples are separate from timed inference and native allocations.
         pre_hash=idle_preflight(report["preflight_memory"]["before_hash"],checked_idle_sample,reclaim_aware=reclaim_aware,sweep=sweep)
         if bundle_session is not None:
-            if not (sweep or comparison) or not isinstance(bundle_session,vi.BundleSession):
+            if not (sweep or comparison or capture_trace) or not isinstance(bundle_session,vi.BundleSession):
                 raise Refusal("invalid_bundle_session")
             model_stamps,verification=bundle_session.verify(model)
         else:
