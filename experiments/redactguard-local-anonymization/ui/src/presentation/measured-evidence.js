@@ -41,8 +41,8 @@ function expectedGold(fixture){
   return spans;
 }
 const signature=spans=>spans.map(s=>[s.start,s.end,s.pii_type,s.value].join(":")).sort().join("|");
-export function projectCase(fixture,doc){
-  if(!allow.has(fixture?.id)||!doc||doc.textStatus!=="verified"||doc.text!==fixture.text||
+function projectVerifiedFixture(fixture,doc){
+  if(!doc||doc.textStatus!=="verified"||doc.text!==fixture.text||
      typeof fixture.text!=="string"||fixture.text.length>160||!Array.isArray(fixture.entities)||
      fixture.human_reviewed!==false||fixture.gold_version!=="challenge_v0.1"||!Array.isArray(doc.gold))return null;
   const expected=expectedGold(fixture);
@@ -71,6 +71,25 @@ export function projectCase(fixture,doc){
     gold:segments(gold,Array(gold.length).fill(false)),
     score:Math.abs(contrast.missed-best.missed)*2+Math.abs(contrast.extra-best.extra)+Number(disagreement)*10,
     disagreement};
+}
+// Only allowlisted text may reach the showcase. Domain aggregation uses all
+// pinned fixtures internally and returns counts only, never their text.
+export function projectCase(fixture,doc){
+  return allow.has(fixture?.id)?projectVerifiedFixture(fixture,doc):null;
+}
+export const DOMAINS=Object.freeze(["healthcare","financial","legal","general"]);
+export function summarizeDomains(fixtures,docs){
+  return DOMAINS.map(profile=>{
+    const expected=fixtures.filter(f=>f.profile===profile);
+    const verified=expected.map(f=>projectVerifiedFixture(f,docs?.[f.id])).filter(Boolean);
+    const rows=COMPARE.map(model=>{
+      const variants=verified.map(c=>c.variants.find(v=>v.model===model));
+      return {model,clean:variants.filter(v=>v.missed===0&&v.extra===0).length,
+        exposureCases:variants.filter(v=>v.missed>0).length,
+        extraCases:variants.filter(v=>v.extra>0).length};
+    });
+    return {profile,expected:expected.length,verified:verified.length,rows};
+  });
 }
 export function matchesSlot(c,slot){
   return c?.profile===slot.profile&&(slot.kind==="any"||c.kind===slot.kind);
@@ -105,5 +124,6 @@ export function projectMeasuredRun(detail,fixtures){
   const candidates=fixtures.map(f=>projectCase(f,detail.docSpans?.[f.id])).filter(Boolean);
   const cases=selectCases(candidates);
   check(validSelection(candidates,cases.map(c=>c.id)),"Missing verified case evidence for one or more sector slots. No illustrative substitution.");
-  return {version:3,runId:evidence.runId,sourceBlob:evidence.sourceBlob,cases:candidates.map(({score,...c})=>c),selected:cases.map(c=>c.id)};
+  const domains=summarizeDomains(fixtures,detail.docSpans);
+  return {version:4,runId:evidence.runId,sourceBlob:evidence.sourceBlob,domains,cases:candidates.map(({score,...c})=>c),selected:cases.map(c=>c.id)};
 }
