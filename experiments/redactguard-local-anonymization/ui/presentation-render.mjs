@@ -5,7 +5,7 @@ import {mkdir,writeFile} from "node:fs/promises";
 import {resolve,dirname,join} from "node:path";
 import {createHash} from "node:crypto";
 import {FORMAT,SCENES as ILLUSTRATIVE_SCENES,totalFrames as illustrativeTotalFrames,sceneStart as illustrativeSceneStart} from "./src/presentation/model.js";
-import {MEASURED_SCENES,measuredTotalFrames} from "./src/presentation/measured-renderer.js";
+import {MEASURED_SCENES,measuredTotalFrames,measuredVisualFrame} from "./src/presentation/measured-renderer.js";
 import {evidence} from "./src/presentation/evidence.js";
 import {checkEncoder,createFrameEncoder} from "../../../packages/demo-director/src/encoder.mjs";
 import {archiveOutput} from "../../../packages/demo-director/src/archive.mjs";
@@ -48,8 +48,11 @@ try{
   await writeFile(join(output,"thumbnail.png"),await frame(sceneStart(0)+Math.min(100,SCENES[0].seconds*FORMAT.fps-1)),{flag:"wx"});
   if(!a["plan-only"]){
     encoder=createFrameEncoder({output,...FORMAT,frames:totalFrames,preset:"fast",crf:17});
+    let cachedKey=-1,cachedPng;
     for(let n=0;n<totalFrames;n++){
-      await encoder.write(await frame(n));
+      const key=a.measured?measuredVisualFrame(n):n;
+      if(key!==cachedKey){cachedPng=await frame(key);cachedKey=key;}
+      await encoder.write(cachedPng);
       if(n%125===0)console.log("Rendering",n,"/",totalFrames);
     }
   }
