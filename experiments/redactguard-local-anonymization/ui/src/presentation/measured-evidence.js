@@ -52,16 +52,16 @@ function expectedGold(fixture){
   return spans;
 }
 const signature=spans=>spans.map(s=>[s.start,s.end,s.pii_type,s.value].join(":")).sort().join("|");
-function projectVerifiedFixture(fixture,doc){
+function projectVerifiedFixture(fixture,doc,models=COMPARE,version="challenge_v0.1"){
   if(!doc||doc.textStatus!=="verified"||doc.text!==fixture.text||
      typeof fixture.text!=="string"||fixture.text.length>160||!Array.isArray(fixture.entities)||
-     fixture.human_reviewed!==false||fixture.gold_version!=="challenge_v0.1"||!Array.isArray(doc.gold))return null;
+     fixture.human_reviewed!==false||fixture.gold_version!==version||!Array.isArray(doc.gold))return null;
   const expected=expectedGold(fixture);
   if(!expected||signature(expected)!==signature(doc.gold))return null;
   const gold=coverage(fixture.text,expected);
   if(!gold)return null;
   const variants=[];
-  for(const model of COMPARE){
+  for(const model of models){
     const raw=doc.models?.[model];
     if(raw?.valid!==true||!Array.isArray(raw.redactions)||raw.redactionsCount!==raw.redactions.length)return null;
     const pred=coverage(fixture.text,raw.redactions);
@@ -88,7 +88,7 @@ function projectVerifiedFixture(fixture,doc){
   const sorted=[...variants].sort((a,b)=>a.missed-b.missed||a.extra-b.extra||a.model.localeCompare(b.model));
   const best=sorted[0];
   const peers=sorted.filter(v=>v.missed===best.missed&&v.extra===best.extra);
-  const contrast=[...sorted].reverse().find(v=>v.missed!==best.missed||v.extra!==best.extra)??sorted[1];
+  const contrast=[...sorted].reverse().find(v=>v.missed!==best.missed||v.extra!==best.extra)??sorted[1]??best;
   const disagreement=variants.some(v=>JSON.stringify(v.parts)!==JSON.stringify(best.parts));
   return {id:fixture.id,profile:fixture.profile,text:fixture.text,variants,
     displayed:[contrast.model,best.model],bestModels:peers.map(v=>v.model),
@@ -151,4 +151,18 @@ export function projectMeasuredRun(detail,fixtures){
   check(validSelection(candidates,cases.map(c=>c.id)),"Missing verified case evidence for one or more sector slots. No illustrative substitution.");
   const domains=summarizeDomains(fixtures,detail.docSpans);
   return {version:5,runId:evidence.runId,sourceBlob:evidence.sourceBlob,domains,cases:candidates.map(({score,...c})=>c),selected:cases.map(c=>c.id)};
+}
+
+// Server-only caller must verify the public fixture blob before invoking this.
+export function projectResearchCase(fixture,records,version){
+  const variants=[];
+  for(const {model,doc,runId} of records){
+    const projected=projectVerifiedFixture(fixture,doc,[model],version);
+    if(!projected)return null;
+    variants.push({...projected.variants[0],runId});
+  }
+  if(variants.length<2)return null;
+  const ranked=[...variants].sort((a,b)=>a.missed-b.missed||a.extra-b.extra||a.unmatchedTypes-b.unmatchedTypes||a.model.localeCompare(b.model));
+  const best=ranked[0],worst=ranked.at(-1);
+  return {id:fixture.id,profile:fixture.profile,text:fixture.text,kind:fixture.entities.length?"private":"public",expectedTypes:typeLabels(fixture.entities),variants:ranked,score:(worst.missed-best.missed)*2+Math.abs(worst.extra-best.extra)+Math.abs(worst.unmatchedTypes-best.unmatchedTypes)};
 }
