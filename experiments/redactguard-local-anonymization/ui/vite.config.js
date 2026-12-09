@@ -976,7 +976,10 @@ function resultsApi() {
           const runs = await discoverRuns();
           const run = runs.find(r => r.runId === presentationEvidence.runId && r.source === "suite" && r.status === "complete");
           if (!run) throw Error("Reviewed Hard Cases run missing locally: " + presentationEvidence.runId);
-          const fixtures = await readJsonLines(path.resolve(UI_ROOT, "../data/challenge/cases.jsonl"));
+          const bytes = await fs.readFile(path.resolve(UI_ROOT, "../data/challenge/cases.jsonl"));
+          const blob = createHash("sha1").update("blob "+bytes.length+"\0").update(bytes).digest("hex");
+          if (blob !== "245efb6699ffb9e93046d3a625be675ed6250c0b") throw Error("Synthetic fixture revision does not match the reviewed run");
+          const fixtures = bytes.toString("utf8").split("\n").filter(x=>x.trim()).map(JSON.parse);
           const detail = await loadRunFromSummary(run);
           sendJson(response, 200, projectMeasuredRun(detail, fixtures));
         } catch (error) {
