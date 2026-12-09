@@ -1017,4 +1017,5 @@ function resultsApi() {
 
 export default defineConfig({
   plugins: [react(), resultsApi()],
+  build: { rollupOptions: { input: { main: path.resolve(UI_ROOT, 'index.html'), presentation: path.resolve(UI_ROOT, 'presentation.html') } } },
 });
