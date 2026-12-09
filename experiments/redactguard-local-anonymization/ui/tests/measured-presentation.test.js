@@ -100,8 +100,8 @@ test("30-second sector renderer holds masks and reuses identical visual frames",
   for(const n of [0,20,99,100,199,200,299,300,399,400,499,500,624,625,749]){
     const a=fake();drawMeasuredFrame(a.canvas,n,bundle);
     assert.ok(a.calls.some(c=>c[0]==="fillText"));
-    if(n===0){assert.ok(a.calls.some(c=>c[1]==="Applying recorded mask…"));assert.ok(!a.calls.some(c=>c[1]==="All sensitive text covered"));}
-    if(n===99){assert.ok(a.calls.some(c=>c[1]==="All sensitive text covered"));assert.ok(a.calls.some(c=>c[1]==="No unnecessary masking"));assert.ok(a.calls.some(c=>c[1]==="OTHER TESTED MODELS"));}
+    if(n===0){assert.ok(a.calls.some(c=>c[1]==="Applying recorded mask…"));assert.ok(!a.calls.some(c=>c[1]==="All sensitive text selected"));}
+    if(n===99){assert.ok(a.calls.some(c=>c[1]==="All sensitive text covered"));assert.ok(a.calls.some(c=>c[1]==="No unnecessary selection"));assert.ok(a.calls.some(c=>c[1]==="OTHER TESTED MODELS"));}
     if(n===500){assert.ok(a.calls.some(c=>c[1]==="Performance by domain"));assert.ok(a.calls.some(c=>c[1]==="5 of 5 cases verified across all four models"));}
     if(n===749){assert.ok(a.calls.some(c=>c[1]==="Two priorities."));assert.ok(a.calls.some(c=>c[1]==="Two choices."));assert.ok(a.calls.some(c=>c[1]==="Trade-off: 11.9% observed leakage"));assert.ok(!a.calls.some(c=>c[1]==="SUPPORTING EVIDENCE"));}
   }
@@ -129,6 +129,19 @@ test("domain summary includes non-showcase fixtures and common verified coverage
   const incomplete=summarizeDomains(all,data.docSpans)[0];
   assert.equal(incomplete.expected,3);assert.equal(incomplete.verified,2);
   assert.deepEqual(incomplete.rows,summarizeDomains(fixtures,data.docSpans)[0].rows);
-  assert.equal(outcome({missed:0,extra:0}).label,"No masking errors");
+  assert.equal(outcome({missed:0,extra:0}).label,"Exact mask coverage");
   assert.equal(outcome({missed:3,extra:0}).label,"3 sensitive chars exposed");
+});
+
+test("readable detection labels come from recorded model types, not gold labels",()=>{
+  const f=fixtures[0],d=document(f,0);
+  d.models[COMPARE[1]].redactions[0].pii_type="lifestyle_info";
+  const c=projectCase(f,d),v=c.variants[1];
+  assert.deepEqual(c.expectedTypes,["Health condition"]);
+  assert.deepEqual(v.detectedTypes,["Lifestyle information"]);
+  assert.equal(v.missed,0);
+  assert.equal(v.extra,0);
+  assert.equal(v.unmatchedTypes,2);
+  d.models[COMPARE[1]].redactions[0].pii_type="arbitrary raw model text";
+  assert.deepEqual(projectCase(f,d).variants[1].detectedTypes,["Unclassified"]);
 });
