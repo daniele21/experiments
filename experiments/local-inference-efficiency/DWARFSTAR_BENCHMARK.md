@@ -5,14 +5,15 @@ Use the original MIT upstream `antirez/ds4` at
 the build helper and metadata-only check for the existing GGUF.
 The exact upstream artifact is
 `antirez/qwen4-35b-a3b-gguf/Qwen4-35B-A3B-Q4_K-Routed-BF16.gguf`
-(60.86 GiB according to upstream docs). Verify actual published revision
-and SHA256 before download/benchmark; the script never downloads.
+(65,350,746,112 bytes, 60.86 GiB). The pinned upstream download script
+records SHA256 `53075caab1fd45822600dddcfe3ffcf9ba4de7b10ebcafacf9b69a1e47bb64b3`.
+The benchmark enforces both pins and never downloads.
 
 From this lab: `python3 dwarfstar_benchmark.py --plan`.
 After building upstream and obtaining a trusted local artifact, execute:
 ```sh
 python3 dwarfstar_benchmark.py --ds4-root "$DS4_ROOT" \
-  --model "$DS4_MODEL" --model-sha256 "$DS4_MODEL_SHA256" \
+  --model "$DS4_MODEL" \
   --bench-sha256 "$DS4_BENCH_SHA256" --evidence-dir "$DS4_EVIDENCE" \
   --profile auto --smoke-only --confirm-local-rehash
 ```
@@ -24,7 +25,7 @@ of throughput. Context allocations 1024/4096. PLE stays file-backed.
 Reuse original memory planner with existing reclaim-aware host monitoring,
 zero active GitHub workers and no external guard bypass. A failed trial
 stops the campaign; no automatic higher allocation following a failure.
-Independent full file verification once (no-cache read) and stamp checks
+Pinned upstream full file verification once (no-cache read) and stamp checks
 between runs. Local pathful native logs are not public evidence.
 No MTP: the pinned ds4-bench parser does not expose native Qwen4 --mtp.
 MTP parity should use the upstream ds4 CLI in a separate matched test.

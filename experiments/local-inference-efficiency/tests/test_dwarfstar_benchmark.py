@@ -26,3 +26,5 @@ class DwarfStarBenchmarkTests(unittest.TestCase):
             with self.assertRaises(ValueError):d.metrics(p,"smoke")
     def test_not_a_quality_gate(self):
         self.assertEqual(d.MODEL,"Qwen4-35B-A3B-Q4_K-Routed-BF16.gguf")
+        self.assertEqual(d.MODEL_SIZE,65350746112)
+        self.assertEqual(d.MODEL_SHA256,"53075caab1fd45822600dddcfe3ffcf9ba4de7b10ebcafacf9b69a1e47bb64b3")

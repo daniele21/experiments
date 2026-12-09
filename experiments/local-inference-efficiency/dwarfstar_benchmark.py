@@ -21,6 +21,9 @@ import verify_inputs as vi
 
 REVISION="807d81acad0eef16bf07fd2b15bc2c502b68e5e3"
 MODEL="Qwen4-35B-A3B-Q4_K-Routed-BF16.gguf"
+# Exact size and SHA256 from artifact_identity() in the pinned upstream downloader.
+MODEL_SIZE=65350746112
+MODEL_SHA256="53075caab1fd45822600dddcfe3ffcf9ba4de7b10ebcafacf9b69a1e47bb64b3"
 PROMPT="speed-bench/promessi_sposi.txt"
 PROFILES=("auto","2","4","8","12")
 WORKLOADS={"smoke":(128,64,1024),"document":(2048,64,4096)}
@@ -164,11 +167,12 @@ def run(args):
     if platform.system()!="Darwin" or platform.machine()!="arm64" or os.environ.get("GITHUB_ACTIONS"):
         raise ValueError("operator-local Apple Silicon required")
     if not args.confirm_local_rehash:raise ValueError("explicit local rehash required")
-    if not all(re.fullmatch(r"[a-f0-9]{64}",s or "") for s in (args.model_sha256,args.bench_sha256)):
-        raise ValueError("explicit trusted SHA256 pins required")
+    if not re.fullmatch(r"[a-f0-9]{64}",args.bench_sha256 or ""):
+        raise ValueError("explicit trusted benchmark SHA256 required")
     root=Path(args.ds4_root).expanduser().resolve()
     model=Path(args.model).expanduser().absolute()
-    if model.name!=MODEL or model.is_symlink():raise ValueError("expected exact original DwarfStar Q4 model")
+    if model.name!=MODEL or model.is_symlink() or model.stat().st_size!=MODEL_SIZE:
+        raise ValueError("expected exact original DwarfStar Q4 model")
     dest=Path(args.evidence_dir).expanduser().resolve()
     repo=Path(git(ROOT,"rev-parse","--show-toplevel")).resolve()
     if any(dest==r or r in dest.parents for r in (root,repo)):
@@ -178,8 +182,8 @@ def run(args):
         binary_stamp=checked_checkout(root,args.bench_sha256)
         reference=sample()
         guard.idle_preflight([],sample,reference=reference,reclaim_aware=True,sweep=True)
-        digest,model_stamp=vi.digest_file(model,avoid_cache=True)
-        if digest!=args.model_sha256:raise ValueError("model digest mismatch")
+        digest,model_stamp=vi.digest_file(model,MODEL_SIZE,avoid_cache=True)
+        if digest!=MODEL_SHA256:raise ValueError("model digest mismatch")
         guard.idle_preflight([],sample,reference=reference,reclaim_aware=True,sweep=True)
         dest.mkdir()
         schedule=[r for r in plan() if args.profile is None or r["profile"]==args.profile]
@@ -221,13 +225,13 @@ def main():
     parser.add_argument("--profile",choices=PROFILES)
     parser.add_argument("--smoke-only",action="store_true")
     parser.add_argument("--confirm-local-rehash",action="store_true")
-    for key in ("ds4-root","model","model-sha256","bench-sha256","evidence-dir"):
+    for key in ("ds4-root","model","bench-sha256","evidence-dir"):
         parser.add_argument("--"+key)
     args=parser.parse_args()
     if args.plan:
-        print(json.dumps({"revision":REVISION,"model":MODEL,"trials":plan(),
+        print(json.dumps({"revision":REVISION,"model":MODEL,"model_size_bytes":MODEL_SIZE,"model_sha256":MODEL_SHA256,"trials":plan(),
             "worker_count":0,"mtp":False,"serving_authorized":False},indent=2));return 0
-    if not all(getattr(args,k) for k in ("ds4_root","model","model_sha256","bench_sha256","evidence_dir")):
+    if not all(getattr(args,k) for k in ("ds4_root","model","bench_sha256","evidence_dir")):
         parser.error("local model, upstream checkout, exact SHA256 pins and new evidence directory required")
     return run(args)
 
