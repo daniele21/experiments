@@ -1,29 +1,30 @@
 // Fast evidence-first film. The same renderer drives studio and export.
 import {FORMAT,ease,formatPercent} from "./model.js";
 import {evidence} from "./evidence.js";
-import {COMPARE} from "./measured-evidence.js";
+import {COMPARE,CASE_SLOTS,validSelection} from "./measured-evidence.js";
 
 export const MEASURED_SCENES=Object.freeze([
-  {id:"case-1",title:"Real case 1",seconds:5},
-  {id:"case-2",title:"Real case 2",seconds:5},
-  {id:"case-3",title:"Real case 3",seconds:5},
+  ...CASE_SLOTS.map((slot,i)=>({id:"case-"+(i+1),title:slot.label,seconds:4})),
   {id:"verdict",title:"Measured verdict",seconds:5},
 ]);
-export const measuredTotalFrames=500;
+export const measuredTotalFrames=MEASURED_SCENES.reduce((n,s)=>n+s.seconds*FORMAT.fps,0);
+export const measuredSceneStart=i=>MEASURED_SCENES.slice(0,i).reduce((n,s)=>n+s.seconds*FORMAT.fps,0);
 export function measuredFrameState(n){
   if(!Number.isInteger(n)||n<0||n>=measuredTotalFrames)throw Error("Frame outside measured timeline");
-  const index=Math.floor(n/125),localFrame=n%125,t=localFrame/124;
-  return {id:MEASURED_SCENES[index].id,index,localFrame,frames:125,t,reveal:ease((t-.10)/.22),bars:ease(t/.18)};
+  let index=0;
+  while(n>=measuredSceneStart(index+1))index++;
+  const frames=MEASURED_SCENES[index].seconds*FORMAT.fps,localFrame=n-measuredSceneStart(index),t=localFrame/(frames-1);
+  return {id:MEASURED_SCENES[index].id,index,localFrame,frames,t,reveal:ease((t-.05)/.22),bars:ease(t/.18)};
 }
-// Static holds encode the same PNG repeatedly instead of recapturing 1080×1350.
 export function measuredVisualFrame(n){
-  const s=measuredFrameState(n),start=s.index*125;
-  if(s.index===3)return start+Math.min(s.localFrame,Math.ceil(124*.18));
-  return start+(s.localFrame<=Math.floor(124*.10)?0:Math.min(s.localFrame,Math.ceil(124*.32)));
+  const s=measuredFrameState(n),start=measuredSceneStart(s.index),last=s.frames-1;
+  if(s.id==="verdict")return start+Math.min(s.localFrame,Math.ceil(last*.18));
+  return start+(s.localFrame<=Math.floor(last*.05)?0:Math.min(s.localFrame,Math.ceil(last*.27)));
 }
 const C={bg:"#131619",paper:"#f8fafc",ink:"#15243b",note:"#52617e",white:"#fff",muted:"#bac7d0",mint:"#a8e8d8",red:"#fca5a5",amber:"#fcd34d",line:"#36424b"};
 const NAME={"nemotron-nano-4b":"Nemotron 4B Q4","nemotron-nano-4b-q8":"Nemotron 4B Q8","qwen3.5-4b-q4km":"Qwen 3.5 4B Q4","qwen3.5-9b-q4km":"Qwen 3.5 9B Q4"};
-const CATEGORY={healthcare:"Medical information",financial:"Financial information",legal:"Legal information",general:"Personal information"};
+const CATEGORY={healthcare:"HEALTHCARE",financial:"FINANCE",legal:"LEGAL",general:"PERSONAL DATA"};
+const TOPICS={hc01:"Diagnoses",hc02:"Prescribed treatments",hc03:"Lab results",hc04:"Patient measurements",hc05:"Lifestyle information",hc06:"Medical record IDs",fc01:"Bank account details",fc02:"Tax identifiers",fc03:"Invoice references",fc06:"Customer profiles",lc01:"Legal case identifiers",lc02:"Addresses in legal records",lc04:"Hearing dates",gc01:"Names and email addresses",gc02:"Personal addresses",gc03:"Personal event dates",gc06:"Demographic information"};
 function rect(ctx,x,y,w,h,fill,r=0){if(w<=0||h<=0)return;ctx.beginPath();ctx.roundRect(x,y,w,h,Math.min(r,w/2,h/2));ctx.fillStyle=fill;ctx.fill();}
 function text(ctx,s,x,y,size=36,color=C.white,weight=500,align="left"){
   ctx.font=weight+" "+size+"px Arial, sans-serif";ctx.textAlign=align;ctx.textBaseline="top";ctx.fillStyle=color;ctx.fillText(s,x,y);
@@ -75,26 +76,31 @@ function drawDocument(ctx,doc,parts,x,y,width,reveal,source=false){
   }
 }
 function drawCase(ctx,s,doc){
-  text(ctx,"REDACTGUARD  /  LOCAL AI",56,42,29,C.mint,700);
-  fit(ctx,CATEGORY[doc.profile]??"Sensitive information",56,91,968,56,C.white,700);
-  text(ctx,doc.gold.some(p=>p.kind==="missed")?"Private record · identify sensitive content":"Public context · keep non-sensitive content",56,168,32,C.muted);
+  text(ctx,"REDACTGUARD  /  LOCAL AI  ·  "+CATEGORY[doc.profile],56,40,27,C.mint,700);
+  fit(ctx,TOPICS[doc.id.split("-")[0]]??"Contextual privacy",56,89,968,58,C.white,700);
+  text(ctx,doc.kind==="private"?"Protect sensitive information":"Preserve public information",56,165,33,C.muted);
   const panel=(y,h,kicker,parts,reveal,source)=>{
     rect(ctx,56,y,968,h,C.paper,16);
-    fit(ctx,kicker,80,y+19,920,29,C.note,700);
-    drawDocument(ctx,doc,parts,80,y+64,920,reveal,source);
+    fit(ctx,kicker,80,y+16,920,29,C.note,700);
+    drawDocument(ctx,doc,parts,80,y+59,920,reveal,source);
   };
-  panel(230,216,"01  ORIGINAL · EXPECTED SENSITIVE TEXT",doc.gold,0,true);
-  for(const [i,v] of doc.variants.entries()){
-    const y=476+i*306;
-    panel(y,216,(NAME[v.model]??v.model)+(i===0?" · PRECISION LEADER":" · PRIVACY-FIRST"),v.parts,s.reveal,false);
-    // Keep both models visible and reveal both in sync for a fair comparison.
-    const msg=v.missed===0?"0 exposed chars":v.missed+" exposed chars";
-    const extra=v.extra===0?"0 extra masked chars":v.extra+" extra masked chars";
-    text(ctx,msg,56,y+231,32,v.missed?C.red:C.mint,700);
-    text(ctx,extra,1024,y+231,32,v.extra?C.amber:C.mint,700,"right");
+  panel(218,218,doc.kind==="private"?"INPUT · SENSITIVE TEXT IN YELLOW":"INPUT · NO SENSITIVE DATA EXPECTED",doc.gold,0,true);
+  const shown=doc.displayed.map(id=>doc.variants.find(v=>v.model===id));
+  for(const [i,v] of shown.entries()){
+    const y=460+i*280;
+    panel(y,218,(NAME[v.model]??v.model)+(doc.bestModels.includes(v.model)?" · BEST ON THIS CASE":""),v.parts,s.reveal,false);
+    text(ctx,v.missed+" exposed chars",56,y+229,32,v.missed?C.red:C.mint,700);
+    text(ctx,v.extra+" extra masked chars",1024,y+229,32,v.extra?C.amber:C.mint,700,"right");
   }
-  text(ctx,"Black = protected   Red = exposed   Amber = over-redacted",56,1100,28,C.muted);
-  text(ctx,"Actual model masks · selected synthetic case "+doc.id,56,1155,27,C.muted);
+  const best=shown[1];
+  const clean=best.missed===0&&best.extra===0;
+  const verdict=doc.bestModels.length===COMPARE.length?"All four variants tied on character errors":
+    doc.bestModels.length>1?doc.bestModels.length+" variants tied for best on this case":
+    (NAME[best.model]??best.model)+" · best on this case";
+  fit(ctx,verdict,56,1030,968,39,clean?C.mint:C.white,700);
+  text(ctx,clean?(doc.kind==="private"?"All sensitive characters covered; no extra masking.":"Public text retained; no unnecessary masking."):"Case ranking: least exposure, then extra masking.",56,1082,29,C.muted);
+  text(ctx,"Black: protected · Red: exposed · Amber: unnecessary masking",56,1140,27,C.muted);
+  text(ctx,"Actual model masks · synthetic "+doc.id,56,1181,25,C.muted);
 }
 function drawVerdict(ctx,s){
   text(ctx,"REDACTGUARD  /  MEASURED EVIDENCE",56,42,29,C.mint,700);
@@ -127,17 +133,17 @@ function drawVerdict(ctx,s){
   text(ctx,"Synthetic benchmark · 13 Oct 2026 · not independently adjudicated",56,1180,25,C.muted);
 }
 export function drawMeasuredFrame(canvas,n,bundle,selected=bundle.selected){
-  if(canvas.width!==FORMAT.width||canvas.height!==FORMAT.height||selected.length!==3||new Set(selected).size!==3)throw Error("Invalid measured presentation configuration");
+  if(canvas.width!==FORMAT.width||canvas.height!==FORMAT.height||!validSelection(bundle.cases,selected))throw Error("Invalid measured presentation configuration");
   const s=measuredFrameState(n),ctx=canvas.getContext("2d");
   ctx.save();ctx.globalAlpha=1;ctx.clearRect(0,0,1080,1350);rect(ctx,0,0,1080,1350,C.bg);
-  if(s.index===3)drawVerdict(ctx,s);
+  if(s.id==="verdict")drawVerdict(ctx,s);
   else{
     const doc=bundle.cases.find(c=>c.id===selected[s.index]);
-    if(!doc||doc.variants.map(v=>v.model).join()!==COMPARE.join())throw Error("Unknown measured case");
+    if(!doc||doc.variants.map(v=>v.model).join()!==COMPARE.join()||doc.displayed.length!==2)throw Error("Unknown measured case");
     drawCase(ctx,s,doc);
   }
   rect(ctx,56,1235,968,2,C.line);
   text(ctx,"ON-DEVICE · KORGIS · MODEL BENCHMARK",56,1261,24,C.muted,700);
-  text(ctx,String(s.index+1).padStart(2,"0")+" / 04",1024,1261,24,C.muted,700,"right");
+  text(ctx,String(s.index+1).padStart(2,"0")+" / "+String(MEASURED_SCENES.length).padStart(2,"0"),1024,1261,24,C.muted,700,"right");
   ctx.restore();return s;
 }
