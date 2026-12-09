@@ -1,9 +1,18 @@
 // Public fixture only. Never project arbitrary local text, findings, or logs.
 import {evidence} from "./evidence.js";
-export const COMPARE = ["nemotron-nano-4b-q8","qwen3.5-9b-q4km"];
+export const COMPARE = Object.freeze(evidence.rows.map(r=>r.model));
+export const CASE_SLOTS = Object.freeze([
+  {profile:"healthcare",kind:"private",label:"Healthcare · clinical record"},
+  {profile:"healthcare",kind:"public",label:"Healthcare · public knowledge"},
+  {profile:"financial",kind:"any",label:"Finance"},
+  {profile:"legal",kind:"any",label:"Legal"},
+  {profile:"general",kind:"any",label:"Personal data"},
+]);
 export const ALLOWED_CASES = Object.freeze([
   "hc01-pos","hc01-neg","hc02-pos","hc02-neg","hc03-pos","hc03-neg","hc04-pos","hc04-neg","hc05-pos","hc05-neg",
-  "gc03-pos","gc03-neg","fc03-pos","fc03-neg","lc04-pos","lc04-neg",
+  "gc01-pos","gc01-neg","gc02-pos","gc02-neg","gc03-pos","gc03-neg","gc06-pos",
+  "fc01-pos","fc02-pos","fc02-neg","fc03-pos","fc03-neg","fc06-pos",
+  "lc01-pos","lc01-neg","lc02-pos","lc02-neg","lc04-pos","lc04-neg",
 ]);
 const allow=new Set(ALLOWED_CASES);
 function check(ok,message){if(!ok)throw Error(message);}
@@ -50,24 +59,36 @@ export function projectCase(fixture,doc){
     const count=kind=>parts.filter(p=>p.kind===kind).reduce((n,p)=>n+p.end-p.start,0);
     variants.push({model,parts,missed:count("missed"),extra:count("extra"),protected:count("protected")});
   }
-  const [a,b]=variants;
-  // Character coverage, not span precision. The actual mask may be partial.
-  const disagreement=variants[0].parts.map(p=>[p.start,p.end,p.kind]).toString()!==variants[1].parts.map(p=>[p.start,p.end,p.kind]).toString();
+  // Privacy-first ranking is explicitly case-level; never call it global precision.
+  const sorted=[...variants].sort((a,b)=>a.missed-b.missed||a.extra-b.extra||a.model.localeCompare(b.model));
+  const best=sorted[0];
+  const peers=sorted.filter(v=>v.missed===best.missed&&v.extra===best.extra);
+  const contrast=[...sorted].reverse().find(v=>v.missed!==best.missed||v.extra!==best.extra)??sorted[1];
+  const disagreement=variants.some(v=>JSON.stringify(v.parts)!==JSON.stringify(best.parts));
   return {id:fixture.id,profile:fixture.profile,text:fixture.text,variants,
+    displayed:[contrast.model,best.model],bestModels:peers.map(v=>v.model),
+    kind:gold.some(Boolean)?"private":"public",
     gold:segments(gold,Array(gold.length).fill(false)),
-    score:Math.abs(a.missed-b.missed)*2+Math.abs(a.extra-b.extra)+Number(disagreement)*10,
+    score:Math.abs(contrast.missed-best.missed)*2+Math.abs(contrast.extra-best.extra)+Number(disagreement)*10,
     disagreement};
 }
+export function matchesSlot(c,slot){
+  return c?.profile===slot.profile&&(slot.kind==="any"||c.kind===slot.kind);
+}
+export function validSelection(candidates,ids){
+  return Array.isArray(ids)&&ids.length===CASE_SLOTS.length&&new Set(ids).size===ids.length&&
+    ids.every((id,i)=>matchesSlot(candidates.find(c=>c.id===id),CASE_SLOTS[i]));
+}
 export function selectCases(candidates){
-  const ordered=[...candidates].filter(c=>c.disagreement).sort((a,b)=>b.score-a.score||a.id.localeCompare(b.id));
-  const result=[];
-  // Prefer a concrete leak, then an unnecessary mask, then a different domain.
-  const choose=predicate=>{const c=ordered.find(c=>!result.includes(c)&&predicate(c));if(c)result.push(c);};
-  choose(c=>c.profile==="healthcare"&&c.variants.some(v=>v.missed>0));
-  choose(c=>c.variants.some(v=>v.extra>0)&&c.gold.every(p=>p.kind==="plain"));
-  choose(c=>!result.some(r=>r.profile===c.profile));
-  while(result.length<3){const n=result.length;choose(()=>true);if(n===result.length)break;}
-  return result.slice(0,3);
+  const ranked=[...candidates].sort((a,b)=>b.score-a.score||a.text.length-b.text.length||a.id.localeCompare(b.id));
+  const picked=[];
+  for(const slot of CASE_SLOTS){
+    const choices=ranked.filter(c=>matchesSlot(c,slot)&&!picked.includes(c));
+    // For non-medical sectors prefer a private record when differences are equally informative.
+    choices.sort((a,b)=>Number(b.disagreement)-Number(a.disagreement)||b.score-a.score||Number(b.kind==="private")-Number(a.kind==="private")||a.text.length-b.text.length||a.id.localeCompare(b.id));
+    if(choices[0])picked.push(choices[0]);
+  }
+  return picked;
 }
 export function projectMeasuredRun(detail,fixtures){
   const m=detail?.manifest,s=detail?.summary;
@@ -83,6 +104,6 @@ export function projectMeasuredRun(detail,fixtures){
   }
   const candidates=fixtures.map(f=>projectCase(f,detail.docSpans?.[f.id])).filter(Boolean);
   const cases=selectCases(candidates);
-  check(cases.length>=3,"Fewer than three verified, different model outputs in approved synthetic cases. No illustrative substitution.");
-  return {version:2,runId:evidence.runId,sourceBlob:evidence.sourceBlob,cases:candidates.map(({score,...c})=>c),selected:cases.map(c=>c.id)};
+  check(validSelection(candidates,cases.map(c=>c.id)),"Missing verified case evidence for one or more sector slots. No illustrative substitution.");
+  return {version:3,runId:evidence.runId,sourceBlob:evidence.sourceBlob,cases:candidates.map(({score,...c})=>c),selected:cases.map(c=>c.id)};
 }
