@@ -456,3 +456,30 @@ def test_dwarfstar_reuses_external_openai_transport_without_json_mode() -> None:
         assert result.estimated_cost_usd == 0.0
     finally:
         runtime.release(model)
+
+
+@pytest.mark.parametrize("effort", ["low", "high"])
+def test_dwarfstar_thinking_variant_preserves_task_prompt_and_budget(effort) -> None:
+    bundle = load_capability_suite(ROOT)
+    base = bundle.models.resolve("qwen4-35b-a3b-dwarfstar-q4")
+    variant = bundle.models.resolve(f"qwen4-35b-a3b-dwarfstar-q4-thinking-{effort}")
+    assert variant.model.artifact == base.model.artifact
+    request = InferenceRequest(
+        request_id="thinking-fixture", input="hello",
+        system_prompt="Same task prompt.",
+        generation=bundle.suite.generation,
+    )
+    env = {"DWARFSTAR_BASE_URL": "http://127.0.0.1:8080/v1"}
+    for model in (base, variant):
+        result = build_inference_provider(model, env).generate(request)
+        assert result.valid
+    ordinary, thinking = [c.chat_calls[0] for c in _FakeOpenAI.instances[-2:]]
+    assert ordinary["model"] == "qwen4-35b-a3b-chat"
+    assert thinking["model"] == "qwen4-35b-a3b-reasoner"
+    assert thinking["extra_body"]["reasoning_effort"] == effort
+    assert "reasoning_effort" not in ordinary.get("extra_body", {})
+    assert "response_format" not in thinking
+    assert ordinary["messages"] == thinking["messages"]
+    assert ordinary["max_tokens"] == thinking["max_tokens"] == 2048
+    assert ordinary["temperature"] == thinking["temperature"] == 0
+    assert ordinary["seed"] == thinking["seed"] == 42
