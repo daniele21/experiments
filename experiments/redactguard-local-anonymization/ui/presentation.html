@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>RedactGuard · Presentation Studio</title>
+  <link rel="stylesheet" href="/src/presentation/studio.css">
+</head>
+<body>
+  <header class="top"><a href="/">← Benchmark Lab</a><span>REDACTGUARD / PRESENTATION STUDIO</span><span class="format">4:5 · 1080 × 1350</span></header>
+  <main class="studio">
+    <aside class="editor">
+      <p class="eyebrow">EDITORIAL REVIEW</p>
+      <h1>Privacy has trade-offs.</h1>
+      <p>Review the four video-native scene types before selecting real case-level evidence.</p>
+      <div class="scope"><strong>31 seconds · 25 fps</strong><span>Silent portrait video</span></div>
+      <h2>Storyboard</h2>
+      <div id="scene-list"></div>
+      <div class="notice"><strong>Evidence boundary</strong><p>Scenes 1–3 are fictional illustrations. Scene 4 uses a reviewed same-run public aggregate snapshot. No private text or real case predictions are loaded.</p></div>
+      <button id="save-frame" type="button">Save current frame · PNG</button>
+    </aside>
+    <section class="preview" aria-label="Video preview">
+      <div class="preview-head"><strong id="scene-title">Context</strong><span id="clock">00:00 / 00:31</span></div>
+      <canvas id="stage" width="1080" height="1350" aria-label="RedactGuard presentation frame"></canvas>
+      <div class="transport">
+        <button id="prev" type="button" aria-label="Previous scene">←</button>
+        <button id="play" type="button" aria-label="Play preview">▶</button>
+        <button id="next" type="button" aria-label="Next scene">→</button>
+        <input id="seek" type="range" min="0" value="0" aria-label="Timeline position">
+      </div>
+      <div id="timeline" class="timeline" role="group" aria-label="Scene timeline"></div>
+    </section>
+  </main>
+  <script type="module" src="/src/presentation/studio.js"></script>
+</body></html>
