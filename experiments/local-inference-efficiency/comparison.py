@@ -15,6 +15,8 @@ import verify_inputs
 ROOT = Path(__file__).resolve().parent
 PROFILES = ("official-lazy", "serial-1g", "pipeline-2w")
 ORDERS = (PROFILES, PROFILES[::-1], (PROFILES[1], PROFILES[0], PROFILES[2]))
+BATCHED_PROFILES = ("pipeline-2w", "pipeline-batched-2w")
+BATCHED_ORDERS = (BATCHED_PROFILES, BATCHED_PROFILES[::-1], BATCHED_PROFILES)
 CAPACITY = {"host_headroom", "native_allocation_cap"}
 TIMINGS = ("load_s", "ttft_s", "prefill_tps", "decode_tps")
 
@@ -51,6 +53,11 @@ def result(report, profile, workload):
     if workload == "document" and not generation["quality_pass"]:
         return "excluded", "document_answer_failed"
     metrics = report["metrics"]
+    if profile in BATCHED_PROFILES:
+        chunks, fences = metrics.get("upload_chunks"), metrics.get("upload_fences")
+        # Old baseline receipts remain comparable only in the original campaign.
+        if profile == "pipeline-batched-2w" and (type(chunks) is not int or type(fences) is not int or not 0 < fences <= chunks):
+            return "excluded", "missing_upload_fence_evidence"
     if metrics["peak_swap_growth_bytes"] is None or any(not metrics.get(key) for key in TIMINGS):
         return "excluded", "missing_comparison_measurement"
     if metrics["peak_swap_growth_bytes"] > 0 or metrics["swap_delta_bytes"] > 0:
@@ -58,9 +65,9 @@ def result(report, profile, workload):
     return "observed", "strict_guard_and_output_checks_passed"
 
 
-def summarize(trials):
+def summarize(trials, profiles=PROFILES):
     summary = []
-    for profile in PROFILES:
+    for profile in profiles:
         for workload in ("smoke", "document"):
             group = [row for row in trials if row["profile"] == profile and row["workload"] == workload]
             if len(group) != 3 or any(row["outcome"] != "observed" for row in group):
@@ -88,18 +95,23 @@ def main():
     parser.add_argument("--preflight-only", action="store_true")
     parser.add_argument("--streaming-only", action="store_true",
                         help="Replicate serial and two-worker profiles after the upstream capacity test")
+    parser.add_argument("--batched-upload-only", action="store_true", help="Matched two-worker fence experiment; no official baseline")
     parser.add_argument("--document-only", action="store_true", help="Run the document fixture after the smoke screen")
     parser.add_argument("--require-single-runner", action="store_true")
     args = parser.parse_args()
+    if args.batched_upload_only and not args.require_single_runner:
+        parser.error("batched upload comparison requires exclusive central runner")
+    profiles = BATCHED_PROFILES if args.batched_upload_only else PROFILES
+    orders = BATCHED_ORDERS if args.batched_upload_only else ORDERS
     supplied = {"streaming": args.streaming_artifact}
-    if not args.streaming_only:
+    if not (args.streaming_only or args.batched_upload_only):
         supplied["official"] = args.official_artifact
     if not args.preflight_only and (not args.first_shard or not all(supplied.values())):
         parser.error("comparison requires the exact local bundle and the selected artifacts")
     args.evidence_dir.mkdir()
     rows = []
     trials = []
-    excluded = {"official-lazy"} if args.streaming_only else set()
+    excluded = {"official-lazy"} if args.streaming_only or args.batched_upload_only else set()
     reason = None
     bundle_session = verify_inputs.BundleSession(avoid_cache=True)
     identity = {}
@@ -116,7 +128,7 @@ def main():
             for kind, directory in supplied.items():
                 guard.artifact(directory, source, tree, shas[kind], generate=True, comparison_kind=kind)
             for workload in (("document",) if args.document_only else ("smoke", "document")):
-                for order in ORDERS:
+                for order in orders:
                     for profile in order:
                         if profile in excluded:
                             continue
@@ -128,6 +140,12 @@ def main():
                                                   bundle_session=bundle_session)
                         report = guard.run(request)
                         outcome, explanation = result(report, profile, workload)
+                        if args.batched_upload_only and outcome == "observed":
+                            m = report["metrics"]
+                            chunks, fences = m.get("upload_chunks"), m.get("upload_fences")
+                            if (type(chunks) is not int or type(fences) is not int or not 0 < fences <= chunks
+                                    or (profile == "pipeline-2w" and fences != chunks)):
+                                outcome, explanation = "excluded", "missing_or_invalid_upload_fence_evidence"
                         row = {"profile": profile, "workload": workload, "outcome": outcome,
                                "reason": explanation, "metrics": report["metrics"]}
                         for key in ("native_refusal", "runner_refusal"):
@@ -145,10 +163,13 @@ def main():
     except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError):
         reason = "comparison_input_or_supervisor_failure"
     finally:
-        replicated = summarize(trials)
+        replicated = summarize(trials, profiles)
         rankable = reason is None and sum(row["workload"] == "document" for row in replicated) >= 2
+        if args.batched_upload_only:
+            rankable = rankable and all(any(r["profile"] == p and r["workload"] == "document" for r in replicated) for p in BATCHED_PROFILES)
         summary = {"schema": "qwen4-m6-comparison/v1", "identity": identity,
                    "preflight": rows, "preflight_only": args.preflight_only,
+                   "batched_upload_only": args.batched_upload_only,
                    "streaming_only": args.streaming_only, "document_only": args.document_only,
                    "completed": reason is None, "stopped_reason": reason, "trials": trials,
                    "replicated": replicated, "rankable": rankable, "serving_authorized": False}
