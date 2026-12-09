@@ -211,7 +211,7 @@ diff --git a/src/llama-moe-cache.cpp b/src/llama-moe-cache.cpp
 +            expand_and_pin(other, wave_start);
 +            // Merge per-route contributions before original weighted reduction.
 +            experts = ggml_add(g.ctx0, experts, other);
-+            ggml_build_forward_expand(g.gf, experts);
++            if (w == 0 && lookup.third_wave_map) ggml_build_forward_expand(g.gf, experts);
          }
 -        ggml_backend_sched_set_tensor_backend(g.sched, slots, backend);
 -        g.cb(slots, "ffn_moe_slots", lookup.il);
