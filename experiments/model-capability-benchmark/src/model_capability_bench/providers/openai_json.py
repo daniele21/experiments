@@ -141,6 +141,17 @@ class OpenAICompatibleJsonProvider:
                 if extra_clean:
                     kwargs["extra_body"] = extra_clean
 
+            # Registry-level reasoning modes are model variants, not task prompts.
+            effort = self.resolved.model.metadata.get("reasoning_effort")
+            if effort is not None:
+                if effort not in ("low", "medium", "high"):
+                    raise ValueError(f"Unsupported registry reasoning_effort: {effort!r}")
+                extra = dict(kwargs.get("extra_body", {}))
+                if "reasoning_effort" in extra and extra["reasoning_effort"] != effort:
+                    raise ValueError("Request reasoning_effort conflicts with model variant")
+                extra["reasoning_effort"] = effort
+                kwargs["extra_body"] = extra
+
             response = self.client.chat.completions.create(**kwargs)
             return self._parse_chat_result(response, started, request=request)
         except Exception as exc:  # noqa: BLE001 - provider boundary normalizes evidence

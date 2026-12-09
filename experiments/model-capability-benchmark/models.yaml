@@ -195,6 +195,50 @@ models:
       supports_response_format: false
     tags: [local, open-weight, moe, gguf, dwarfstar]
 
+  qwen4-35b-a3b-dwarfstar-q4-thinking-low:
+    model_id: antirez/qwen4-35b-a3b-gguf
+    runtime_model_id: qwen4-35b-a3b-reasoner
+    runtime: dwarfstar-local
+    family: qwen4
+    parameters_b: 35
+    artifact:
+      format: gguf
+      quantization: Q4_K-Routed-BF16
+      size_bytes: 65350746112
+      metadata:
+        sha256: "53075caab1fd45822600dddcfe3ffcf9ba4de7b10ebcafacf9b69a1e47bb64b3"
+        source_repo: antirez/qwen4-35b-a3b-gguf
+        filename: Qwen4-35B-A3B-Q4_K-Routed-BF16.gguf
+        reference_runtime_revision: "807d81acad0eef16bf07fd2b15bc2c502b68e5e3"
+    metadata:
+      active_parameters_b: 3
+      reasoning_policy: thinking-low
+      reasoning_effort: low
+      supports_response_format: false
+    tags: [local, open-weight, moe, gguf, dwarfstar, thinking-low]
+
+  qwen4-35b-a3b-dwarfstar-q4-thinking-high:
+    model_id: antirez/qwen4-35b-a3b-gguf
+    runtime_model_id: qwen4-35b-a3b-reasoner
+    runtime: dwarfstar-local
+    family: qwen4
+    parameters_b: 35
+    artifact:
+      format: gguf
+      quantization: Q4_K-Routed-BF16
+      size_bytes: 65350746112
+      metadata:
+        sha256: "53075caab1fd45822600dddcfe3ffcf9ba4de7b10ebcafacf9b69a1e47bb64b3"
+        source_repo: antirez/qwen4-35b-a3b-gguf
+        filename: Qwen4-35B-A3B-Q4_K-Routed-BF16.gguf
+        reference_runtime_revision: "807d81acad0eef16bf07fd2b15bc2c502b68e5e3"
+    metadata:
+      active_parameters_b: 3
+      reasoning_policy: thinking-high
+      reasoning_effort: high
+      supports_response_format: false
+    tags: [local, open-weight, moe, gguf, dwarfstar, thinking-high]
+
   inkling-2-mini-ud-q4km:
     model_id: thinkingmachines/Inkling-2-Mini
     runtime_model_id: inkling-2-mini-ud-q4km
