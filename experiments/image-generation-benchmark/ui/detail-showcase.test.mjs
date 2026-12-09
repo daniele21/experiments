@@ -18,7 +18,7 @@ test("reject unmatched or absent same-source controls",()=>{
   assert.equal(get([broken]).length,0);
 });
 test("all zoom crops stay aligned and bounded",()=>{
-  for(const zoom of [4,6,8])for(const x of [0,.5,1]){
+  for(const zoom of [4,6,8,10,12])for(const x of [0,.5,1]){
     const a=cropRect({x,y:x,zoom},1024),b=cropRect({x,y:x,zoom},4096);
     for(const k of ["x","y","w","h"])assert.ok(Math.abs(a[k]*4-b[k])<1e-8);
     assert.ok(b.x>=0&&b.x+b.w<=4096+1e-8);
@@ -43,4 +43,31 @@ test("reject duplicate prompts, changed provenance, and arbitrary zoom",()=>{
   assert.throws(()=>resolveSelections(changed,selection,pairs),/identity changed/);
   catalog.candidates[0].region.zoom=3;
   assert.throws(()=>resolveSelections(catalog,selection,pairs),/Invalid reviewed crop/);
+});
+
+test("deep zoom selections are accepted and push-in arrives exactly before reveal",()=>{
+  const {pairs,catalog,selection}=setup();
+  catalog.candidates[0].region={x:0,y:1,zoom:12};
+  catalog.candidates[1].region={x:.8,y:.2,zoom:10};
+  const scenes=makeDetailScenes(resolveSelections(catalog,selection,pairs),30,"push-in");
+  assert.equal(scenes.reduce((n,s)=>n+s.frames,0),750);
+  for(const s of scenes.slice(0,-1)){
+    const first=frameState(s,0),target=cropRect(s.region,1);
+    assert.deepEqual(first.viewport,{x:0,y:0,w:1,h:1});
+    assert.equal(first.showSlider,false);
+    let last=1;
+    for(let i=0;i<s.frames;i++){
+      const state=frameState(s,i),v=state.viewport;
+      assert.ok(v.w<=last+1e-10);last=v.w;
+      assert.ok(v.x>=0&&v.y>=0&&v.x+v.w<=1+1e-10&&v.y+v.h<=1+1e-10);
+      if(!state.showSlider)assert.equal(state.split,1);
+      else assert.deepEqual(v,target);
+    }
+    const arrived=frameState(s,Math.ceil((s.frames-1)*.43));
+    assert.deepEqual(arrived.viewport,target);
+    assert.equal(arrived.showSlider,false);
+    assert.ok(Math.abs(frameState(s,s.frames-1).split-.08)<1e-8);
+  }
+  assert.equal(scenes.at(-1).motion,undefined);
+  assert.equal(frameState(scenes.at(-1),0).split,.5);
 });
