@@ -1,6 +1,7 @@
 import {FORMAT,SCENES as ILLUSTRATIVE_SCENES,totalFrames as illustrativeTotalFrames,sceneStart as illustrativeSceneStart,frameState as illustrativeFrameState} from "./model.js";
 import {MEASURED_SCENES,measuredTotalFrames,measuredFrameState,drawMeasuredFrame} from "./measured-renderer.js";
 import {drawFrame} from "./renderer.js";
+async function initialize(){
 const $=id=>document.getElementById(id);
 const query=new URLSearchParams(location.search);
 const measured=query.get("mode")==="measured";
@@ -14,7 +15,8 @@ if(measured){
     const response=await fetch("/api/presentation-evidence",{cache:"no-store"});
     const result=await response.json();
     if(!response.ok||result.version!==2||result.selected?.length!==3)throw Error(result.error??"Invalid measured evidence");
-    bundle=result;selected=[...result.selected];
+    bundle=result;selected=query.has("cases")?query.get("cases").split(","):[...result.selected];
+    if(selected.length!==3||new Set(selected).size!==3||selected.some(id=>!bundle.cases.some(c=>c.id===id)))throw Error("Select three distinct verified synthetic case IDs");
   } catch(error) {
     $("studio-error").hidden=false;
     $("studio-error").textContent=String(error.message)+" — restore the original reviewed run; no fictional fallback.";
@@ -69,10 +71,16 @@ if(measured){
     }
     select.value=selected[i];select.addEventListener("change",()=>{
       if(selected.includes(select.value)&&select.value!==selected[i]){select.value=selected[i];return;}
-      selected[i]=select.value;jump(i);
+      selected[i]=select.value;
+      window.presentation.source.selected=[...selected];
+      const address=new URL(location.href);address.searchParams.set("cases",selected.join(","));history.replaceState(null,"",address);
+      jump(i);
     });label.append(select);picker.append(label);
   }
 }
 setFrame(0);
 // Local, read-only capture contract. No access to private benchmark data.
 window.presentation={format:FORMAT,totalFrames,mode:measured?"measured":"illustrative",source:measured?{runId:bundle.runId,sourceBlob:bundle.sourceBlob,selected:[...selected]}:null,draw(n){pause();setFrame(n);return stage.toDataURL("image/png").split(",")[1];}};
+
+}
+initialize().catch(error=>{console.error("Presentation initialization failed",error);});
