@@ -1064,7 +1064,8 @@ open ../results/showcase-review-01/index.html
 ```
 
 The review contains one contact sheet per verified triplet with up to two
-candidate regions at each of 4×, 6× and 8× zoom (normalized crop width 1/zoom).
+candidate regions at each of 8×, 10× and 12× zoom (normalized crop width 1/zoom).
+Older reviewed selections at 4× and 6× remain renderable.
 Original, Lanczos and Kandinsky are displayed at the same size and location.
 SHA-256 and decoded dimensions are verified from the local artifact API.
 The visibility proxy is exploratory; it is not an improvement/fidelity score.
@@ -1097,3 +1098,15 @@ Output directories must be new. Plan-only saves every scene preview, storyboard
 and metadata without encoding. The full command adds the verified MP4.
 This is a selected editorial showcase, not a population-wide quality
 benchmark or proof of recovered ground-truth detail.
+
+### Oriented deep-zoom reveal
+
+Pass `--motion push-in --duration 30` to the detail render command for a
+context-first video. With five selections, each of the five moving scenes
+is five seconds long: show the original full image and target outline, ease
+into the exact reviewed crop, hold the original briefly, then reveal
+Kandinsky from right to left with the camera fixed. The sixth scene holds
+the first crop at a centered static split. The default `reveal-only` mode
+is retained for compatibility. No model calls are made. `--plan-only`
+also exports original, zoom, arrival, reveal and end snapshots for each
+push-in scene so the motion can be inspected before encoding.
