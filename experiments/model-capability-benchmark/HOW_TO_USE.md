@@ -1229,3 +1229,43 @@ SHARE   = freeze one result story for publication
 ~~~
 
 This keeps model-by-model testing efficient, debuggable and publishable.
+
+
+## DwarfStar external endpoint (Qwen4-35B)
+
+Start the original DwarfStar server separately, on loopback. Do not start a second
+model server or point Korgis admin requests at it. Verify local model SHA256 and
+backend revision independently; registry metadata is the expected artifact, not
+proof of the active server. Use the documented non-thinking chat alias.
+
+```bash
+bash scripts/run_dwarfstar_benchmark.sh
+```
+
+The default scratch smoke uses the existing 12 structured-output cases and a
+512-token output cap for a short-context diagnostic. It is not a canonical
+comparison. No forced JSON response mode: schema validation remains in the
+original evaluator. External transport captures completion latency and token
+usage when returned; Korgis-specific CPU/RSS telemetry is not available here.
+For core, verify that allocated context covers prompt plus canonical output
+budget, then use `PROFILE=core CAPABILITIES=all CONFIRM_CORE_CONTEXT=yes`.
+Do not treat a different artifact/runtime as a controlled same-weight comparison.
+
+
+### Open the React dashboard after a fresh clone
+
+The development server serves the existing public snapshot directly; there is no
+need to project or run inference first. From this benchmark's directory:
+
+```bash
+cd dashboard
+npm ci
+npm run dev
+```
+
+Refresh the browser after exporting a new snapshot. The local raw run evidence
+is not in Git: reconstruct a complete local run collection before exporting
+for publication. A partial rebuild replaces the local public bundle, so do not
+commit it as a full historical snapshot. Before publishing, run the coverage
+check against the previous main snapshot (see script help) and manually review
+for private content. Do not commit raw runs, archives or generated DuckDB files.

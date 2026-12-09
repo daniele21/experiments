@@ -438,3 +438,21 @@ def test_korgis_runtime_manages_model_residency_without_server_process_logic() -
         ("health", None),
         ("unload", "qwen3.5-2b-q4km"),
     ]
+
+
+def test_dwarfstar_reuses_external_openai_transport_without_json_mode() -> None:
+    from model_capability_bench.runtimes.factory import RegistryRuntimeResolver
+
+    model = load_capability_suite(ROOT).models.resolve("qwen4-35b-a3b-dwarfstar-q4")
+    runtime = RegistryRuntimeResolver({"DWARFSTAR_BASE_URL": "http://127.0.0.1:8080/v1"})(model)
+    provider = runtime.prepare(model)
+    try:
+        result = provider.generate(InferenceRequest(request_id="ds4-fixture", input="hello"))
+        client = _FakeOpenAI.instances[-1]
+        assert client.kwargs["base_url"] == "http://127.0.0.1:8080/v1"
+        assert client.chat_calls[0]["model"] == "qwen4-35b-a3b-chat"
+        assert "response_format" not in client.chat_calls[0]
+        assert result.normalized_output == {"label": "fixture"}
+        assert result.estimated_cost_usd == 0.0
+    finally:
+        runtime.release(model)

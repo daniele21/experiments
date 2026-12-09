@@ -5,63 +5,30 @@ import { defineConfig, type Plugin } from 'vite';
 import { viteSingleFile } from 'vite-plugin-singlefile';
 
 function devAnalyticsPlugin(): Plugin {
+  const snapshot = path.resolve(import.meta.dirname, '../results/published/dashboard-data.json');
+  const endpoint = '/__mcb_snapshot.json';
   return {
     name: 'dev-analytics-data',
     apply: 'serve',
+    configureServer(server) {
+      // Serve only the already-redacted public snapshot, not the raw results tree.
+      server.middlewares.use(endpoint, (req, res, next) => {
+        if (req.method !== 'GET' && req.method !== 'HEAD') return next();
+        try {
+          const content = fs.readFileSync(snapshot);
+          res.setHeader('Content-Type', 'application/json; charset=utf-8');
+          res.setHeader('Cache-Control', 'no-store');
+          res.end(req.method === 'HEAD' ? undefined : content);
+        } catch {
+          res.statusCode = 404;
+          res.end('Dashboard snapshot not found');
+        }
+      });
+    },
     transformIndexHtml(html) {
-      const dataDir = path.resolve(import.meta.dirname, '../results/analytics/dashboard');
-      const overviewFile = path.join(dataDir, 'overview.json');
-      if (!fs.existsSync(overviewFile)) {
-        return html;
-      }
-      try {
-        const overview = JSON.parse(fs.readFileSync(overviewFile, 'utf-8'));
-        const capabilitiesDir = path.join(dataDir, 'capabilities');
-        const capabilities: Record<string, unknown> = {};
-        if (fs.existsSync(capabilitiesDir)) {
-          for (const file of fs.readdirSync(capabilitiesDir)) {
-            if (file.endsWith('.json')) {
-              capabilities[file.replace('.json', '')] = JSON.parse(
-                fs.readFileSync(path.join(capabilitiesDir, file), 'utf-8'),
-              );
-            }
-          }
-        }
-        const modelsDir = path.join(dataDir, 'models');
-        const models: Record<string, unknown> = {};
-        if (fs.existsSync(modelsDir)) {
-          for (const file of fs.readdirSync(modelsDir)) {
-            if (file.endsWith('.json')) {
-              models[file.replace('.json', '')] = JSON.parse(
-                fs.readFileSync(path.join(modelsDir, file), 'utf-8'),
-              );
-            }
-          }
-        }
-        const runsDir = path.join(dataDir, 'runs');
-        const runs: Record<string, unknown> = {};
-        if (fs.existsSync(runsDir)) {
-          for (const file of fs.readdirSync(runsDir)) {
-            if (file.endsWith('.json')) {
-              runs[file.replace('.json', '')] = JSON.parse(
-                fs.readFileSync(path.join(runsDir, file), 'utf-8'),
-              );
-            }
-          }
-        }
-        const firstCap = Object.values(capabilities)[0] ?? null;
-        const injection = `<script>
-window.__MCB_OVERVIEW__ = ${JSON.stringify(overview)};
-${firstCap ? `window.__MCB_CAPABILITY__ = ${JSON.stringify(firstCap)};` : ''}
-window.__MCB_CAPABILITIES__ = ${JSON.stringify(capabilities)};
-window.__MCB_MODELS__ = ${JSON.stringify(models)};
-window.__MCB_RUNS__ = ${JSON.stringify(runs)};
-</script>`;
-        return html.replace('</head>', `${injection}\n</head>`);
-      } catch (err) {
-        console.warn('Failed to load dev analytics data, using fixtures:', err);
-        return html;
-      }
+      // Respect explicit snapshot URLs (e.g. a separate historical view).
+      if (!fs.existsSync(snapshot) || html.includes('window.__MCB_DATA_URL__')) return html;
+      return html.replace('</head>', `<script>window.__MCB_DATA_URL__=${JSON.stringify(endpoint)};</script></head>`);
     },
   };
 }
