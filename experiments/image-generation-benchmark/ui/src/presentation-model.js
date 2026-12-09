@@ -1,6 +1,8 @@
 // Deterministic editorial timeline. Region scores are exploratory, not quality scores.
 export const FORMAT={width:1080,height:1350,imageSize:960,fps:25};
 export const MODEL_NAMES={flux:"FLUX.3 Klein",qwen:"Qwen Image 2.1 Turbo"};
+export const DETAIL_ZOOMS=Object.freeze([4,6,8,10,12]);
+export const REVIEW_ZOOMS=Object.freeze([8,10,12]);
 const finite=(v,min,max)=>typeof v==="number"&&Number.isFinite(v)&&v>=min&&v<=max;
 
 // Editorial priority is separate from the technical shortlist. A mobile-scale
@@ -92,6 +94,7 @@ function validateRegion(r){
 export function frameState(scene,frame){
   if(!Number.isInteger(frame)||frame<0||frame>=scene.frames)throw Error("Frame outside scene");
   const t=scene.frames===1?1:frame/(scene.frames-1);
+  if(scene.motion==="push-in")return pushInState(scene,t);
   // Saved V1 storyboards retain their original timing.
   if(!scene.direction){
     const x=Math.max(0,Math.min(1,(t-.15)/.70));
@@ -111,8 +114,24 @@ export function frameState(scene,frame){
 export function cropRect(region,size,imageSize=FORMAT.imageSize){
   if(!region)return {x:0,y:0,w:size,h:size};
   const fraction=region.zoom===undefined?imageSize/4096:1/region.zoom;
-  if(region.zoom!==undefined&&![4,6,8].includes(region.zoom))throw Error("Invalid detail zoom");
+  if(region.zoom!==undefined&&!DETAIL_ZOOMS.includes(region.zoom))throw Error("Invalid detail zoom");
   const span=size*fraction;
   const clamp=v=>Math.max(0,Math.min(size-span,v));
   return {x:clamp(region.x*size-span/2),y:clamp(region.y*size-span/2),w:span,h:span};
+}
+
+const smooth=t=>{const x=Math.max(0,Math.min(1,t));return x*x*(3-2*x);};
+// A nested crop path from the full frame to the exact reviewed crop.
+// Use the same normalized rectangle for both sources; no independent pans.
+function pushInState(scene,t){
+  const target=cropRect(scene.region,1);
+  const progress=smooth((t-.12)/.30);
+  const span=Math.pow(target.w,progress);
+  const offset=(1-span)/(1-target.w);
+  const viewport=progress===1?target:{x:target.x*offset,y:target.y*offset,w:span,h:span};
+  const showSlider=t>=.50;
+  const split=showSlider?1-.92*smooth((t-.50)/.37):1;
+  return {split,region:scene.region,viewport,showSlider,
+    focusOpacity:1-smooth((t-.12)/.10),
+    phase:t<.12?"orient":t<.42?"zoom":t<.50?"arrive":"reveal"};
 }
