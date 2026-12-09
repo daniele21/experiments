@@ -1,6 +1,7 @@
 import {FORMAT,SCENES as ILLUSTRATIVE_SCENES,totalFrames as illustrativeTotalFrames,sceneStart as illustrativeSceneStart,frameState as illustrativeFrameState} from "./model.js";
-import {MEASURED_SCENES,measuredTotalFrames,measuredFrameState,drawMeasuredFrame} from "./measured-renderer.js";
+import {MEASURED_SCENES,measuredTotalFrames,measuredFrameState,measuredSceneStart,drawMeasuredFrame} from "./measured-renderer.js";
 import {drawFrame} from "./renderer.js";
+import {CASE_SLOTS,matchesSlot,validSelection} from "./measured-evidence.js";
 async function initialize(){
 const $=id=>document.getElementById(id);
 const query=new URLSearchParams(location.search);
@@ -8,15 +9,15 @@ const measured=query.get("mode")==="measured";
 let bundle=null,selected=null;
 if(measured){
   $("studio-title").textContent="Which local model protects data better?";
-  $("studio-description").textContent="Three selected, actual synthetic benchmark cases and a same-run verdict.";
-  $("scope-duration").textContent="20 seconds · 25 fps";
+  $("studio-description").textContent="Five real synthetic cases across healthcare, finance, legal and personal data.";
+  $("scope-duration").textContent="25 seconds · 25 fps";
   $("evidence-notice").textContent="Verified original synthetic cases and actual model masks from the exact reviewed Hard Cases run. Character coverage is not span precision. Review before sharing.";
   try {
     const response=await fetch("/api/presentation-evidence",{cache:"no-store"});
     const result=await response.json();
-    if(!response.ok||result.version!==2||result.selected?.length!==3)throw Error(result.error??"Invalid measured evidence");
+    if(!response.ok||result.version!==3||!validSelection(result.cases,result.selected))throw Error(result.error??"Invalid measured evidence");
     bundle=result;selected=query.has("cases")?query.get("cases").split(","):[...result.selected];
-    if(selected.length!==3||new Set(selected).size!==3||selected.some(id=>!bundle.cases.some(c=>c.id===id)))throw Error("Select three distinct verified synthetic case IDs");
+    if(!validSelection(bundle.cases,selected))throw Error("Choose one verified case per sector slot");
   } catch(error) {
     $("studio-error").hidden=false;
     $("studio-error").textContent=String(error.message)+" — restore the original reviewed run; no fictional fallback.";
@@ -27,7 +28,7 @@ if(measured){
 }
 const SCENES=measured?MEASURED_SCENES:ILLUSTRATIVE_SCENES;
 const totalFrames=measured?measuredTotalFrames:illustrativeTotalFrames;
-const sceneStart=i=>measured?i*125:illustrativeSceneStart(i);
+const sceneStart=i=>measured?measuredSceneStart(i):illustrativeSceneStart(i);
 const frameState=measured?measuredFrameState:illustrativeFrameState;
 const stage=$("stage"),seek=$("seek"),play=$("play");
 seek.max=String(totalFrames-1);
@@ -39,7 +40,7 @@ const setFrame=n=>{
   frame=Math.max(0,Math.min(totalFrames-1,Math.floor(n)));
   const state=measured?drawMeasuredFrame(stage,frame,bundle,selected):drawFrame(stage,frame);
   seek.value=String(frame);$("clock").textContent=clock(frame)+" / "+clock(totalFrames);
-  $("scene-title").textContent=measured&&state.index<3?bundle.cases.find(c=>c.id===selected[state.index]).profile+" · "+selected[state.index]:SCENES[state.index].title;
+  $("scene-title").textContent=measured&&state.index<CASE_SLOTS.length?bundle.cases.find(c=>c.id===selected[state.index]).profile+" · "+selected[state.index]:SCENES[state.index].title;
   document.querySelectorAll("[data-scene]").forEach(b=>b.setAttribute("aria-pressed",String(Number(b.dataset.scene)===state.index)));
   return state;
 };
@@ -62,11 +63,11 @@ $("save-frame").addEventListener("click",()=>{const link=document.createElement(
 if(measured){
   const picker=$("case-picker");
   picker.hidden=false;
-  const heading=document.createElement("h2");heading.textContent="Select three cases";picker.append(heading);
-  for(let i=0;i<3;i++){
-    const label=document.createElement("label");label.textContent="Scene "+(i+1)+" ";
+  const heading=document.createElement("h2");heading.textContent="Select five sector use cases";picker.append(heading);
+  for(let i=0;i<CASE_SLOTS.length;i++){
+    const label=document.createElement("label");label.textContent=CASE_SLOTS[i].label+" ";
     const select=document.createElement("select");select.setAttribute("aria-label","Case "+(i+1));
-    for(const c of bundle.cases){
+    for(const c of bundle.cases.filter(c=>matchesSlot(c,CASE_SLOTS[i]))){
       const o=document.createElement("option");o.value=c.id;o.textContent=c.profile+" · "+c.id;select.append(o);
     }
     select.value=selected[i];select.addEventListener("change",()=>{
