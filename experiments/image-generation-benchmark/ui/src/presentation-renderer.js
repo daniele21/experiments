@@ -1,3 +1,4 @@
+import {timeLabel} from "./local-evidence.js";
 import {inspectImagePair} from "./demo-roi.js";
 import {FORMAT,MODEL_NAMES,REVIEW_ZOOMS,frameState,cropRect,presentationFacts} from "./presentation-model.js";
 
@@ -73,9 +74,9 @@ function chip(value,x,y,align="left"){
 }
 // Mobile-first hierarchy: technique and viewing magnification are distinct;
 // the two model names are primary, with their roles and sizes directly above/below.
-function drawHeader(facts){
+function drawHeader(facts,localHardware){
   const right=X+S,mid=W/2,accent="#a8e8d8",muted="#b5bdc6";
-  text(facts.method,X,32,25,muted,650);
+  text(localHardware?"100% LOCAL AI · "+localHardware.toUpperCase():facts.method,X,32,25,localHardware?accent:muted,650);
   text(facts.upscaleLabel,X,84,55,"#fff",750);
   text("VIEW ZOOM",right,32,25,muted,650,"right");
   text(facts.zoomLabel,right,84,62,accent,750,"right");
@@ -108,7 +109,7 @@ function draw(scene,frame,cover=false){
   if(showSlider&&!sceneCache.after)sceneCache.after=layer(pair[1],state.region,state.viewport);
   ctx.fillStyle="#131619";ctx.fillRect(0,0,W,H);
   const facts=presentationFacts(scene,state);
-  drawHeader(facts);
+  drawHeader(facts,scene.localHardware);
   ctx.drawImage(sceneCache.before,X,Y);
   if(showSlider){
   const cut=Math.min(S-2,Math.max(2,Math.round(S*state.split)));
@@ -168,4 +169,36 @@ async function review(p,count=2){
   }
   return {regions,png:sheet.toDataURL("image/png").split(",")[1]};
 }
-window.presentation={analyze,prepare,draw,review};
+// Same canvas, typography and palette as the comparison scenes.
+function drawEvidence(e){
+  const accent="#a8e8d8",muted="#b5bdc6",white="#fff";
+  ctx.fillStyle="#131619";ctx.fillRect(0,0,W,H);
+  const line=y=>{ctx.fillStyle="#343c43";ctx.fillRect(X,y,S,2);};
+  text("100% LOCAL AI / EXPERIMENT RESULTS",X,76,30,accent,650);
+  text("4K images. Zero cloud.",X,164,68,white,750);
+  line(208);
+  text("HARDWARE",X,262,27,muted,650);
+  text(e.computer,X,327,56,white,750);
+  text(e.memoryGiB+" GB unified memory",X,382,35,muted,500);
+  text("OUTPUT RESOLUTION",X+S,262,27,muted,650,"right");
+  text("16.78 MP",X+S,327,64,accent,750,"right");
+  text("4096 × 4096",X+S,382,35,muted,500,"right");
+  line(428);
+  text("MEDIAN STAGE LATENCY",X,486,28,muted,650);
+  text("IMAGE GENERATION",X,551,26,muted,650);
+  text("AI SUPER-RESOLUTION",X+S/2+24,551,26,muted,650);
+  text(timeLabel(e.generationSeconds),X,633,68,white,750);
+  text(timeLabel(e.srSeconds),X+S/2+24,633,68,white,750);
+  text("FLUX / Qwen · 1024²",X,686,29,muted,550);
+  text("Kandinsky ImageSR 2.0",X+S/2+24,686,29,muted,550);
+  line(738);
+  text("MEDIAN COMBINED STAGE TIME / IMAGE",X,806,29,muted,650);
+  text(timeLabel(e.combinedSeconds),X,944,128,accent,750);
+  text("No paid API calls",X,1037,38,white,650);
+  text(e.samples+" source images · "+e.samples+" AI-upscaled outputs",X,1112,31,muted,550);
+  text("External model switching excluded.",X,1183,28,muted,500);
+  text("Installed memory, not measured peak usage.",X,1224,28,muted,500);
+  text("LOCAL AI · ON-DEVICE",X,1310,23,accent,650);
+  return canvas.toDataURL("image/png").split(",")[1];
+}
+window.presentation={analyze,prepare,draw,review,drawEvidence};
