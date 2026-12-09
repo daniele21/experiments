@@ -33,6 +33,13 @@ class ComparisonTests(unittest.TestCase):
         trials[1]["outcome"] = "excluded"
         self.assertEqual(comparison.summarize(trials), [])
 
+    def test_batched_replicates_use_same_summary_contract(self):
+        rows = [{"profile": p, "workload": "document", "outcome": "observed",
+                 "metrics": dict.fromkeys(comparison.TIMINGS, 1)}
+                for p in comparison.BATCHED_PROFILES for _ in range(3)]
+        self.assertEqual(len(comparison.summarize(rows, comparison.BATCHED_PROFILES)), 2)
+        self.assertEqual(len(comparison.BATCHED_ORDERS), 3)
+
     def test_comparison_rejects_reclaim_and_larger_cache_before_preflight(self):
         for profile, policy in (("official-lazy", "reclaim-aware"), ("serial-2g", "strict")):
             args = type("Args", (), {"comparison": "smoke", "command": "guarded-infer",

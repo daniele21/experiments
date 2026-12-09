@@ -34,7 +34,7 @@ SWEEP_CAMPAIGN_PAGING=1024*MIB
 SWEEP_WINDOW_SECONDS=5
 SWEEP_WINDOW_BYTES=256*MIB
 SWEEP_HASH_PAGING=64*MIB
-PROFILES={"serial-1g":(1024,0),"serial-2g":(2048,0),"pipeline-1w":(1024,1),"pipeline-2w":(1024,2),"pipeline-4w":(1024,4),"pipeline-2w-2g":(2048,2),
+PROFILES={"serial-1g":(1024,0),"serial-2g":(2048,0),"pipeline-1w":(1024,1),"pipeline-2w":(1024,2),"pipeline-batched-2w":(1024,2),"pipeline-4w":(1024,4),"pipeline-2w-2g":(2048,2),
           "pipeline-2w-4g":(4096,2),"pipeline-2w-6g":(6144,2),"pipeline-2w-8g":(8192,2),
           "prefill-adaptive":(1024,2),"prefill-compact":(1024,2),"prefill-lookahead":(1024,2)}
 PREFILL_MODES={"prefill-adaptive":"adaptive","prefill-compact":"compact","prefill-lookahead":"lookahead"}
@@ -51,7 +51,7 @@ def profile_config(name):
     single,total=profile_caps(name)
     return {"ctx":1024,"batch":32,"ubatch":32 if mode!="standard" else 8,"expert_cache_mib":cache,
             "file_only_moe":True,"file_only_ple":True,"io_pipeline":bool(workers),
-            "io_workers":workers,"adaptive_prefill":mode!="standard",
+            "io_workers":workers,"batched_upload":name=="pipeline-batched-2w","adaptive_prefill":mode!="standard",
             "prefill_mode":mode,"single_cap_bytes":single,"payload_cap_bytes":total}
 
 def io_summary(raw):
@@ -66,6 +66,14 @@ def io_summary(raw):
     data={n:int(v) for n,v in zip(names,matches[0].groups())}
     if data["pipeline"] not in (0,1) or data["file_only"]!=1 or data["workers"] not in (0,1,2,4) or bool(data["workers"])!=bool(data["pipeline"]):
         return None
+    fences=list(re.finditer(r"korgis_qwen_upload_fences: batched = (\d+), chunks = (\d+), fences = (\d+)",raw))
+    if fences:
+        if len(fences)!=1:
+            return None
+        mode,chunks,syncs=map(int,fences[0].groups())
+        if mode not in (0,1) or not 0<=syncs<=chunks or (mode==0 and syncs!=chunks) or (chunks and not syncs):
+            return None
+        data.update(batched_upload=bool(mode),upload_chunks=chunks,upload_fences=syncs)
     counts=list(re.finditer(r"llama_moe_cache: ubatch\s+(?:<= 8|> 8): hits = (\d+), misses = (\d+) \((\d+) on the CPU\)",raw))
     if counts:
         data.update(cache_hits=sum(int(m[1]) for m in counts),cache_misses=sum(int(m[2]) for m in counts),cpu_misses=sum(int(m[3]) for m in counts))
@@ -519,7 +527,7 @@ def run(args):
     comparison=getattr(args,"comparison",None)
     policy=getattr(args,"memory_policy","strict")
     if comparison is not None and (comparison not in ("smoke","document") or not generate or one
-            or strategy!="native" or policy!="strict" or profile not in ("official-lazy","serial-1g","pipeline-2w")):
+            or strategy!="native" or policy!="strict" or profile not in ("official-lazy","serial-1g","pipeline-2w","pipeline-batched-2w")):
         raise Refusal("invalid_comparison_profile")
     official=comparison is not None and profile=="official-lazy"
     config=profile_config("serial-1g" if official else profile)
@@ -749,7 +757,11 @@ def run(args):
             geometry=(report.get("native_diagnostics") or {}).get("context_ubatch")
             if geometry:
                 config["actual_ubatch"]=geometry["actual"]
-            io_matches=official or (io and io["pipeline"]==int(config["io_pipeline"]) and io["workers"]==config["io_workers"])
+            if io and "upload_chunks" in io:
+                report["metrics"].update(upload_chunks=io["upload_chunks"],upload_fences=io["upload_fences"])
+            io_matches=official or (io and io["pipeline"]==int(config["io_pipeline"]) and io["workers"]==config["io_workers"]
+                                    and io.get("batched_upload",False)==config["batched_upload"]
+                                    and (not config["batched_upload"] or io.get("upload_fences",0)>0))
             if generate and report["status"]=="observed" and (not io_matches or not geometry or geometry["requested"]!=config["ubatch"] or not 1<=geometry["actual"]<=config["ubatch"] or (not config["adaptive_prefill"] and geometry["actual"]!=8)):
                 report.update(status="blocked",reason="cache_io_evidence_missing_or_mismatch")
         if "generation" in report:

@@ -83,6 +83,55 @@ int main(int argc, char ** argv) {
         assert(false);
     } catch (const std::invalid_argument &) {}
 
+
+    // Simulate asynchronous GPU consumption: hold pointers until the fence,
+    // verify contents and order there, and exercise read/enqueue failures.
+    {
+        using namespace korgis::ssd;
+        read_pipeline pipeline(1024, 2);
+        std::vector<expert_chunk> chunks;
+        for (std::size_t i = 0; i < 10; ++i) chunks.push_back({i, i, 1});
+        std::vector<std::pair<std::size_t, const uint8_t *>> pending;
+        std::size_t completed = 0, fences = 0;
+        auto read = [](const expert_chunk & c, void * data, std::size_t cap) {
+            assert(cap >= 1024);
+            std::memset(data, static_cast<int>(c.expert), 1024);
+            return true;
+        };
+        auto enqueue = [&](const expert_chunk & c, const void * data) {
+            for (const auto & p : pending) assert(p.second != data);
+            pending.emplace_back(c.expert, static_cast<const uint8_t *>(data));
+        };
+        auto fence = [&]() noexcept {
+            ++fences;
+            for (const auto & p : pending) {
+                assert(p.first == completed++);
+                for (std::size_t i = 0; i < 1024; ++i) assert(p.second[i] == p.first);
+            }
+            pending.clear();
+        };
+        assert(pipeline.run_fenced(chunks, 3, read, enqueue, fence));
+        assert(completed == 10 && fences == 4 && pending.empty());
+        completed = fences = 0;
+        auto fail_read = [&](const expert_chunk & c, void * data, std::size_t cap) {
+            return c.expert != 1 && read(c, data, cap);
+        };
+        assert(!pipeline.run_fenced(chunks, 3, fail_read, enqueue, fence));
+        assert(completed == 1 && fences == 1 && pending.empty());
+        completed = fences = 0;
+        try {
+            pipeline.run_fenced(chunks, 3, read, [&](const expert_chunk & c, const void * data) {
+                enqueue(c, data);
+                if (c.expert == 1) throw std::runtime_error("partial enqueue");
+            }, fence);
+            assert(false);
+        } catch (const std::runtime_error &) {}
+        assert(completed == 2 && fences == 1 && pending.empty());
+        completed = fences = 0;
+        assert(pipeline.run_fenced(chunks, 1, read, enqueue, fence));
+        assert(completed == 10 && fences == 10);
+    }
+
     const int fds[] = {open(argv[1], O_RDONLY), open(argv[2], O_RDONLY)};
     assert(fds[0] >= 0 && fds[1] >= 0);
     // Two shards, two 4-byte expert slabs after a 4-byte header.
