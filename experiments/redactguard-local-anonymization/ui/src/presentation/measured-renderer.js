@@ -116,7 +116,7 @@ function drawCase(ctx,s,doc){
   if(ready&&hero.unmatchedTypes){
     fit(ctx,"Type / span mismatch · expected: "+(doc.expectedTypes.join(" · ")||"none"),56,625,968,27,C.amber);
   }
-    text(ctx,ties.length>1?"JOINT BEST RESULT":"BEST OBSERVED RESULT",56,672,27,C.mint,700);
+    text(ctx,ties.length>1?"JOINT BEST MASK COVERAGE":"BEST MASK COVERAGE",56,672,27,C.mint,700);
   if(ties.length>1)text(ctx,ties.length+" of "+COMPARE.length+" tied",1024,672,27,C.muted,500,"right");
   fit(ctx,NAME[hero.model]??hero.model,56,711,968,48,C.white,700);
   if(ready){
@@ -127,7 +127,7 @@ function drawCase(ctx,s,doc){
     text(ctx,hero.extra===0?"✓":"!",56,816,32,hero.extra?C.amber:C.mint,700);
     fit(ctx,second,103,816,921,35,hero.extra?C.amber:C.mint,600);
   }else{
-    text(ctx,"Applying recorded mask…",56,791,34,C.muted,500);
+    text(ctx,"Revealing recorded detections…",56,791,34,C.muted,500);
   }
   rule(ctx,886);
   text(ctx,"OTHER TESTED MODELS",56,909,26,C.muted,700);
@@ -138,7 +138,7 @@ function drawCase(ctx,s,doc){
     fit(ctx,o.label,1024,y,454,29,o.color,600,"right");
     if(i<2)rect(ctx,56,y+49,968,1,C.line);
   });
-  fit(ctx,"Green: detected · Red: missed · Amber: extra",56,1197,968,26,C.muted);
+  fit(ctx,"Green: selected · Red: missed · Amber: extra",56,1197,968,26,C.muted);
 }
 const SHORT={"nemotron-nano-4b":["Nemotron","4B Q4"],"nemotron-nano-4b-q8":["Nemotron","4B Q8"],"qwen3.5-4b-q4km":["Qwen 3.5","4B Q4"],"qwen3.5-9b-q4km":["Qwen 3.5","9B Q4"]};
 function drawDomains(ctx,bundle){
