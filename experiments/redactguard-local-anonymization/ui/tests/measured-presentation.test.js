@@ -2,8 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {FORMAT} from "../src/presentation/model.js";
 import {evidence} from "../src/presentation/evidence.js";
-import {COMPARE,projectCase,projectMeasuredRun,selectCases} from "../src/presentation/measured-evidence.js";
-import {measuredFrameState,measuredVisualFrame,drawMeasuredFrame,measuredTotalFrames} from "../src/presentation/measured-renderer.js";
+import {COMPARE,CASE_SLOTS,validSelection,projectCase,projectMeasuredRun,selectCases} from "../src/presentation/measured-evidence.js";
+import {measuredFrameState,measuredVisualFrame,drawMeasuredFrame,measuredTotalFrames,measuredSceneStart} from "../src/presentation/measured-renderer.js";
 
 // Test fixtures only. These invented masks never enter the studio's evidence API.
 const fixture=(id,profile,text,value)=>({id,profile,text,gold_version:"challenge_v0.1",human_reviewed:false,entities:value?[{pii_type:"health_condition",value}]:[]});
@@ -11,6 +11,8 @@ const fixtures=[
   fixture("hc01-pos","healthcare","Diagnosis: diabetes","diabetes"),
   fixture("hc01-neg","healthcare","Public article: diabetes",null),
   fixture("fc03-pos","financial","Invoice reference: A123","A123"),
+  fixture("lc04-pos","legal","Hearing: 21/11/2026","21/11/2026"),
+  fixture("gc03-pos","general","Appointment: 03/10/2026","03/10/2026"),
 ];
 const span=(text,value)=>({start:text.indexOf(value),end:text.indexOf(value)+value.length,value,pii_type:"health_condition"});
 function document(f,i){
@@ -18,7 +20,7 @@ function document(f,i){
   const gold=value?[span(f.text,value)]:[];
   const output=i===1?[span(f.text,"diabetes")]:gold;
   const model=redactions=>({valid:true,redactions,redactionsCount:redactions.length});
-  return {text:f.text,textStatus:"verified",gold,models:{[COMPARE[0]]:model(i===1?[]:[]),[COMPARE[1]]:model(output)}};
+  return {text:f.text,textStatus:"verified",gold,models:Object.fromEntries(COMPARE.map((id,j)=>[id,model(j===1?output:[])]))};
 }
 function detail(){
   return {
@@ -51,11 +53,16 @@ test("reject private/unverified cases, invalid offsets and changed gold",()=>{
     const d=document(f,0);mutate(d);assert.equal(projectCase(f,d),null);
   }
 });
-test("select three distinct informative cases and require exact measured cohort",()=>{
+test("select five sector-specific cases and require exact measured cohort",()=>{
   const bundle=projectMeasuredRun(detail(),fixtures);
-  assert.deepEqual(bundle.selected,["hc01-pos","hc01-neg","fc03-pos"]);
-  assert.equal(bundle.cases.length,3);
-  assert.equal(selectCases(bundle.cases).length,3);
+  assert.deepEqual(bundle.selected,["hc01-pos","hc01-neg","fc03-pos","lc04-pos","gc03-pos"]);
+  assert.equal(bundle.cases.length,5);
+  assert.equal(CASE_SLOTS.length,5);
+  assert.ok(validSelection(bundle.cases,bundle.selected));
+  assert.equal(validSelection(bundle.cases,[...bundle.selected].reverse()),false);
+  assert.equal(bundle.cases[0].bestModels[0],COMPARE[1]);
+  assert.equal(bundle.cases[1].bestModels.length,3);
+  assert.equal(selectCases(bundle.cases).length,5);
   for(const mutate of [
     d=>d.manifest.run_id="different",
     d=>d.manifest.benchmark_commit="different",
@@ -66,14 +73,15 @@ test("select three distinct informative cases and require exact measured cohort"
     const d=detail();mutate(d);assert.throws(()=>projectMeasuredRun(d,fixtures));
   }
 });
-test("20-second renderer holds final masks and reuses identical visual frames",()=>{
-  assert.equal(measuredTotalFrames,500);
-  assert.equal(measuredFrameState(499).index,3);
-  assert.equal(measuredFrameState(124).reveal,1);
-  assert.equal(measuredFrameState(125).reveal,0);
-  assert.equal(measuredVisualFrame(124),40);
-  assert.equal(measuredVisualFrame(499),398);
-  assert.throws(()=>measuredFrameState(500));
+test("25-second sector renderer holds masks and reuses identical visual frames",()=>{
+  assert.equal(measuredTotalFrames,625);
+  assert.equal(measuredSceneStart(5),500);
+  assert.equal(measuredFrameState(624).index,5);
+  assert.equal(measuredFrameState(99).reveal,1);
+  assert.equal(measuredFrameState(100).reveal,0);
+  assert.equal(measuredVisualFrame(99),27);
+  assert.equal(measuredVisualFrame(624),523);
+  assert.throws(()=>measuredFrameState(625));
   const bundle=projectMeasuredRun(detail(),fixtures);
   const fake=()=>{
     const calls=[];
@@ -83,12 +91,12 @@ test("20-second renderer holds final masks and reuses identical visual frames",(
     });
     return {calls,canvas:{...FORMAT,getContext:()=>ctx}};
   };
-  for(let n=0;n<500;n++){
+  for(let n=0;n<625;n++){
     const a=measuredFrameState(n),b=measuredFrameState(measuredVisualFrame(n));
     assert.equal(a.index,b.index);
-    assert.equal(a.index===3?a.bars:a.reveal,b.index===3?b.bars:b.reveal);
+    assert.equal(a.id==="verdict"?a.bars:a.reveal,b.id==="verdict"?b.bars:b.reveal);
   }
-  for(const n of [0,20,124,125,249,250,374,375,499]){
+  for(const n of [0,20,99,100,199,200,299,300,399,400,499,500,624]){
     const a=fake();drawMeasuredFrame(a.canvas,n,bundle);
     assert.ok(a.calls.some(c=>c[0]==="fillText"));
   }
