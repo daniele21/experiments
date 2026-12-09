@@ -8,14 +8,14 @@ const query=new URLSearchParams(location.search);
 const measured=query.get("mode")==="measured";
 let bundle=null,selected=null;
 if(measured){
-  $("studio-title").textContent="One document. Measured protection.";
+  $("studio-title").textContent="One document. Measured detection.";
   $("studio-description").textContent="Five measured synthetic use cases, model performance by domain and a risk-based decision guide.";
   $("scope-duration").textContent="30 seconds · 25 fps";
-  $("evidence-notice").textContent="Verified original synthetic cases and actual model masks from the exact reviewed Hard Cases run. Character coverage is not span precision. Review before sharing.";
+  $("evidence-notice").textContent="Verified synthetic test inputs and recorded model detections. Text remains visible for diagnostic review, not anonymized output. Character coverage is not span precision.";
   try {
     const response=await fetch("/api/presentation-evidence",{cache:"no-store"});
     const result=await response.json();
-    if(!response.ok||result.version!==4||!Array.isArray(result.domains)||result.domains.length!==4||!validSelection(result.cases,result.selected))throw Error(result.error??"Invalid measured evidence");
+    if(!response.ok||result.version!==5||!Array.isArray(result.domains)||result.domains.length!==4||!validSelection(result.cases,result.selected))throw Error(result.error??"Invalid measured evidence");
     bundle=result;selected=query.has("cases")?query.get("cases").split(","):[...result.selected];
     if(!validSelection(bundle.cases,selected))throw Error("Choose one verified case per sector slot");
   } catch(error) {
