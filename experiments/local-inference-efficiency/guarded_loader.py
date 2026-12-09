@@ -36,8 +36,9 @@ SWEEP_WINDOW_BYTES=256*MIB
 SWEEP_HASH_PAGING=64*MIB
 PROFILES={"serial-1g":(1024,0),"serial-2g":(2048,0),"pipeline-1w":(1024,1),"pipeline-2w":(1024,2),"pipeline-batched-2w":(1024,2),"pipeline-4w":(1024,4),"pipeline-2w-2g":(2048,2),
           "pipeline-2w-4g":(4096,2),"pipeline-2w-6g":(6144,2),"pipeline-2w-8g":(8192,2),
-          "prefill-adaptive":(1024,2),"prefill-compact":(1024,2),"prefill-compact-3w":(1024,2),"prefill-lookahead":(1024,2)}
-PREFILL_MODES={"prefill-adaptive":"adaptive","prefill-compact":"compact","prefill-compact-3w":"compact","prefill-lookahead":"lookahead"}
+          "prefill-adaptive":(1024,2),"prefill-compact":(1024,2),"prefill-compact-3w":(1024,2),"prefill-lookahead":(1024,2),"prefill-baseline-64":(1024,2),"prefill-compact-3w-64":(1024,2)}
+PREFILL_MODES={"prefill-adaptive":"adaptive","prefill-compact":"compact","prefill-compact-3w":"compact","prefill-lookahead":"lookahead","prefill-compact-3w-64":"compact"}
+EXTENDED_PREFILL_PROFILES=("prefill-baseline-64","prefill-compact-3w-64")
 
 def profile_caps(name):
     cache,_=PROFILES[name]
@@ -49,10 +50,11 @@ def profile_config(name):
     cache,workers=PROFILES[name]
     mode=PREFILL_MODES.get(name,"standard")
     single,total=profile_caps(name)
-    return {"ctx":1024,"batch":32,"ubatch":32 if mode!="standard" else 8,"expert_cache_mib":cache,
+    extended=name in EXTENDED_PREFILL_PROFILES
+    return {"ctx":1024,"batch":64 if extended else 32,"ubatch":(64 if extended else 32) if mode!="standard" else 8,"expert_cache_mib":cache,
             "file_only_moe":True,"file_only_ple":True,"io_pipeline":bool(workers),
             "io_workers":workers,"batched_upload":name=="pipeline-batched-2w","adaptive_prefill":mode!="standard",
-            "prefill_mode":mode,"compact_wave_limit":3 if name=="prefill-compact-3w" else 2 if mode in ("compact","lookahead") else 0,"single_cap_bytes":single,"payload_cap_bytes":total}
+            "prefill_mode":mode,"compact_wave_limit":3 if name in ("prefill-compact-3w","prefill-compact-3w-64") else 2 if mode in ("compact","lookahead") else 0,"single_cap_bytes":single,"payload_cap_bytes":total}
 
 def io_summary(raw):
     # Match the cache owner's final bounded summary. Counts are logical
@@ -251,7 +253,7 @@ def artifact(directory,source,tree,sha,*,generate=False,comparison_kind=None):
               "scope":"isolated_actual_load_only","inference_exercised":False,"serving_authorized":False}
     if generate:
         expected.update(schema="experiments-qwen4-guarded-loader-artifact-v10",single_cap_bytes=MAX_SINGLE,payload_cap_bytes=MAX_TOTAL,
-                        scope="isolated_load_or_bounded_inference",max_generated_tokens=64,prefill_probe_tokens=[1,4,8,32],chunked_prefill_32=True,chunked_generation=True,boundary_outputs_probe=True,zero_output_graph_candidate=True,experiment_profiles=list(PROFILES),profile_caps="cache-plus-4g-v1",prefill_modes=True)
+                        scope="isolated_load_or_bounded_inference",max_generated_tokens=64,prefill_probe_tokens=[1,4,8,32,64],chunked_prefill_32=True,chunked_generation=True,boundary_outputs_probe=True,zero_output_graph_candidate=True,experiment_profiles=list(PROFILES),profile_caps="cache-plus-4g-v1",prefill_modes=True)
     if comparison_kind:
         expected={"schema":"experiments-qwen4-comparison-artifact/v1","kind":comparison_kind,
                   "native_tree":tree,"upstream_commit":vi.UPSTREAM,"binary_sha256":sha}
@@ -338,7 +340,7 @@ def protocol(channel,report,observe,permit,settle,*,generate=False,one=False,pro
         raise Refusal("invalid_chunked_probe")
     if one and probe_tokens is None:
         probe_tokens=1
-    if probe_tokens is not None and (type(probe_tokens) is not int or probe_tokens not in (1,4,8,32) or not generate):
+    if probe_tokens is not None and (type(probe_tokens) is not int or probe_tokens not in (1,4,8,32,64) or not generate):
         raise Refusal("invalid_prefill_probe_size")
     one=probe_tokens is not None
     sequence=0
@@ -430,7 +432,7 @@ def protocol(channel,report,observe,permit,settle,*,generate=False,one=False,pro
             continue
         if generate and phase=="prefill" and kind=="prefill":
             if (set(event)!={"event","prompt_tokens","compute_us"} or type(event["prompt_tokens"]) is not int
-                or not 1<=event["prompt_tokens"]<=(2304 if document else 32) or (one and event["prompt_tokens"]!=probe_tokens)
+                or not 1<=event["prompt_tokens"]<=(2304 if document else 64 if probe_tokens==64 else 32) or (one and event["prompt_tokens"]!=probe_tokens)
                 or (document and event["prompt_tokens"]<1920)
                 or (expected_prompt is not None and event["prompt_tokens"]!=expected_prompt)
                 or (one and stages!=["tokenize","batch_init","first_graph"]) or type(event["compute_us"]) is not int
@@ -558,13 +560,16 @@ def run(args):
     worker_count=1 if getattr(args,"require_single_runner",False) else 0 if comparison else None
     sweep=policy=="reclaim-sweep"
     reclaim_aware=policy in ("reclaim-aware","reclaim-sweep")
-    if policy not in ("strict","reclaim-aware","reclaim-sweep") or (reclaim_aware and not generate) or (config["expert_cache_mib"]>2048 and not sweep) or (profile in PREFILL_MODES and (not one or probe_tokens!=32 or strategy!="native" or not sweep)):
+    extended=profile in EXTENDED_PREFILL_PROFILES
+    if extended != (one and probe_tokens==64) or (extended and (strategy!="native" or not sweep or comparison is not None)):
+        raise Refusal("invalid_extended_prefill_profile")
+    if policy not in ("strict","reclaim-aware","reclaim-sweep") or (reclaim_aware and not generate) or (config["expert_cache_mib"]>2048 and not sweep) or (profile in PREFILL_MODES and (not one or probe_tokens!=(64 if extended else 32) or strategy!="native" or not sweep)):
         raise Refusal("invalid_memory_policy")
     if not generate and profile!="serial-1g":
         raise Refusal("profile_requires_inference")
     if strategy not in ("native","chunked","boundary-outputs") or (chunked and (not generate or (one and probe_tokens!=32))) or (strategy=="boundary-outputs" and (not one or probe_tokens!=32)):
         raise Refusal("invalid_chunked_probe")
-    if one and (type(probe_tokens) is not int or probe_tokens not in (1,4,8,32)):
+    if one and (type(probe_tokens) is not int or probe_tokens not in (1,4,8,32,64)):
         raise Refusal("invalid_prefill_probe_size")
     report={"schema":"inference-efficiency-run/v1","run_id":uuid.uuid4().hex,
             "created_at":dt.datetime.now(dt.timezone.utc).isoformat(),"campaign":"qwen4-35b-a3b",
