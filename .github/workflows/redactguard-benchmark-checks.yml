@@ -95,6 +95,8 @@ jobs:
           done
           cat /tmp/redactguard-ui.log
           exit 1
+      - name: Check minimal research typography across synthetic cases
+        run: node tests/minimal-presentation-browser.mjs
       - name: Capture video-native scene phases
         run: npm run demo:presentation -- --output ../results/ci-presentation-review --plan-only
       - uses: actions/upload-artifact@v4
