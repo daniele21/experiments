@@ -36,7 +36,7 @@ try{
   const contract=await page.evaluate(()=>({format:window.presentation.format,totalFrames:window.presentation.totalFrames,mode:window.presentation.mode,source:window.presentation.source}));
   if(JSON.stringify(contract.format)!==JSON.stringify(FORMAT)||contract.totalFrames!==totalFrames||contract.mode!==(a.measured?"measured":"illustrative"))throw Error("Presentation contract mismatch");
   const frame=async n=>Buffer.from(await page.evaluate(n=>window.presentation.draw(n),n),"base64");
-  const storyboard={version:1,profile:a.measured?"redactguard-sector-showcase-v3":"redactguard-visual-prototype",...FORMAT,totalFrames,scenes:SCENES.map((s,i)=>({...s,startFrame:sceneStart(i),frames:s.seconds*FORMAT.fps,evidence:i===SCENES.length-1?"published-aggregate":a.measured?"actual-synthetic-model-mask":"fictional-illustration",...(a.measured&&i<SCENES.length-1?{caseId:contract.source.selected[i]}:{})})),source:evidence,caseSelection:contract.source};
+  const storyboard={version:1,profile:a.measured?"redactguard-decision-showcase-v4":"redactguard-visual-prototype",...FORMAT,totalFrames,scenes:SCENES.map((s,i)=>({...s,startFrame:sceneStart(i),frames:s.seconds*FORMAT.fps,evidence:i===SCENES.length-1?"published-aggregate":a.measured?"actual-synthetic-model-mask":"fictional-illustration",...(a.measured&&i<SCENES.length-1?{caseId:contract.source.selected[i]}:{})})),source:evidence,caseSelection:contract.source};
   await save("storyboard.json",storyboard);
   for(const [i,s] of SCENES.entries()){
     for(const [phase,fraction] of [["start",0],["mid",.5],["end",1]]){
