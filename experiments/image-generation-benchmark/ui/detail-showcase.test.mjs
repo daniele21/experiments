@@ -1,3 +1,4 @@
+import {buildLocalEvidence,timeLabel} from "./src/local-evidence.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {collectTriplets,resolveSelections,makeDetailScenes} from "./src/detail-showcase.js";
@@ -112,4 +113,26 @@ test("last-reveal ends on the last distinct subject with exactly five seconds pe
   assert.equal(makeDetailScenes(selected,30,"push-in").length,6);
   assert.throws(()=>makeDetailScenes(selected,14,"push-in","last-reveal"),/three seconds/);
   assert.throws(()=>makeDetailScenes(selected,25,"push-in","unknown"),/ending/);
+});
+
+test("local evidence uses all matched samples and median of per-case stage sums",()=>{
+  const runId="run-1",prompts=Array.from({length:10},(_,i)=>"prompt"+i),pairs=[],rows=[];
+  for(const model of ["flux","qwen"])for(const [i,promptId] of prompts.entries()){
+    const pair={model,promptId};
+    for(const [role,suffix,ms] of [["original","",(i<5?100:300)*1000],["refined","-sr4",(i<5?300:100)*1000],["control","-lanczos4",800]]){
+      const model_key="hr-"+model+"-native-1024"+suffix,id=model_key+"-"+promptId;
+      pair[role]={id,sha256:"a".repeat(64)};
+      rows.push({run_id:runId,artifact_id:id,artifact_sha256:pair[role].sha256,model_key,prompt_id:promptId,sample_index:0,valid:true,latency_ms:ms});
+    }
+    pairs.push(pair);
+  }
+  const input={runId,pairs,rows,manifest:{parameters:{profile:"highres_showcase",prompt_ids:prompts,outputs_per_prompt:1}},hardware:{runId,computer:"Mac mini M6",memoryGiB:32}};
+  const e=buildLocalEvidence(input);
+  assert.equal(e.samples,20);assert.equal(e.frames,125);
+  assert.equal(e.generationSeconds,200);assert.equal(e.srSeconds,200);assert.equal(e.combinedSeconds,400);
+  assert.equal(timeLabel(345.359),"5m 45s");
+  assert.throws(()=>buildLocalEvidence({...input,hardware:{...input.hardware,runId:"other"}}),/run-bound/);
+  assert.throws(()=>buildLocalEvidence({...input,rows:rows.slice(1)}),/Incomplete/);
+  rows[0].latency_ms=0;
+  assert.throws(()=>buildLocalEvidence(input),/invalid matched stage/);
 });
