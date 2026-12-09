@@ -6,6 +6,8 @@ import { fileURLToPath } from "node:url";
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
 import { summarizeCapabilitySuite } from "./src/v2/capabilitySummary.js";
+import { evidence as presentationEvidence } from "./src/presentation/evidence.js";
+import { projectMeasuredRun } from "./src/presentation/measured-evidence.js";
 import { resolveBundledDatasetSource, indexBenchmarkTexts, canCompareOverviewDocuments } from "./src/v2/datasetText.js";
 
 const UI_ROOT = path.dirname(fileURLToPath(import.meta.url));
@@ -965,6 +967,23 @@ function resultsApi() {
   const middleware = async (request, response, next) => {
     try {
       const url = new URL(request.url, "http://localhost");
+
+      if (url.pathname === "/api/presentation-evidence") {
+        // Only a fixed public synthetic dataset and the exact reviewed quality run.
+        // Never allow arbitrary run IDs, paths, or raw benchmark output here.
+        if (request.method !== "GET") { sendJson(response, 405, {error:"GET only"}); return; }
+        try {
+          const runs = await discoverRuns();
+          const run = runs.find(r => r.runId === presentationEvidence.runId && r.source === "suite" && r.status === "complete");
+          if (!run) throw Error("Reviewed Hard Cases run missing locally: " + presentationEvidence.runId);
+          const fixtures = await readJsonLines(path.resolve(UI_ROOT, "../data/challenge/cases.jsonl"));
+          const detail = await loadRunFromSummary(run);
+          sendJson(response, 200, projectMeasuredRun(detail, fixtures));
+        } catch (error) {
+          sendJson(response, 422, {error:error.message});
+        }
+        return;
+      }
 
       if (url.pathname === "/api/runs") {
         sendJson(response, 200, { runs: await discoverRuns() });
