@@ -735,9 +735,13 @@ def build_decision_overview(
                 if _number(row.get("primary_value")) is not None
             }
         )
+        # Legacy quality_coverage_datasets counts distinct observed dataset IDs,
+        # not scored (capability_id, dataset_id) pairs. A dataset can appear
+        # under multiple capabilities; cases need not have a numeric score.
         model_dataset_ids = {
             str(case["dataset_id"]) for case in cases_by_model[model_key]
         }
+        # Coverage completeness refers to numeric capability primary values.
         complete = capability_count > 0 and covered_capabilities == capability_count
         quality_score = _mean(capability_values) if capability_values else None
 

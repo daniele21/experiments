@@ -5,9 +5,12 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "demo:highres": "node demo-highres.mjs",
     "build": "vite build",
     "preview": "vite preview",
-    "test": "node --test src/blind.test.js src/theme.test.js src/family-grouping.test.js playground-api.test.js playground-edit.test.js local-edit-transport.test.js live-models.test.js local-runtime-control.test.js src/reference-resize.test.js src/playground-session.test.js src/prompt-compare.test.js"
+    "test": "node --test src/blind.test.js src/theme.test.js src/family-grouping.test.js playground-api.test.js playground-edit.test.js local-edit-transport.test.js live-models.test.js local-runtime-control.test.js src/reference-resize.test.js src/playground-session.test.js src/prompt-compare.test.js src/studio-model.test.js src/impact-model.test.js src/workspace-model.test.js demo-server.test.mjs demo-roi.test.mjs presentation-model.test.mjs detail-showcase.test.mjs",
+    "demo:render": "node render-presentation.mjs",
+    "demo:detail": "node detail-showcase.mjs"
   },
   "dependencies": {
     "react": "19.0.0",

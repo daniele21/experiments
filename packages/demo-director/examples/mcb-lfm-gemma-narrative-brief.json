@@ -1,0 +1,57 @@
+{
+  "version": 1,
+  "experiment": "mcb",
+  "models": [
+    "gemma-4-12b-it-q4km",
+    "lfm2.5-24b-a2b-ud-q4-k-xl"
+  ],
+  "editorial_angle": "custom",
+  "duration_seconds": "auto",
+  "format": "4:5",
+  "audience": "linkedin",
+  "style": "clean",
+  "editorial_note": "LFM leads on math dataset v3 (92.5 vs 65), but Gemma leads on v2 (80 vs 75). Show the observed latency and peak process RSS trade-off. Both models have 508 observed cases and the same reported host type, runtime and generation settings; matched case identities and controlled execution are not established. Do not infer a causal architecture effect. Use exact dataset versions. No standalone coverage or frontier scene.",
+  "scenes": [
+    {
+      "view": "capabilities",
+      "tasks": [
+        "mathematical-reasoning-v2::math-reasoning-controlled-v3"
+      ],
+      "role": "hook",
+      "message": {
+        "claim": "task_delta",
+        "expected": 27.5
+      },
+      "emphasis": "task_delta"
+    },
+    {
+      "view": "capabilities",
+      "tasks": [
+        "mathematical-reasoning-v2::math-reasoning-controlled-v2"
+      ],
+      "role": "contrast",
+      "message": {
+        "claim": "task_delta",
+        "expected": -5
+      },
+      "emphasis": "task_delta"
+    },
+    {
+      "view": "latency",
+      "role": "tradeoff",
+      "message": {
+        "claim": "latency_ratio",
+        "expected": 2.83
+      },
+      "emphasis": "latency_ratio"
+    },
+    {
+      "view": "resources",
+      "role": "takeaway",
+      "message": {
+        "claim": "memory_difference"
+      },
+      "emphasis": "memory_difference"
+    }
+  ]
+}

@@ -1,0 +1,94 @@
+{
+  "prompts": [
+    {
+      "prompt_id": "hs-eye-macro",
+      "category": "portraits",
+      "difficulty": "hard",
+      "prompt": "Editorial close portrait of an adult with a green eye near the center, clear radial iris fibers, individual eyelashes and natural freckles. Sharp focus across eye and surrounding skin, natural light, no beauty smoothing.",
+      "expectations": {},
+      "negative_constraints": [],
+      "evaluators": []
+    },
+    {
+      "prompt_id": "hs-bird-feathers",
+      "category": "nature",
+      "difficulty": "hard",
+      "prompt": "Close-up of a colorful kingfisher perched on a branch, sharp feather barbs and overlapping plumage across its head and wing, realistic natural light, no motion blur.",
+      "expectations": {},
+      "negative_constraints": [],
+      "evaluators": []
+    },
+    {
+      "prompt_id": "hs-mechanical-watch",
+      "category": "products",
+      "difficulty": "hard",
+      "prompt": "Macro product photograph of an open mechanical watch movement, fine brass gears, polished steel teeth, screws and engraved patterns, high depth of field, no legible branding.",
+      "expectations": {},
+      "negative_constraints": [],
+      "evaluators": []
+    },
+    {
+      "prompt_id": "hs-embroidered-fabric",
+      "category": "microtextures",
+      "difficulty": "hard",
+      "prompt": "Close-up photograph of richly embroidered blue and ochre woven linen, individual colored threads, crossing stitches and fine fibers, even directional illumination, sharp texture across frame.",
+      "expectations": {},
+      "negative_constraints": [],
+      "evaluators": []
+    },
+    {
+      "prompt_id": "hs-animal-fur",
+      "category": "nature",
+      "difficulty": "hard",
+      "prompt": "Close portrait of a long-haired tabby cat, individual whiskers and overlapping fur strands around cheek and forehead, detailed eyes, natural colors, sharp focus.",
+      "expectations": {},
+      "negative_constraints": [],
+      "evaluators": []
+    },
+    {
+      "prompt_id": "hs-gothic-facade",
+      "category": "architecture",
+      "difficulty": "hard",
+      "prompt": "Front-facing close architectural photograph of ornate Gothic stone tracery and carved foliage on a cathedral facade, fine weathering, repeating sharp geometric details, even daylight.",
+      "expectations": {},
+      "negative_constraints": [],
+      "evaluators": []
+    },
+    {
+      "prompt_id": "hs-leaf-veins",
+      "category": "nature",
+      "difficulty": "hard",
+      "prompt": "Macro photograph of a backlit green leaf with intricate branching veins, translucent cells and tiny water droplets, sharp focus throughout, realistic texture.",
+      "expectations": {},
+      "negative_constraints": [],
+      "evaluators": []
+    },
+    {
+      "prompt_id": "hs-insect-macro",
+      "category": "nature",
+      "difficulty": "hard",
+      "prompt": "Sharp macro photograph of a dragonfly head and wings, compound eye facets, fine wing veins and tiny hairs, natural light, detailed but biologically plausible.",
+      "expectations": {},
+      "negative_constraints": [],
+      "evaluators": []
+    },
+    {
+      "prompt_id": "hs-electronic-board",
+      "category": "products",
+      "difficulty": "hard",
+      "prompt": "Macro photograph of a dense electronic circuit board, solder joints, fine copper traces and small rectangular components, perpendicular perspective, deep focus, no prominent text.",
+      "expectations": {},
+      "negative_constraints": [],
+      "evaluators": []
+    },
+    {
+      "prompt_id": "hs-weathered-wood",
+      "category": "microtextures",
+      "difficulty": "hard",
+      "prompt": "Close photograph of weathered wood with layered grain, small cracks and exposed fibers, side lighting, authentic texture and restrained natural color.",
+      "expectations": {},
+      "negative_constraints": [],
+      "evaluators": []
+    }
+  ]
+}

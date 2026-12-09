@@ -5,12 +5,13 @@ on:
     paths:
       - "experiments/image-generation-benchmark/**"
       - "packages/benchmark-core/**"
+      - "packages/demo-director/**"
       - ".github/workflows/imagegen-benchmark-checks.yml"
   workflow_dispatch:
 
 jobs:
   imagegen-foundation:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     defaults:
       run:
         working-directory: experiments/image-generation-benchmark
@@ -33,7 +34,7 @@ jobs:
         run: python -m pip install --disable-pip-version-check uv
 
       - name: Sync dependencies
-        run: uv sync --extra dev
+        run: uv sync --locked --extra dev
 
       - name: Ruff
         run: uv run ruff check src tests
@@ -52,3 +53,75 @@ jobs:
       - name: Build React dashboard
         working-directory: experiments/image-generation-benchmark/ui
         run: npm run build
+
+      - name: Workspace browser acceptance
+        working-directory: experiments/image-generation-benchmark/ui
+        run: |
+          command -v ffmpeg >/dev/null && command -v ffprobe >/dev/null || (sudo apt-get update && sudo apt-get install -y ffmpeg)
+          npm install --no-save --package-lock=false playwright@1.56.1
+          npx playwright install --with-deps chromium
+          npm run dev -- --host 127.0.0.1 > /tmp/imagegen-vite.log 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:5173 >/dev/null; then break; fi
+            sleep 1
+          done
+          node workspace-browser.mjs
+
+  demo-director:
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: packages/demo-director
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install browser dependencies
+        run: |
+          command -v ffmpeg >/dev/null && command -v ffprobe >/dev/null || (sudo apt-get update && sudo apt-get install -y ffmpeg)
+          npm install --no-audit --no-fund
+          npx playwright install --with-deps chromium
+      - name: Director contracts
+        run: npm test
+      - name: Independent app acceptance
+        run: npm run test:browser
+      - name: Editorial rendering acceptance
+        run: npm run test:editorial
+
+  mcb-director:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install MCB dashboard dependencies
+        working-directory: experiments/model-capability-benchmark/dashboard
+        # The existing MCB lock has a picomatch peer-resolution inconsistency
+        # under npm 10. Resolve in this disposable compatibility job only.
+        run: npm install --no-package-lock --no-audit --no-fund
+      - name: Build MCB dashboard
+        working-directory: experiments/model-capability-benchmark/dashboard
+        run: npm run build
+      - name: Install Director dependencies
+        working-directory: packages/demo-director
+        run: |
+          command -v ffmpeg >/dev/null && command -v ffprobe >/dev/null || (sudo apt-get update && sudo apt-get install -y ffmpeg)
+          npm install --no-audit --no-fund
+          npx playwright install --with-deps chromium
+      - name: MCB real UI acceptance (fixture data only)
+        run: |
+          cd experiments/model-capability-benchmark/dashboard
+          npm run dev -- --host 127.0.0.1 --port 5175 --strictPort > /tmp/mcb-director-vite.log 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:5175 >/dev/null; then break; fi
+            sleep 1
+          done
+          cd ../../../packages/demo-director
+          node test/mcb-browser.mjs
+          node test/mcb-compiler-browser.mjs

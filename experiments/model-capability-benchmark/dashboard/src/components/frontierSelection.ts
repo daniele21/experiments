@@ -11,6 +11,12 @@ function isMeasured(value: unknown): value is number {
   return typeof value === 'number' && Number.isFinite(value);
 }
 
+/** Lower resource and higher quality, with at least one strict improvement. */
+export function observedDominates(resource:unknown,quality:unknown,targetResource:unknown,targetQuality:unknown):boolean {
+  return isMeasured(resource)&&isMeasured(quality)&&isMeasured(targetResource)&&isMeasured(targetQuality)&&
+    resource<=targetResource&&quality>=targetQuality&&(resource<targetResource||quality>targetQuality);
+}
+
 /**
  * The projected Pareto flags describe the full dataset. Filtered visualizations
  * must compare only the current cohort, otherwise removed models can still
@@ -21,16 +27,7 @@ export function recalculateFrontier(points: FrontierPoint[]): FrontierPoint[] {
     const flags = RESOURCE_METRICS.map(([metric]) => {
       const resource = point[metric];
       if (!isMeasured(resource) || !isMeasured(point.quality)) return false;
-      return !points.some((other) => {
-        const otherResource = other[metric];
-        return (
-          isMeasured(otherResource) &&
-          isMeasured(other.quality) &&
-          otherResource <= resource &&
-          other.quality >= point.quality! &&
-          (otherResource < resource || other.quality > point.quality!)
-        );
-      });
+      return !points.some(other => observedDominates(other[metric],other.quality,resource,point.quality));
     });
     return {
       ...point,

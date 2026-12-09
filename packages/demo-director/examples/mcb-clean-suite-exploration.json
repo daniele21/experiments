@@ -1,0 +1,264 @@
+{
+  "version": 1,
+  "application": {
+    "origin": "http://127.0.0.1:5175",
+    "path": "/compare?modelA=qwen3.8-27b-ud-q4km-thinking&modelB=inkling-2-mini-ud-q4km&presentation=latency&clean=1"
+  },
+  "viewport": {
+    "width": 1280,
+    "height": 1350,
+    "deviceScaleFactor": 2
+  },
+  "states": [
+    {
+      "id": "capabilities",
+      "path": "/compare?modelA=qwen3.8-27b-ud-q4km-thinking&modelB=inkling-2-mini-ud-q4km&presentation=capabilities&clean=1",
+      "actions": [
+        {
+          "type": "wait-visible",
+          "target": {
+            "css": "[data-testid=\"mcb-presentation\"][data-clean=\"true\"][data-view=\"capabilities\"]"
+          }
+        },
+        {
+          "type": "wait-visible",
+          "target": {
+            "css": ".mp-clean-legend > div[title=\"qwen3.8-27b-ud-q4km-thinking\"]"
+          }
+        },
+        {
+          "type": "wait-visible",
+          "target": {
+            "css": ".mp-clean-legend > div[title=\"inkling-2-mini-ud-q4km\"]"
+          }
+        }
+      ],
+      "rejectVisible": [
+        {
+          "testId": "presentation-fixture"
+        }
+      ],
+      "candidates": [
+        {
+          "id": "clean-panel",
+          "camera": {
+            "type": "element",
+            "target": {
+              "testId": "mcb-presentation"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "metrics",
+      "path": "/compare?modelA=qwen3.8-27b-ud-q4km-thinking&modelB=inkling-2-mini-ud-q4km&presentation=metrics&clean=1",
+      "actions": [
+        {
+          "type": "wait-visible",
+          "target": {
+            "css": "[data-testid=\"mcb-presentation\"][data-clean=\"true\"][data-view=\"metrics\"]"
+          }
+        },
+        {
+          "type": "wait-visible",
+          "target": {
+            "css": ".mp-clean-legend > div[title=\"qwen3.8-27b-ud-q4km-thinking\"]"
+          }
+        },
+        {
+          "type": "wait-visible",
+          "target": {
+            "css": ".mp-clean-legend > div[title=\"inkling-2-mini-ud-q4km\"]"
+          }
+        }
+      ],
+      "rejectVisible": [
+        {
+          "testId": "presentation-fixture"
+        }
+      ],
+      "candidates": [
+        {
+          "id": "clean-panel",
+          "camera": {
+            "type": "element",
+            "target": {
+              "testId": "mcb-presentation"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "resources",
+      "path": "/compare?modelA=qwen3.8-27b-ud-q4km-thinking&modelB=inkling-2-mini-ud-q4km&presentation=resources&clean=1",
+      "actions": [
+        {
+          "type": "wait-visible",
+          "target": {
+            "css": "[data-testid=\"mcb-presentation\"][data-clean=\"true\"][data-view=\"resources\"]"
+          }
+        },
+        {
+          "type": "wait-visible",
+          "target": {
+            "css": ".mp-clean-legend > div[title=\"qwen3.8-27b-ud-q4km-thinking\"]"
+          }
+        },
+        {
+          "type": "wait-visible",
+          "target": {
+            "css": ".mp-clean-legend > div[title=\"inkling-2-mini-ud-q4km\"]"
+          }
+        }
+      ],
+      "rejectVisible": [
+        {
+          "testId": "presentation-fixture"
+        }
+      ],
+      "candidates": [
+        {
+          "id": "clean-panel",
+          "camera": {
+            "type": "element",
+            "target": {
+              "testId": "mcb-presentation"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "evidence",
+      "path": "/compare?modelA=qwen3.8-27b-ud-q4km-thinking&modelB=inkling-2-mini-ud-q4km&presentation=evidence&clean=1",
+      "actions": [
+        {
+          "type": "wait-visible",
+          "target": {
+            "css": "[data-testid=\"mcb-presentation\"][data-clean=\"true\"][data-view=\"evidence\"]"
+          }
+        },
+        {
+          "type": "wait-visible",
+          "target": {
+            "css": ".mp-clean-legend > div[title=\"qwen3.8-27b-ud-q4km-thinking\"]"
+          }
+        },
+        {
+          "type": "wait-visible",
+          "target": {
+            "css": ".mp-clean-legend > div[title=\"inkling-2-mini-ud-q4km\"]"
+          }
+        }
+      ],
+      "rejectVisible": [
+        {
+          "testId": "presentation-fixture"
+        }
+      ],
+      "candidates": [
+        {
+          "id": "clean-panel",
+          "camera": {
+            "type": "element",
+            "target": {
+              "testId": "mcb-presentation"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "latency",
+      "path": "/compare?modelA=qwen3.8-27b-ud-q4km-thinking&modelB=inkling-2-mini-ud-q4km&presentation=latency&clean=1",
+      "actions": [
+        {
+          "type": "wait-visible",
+          "target": {
+            "css": "[data-testid=\"mcb-presentation\"][data-clean=\"true\"][data-view=\"latency\"]"
+          }
+        }
+      ],
+      "rejectVisible": [
+        {
+          "testId": "presentation-fixture"
+        }
+      ],
+      "candidates": [
+        {
+          "id": "clean-panel",
+          "camera": {
+            "type": "element",
+            "target": {
+              "testId": "mcb-presentation"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "memory",
+      "path": "/compare?modelA=qwen3.8-27b-ud-q4km-thinking&modelB=inkling-2-mini-ud-q4km&presentation=memory&clean=1",
+      "actions": [
+        {
+          "type": "wait-visible",
+          "target": {
+            "css": "[data-testid=\"mcb-presentation\"][data-clean=\"true\"][data-view=\"memory\"]"
+          }
+        }
+      ],
+      "rejectVisible": [
+        {
+          "testId": "presentation-fixture"
+        }
+      ],
+      "candidates": [
+        {
+          "id": "clean-panel",
+          "camera": {
+            "type": "element",
+            "target": {
+              "testId": "mcb-presentation"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "frontier",
+      "path": "/frontier?clean=1&metric=latency_p50_ms",
+      "actions": [
+        {
+          "type": "wait-visible",
+          "target": {
+            "testId": "mcb-frontier-presentation"
+          }
+        },
+        {
+          "type": "wait-visible",
+          "target": {
+            "css": ".mp-clean-plot .mp-scatter"
+          }
+        }
+      ],
+      "rejectVisible": [
+        {
+          "testId": "presentation-fixture"
+        }
+      ],
+      "candidates": [
+        {
+          "id": "clean-panel",
+          "camera": {
+            "type": "element",
+            "target": {
+              "testId": "mcb-frontier-presentation"
+            }
+          }
+        }
+      ]
+    }
+  ]
+}
