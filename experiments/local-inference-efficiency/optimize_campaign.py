@@ -1,0 +1,201 @@
+"""Fixed, sequential Qwen4 optimization campaign. No download or serving.
+
+Run only from a reviewed clean checkout on the exclusive Mac lane, with a
+trusted exact guarded artifact and the already-local verified GGUF bundle.
+"""
+import argparse
+import hashlib
+import json
+from pathlib import Path
+import subprocess
+import time
+from types import SimpleNamespace
+
+import comparison
+import guarded_loader as guard
+import host
+import sweep
+import verify_inputs as vi
+
+ROOT = Path(__file__).resolve().parent
+
+
+def matrix(phase):
+    uploads = [(workload, profile) for workload in ("smoke", "document")
+               for order in comparison.BATCHED_ORDERS for profile in order]
+    screen = [("trace", "pipeline-2w"), ("prefill", "prefill-compact"),
+              ("prefill", "prefill-compact-3w")]
+    screen += [("capacity", p) for p in ("pipeline-2w", "pipeline-2w-2g",
+               "pipeline-2w-4g", "pipeline-2w-6g", "pipeline-2w-8g")]
+    if phase == "screen":
+        return screen
+    if phase == "upload-replicated":
+        return uploads
+    if phase == "all":
+        return uploads + screen
+    raise ValueError("unknown campaign phase")
+
+
+def git(*args):
+    return subprocess.check_output(["git", "-C", str(ROOT), *args], text=True).strip()
+
+
+def trace_result(report):
+    if not report.get("cleanup_complete"):
+        return "fatal", "cleanup_not_confirmed"
+    if report.get("status") != "observed" or not report.get("identity_verified"):
+        return "fatal", report.get("reason", "trace_not_observed")
+    generation = report.get("generation", {})
+    ids = [row["token_id"] for row in generation.get("tokens", [])]
+    digest = hashlib.sha256(json.dumps(ids, separators=(",", ":")).encode()).hexdigest()
+    if not generation.get("complete") or digest != sweep.TOKEN_DIGEST:
+        return "regression", "greedy_reference_mismatch"
+    trace = report.get("public_trace", {})
+    if not trace.get("records") or len(trace.get("results", [])) != 16:
+        return "fatal", "missing_public_trace_summary"
+    return "qualified", "public_trace_aggregate_only"
+
+
+def upload_result(report, profile, workload):
+    outcome, reason = comparison.result(report, profile, workload)
+    if outcome == "observed":
+        m = report["metrics"]
+        chunks, fences = m.get("upload_chunks"), m.get("upload_fences")
+        if (type(chunks) is not int or type(fences) is not int or not 0 < fences <= chunks
+                or (profile == "pipeline-2w" and fences != chunks)):
+            return "excluded", "missing_or_invalid_upload_fence_evidence"
+    return outcome, reason
+
+
+def run(args):
+    expected = matrix(args.phase)
+    dest = Path(args.evidence_dir).resolve()
+    checkout = Path(git("rev-parse", "--show-toplevel")).resolve()
+    if dest == checkout or checkout in dest.parents:
+        raise ValueError("evidence must be outside source checkout")
+    if git("status", "--porcelain", "--untracked-files=all"):
+        raise ValueError("experiment checkout must be clean")
+    if git("rev-parse", "HEAD") != args.expected_source or git("rev-parse", "HEAD^{tree}") != args.expected_tree:
+        raise ValueError("source identity mismatch")
+    guard.artifact(args.candidate_dir, args.expected_source, args.expected_tree,
+                   args.expected_binary_sha256, generate=True)
+    dest.mkdir()
+    rows = []
+    skipped = set()
+    started = time.monotonic()
+    stop = None
+    strict_session = vi.BundleSession(avoid_cache=True)
+    sweep_session = vi.BundleSession()
+    reference = None
+
+    def summary():
+        uploads = comparison.summarize(rows, comparison.BATCHED_PROFILES)
+        return {"schema": "qwen4-optimization-campaign/v1", "phase": args.phase,
+                "source": args.expected_source, "tree": args.expected_tree,
+                "binary_sha256": args.expected_binary_sha256,
+                "planned_trials": len(expected), "trials": rows,
+                "replicated_uploads": uploads, "stopped_reason": stop,
+                "complete": len(rows) == len(expected) and stop is None,
+                "elapsed_s": time.monotonic()-started, "serving_authorized": False}
+
+    def save_summary():
+        temp = dest / "summary.tmp"
+        temp.write_text(json.dumps(summary(), indent=2, allow_nan=False)+"\n")
+        temp.replace(dest / "summary.json")
+
+    try:
+        for index, (workload, profile) in enumerate(expected, 1):
+            # Leave time for guarded cleanup before the existing 45 minute
+            # central job deadline. Do not start a child if insufficient time.
+            limit = 600 if workload == "document" else 180
+            if time.monotonic()-started + limit > 38*60:
+                raise guard.Refusal("campaign_time_budget")
+            if host.runner_workers() != 1:
+                raise guard.Refusal("shared_runner_busy_or_unavailable")
+            if (workload, profile) in skipped:
+                rows.append({"trial": index, "workload": workload, "profile": profile,
+                             "outcome": "skipped", "reason": "prior_capacity_refusal", "metrics": {}})
+                save_summary()
+                continue
+            request = SimpleNamespace(command="guarded-infer", profile=profile,
+                first_shard=args.first_shard, candidate_dir=args.candidate_dir,
+                expected_source=args.expected_source, expected_tree=args.expected_tree,
+                expected_binary_sha256=args.expected_binary_sha256,
+                require_single_runner=True, memory_policy="strict", prefill_strategy="native")
+            if workload in ("smoke", "document"):
+                request.comparison = workload
+                request.guarded_streaming_artifact = True
+                request.bundle_session = strict_session
+            elif workload == "trace":
+                request.capture_public_trace = True
+            else:
+                if reference is None:
+                    reference = sweep.host_check()
+                else:
+                    sweep.host_check(reference)
+                request.memory_policy = "reclaim-sweep"
+                request.campaign_reference = reference
+                request.bundle_session = sweep_session
+                if workload == "prefill":
+                    request.command = "guarded-prefill"
+                    request.prompt_tokens = 32
+            print(f"QWEN4_OPT_START={index}:{workload}:{profile}", flush=True)
+            report = guard.run(request)
+            # Retain exact partial evidence before evaluating the report.
+            comparison.write(dest / f"trial-{index:02d}-{workload}-{profile}.json", report)
+            if workload in ("smoke", "document"):
+                outcome, reason = upload_result(report, profile, workload)
+            elif workload == "trace":
+                outcome, reason = trace_result(report)
+            else:
+                outcome, reason = sweep.qualify(report, profile,
+                    "prefill" if workload == "prefill" else "generation", args)
+            row = {"trial": index, "workload": workload, "profile": profile,
+                   "outcome": outcome, "reason": reason, "metrics": report.get("metrics", {}),
+                   "effective_config": report.get("effective_config", {}),
+                   "cleanup_complete": report.get("cleanup_complete")}
+            if workload == "trace":
+                row["public_trace"] = report.get("public_trace")
+            rows.append(row)
+            save_summary()
+            print("QWEN4_OPT_RESULT="+json.dumps(row, separators=(",", ":"), allow_nan=False), flush=True)
+            if outcome in ("fatal", "regression", "stop", "excluded"):
+                raise guard.Refusal(reason)
+            if outcome == "refused":
+                skipped.add((workload, profile))
+            if reference is not None:
+                sweep.host_check(reference)
+    except guard.Refusal as exc:
+        stop = str(exc)
+    except (OSError, ValueError, TypeError, KeyError, subprocess.SubprocessError):
+        stop = "campaign_input_or_supervisor_failure"
+    finally:
+        save_summary()
+        print("QWEN4_OPT_SUMMARY="+json.dumps({k:v for k,v in summary().items() if k != "trials"},
+              separators=(",", ":"), allow_nan=False), flush=True)
+    return 0 if summary()["complete"] and any(r["outcome"] in ("qualified","observed") for r in rows) else 1
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--phase", choices=("all","screen","upload-replicated"), default="all")
+    parser.add_argument("--plan", action="store_true")
+    for key in ("first-shard","candidate-dir","expected-source","expected-tree",
+                "expected-binary-sha256","evidence-dir"):
+        parser.add_argument("--"+key)
+    parser.add_argument("--confirm-isolated-campaign", action="store_true")
+    parser.add_argument("--require-single-runner", action="store_true")
+    args = parser.parse_args()
+    if args.plan:
+        print(json.dumps({"phase": args.phase, "matrix": matrix(args.phase),
+                          "physical_inference": False}, indent=2))
+        return 0
+    if not (args.confirm_isolated_campaign and args.require_single_runner and all(
+            getattr(args,k) for k in ("first_shard","candidate_dir","expected_source",
+              "expected_tree","expected_binary_sha256","evidence_dir"))):
+        parser.error("exact local inputs and exclusive runner confirmation required")
+    return run(args)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
