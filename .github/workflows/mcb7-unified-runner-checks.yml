@@ -62,6 +62,7 @@ jobs:
       - name: CLI catalog smoke
         env:
           KORGIS_BASE_URL: http://127.0.0.1:1235/v1
+          DWARFSTAR_BASE_URL: http://127.0.0.1:8080/v1
           OPENAI_API_KEY: ci-placeholder
           MINICPM_API_KEY: ci-placeholder
           TYPESAFE_API_KEY: ci-placeholder

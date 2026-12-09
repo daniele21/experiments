@@ -1250,3 +1250,22 @@ usage when returned; Korgis-specific CPU/RSS telemetry is not available here.
 For core, verify that allocated context covers prompt plus canonical output
 budget, then use `PROFILE=core CAPABILITIES=all CONFIRM_CORE_CONTEXT=yes`.
 Do not treat a different artifact/runtime as a controlled same-weight comparison.
+
+
+### Open the React dashboard after a fresh clone
+
+The development server serves the existing public snapshot directly; there is no
+need to project or run inference first. From this benchmark's directory:
+
+```bash
+cd dashboard
+npm ci
+npm run dev
+```
+
+Refresh the browser after exporting a new snapshot. The local raw run evidence
+is not in Git: reconstruct a complete local run collection before exporting
+for publication. A partial rebuild replaces the local public bundle, so do not
+commit it as a full historical snapshot. Before publishing, run the coverage
+check against the previous main snapshot (see script help) and manually review
+for private content. Do not commit raw runs, archives or generated DuckDB files.
