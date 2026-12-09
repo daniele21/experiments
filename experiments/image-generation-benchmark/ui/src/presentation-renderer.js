@@ -1,5 +1,5 @@
 import {inspectImagePair} from "./demo-roi.js";
-import {FORMAT,MODEL_NAMES,frameState,cropRect} from "./presentation-model.js";
+import {FORMAT,MODEL_NAMES,REVIEW_ZOOMS,frameState,cropRect} from "./presentation-model.js";
 
 const canvas=document.querySelector("#presentation");
 const ctx=canvas.getContext("2d",{alpha:false});
@@ -71,12 +71,12 @@ function chip(value,x,y,align="left"){
   ctx.fillStyle="#101216dd";ctx.beginPath();ctx.roundRect(left,y,width,49,9);ctx.fill();
   text(value,left+18,y+33,25,"#fff",600);
 }
-function layer(img,region){
+function layer(img,region,viewport){
   const c=document.createElement("canvas");c.width=S;c.height=S;
   const g=c.getContext("2d",{alpha:false});
   // Equal display resampling policy for both images. No sharpening or grading.
   g.imageSmoothingEnabled=true;g.imageSmoothingQuality="high";
-  const r=cropRect(region,img.naturalWidth);
+  const r=viewport?Object.fromEntries(Object.entries(viewport).map(([k,v])=>[k,v*img.naturalWidth])):cropRect(region,img.naturalWidth);
   g.drawImage(img,r.x,r.y,r.w,r.h,0,0,S,S);
   return c;
 }
@@ -84,15 +84,18 @@ function draw(scene,frame,cover=false){
   const pair=pairs.get(scene.model);
   if(!pair)throw Error("Model pair not loaded");
   const state=frameState(scene,frame);
-  if(cover)state.split=.5;
-  const key=JSON.stringify([scene.model,scene.region?.x,scene.region?.y,scene.region?.zoom]);
-  if(sceneCache?.key!==key)sceneCache={key,before:layer(pair[0],state.region),after:layer(pair[1],state.region)};
+  if(cover){state.split=.5;state.viewport=undefined;state.showSlider=true;state.focusOpacity=0;state.phase="reveal";}
+  const showSlider=state.showSlider!==false;
+  const key=JSON.stringify([scene.model,scene.region?.x,scene.region?.y,scene.region?.zoom,state.viewport]);
+  if(sceneCache?.key!==key)sceneCache={key,before:layer(pair[0],state.region,state.viewport),after:null};
+  if(showSlider&&!sceneCache.after)sceneCache.after=layer(pair[1],state.region,state.viewport);
   ctx.fillStyle="#131619";ctx.fillRect(0,0,W,H);
   text("LOCAL AI  /  SUPER-RESOLUTION",X,62,24,"#b5bdc6",650);
   text("1024² → 4096²",X,142,66,"#fff",750);
   text(MODEL_NAMES[scene.model]+" + Kandinsky",X,190,29,"#c6cdd5",500);
   ctx.drawImage(sceneCache.before,X,Y);
-  const cut=Math.round(S*state.split);
+  if(showSlider){
+  const cut=Math.min(S-2,Math.max(2,Math.round(S*state.split)));
   ctx.save();ctx.beginPath();ctx.rect(X+cut,Y,S-cut,S);ctx.clip();
   ctx.drawImage(sceneCache.after,X,Y);ctx.restore();
   ctx.fillStyle="#fff";ctx.fillRect(X+cut-2,Y,4,S);
@@ -101,10 +104,20 @@ function draw(scene,frame,cover=false){
   const cx=X+cut,cy=Y+S/2;
   ctx.moveTo(cx-7,cy-7);ctx.lineTo(cx-14,cy);ctx.lineTo(cx-7,cy+7);
   ctx.moveTo(cx+7,cy-7);ctx.lineTo(cx+14,cy);ctx.lineTo(cx+7,cy+7);ctx.stroke();
-  chip("Original · 1024²",X+18,Y+18);
   chip("Kandinsky · 4096²",X+S-18,Y+18,"right");
+  }else if(state.focusOpacity>0){
+    // ROI locator is drawn only during orientation and fades during push-in.
+    const r=cropRect(scene.region,1),v=state.viewport;
+    ctx.save();ctx.beginPath();ctx.rect(X,Y,S,S);ctx.clip();
+    ctx.globalAlpha=state.focusOpacity;ctx.strokeStyle="#fff";ctx.lineWidth=3;
+    ctx.strokeRect(X+(r.x-v.x)/v.w*S,Y+(r.y-v.y)/v.h*S,r.w/v.w*S,r.h/v.h*S);
+    ctx.restore();
+  }
+  chip("Original · 1024²",X+18,Y+18);
   if(scene.title!=="1024² → 4096²")text(scene.title,X,1241,34,"#fff",650);
-  text(scene.region?.zoom?`Zoom ${scene.region.zoom}× · Same crop, matched scale`:scene.region?"Same region. Matched scale.":"16× output pixel count",X,1285,27,"#b5bdc6",500);
+  const zoom=state.viewport?1/state.viewport.w:scene.region?.zoom;
+  const footer=!showSlider?(state.phase==="orient"?"Full image · Locate the detail":`Zoom ${zoom.toFixed(1)}× · Original image`):scene.region?.zoom?`Zoom ${scene.region.zoom}× · Same crop, matched scale`:scene.region?"Same region. Matched scale.":"16× output pixel count";
+  text(footer,X,1285,27,"#b5bdc6",500);
   // Canvas PNG is lossless before the final video encoder.
   return canvas.toDataURL("image/png").split(",")[1];
 }
@@ -113,7 +126,7 @@ async function review(p,count=2){
   const images=await loadPair(p);
   const control=await decode(p.control.url,p.control.sha256,4096);
   const regions=[];
-  for(const zoom of [4,6,8]){
+  for(const zoom of REVIEW_ZOOMS){
     const ranked=await inspectImagePair(images,{count,cropFraction:1/zoom});
     for(const r of ranked){
       const region={...r,zoom};
