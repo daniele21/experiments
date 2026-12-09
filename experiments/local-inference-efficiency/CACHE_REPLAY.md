@@ -33,3 +33,6 @@ does not reconstruct actual allocated slot counts; collect those separately.
 
 ## Guarded capture
 The fixed public raw-greedy smoke can now opt in with `lab.py guarded-infer ... --profile pipeline-2w --require-single-runner --capture-public-trace`. Strict policy only, exact existing binary checks, no user prompts, no document/compact mode. The raw MCT1 remains in the child temporary directory; only aggregate hypothetical replay results appear in the report. It is not a timing-comparable run or native-policy parity proof. File/route caps bound the smoke replay. A separately reviewed central runner request is still required.
+
+## Native policy reference
+Pinned llama.cpp uses eight ClassLRU frequency classes, CRF half-life 128 tokens, a per-layer clock and an age/2^class victim score. The smoke aggregate now includes a Python approximation of that policy in addition to the generic LRU, LFU and future-aware references. It uses token counts from MCT1 records. Float rounding, actual per-bank slots and native hit/miss parity still require verification; this is not a measured improvement over native.
