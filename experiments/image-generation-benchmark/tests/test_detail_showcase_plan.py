@@ -2,7 +2,6 @@ from pathlib import Path
 
 from imagegen_bench.pipelines import build_local_plan, describe_plan
 
-
 ROOT = Path(__file__).resolve().parents[1]
 
 
