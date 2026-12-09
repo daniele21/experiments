@@ -9,8 +9,9 @@ import {MEASURED_SCENES,measuredTotalFrames} from "./src/presentation/measured-r
 import {evidence} from "./src/presentation/evidence.js";
 import {checkEncoder,createFrameEncoder} from "../../../packages/demo-director/src/encoder.mjs";
 import {archiveOutput} from "../../../packages/demo-director/src/archive.mjs";
-const {values:a}=parseArgs({options:{url:{type:"string",default:"http://127.0.0.1:5173"},output:{type:"string"},"plan-only":{type:"boolean"},measured:{type:"boolean"}}});
+const {values:a}=parseArgs({options:{url:{type:"string",default:"http://127.0.0.1:5173"},output:{type:"string"},"plan-only":{type:"boolean"},measured:{type:"boolean"},cases:{type:"string"}}});
 if(!a.output)throw Error("Specify --output NEW_DIRECTORY");
+if(a.cases&&!a.measured)throw Error("--cases requires --measured");
 const SCENES=a.measured?MEASURED_SCENES:ILLUSTRATIVE_SCENES;
 const totalFrames=a.measured?measuredTotalFrames:illustrativeTotalFrames;
 const sceneStart=i=>a.measured?i*125:illustrativeSceneStart(i);
@@ -28,7 +29,9 @@ try{
   const page=await browser.newPage({viewport:{width:FORMAT.width,height:FORMAT.height},deviceScaleFactor:1});
   await page.route("**/*",route=>new URL(route.request().url()).origin===url.origin?route.continue():route.abort());
   if(a.measured){const response=await fetch(new URL("/api/presentation-evidence",url),{redirect:"error",signal:AbortSignal.timeout(30000)});if(!response.ok)throw Error((await response.json()).error??"Measured evidence unavailable");}
-  await page.goto(new URL("/presentation.html?capture=1&mode="+(a.measured?"measured":"illustrative"),url).href);
+  const pageUrl=new URL("/presentation.html?capture=1&mode="+(a.measured?"measured":"illustrative"),url);
+  if(a.cases)pageUrl.searchParams.set("cases",a.cases);
+  await page.goto(pageUrl.href);
   await page.waitForFunction(()=>window.presentation?.totalFrames>0);
   const contract=await page.evaluate(()=>({format:window.presentation.format,totalFrames:window.presentation.totalFrames,mode:window.presentation.mode,source:window.presentation.source}));
   if(JSON.stringify(contract.format)!==JSON.stringify(FORMAT)||contract.totalFrames!==totalFrames||contract.mode!==(a.measured?"measured":"illustrative"))throw Error("Presentation contract mismatch");
