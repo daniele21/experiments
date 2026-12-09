@@ -1147,3 +1147,14 @@ does not mean zero electricity/hardware cost. Native 4K generation is not
 compared in this card. `results-card.png` and `results-card.json` are exported
 alongside the storyboard and MP4, also in plan-only mode. Omitting the flag
 preserves the old visual layout and duration.
+
+For the final editorial polish, append `--cold-open` to the render command.
+This writes the exact first-scene thumbnail for one second before the
+original push-in sequence, preserving all five scene durations and the
+five-second evidence card (31 seconds total for `--duration 25`).
+The optional opener is recorded in storyboard and metadata and exported
+as `cold-open.png`; omitting the flag preserves the 30-second cut.
+The evidence card now emphasizes installed hardware, output pixel count,
+rounded median matched stage time per image and zero paid API fees. Hardware
+and energy costs still apply. The underlying per-stage medians are retained
+in `results-card.json` for technical reporting.
