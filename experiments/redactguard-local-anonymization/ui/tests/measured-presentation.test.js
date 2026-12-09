@@ -100,8 +100,8 @@ test("30-second sector renderer holds masks and reuses identical visual frames",
   for(const n of [0,20,99,100,199,200,299,300,399,400,499,500,624,625,749]){
     const a=fake();drawMeasuredFrame(a.canvas,n,bundle);
     assert.ok(a.calls.some(c=>c[0]==="fillText"));
-    if(n===0){assert.ok(a.calls.some(c=>c[1]==="Applying recorded mask…"));assert.ok(!a.calls.some(c=>c[1]==="All sensitive text selected"));}
-    if(n===99){assert.ok(a.calls.some(c=>c[1]==="All sensitive text covered"));assert.ok(a.calls.some(c=>c[1]==="No unnecessary selection"));assert.ok(a.calls.some(c=>c[1]==="OTHER TESTED MODELS"));}
+    if(n===0){assert.ok(a.calls.some(c=>c[1]==="Revealing recorded detections…"));assert.ok(!a.calls.some(c=>c[1]==="All sensitive text selected"));}
+    if(n===99){assert.ok(a.calls.some(c=>c[1]==="All sensitive text selected"));assert.ok(a.calls.some(c=>c[1]==="No unnecessary selection"));assert.ok(a.calls.some(c=>c[1]==="OTHER TESTED MODELS"));}
     if(n===500){assert.ok(a.calls.some(c=>c[1]==="Performance by domain"));assert.ok(a.calls.some(c=>c[1]==="5 of 5 cases verified across all four models"));}
     if(n===749){assert.ok(a.calls.some(c=>c[1]==="Two priorities."));assert.ok(a.calls.some(c=>c[1]==="Two choices."));assert.ok(a.calls.some(c=>c[1]==="Trade-off: 11.9% observed leakage"));assert.ok(!a.calls.some(c=>c[1]==="SUPPORTING EVIDENCE"));}
   }
