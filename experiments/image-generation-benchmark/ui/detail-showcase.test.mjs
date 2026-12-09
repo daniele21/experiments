@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {collectTriplets,resolveSelections,makeDetailScenes} from "./src/detail-showcase.js";
-import {cropRect,frameState} from "./src/presentation-model.js";
+import {cropRect,frameState,presentationFacts} from "./src/presentation-model.js";
 const row=(id,model_key,provider_metadata={})=>({valid:true,artifact_id:id,artifact_sha256:"a".repeat(64),artifact_url:"/api/artifact",model_key,provider_metadata});
 const c=(id,model="flux")=>({id,promptId:id,families:[{base:row(id,"hr-"+model+"-native-1024"),refined:row(id+"-sr","sr",{kandinsky_imagesr:{source_artifact_id:id}}),control:row(id+"-l","l",{interpolation:{source_artifact_id:id}})}]});
 const get=(cases)=>collectTriplets(cases,{},f=>f.refined,f=>f.control);
@@ -70,4 +70,28 @@ test("deep zoom selections are accepted and push-in arrives exactly before revea
   }
   assert.equal(scenes.at(-1).motion,undefined);
   assert.equal(frameState(scenes.at(-1),0).split,.5);
+});
+
+test("mobile header separates 4× upscale from actual live view zoom and model roles",()=>{
+  for(const [model,zoom,generator] of [["flux",12,"FLUX.3 Klein"],["qwen",10,"Qwen Image 2.1 Turbo"]]){
+    const s={model,region:{x:.5,y:.5,zoom},frames:125,kind:"detail",direction:"reveal",motion:"push-in"};
+    const start=presentationFacts(s,frameState(s,0));
+    const middle=presentationFacts(s,frameState(s,35));
+    const end=presentationFacts(s,frameState(s,124));
+    for(const f of [start,middle,end]){
+      assert.equal(f.generator,generator);
+      assert.equal(f.enhancer,"Kandinsky ImageSR 2.0");
+      assert.equal(f.upscaleLabel,"4× upscale");
+      assert.equal(f.sourceSize,"1024 × 1024");
+      assert.equal(f.outputSize,"4096 × 4096");
+    }
+    assert.equal(start.zoomLabel,"1×");
+    assert.ok(parseFloat(middle.zoomLabel)>1&&parseFloat(middle.zoomLabel)<zoom);
+    assert.equal(end.zoomLabel,zoom+"×");
+    assert.equal(end.phase,"Same region · Matched scale");
+    const final={...s,kind:"final",motion:undefined,direction:undefined};
+    assert.equal(presentationFacts(final,frameState(final,0)).zoomLabel,zoom+"×");
+    const legacy={...final,region:{x:.5,y:.5}};
+    assert.equal(presentationFacts(legacy,frameState(legacy,0)).zoomLabel,"4.3×");
+  }
 });
