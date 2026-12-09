@@ -99,9 +99,9 @@ test("25-second sector renderer holds masks and reuses identical visual frames",
   for(const n of [0,20,99,100,199,200,299,300,399,400,499,500,624]){
     const a=fake();drawMeasuredFrame(a.canvas,n,bundle);
     assert.ok(a.calls.some(c=>c[0]==="fillText"));
-    if(n===0){assert.ok(a.calls.some(c=>c[1]==="Revealing the recorded model mask…"));assert.ok(!a.calls.some(c=>c[1]==="0 exposed chars"));}
-    if(n===99){assert.ok(a.calls.some(c=>c[1]==="0 exposed chars"));assert.ok(a.calls.some(c=>c[1]==="OTHER TESTED MODELS"));}
-    if(n===624){assert.ok(a.calls.some(c=>c[1]==="01  /  WHEN EXPOSURE IS THE MAIN RISK"));assert.ok(a.calls.some(c=>c[1]==="02  /  WHEN FALSE DETECTIONS ARE COSTLY"));assert.ok(a.calls.some(c=>c[1]==="11.9% leakage"));}
+    if(n===0){assert.equal(a.calls.filter(c=>c[0]==="fillText"&&c[1]==="—").length,2);assert.ok(!a.calls.some(c=>c[0]==="fillText"&&c[1]==="0"&&c[3]===878));}
+    if(n===99){assert.ok(a.calls.some(c=>c[0]==="fillText"&&c[1]==="0"&&c[3]===878));assert.ok(a.calls.some(c=>c[1]==="OTHER MODELS"));}
+    if(n===624){assert.ok(a.calls.some(c=>c[1]==="Two priorities."));assert.ok(a.calls.some(c=>c[1]==="Two choices."));assert.ok(a.calls.some(c=>c[1]==="Trade-off: 11.9% observed leakage"));assert.ok(!a.calls.some(c=>c[1]==="SUPPORTING EVIDENCE"));}
   }
 });
 
