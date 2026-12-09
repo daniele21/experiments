@@ -95,3 +95,19 @@ def test_inkling_registry_matches_korgis_overlay() -> None:
     assert entry["params"]["llama_server_min_build"] == 12611
     assert entry["params"]["ctx_size"] == 8192
     assert entry["thinking_mode"] == "always"
+
+
+def test_dwarfstar_external_model_identity_and_preflight() -> None:
+    registry = load_registry(REGISTRY)
+    key = "qwen4-35b-a3b-dwarfstar-q4"
+    model = registry.resolve(key)
+    assert model.runtime.deployment == "local"
+    assert model.runtime.lifecycle == "external"
+    assert model.provider.provider_key == "dwarfstar"
+    assert model.effective_model_id == "qwen4-35b-a3b-chat"
+    assert model.model.artifact.size_bytes == 65_350_746_112
+    assert model.model.artifact.quantization == "Q4_K-Routed-BF16"
+    assert model.model.metadata["supports_response_format"] is False
+    selected = registry.select(model_keys=[key])
+    assert not preflight_models(registry, selected, {}).ok
+    assert preflight_models(registry, selected, {"DWARFSTAR_BASE_URL": "http://127.0.0.1:8080/v1"}).ok

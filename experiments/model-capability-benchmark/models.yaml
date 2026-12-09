@@ -4,6 +4,14 @@
 # Environment variables are resolved during preflight/runtime construction.
 
 providers:
+  dwarfstar:
+    type: openai-compatible
+    base_url_env: DWARFSTAR_BASE_URL
+    required_env: [DWARFSTAR_BASE_URL]
+    options:
+      protocol: chat-completions
+      local_provider_fee: 0
+
   korgis:
     type: openai-compatible
     base_url_env: KORGIS_BASE_URL
@@ -86,6 +94,13 @@ providers:
 
 
 runtimes:
+  dwarfstar-local:
+    provider: dwarfstar
+    deployment: local
+    lifecycle: external
+    options:
+      runtime_type: provider-api
+
   korgis-local:
     provider: korgis
     deployment: local
@@ -159,6 +174,27 @@ runtimes:
 
 
 models:
+  qwen4-35b-a3b-dwarfstar-q4:
+    model_id: antirez/qwen4-35b-a3b-gguf
+    runtime_model_id: qwen4-35b-a3b-chat
+    runtime: dwarfstar-local
+    family: qwen4
+    parameters_b: 35
+    artifact:
+      format: gguf
+      quantization: Q4_K-Routed-BF16
+      size_bytes: 65350746112
+      metadata:
+        sha256: "53075caab1fd45822600dddcfe3ffcf9ba4de7b10ebcafacf9b69a1e47bb64b3"
+        source_repo: antirez/qwen4-35b-a3b-gguf
+        filename: Qwen4-35B-A3B-Q4_K-Routed-BF16.gguf
+        reference_runtime_revision: "807d81acad0eef16bf07fd2b15bc2c502b68e5e3"
+    metadata:
+      active_parameters_b: 3
+      reasoning_policy: non-thinking-alias
+      supports_response_format: false
+    tags: [local, open-weight, moe, gguf, dwarfstar]
+
   inkling-2-mini-ud-q4km:
     model_id: thinkingmachines/Inkling-2-Mini
     runtime_model_id: inkling-2-mini-ud-q4km

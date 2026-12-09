@@ -1229,3 +1229,24 @@ SHARE   = freeze one result story for publication
 ~~~
 
 This keeps model-by-model testing efficient, debuggable and publishable.
+
+
+## DwarfStar external endpoint (Qwen4-35B)
+
+Start the original DwarfStar server separately, on loopback. Do not start a second
+model server or point Korgis admin requests at it. Verify local model SHA256 and
+backend revision independently; registry metadata is the expected artifact, not
+proof of the active server. Use the documented non-thinking chat alias.
+
+```bash
+bash scripts/run_dwarfstar_benchmark.sh
+```
+
+The default scratch smoke uses the existing 12 structured-output cases and a
+512-token output cap for a short-context diagnostic. It is not a canonical
+comparison. No forced JSON response mode: schema validation remains in the
+original evaluator. External transport captures completion latency and token
+usage when returned; Korgis-specific CPU/RSS telemetry is not available here.
+For core, verify that allocated context covers prompt plus canonical output
+budget, then use `PROFILE=core CAPABILITIES=all CONFIRM_CORE_CONTEXT=yes`.
+Do not treat a different artifact/runtime as a controlled same-weight comparison.
