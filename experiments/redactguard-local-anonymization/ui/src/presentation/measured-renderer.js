@@ -112,7 +112,7 @@ function drawCase(ctx,s,doc){
   drawDocument(ctx,doc,hero.parts,80,345,920,s.reveal);
   const categories=ready?hero.detectedTypes:doc.expectedTypes;
   text(ctx,ready?"PII TYPES RETURNED BY MODEL":"EXPECTED PII TYPES",56,558,24,C.muted,700);
-  fit(ctx,categories.length?categories.join(" · "):"None",56,590,968,31,ready?C.mint:C.white,600);
+  fit(ctx,categories.length?categories.join(" · "):"None",56,590,968,31,ready?(hero.unmatchedTypes?C.amber:C.mint):C.white,600);
   if(ready&&hero.unmatchedTypes){
     fit(ctx,"Type / span mismatch · expected: "+(doc.expectedTypes.join(" · ")||"none"),56,625,968,27,C.amber);
   }
