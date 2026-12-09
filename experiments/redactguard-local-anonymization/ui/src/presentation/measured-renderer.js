@@ -15,6 +15,12 @@ export function measuredFrameState(n){
   const index=Math.floor(n/125),localFrame=n%125,t=localFrame/124;
   return {id:MEASURED_SCENES[index].id,index,localFrame,frames:125,t,reveal:ease((t-.10)/.22),bars:ease(t/.18)};
 }
+// Static holds encode the same PNG repeatedly instead of recapturing 1080×1350.
+export function measuredVisualFrame(n){
+  const s=measuredFrameState(n),start=s.index*125;
+  if(s.index===3)return start+Math.min(s.localFrame,Math.ceil(124*.18));
+  return start+(s.localFrame<=Math.floor(124*.10)?0:Math.min(s.localFrame,Math.ceil(124*.32)));
+}
 const C={bg:"#131619",paper:"#f8fafc",ink:"#15243b",note:"#52617e",white:"#fff",muted:"#bac7d0",mint:"#a8e8d8",red:"#fca5a5",amber:"#fcd34d",line:"#36424b"};
 const NAME={"nemotron-nano-4b":"Nemotron 4B Q4","nemotron-nano-4b-q8":"Nemotron 4B Q8","qwen3.5-4b-q4km":"Qwen 3.5 4B Q4","qwen3.5-9b-q4km":"Qwen 3.5 9B Q4"};
 const CATEGORY={healthcare:"Medical information",financial:"Financial information",legal:"Legal information",general:"Personal information"};
@@ -80,7 +86,7 @@ function drawCase(ctx,s,doc){
   panel(230,216,"01  ORIGINAL · EXPECTED SENSITIVE TEXT",doc.gold,0,true);
   for(const [i,v] of doc.variants.entries()){
     const y=476+i*306;
-    panel(y,216,NAME[v.model]??v.model,v.parts,s.reveal,false);
+    panel(y,216,(NAME[v.model]??v.model)+(i===0?" · PRECISION LEADER":" · PRIVACY-FIRST"),v.parts,s.reveal,false);
     // Keep both models visible and reveal both in sync for a fair comparison.
     const msg=v.missed===0?"0 exposed chars":v.missed+" exposed chars";
     const extra=v.extra===0?"0 extra masked chars":v.extra+" extra masked chars";
