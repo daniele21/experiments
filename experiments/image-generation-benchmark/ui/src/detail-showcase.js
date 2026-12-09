@@ -1,4 +1,4 @@
-import {FORMAT,MODEL_NAMES} from "./presentation-model.js";
+import {FORMAT,MODEL_NAMES,DETAIL_ZOOMS} from "./presentation-model.js";
 const ref=row=>({id:row.artifact_id,sha256:row.artifact_sha256,url:row.artifact_url});
 const valid=row=>row?.valid&&typeof row.artifact_id==="string"&&row.artifact_id&&/^[a-f0-9]{64}$/i.test(row.artifact_sha256)&&row.artifact_url;
 export function collectTriplets(cases,manifest,selectVariant,selectBaseline){
@@ -28,16 +28,18 @@ export function resolveSelections(catalog,selection,pairs){
       if(pair[k].id!==c.artifacts?.[k]?.id||pair[k].sha256!==c.artifacts?.[k]?.sha256)throw Error("Artifact identity changed: "+s.id);
     }
     const r=c.region;
-    if(!r||![4,6,8].includes(r.zoom)||![r.x,r.y].every(v=>typeof v==="number"&&Number.isFinite(v)&&v>=0&&v<=1))throw Error("Invalid reviewed crop");
+    if(!r||!DETAIL_ZOOMS.includes(r.zoom)||![r.x,r.y].every(v=>typeof v==="number"&&Number.isFinite(v)&&v>=0&&v<=1))throw Error("Invalid reviewed crop");
     if(typeof s.label!=="string"||!s.label.trim()||s.label.length>40)throw Error("Provide a reviewed label of 1–40 characters");
     prompts.add(pair.promptId);
     return {pair,region:r,title:s.label.trim(),candidateId:s.id};
   });
 }
-export function makeDetailScenes(selected,duration=24){
+export function makeDetailScenes(selected,duration=24,motion="reveal-only"){
+  if(!["reveal-only","push-in"].includes(motion))throw Error("Invalid detail motion");
+  if(motion==="push-in"&&duration/(selected.length+1)<3)throw Error("Push-in requires at least three seconds per scene");
   if(selected.length<2||selected.length>5||!Number.isFinite(duration)||duration<6||duration>60)throw Error("Expected 2–5 reviewed details and 6–60 seconds");
   const frames=Math.round(duration*FORMAT.fps);
   // One reveal per image, followed by a static split on the strongest (first).
-  const cut=[...selected.map((s,i)=>({...s,kind:i===0?"hook":"detail",direction:"reveal"})),{...selected[0],kind:"final"}];
+  const cut=[...selected.map((s,i)=>({...s,kind:i===0?"hook":"detail",direction:"reveal",...(motion==="push-in"?{motion}:{})})),{...selected[0],kind:"final"}];
   return cut.map((s,i)=>({...s,model:s.pair.model,frames:Math.round((i+1)*frames/cut.length)-Math.round(i*frames/cut.length)}));
 }
