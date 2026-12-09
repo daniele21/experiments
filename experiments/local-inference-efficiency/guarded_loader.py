@@ -34,10 +34,10 @@ SWEEP_CAMPAIGN_PAGING=1024*MIB
 SWEEP_WINDOW_SECONDS=5
 SWEEP_WINDOW_BYTES=256*MIB
 SWEEP_HASH_PAGING=64*MIB
-PROFILES={"serial-1g":(1024,0),"serial-2g":(2048,0),"pipeline-1w":(1024,1),"pipeline-2w":(1024,2),"pipeline-4w":(1024,4),"pipeline-2w-2g":(2048,2),
+PROFILES={"serial-1g":(1024,0),"serial-2g":(2048,0),"pipeline-1w":(1024,1),"pipeline-2w":(1024,2),"pipeline-batched-2w":(1024,2),"pipeline-4w":(1024,4),"pipeline-2w-2g":(2048,2),
           "pipeline-2w-4g":(4096,2),"pipeline-2w-6g":(6144,2),"pipeline-2w-8g":(8192,2),
-          "prefill-adaptive":(1024,2),"prefill-compact":(1024,2),"prefill-lookahead":(1024,2)}
-PREFILL_MODES={"prefill-adaptive":"adaptive","prefill-compact":"compact","prefill-lookahead":"lookahead"}
+          "prefill-adaptive":(1024,2),"prefill-compact":(1024,2),"prefill-compact-3w":(1024,2),"prefill-lookahead":(1024,2)}
+PREFILL_MODES={"prefill-adaptive":"adaptive","prefill-compact":"compact","prefill-compact-3w":"compact","prefill-lookahead":"lookahead"}
 
 def profile_caps(name):
     cache,_=PROFILES[name]
@@ -51,8 +51,8 @@ def profile_config(name):
     single,total=profile_caps(name)
     return {"ctx":1024,"batch":32,"ubatch":32 if mode!="standard" else 8,"expert_cache_mib":cache,
             "file_only_moe":True,"file_only_ple":True,"io_pipeline":bool(workers),
-            "io_workers":workers,"adaptive_prefill":mode!="standard",
-            "prefill_mode":mode,"single_cap_bytes":single,"payload_cap_bytes":total}
+            "io_workers":workers,"batched_upload":name=="pipeline-batched-2w","adaptive_prefill":mode!="standard",
+            "prefill_mode":mode,"compact_wave_limit":3 if name=="prefill-compact-3w" else 2 if mode in ("compact","lookahead") else 0,"single_cap_bytes":single,"payload_cap_bytes":total}
 
 def io_summary(raw):
     # Match the cache owner's final bounded summary. Counts are logical
@@ -66,6 +66,14 @@ def io_summary(raw):
     data={n:int(v) for n,v in zip(names,matches[0].groups())}
     if data["pipeline"] not in (0,1) or data["file_only"]!=1 or data["workers"] not in (0,1,2,4) or bool(data["workers"])!=bool(data["pipeline"]):
         return None
+    fences=list(re.finditer(r"korgis_qwen_upload_fences: batched = (\d+), chunks = (\d+), fences = (\d+)",raw))
+    if fences:
+        if len(fences)!=1:
+            return None
+        mode,chunks,syncs=map(int,fences[0].groups())
+        if mode not in (0,1) or not 0<=syncs<=chunks or (mode==0 and syncs!=chunks) or (chunks and not syncs):
+            return None
+        data.update(batched_upload=bool(mode),upload_chunks=chunks,upload_fences=syncs)
     counts=list(re.finditer(r"llama_moe_cache: ubatch\s+(?:<= 8|> 8): hits = (\d+), misses = (\d+) \((\d+) on the CPU\)",raw))
     if counts:
         data.update(cache_hits=sum(int(m[1]) for m in counts),cache_misses=sum(int(m[2]) for m in counts),cpu_misses=sum(int(m[3]) for m in counts))
@@ -509,7 +517,21 @@ def cleanup(child):
             child.wait(timeout=5)
     return child.poll() is not None
 
+def trace_requested(args):
+    enabled = getattr(args, "capture_public_trace", False)
+    if enabled and (getattr(args, "command", None) != "guarded-infer"
+                    or getattr(args, "comparison", None) is not None
+                    or getattr(args, "profile", "serial-1g") not in ("serial-1g", "pipeline-2w")
+                    or getattr(args, "memory_policy", "strict") != "strict"
+                    or getattr(args, "prefill_strategy", "native") != "native"
+                    or getattr(args, "require_single_runner", False) is not True):
+        raise Refusal("invalid_public_trace_profile")
+    return enabled
+
+
 def run(args):
+    capture_trace = trace_requested(args)
+    trace_path = None
     one=getattr(args,"command","guarded-load")=="guarded-prefill"
     generate=one or getattr(args,"command","guarded-load")=="guarded-infer"
     probe_tokens=getattr(args,"prompt_tokens",1) if one else None
@@ -519,9 +541,12 @@ def run(args):
     comparison=getattr(args,"comparison",None)
     policy=getattr(args,"memory_policy","strict")
     if comparison is not None and (comparison not in ("smoke","document") or not generate or one
-            or strategy!="native" or policy!="strict" or profile not in ("official-lazy","serial-1g","pipeline-2w")):
+            or strategy!="native" or policy!="strict" or profile not in ("official-lazy","serial-1g","pipeline-2w","pipeline-batched-2w")):
         raise Refusal("invalid_comparison_profile")
     official=comparison is not None and profile=="official-lazy"
+    guarded_streaming=getattr(args,"guarded_streaming_artifact",False)
+    if guarded_streaming and (comparison is None or official or getattr(args,"require_single_runner",False) is not True):
+        raise Refusal("invalid_guarded_streaming_comparison")
     config=profile_config("serial-1g" if official else profile)
     if official:
         config.update(expert_cache_mib=0,file_only_moe=False,file_only_ple=False)
@@ -577,6 +602,8 @@ def run(args):
         allowance=n
     def observe(*,pending=0):
         nonlocal previous,epoch
+        if trace_path is not None and trace_path.exists() and trace_path.stat().st_size > 4*MIB:
+            raise Refusal("public_trace_size_cap")
         elapsed_limit,sample_limit=(600,4096) if comparison=="document" else (180,2048)
         if time.monotonic()-start>elapsed_limit or len(report["timeline"])>=sample_limit:
             raise Refusal("total_timeout_or_sample_cap")
@@ -627,7 +654,7 @@ def run(args):
             raise Refusal("lab_already_running")
         if worker_count is not None and host.runner_workers()!=worker_count:
             raise Refusal("shared_runner_busy_or_unavailable")
-        kind=("official" if official else "streaming") if comparison else None
+        kind=("official" if official else "streaming") if comparison and not guarded_streaming else None
         binary=artifact(args.candidate_dir,args.expected_source,args.expected_tree,args.expected_binary_sha256,
                         generate=generate,comparison_kind=kind)
         model=Path(args.first_shard).expanduser()
@@ -653,7 +680,8 @@ def run(args):
         report["identity"]={"model_manifest_sha256":vi.MANIFEST,"binary_sha256":args.expected_binary_sha256,
                             "source":args.expected_source,"tree":args.expected_tree}
         if comparison:
-            report["identity"].update(artifact_kind=kind,tree_scope="native_subtree")
+            report["identity"].update(artifact_kind="guarded_streaming" if guarded_streaming else kind,
+                                      tree_scope="repository_tree" if guarded_streaming else "native_subtree")
         post_hash=idle_preflight(report["preflight_memory"]["after_hash"],checked_idle_sample,reference=pre_hash,reclaim_aware=reclaim_aware,sweep=sweep)
         start=time.monotonic()
         baseline=previous=post_hash
@@ -671,6 +699,9 @@ def run(args):
         guard(previous,baseline,previous,pending=METADATA,reclaim_aware=reclaim_aware,sweep=sweep)
         with tempfile.TemporaryDirectory(prefix="inference-lab-") as tmp:
             env={"PATH":"/usr/bin:/bin:/usr/sbin:/sbin","HOME":tmp,"TMPDIR":tmp,"LC_ALL":"C","LAB_QWEN_PROFILE":profile}
+            if capture_trace:
+                trace_path = Path(tmp) / "public-fixture.mct"
+                env["LLAMA_MOE_CACHE_TRACE"] = str(trace_path)
             command=[str(binary),str(model)]
             if comparison=="document":
                 command.append("--compare-document")
@@ -706,6 +737,15 @@ def run(args):
                     child.stdin.close()
                     child.stdout.close()
                     child.stderr.close()
+            if capture_trace and report["status"] == "observed" and report["cleanup_complete"]:
+                from native_trace import summarize_public_trace
+                # Child is stopped. No raw routes leave this private temporary directory.
+                report["status"] = "blocked"
+                try:
+                    report["public_trace"] = summarize_public_trace(trace_path)
+                except (OSError, ValueError, TypeError):
+                    raise Refusal("public_trace_missing_or_invalid")
+                report.update(status="observed", reason="bounded_inference_complete")
     except Refusal as exc:
         report["reason"]=str(exc)
     except (OSError,ValueError,TypeError,KeyError,subprocess.SubprocessError):
@@ -749,7 +789,11 @@ def run(args):
             geometry=(report.get("native_diagnostics") or {}).get("context_ubatch")
             if geometry:
                 config["actual_ubatch"]=geometry["actual"]
-            io_matches=official or (io and io["pipeline"]==int(config["io_pipeline"]) and io["workers"]==config["io_workers"])
+            if io and "upload_chunks" in io:
+                report["metrics"].update(upload_chunks=io["upload_chunks"],upload_fences=io["upload_fences"])
+            io_matches=official or (io and io["pipeline"]==int(config["io_pipeline"]) and io["workers"]==config["io_workers"]
+                                    and io.get("batched_upload",False)==config["batched_upload"]
+                                    and (not config["batched_upload"] or io.get("upload_fences",0)>0))
             if generate and report["status"]=="observed" and (not io_matches or not geometry or geometry["requested"]!=config["ubatch"] or not 1<=geometry["actual"]<=config["ubatch"] or (not config["adaptive_prefill"] and geometry["actual"]!=8)):
                 report.update(status="blocked",reason="cache_io_evidence_missing_or_mismatch")
         if "generation" in report:

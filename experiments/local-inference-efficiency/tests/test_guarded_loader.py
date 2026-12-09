@@ -189,6 +189,30 @@ class ProfileTests(unittest.TestCase):
         self.assertFalse(g.profile_config("serial-1g")["io_pipeline"])
         for name in ("serial-4g","pipeline-8w",None):
             with self.assertRaises(g.Refusal): g.profile_config(name)
+    def test_batched_upload_profile_and_evidence(self):
+        self.assertTrue(g.profile_config("pipeline-batched-2w")["batched_upload"])
+        self.assertFalse(g.profile_config("pipeline-2w")["batched_upload"])
+        line="korgis_qwen_cache_pread: logical_bytes = 100, staging_bytes = 64, read_ranges = 2, expert_slabs = 4, pipeline = 1, workers = 2, cumulative_read_us = 15, upload_us = 3, file_only = 1"
+        summary=g.io_summary(line+"\nkorgis_qwen_upload_fences: batched = 1, chunks = 3, fences = 1")
+        self.assertEqual(summary["upload_fences"],1)
+        self.assertTrue(summary["batched_upload"])
+        self.assertIsNone(g.io_summary(line+"\nkorgis_qwen_upload_fences: batched = 0, chunks = 3, fences = 1"))
+
+    def test_guarded_comparison_requires_exclusive_streaming(self):
+        from types import SimpleNamespace
+        for fields in ({"comparison":None,"profile":"pipeline-2w","require_single_runner":True},
+                       {"comparison":"smoke","profile":"official-lazy","require_single_runner":True},
+                       {"comparison":"smoke","profile":"pipeline-2w","require_single_runner":False}):
+            with self.assertRaisesRegex(g.Refusal,"invalid_guarded_streaming_comparison"):
+                g.run(SimpleNamespace(command="guarded-infer",guarded_streaming_artifact=True,**fields))
+
+    def test_three_wave_profile(self):
+        config=g.profile_config("prefill-compact-3w")
+        self.assertEqual(config["compact_wave_limit"],3)
+        self.assertEqual(config["ubatch"],32)
+        self.assertEqual(g.profile_config("prefill-compact")["compact_wave_limit"],2)
+        self.assertEqual(g.profile_config("pipeline-2w")["compact_wave_limit"],0)
+
     def test_io_summary(self):
         line="korgis_qwen_cache_pread: logical_bytes = 100, staging_bytes = 64, read_ranges = 2, expert_slabs = 4, pipeline = 1, workers = 2, cumulative_read_us = 15, upload_us = 3, file_only = 1"
         stats="llama_moe_cache: ubatch <= 8: hits = 3, misses = 1 (0 on the CPU), hit rate = 75.00%, uploaded = 1.00 MiB"
