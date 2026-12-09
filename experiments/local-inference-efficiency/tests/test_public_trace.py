@@ -13,6 +13,7 @@ class PublicTraceTests(unittest.TestCase):
         args = dict(command="guarded-infer", profile="pipeline-2w",
                     require_single_runner=True, capture_public_trace=True)
         self.assertTrue(trace_requested(SimpleNamespace(**args)))
+        self.assertTrue(trace_requested(SimpleNamespace(**(args | {"memory_policy":"reclaim-aware"}))))
         for key, value in (("command", "guarded-load"), ("profile", "prefill-compact"),
                            ("comparison", "document"), ("memory_policy", "reclaim-sweep"),
                            ("require_single_runner", False), ("prefill_strategy", "chunked")):
