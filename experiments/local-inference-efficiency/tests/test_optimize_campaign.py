@@ -20,5 +20,14 @@ class OptimizationCampaignTests(unittest.TestCase):
             self.assertEqual(campaign.upload_result(report,"pipeline-2w","smoke")[0],"excluded")
             self.assertEqual(campaign.upload_result(report,"pipeline-batched-2w","smoke")[0],"observed")
 
+    def test_reviewed_source_requires_exact_full_tree(self):
+        from types import SimpleNamespace
+        args=SimpleNamespace(reviewed_source="a"*40,expected_source="b"*40,expected_tree="c"*40)
+        with patch.object(campaign, "git", side_effect=["a"*40,"c"*40]):
+            self.assertEqual(campaign.verify_checkout_identity(args),"a"*40)
+        with patch.object(campaign, "git", side_effect=["a"*40,"d"*40]):
+            with self.assertRaises(ValueError):
+                campaign.verify_checkout_identity(args)
+
     def test_trace_requires_cleanup(self):
         self.assertEqual(campaign.trace_result({"cleanup_complete":False})[1],"cleanup_not_confirmed")

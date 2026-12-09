@@ -23,3 +23,5 @@ the existing local model and an exclusive runner. The central runner task is
 not registered or enabled by this PR. No new trusted execution route or
 automatic dispatch. The standard source local-test.sh remains static.
 No performance claims until physical evidence is available.
+
+Hosted pull-request merge receipts may name a different build commit. The optional `--reviewed-source` must match the checkout HEAD and its full Git tree must exactly equal the artifact tree; the receipt and binary digest still bind the build commit. Central owner-reviewed main ancestry is independently required. No partial tree or arbitrary supervisor substitution.

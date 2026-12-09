@@ -40,6 +40,19 @@ def git(*args):
     return subprocess.check_output(["git", "-C", str(ROOT), *args], text=True).strip()
 
 
+def verify_checkout_identity(args):
+    # A hosted pull_request build may package a synthetic merge commit.
+    # A separately reviewed source commit is permitted only with EXACT
+    # full-tree equality; the binary receipt still binds the build commit.
+    # The central owner gate independently verifies reviewed main ancestry.
+    reviewed = args.reviewed_source or args.expected_source
+    if not vi.ishex(reviewed,40) or not vi.ishex(args.expected_source,40):
+        raise ValueError("invalid source commit pin")
+    if git("rev-parse","HEAD") != reviewed or git("rev-parse","HEAD^{tree}") != args.expected_tree:
+        raise ValueError("source identity mismatch")
+    return reviewed
+
+
 def trace_result(report):
     if not report.get("cleanup_complete"):
         return "fatal", "cleanup_not_confirmed"
@@ -75,8 +88,7 @@ def run(args):
         raise ValueError("evidence must be outside source checkout")
     if git("status", "--porcelain", "--untracked-files=all"):
         raise ValueError("experiment checkout must be clean")
-    if git("rev-parse", "HEAD") != args.expected_source or git("rev-parse", "HEAD^{tree}") != args.expected_tree:
-        raise ValueError("source identity mismatch")
+    reviewed = verify_checkout_identity(args)
     guard.artifact(args.candidate_dir, args.expected_source, args.expected_tree,
                    args.expected_binary_sha256, generate=True)
     dest.mkdir()
@@ -91,7 +103,8 @@ def run(args):
     def summary():
         uploads = comparison.summarize(rows, comparison.BATCHED_PROFILES)
         return {"schema": "qwen4-optimization-campaign/v1", "phase": args.phase,
-                "source": args.expected_source, "tree": args.expected_tree,
+                "source": reviewed, "build_checkout_commit": args.expected_source,
+                "tree": args.expected_tree,
                 "binary_sha256": args.expected_binary_sha256,
                 "planned_trials": len(expected), "trials": rows,
                 "replicated_uploads": uploads, "stopped_reason": stop,
@@ -183,6 +196,7 @@ def main():
     for key in ("first-shard","candidate-dir","expected-source","expected-tree",
                 "expected-binary-sha256","evidence-dir"):
         parser.add_argument("--"+key)
+    parser.add_argument("--reviewed-source", help="Reviewed source commit; must have exactly the artifact full tree")
     parser.add_argument("--confirm-isolated-campaign", action="store_true")
     parser.add_argument("--require-single-runner", action="store_true")
     args = parser.parse_args()
