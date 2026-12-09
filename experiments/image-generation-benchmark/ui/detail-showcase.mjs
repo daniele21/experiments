@@ -5,7 +5,7 @@ import {resolve,join} from "node:path";
 import {chromium} from "playwright";
 import {acquireDemoUi} from "./demo-server.mjs";
 import {buildCases,selectVariant,selectBaseline} from "./src/studio-model.js";
-import {buildLocalEvidence} from "./src/local-evidence.js";
+import {buildLocalEvidence,editorialTiming} from "./src/local-evidence.js";
 import {FORMAT} from "./src/presentation-model.js";
 import {makeDetailScenes,collectTriplets,resolveSelections} from "./src/detail-showcase.js";
 import {checkEncoder,createFrameEncoder} from "../../../packages/demo-director/src/encoder.mjs";
@@ -14,14 +14,14 @@ const {values:a}=parseArgs({options:{
   url:{type:"string",default:"http://127.0.0.1:5173"},run:{type:"string"},
   review:{type:"string"},selection:{type:"string"},output:{type:"string"},
   regions:{type:"string",default:"2"},duration:{type:"string",default:"24"},motion:{type:"string",default:"reveal-only"},ending:{type:"string",default:"hook-split"},
-  "local-evidence":{type:"string"}, "plan-only":{type:"boolean"},crf:{type:"string",default:"16"},preset:{type:"string",default:"slow"},
+  "local-evidence":{type:"string"}, "cold-open":{type:"boolean"}, "plan-only":{type:"boolean"},crf:{type:"string",default:"16"},preset:{type:"string",default:"slow"},
 }});
 if(!a.output||Boolean(a.review)!==Boolean(a.selection))throw Error("Review: [--run ID] --output NEW_DIR; render: --review REVIEW_DIR --selection FILE --output NEW_DIR");
 const count=Number(a.regions),duration=Number(a.duration),crf=Number(a.crf);
 if(!Number.isInteger(count)||count<1||count>3||!Number.isInteger(crf)||crf<0||crf>51||!["fast","medium","slow","slower"].includes(a.preset))throw Error("Invalid regions or encoding settings");
 const catalog=a.review?JSON.parse(await readFile(join(a.review,"candidates.json"),"utf8")):null;
 const selection=a.selection?JSON.parse(await readFile(a.selection,"utf8")):null;
-if(a["local-evidence"]&&!catalog)throw Error("--local-evidence requires render mode");
+if((a["local-evidence"]||a["cold-open"])&&!catalog)throw Error("Evidence and cold open require render mode");
 const hardware=a["local-evidence"]?JSON.parse(await readFile(a["local-evidence"],"utf8")):null;
 if(catalog&&a.run&&a.run!==catalog.runId)throw Error("Run mismatch");
 if(catalog&&catalog.version!==1)throw Error("Unsupported catalog");
@@ -67,8 +67,9 @@ try{
     const selected=resolveSelections(catalog,selection,pairs);
     const evidence=hardware?buildLocalEvidence({runId,pairs,rows:data.rows,manifest:data.manifest,hardware}):null;
     const scenes=makeDetailScenes(selected,duration,a.motion,a.ending).map(s=>evidence?{...s,localHardware:evidence.computer}:s);
-    await save("storyboard.json",{version:1,profile:"detail-showcase",motion:a.motion,ending:a.ending,runId,...FORMAT,...(evidence?{resultsCard:evidence}:{}),scenes:scenes.map(({pair,...scene})=>({...scene,pairKey:pair.key,artifacts:Object.fromEntries(["original","refined","control"].map(k=>[k,{id:pair[k].id,sha256:pair[k].sha256}]))}))});
-    const frames=scenes.reduce((n,s)=>n+s.frames,0)+(evidence?.frames??0);
+    const timing=editorialTiming(scenes,evidence,Boolean(a["cold-open"]),FORMAT.fps);
+    await save("storyboard.json",{version:1,profile:"detail-showcase",motion:a.motion,ending:a.ending,runId,...FORMAT,...(timing.openingFrames?{coldOpen:{frames:timing.openingFrames,source:"first-scene-thumbnail"}}:{}),...(evidence?{resultsCard:evidence}:{}),scenes:scenes.map(({pair,...scene})=>({...scene,pairKey:pair.key,artifacts:Object.fromEntries(["original","refined","control"].map(k=>[k,{id:pair[k].id,sha256:pair[k].sha256}]))}))});
+    const frames=timing.frames;
     const draw=async(scene,frame,cover=false)=>Buffer.from(await page.evaluate(({scene,frame,cover})=>window.presentation.draw(scene,frame,cover),{scene,frame,cover}),"base64");
     let loaded=null;
     if(!a["plan-only"])encoder=createFrameEncoder({output,width:FORMAT.width,height:FORMAT.height,fps:FORMAT.fps,frames,preset:a.preset,crf});
@@ -77,7 +78,13 @@ try{
       const {pair,...visual}=scene;
       const preview=await draw(visual,Math.floor(scene.frames/2),true);
       await writeFile(join(output,"scene-"+(i+1)+".png"),preview,{flag:"wx"});
-      if(i===0)await writeFile(join(output,"thumbnail.png"),preview,{flag:"wx"});
+      if(i===0){
+        await writeFile(join(output,"thumbnail.png"),preview,{flag:"wx"});
+        if(timing.openingFrames){
+          await writeFile(join(output,"cold-open.png"),preview,{flag:"wx"});
+          if(encoder)for(let f=0;f<timing.openingFrames;f++)await encoder.write(preview);
+        }
+      }
       if(scene.motion==="push-in")for(const [phase,fraction] of [["original",0],["zoom",.28],["arrive",.46],["reveal",.69],["end",1]]){
         await writeFile(join(output,`scene-${i+1}-${phase}.png`),await draw(visual,Math.round((scene.frames-1)*fraction)),{flag:"wx"});
       }
@@ -91,6 +98,6 @@ try{
       if(encoder)for(let i=0;i<evidence.frames;i++)await encoder.write(frame);
     }
     const media=encoder?await encoder.finish():null;
-    await save("metadata.json",{status:encoder?"complete":"plan-only",runId,frames,durationSeconds:frames/FORMAT.fps,media,...(evidence?{resultsCard:evidence}:{}),notes:["Editorially selected examples, not aggregate benchmark evidence","Same crop and display resampling; synthesized detail is not verified recovery"]});
+    await save("metadata.json",{status:encoder?"complete":"plan-only",runId,frames,durationSeconds:frames/FORMAT.fps,media,...(timing.openingFrames?{coldOpenFrames:timing.openingFrames}:{}),...(evidence?{resultsCard:evidence}:{}),notes:["Editorially selected examples, not aggregate benchmark evidence","Same crop and display resampling; synthesized detail is not verified recovery"]});
   }
 }finally{try{if(encoder)await encoder.close();}finally{try{if(browser)await browser.close();}finally{await ui.close();}}}
