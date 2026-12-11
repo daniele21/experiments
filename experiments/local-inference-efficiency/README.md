@@ -4,7 +4,7 @@ Research lab for native inference engineering, independent of Korgis. First camp
 
 ## Public results dashboard
 
-[Qwen4 on Mac mini M6](https://daniele21.github.io/experiments/) shows the published comparison. The React app reads the curated history at build time. For local development, run `npm ci` and `npm run dev` in `web/`. The diagnostic UI below accepts local evidence files.
+[Qwen4 on Mac mini M6](https://daniele21.github.io/experiments/) shows the published comparison. The React app reads curated evidence at build time. The native Korgis/DwarfStar P0-1–P0-6A view is a separate research series from the earlier llama.cpp comparison; switch views with the navigation rather than treating their numbers as a paired comparison. No further quantization is included. Native results summarize 76 full inference trials, 20 16-token parity canaries and 240 isolated GPU measurements on real GGUF weight slices. Exact paired measurements, limitations and archive hashes are recorded in `web/src/native-evidence.json`; raw operator-owned archives, private paths and model weights are not committed. For local development, run `npm ci`, `node test-native-evidence.mjs`, then `npm run dev` in `web/`. `npm run build` creates the static dashboard. The diagnostic UI below accepts local evidence files.
 
 ## First slice
 
