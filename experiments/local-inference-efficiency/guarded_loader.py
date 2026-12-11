@@ -36,7 +36,7 @@ SWEEP_WINDOW_BYTES=256*MIB
 SWEEP_HASH_PAGING=64*MIB
 PROFILES={"serial-1g":(1024,0),"serial-2g":(2048,0),"pipeline-1w":(1024,1),"pipeline-2w":(1024,2),"pipeline-batched-2w":(1024,2),"pipeline-4w":(1024,4),"pipeline-2w-2g":(2048,2),
           "pipeline-2w-4g":(4096,2),"pipeline-2w-6g":(6144,2),"pipeline-2w-8g":(8192,2),
-          "prefill-adaptive":(1024,2),"prefill-compact":(1024,2),"prefill-compact-3w":(1024,2),"prefill-lookahead":(1024,2)}
+          "prefill-adaptive":(1024,2),"prefill-compact":(1024,2),"prefill-compact-3w":(1024,2),"prefill-lookahead":(1024,2),"pipeline-age-2w":(1024,2),"pipeline-decay-2w":(1024,2)}
 PREFILL_MODES={"prefill-adaptive":"adaptive","prefill-compact":"compact","prefill-compact-3w":"compact","prefill-lookahead":"lookahead"}
 
 def profile_caps(name):
@@ -52,6 +52,7 @@ def profile_config(name):
     return {"ctx":1024,"batch":32,"ubatch":32 if mode!="standard" else 8,"expert_cache_mib":cache,
             "file_only_moe":True,"file_only_ple":True,"io_pipeline":bool(workers),
             "io_workers":workers,"batched_upload":name=="pipeline-batched-2w","adaptive_prefill":mode!="standard",
+            "eviction_policy":{"pipeline-age-2w":"age","pipeline-decay-2w":"decay"}.get(name,"class-lru"),
             "prefill_mode":mode,"compact_wave_limit":3 if name=="prefill-compact-3w" else 2 if mode in ("compact","lookahead") else 0,"single_cap_bytes":single,"payload_cap_bytes":total}
 
 def io_summary(raw):
@@ -265,6 +266,8 @@ class NativeDiagnostics:
     def __init__(self, stream):
         self.stream=stream
         self.tail=bytearray()
+        from bank_geometry import BankGeometry
+        self.bank_geometry=BankGeometry()
         self.bytes_read=0
         self.thread=threading.Thread(target=self.drain,daemon=True)
         self.thread.start()
@@ -272,6 +275,7 @@ class NativeDiagnostics:
         try:
             while chunk:=self.stream.read(4096):
                 self.bytes_read+=len(chunk)
+                self.bank_geometry.feed(chunk)
                 self.tail.extend(chunk)
                 del self.tail[:-self.LIMIT]
         except OSError:
@@ -298,7 +302,7 @@ class NativeDiagnostics:
         lookup_rejections=[{"layer":int(m[1]),"tokens":int(m[2]),"routed":int(m[3]),"reason":m[4]} for m in re.finditer(r"LAB_MOE_LOOKUP_REJECT layer=(\d+) tokens=(\d+) routed=(\d+) reason=(lora|slot_map|expert_binding|matmul_support|row_lookup_support)",raw)][-8:]
         geometry=list(re.finditer(r"LAB_CONTEXT_UBATCH requested=(\d+) actual=(\d+)",raw))
         context_ubatch={"requested":int(geometry[0][1]),"actual":int(geometry[0][2])} if len(geometry)==1 else None
-        return {"context_ubatch":context_ubatch,"cache_io":io_summary(raw),"moe_slot_rejections":slot_rejections,"moe_lookup_rejections":lookup_rejections,"stderr_bytes":self.bytes_read,"stderr_tail_truncated":self.bytes_read>self.LIMIT,
+        return {"context_ubatch":context_ubatch,"cache_io":io_summary(raw),"bank_geometry":self.bank_geometry.result() if not self.thread.is_alive() else None,"moe_slot_rejections":slot_rejections,"moe_lookup_rejections":lookup_rejections,"stderr_bytes":self.bytes_read,"stderr_tail_truncated":self.bytes_read>self.LIMIT,
                 "stderr_drain_complete":not self.thread.is_alive(),"assertions":assertions[-8:],
                 "exception_codes":exception_codes[-8:],"categories":categories}
 
@@ -565,6 +569,8 @@ def run(args):
     reclaim_aware=policy in ("reclaim-aware","reclaim-sweep")
     if policy not in ("strict","reclaim-aware","reclaim-sweep") or (reclaim_aware and not generate) or (config["expert_cache_mib"]>2048 and not sweep) or (profile in PREFILL_MODES and (not one or probe_tokens!=32 or strategy!="native" or not sweep)):
         raise Refusal("invalid_memory_policy")
+    if profile in ("pipeline-age-2w","pipeline-decay-2w") and (not generate or one or strategy!="native" or comparison is not None):
+        raise Refusal("invalid_eviction_profile")
     if not generate and profile!="serial-1g":
         raise Refusal("profile_requires_inference")
     if strategy not in ("native","chunked","boundary-outputs") or (chunked and (not generate or (one and probe_tokens!=32))) or (strategy=="boundary-outputs" and (not one or probe_tokens!=32)):
@@ -750,7 +756,7 @@ def run(args):
                 # Child is stopped. No raw routes leave this private temporary directory.
                 report["status"] = "blocked"
                 try:
-                    report["public_trace"] = summarize_public_trace(trace_path)
+                    report["public_trace"] = summarize_public_trace(trace_path, (report.get("native_diagnostics") or {}).get("bank_geometry"), (report.get("native_diagnostics") or {}).get("cache_io"))
                 except (OSError, ValueError, TypeError):
                     raise Refusal("public_trace_missing_or_invalid")
                 report.update(status="observed", reason="bounded_inference_complete")
