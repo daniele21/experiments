@@ -6,6 +6,7 @@
 #include "ggml-backend.h"
 #include "ggml-cpu.h"
 #include "ggml-cpp.h"
+#include "korgis-ggml-bank-migration-smoke.h"
 #include "korgis-expert-read-pipeline.h"
 #include "korgis-expert-prefill-budget.h"
 #include <atomic>
@@ -541,6 +542,7 @@ int main(int argc, char ** argv) {
         std::puts("PASS: strict mmap interiors, shared boundary pages, retained pread and metadata-only ggml buffer");
         routed_equivalence(argv[1], require_routed_gpu);
         ple_equivalence(argv[1]);
+        korgis::migration_smoke::test();
         if (require_routed_gpu) std::puts("PASS: strict routed GPU synthetic oracle");
         return 0;
     } catch (const std::exception & exc) {
