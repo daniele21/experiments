@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import history from '../../ui/history.json';
 import './style.css';
+import NativeExecutive from './NativeExecutive.jsx';
 
 const repository = 'https://github.com/daniele21/experiments/tree/main/experiments/local-inference-efficiency';
 const campaign = history.filter(run => run.campaign === 'mac-mini-m6-qwen4');
@@ -58,7 +59,7 @@ function Metric({ metric, runs }) {
   );
 }
 
-function App() {
+function LegacyApp() {
   const [selected, select] = useState(workloads[0].id);
   const workload = workloads.find(item => item.id === selected);
   const runs = campaign.filter(run => run.status === 'observed' && run.workload === selected);
@@ -126,4 +127,8 @@ function App() {
   );
 }
 
+function App(){
+  const legacy=new URLSearchParams(window.location.search).get('view')==='legacy';
+  return <><nav className="dashboard-mode" aria-label="Benchmark collection"><a href="?view=native" aria-current={!legacy?'page':undefined}>Korgis Native · DwarfStar</a><a href="?view=legacy" aria-current={legacy?'page':undefined}>Earlier llama.cpp study</a></nav>{legacy?<LegacyApp/>:<NativeExecutive/>}</>;
+}
 createRoot(document.getElementById('root')).render(<App />);

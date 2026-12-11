@@ -36,6 +36,7 @@ jobs:
           cache: npm
           cache-dependency-path: experiments/local-inference-efficiency/web/package-lock.json
       - run: npm ci
+      - run: node test-native-evidence.mjs
       - run: npm run build
       - uses: actions/upload-pages-artifact@v3
         if: github.ref == 'refs/heads/main'
