@@ -36,4 +36,16 @@ for(const [,k,n,count,conditions,r] of e.roofline){
   assert.ok(conditions.every(row=>row.length===4&&row.every(v=>Number.isFinite(v)&&v>0)));
 }
 assert.equal(e.roofline.at(-1)[1]*e.roofline.at(-1)[2]*2,1017118720);
+const ex=e.executive;
+assert.equal(ex.baselineComparison,ref.id);
+assert.equal(ex.parity,'bitwise_pass');
+assert.equal(ex.estimatedLatencyPairsMs.length,ref.pairs.length);
+for(const p of ex.estimatedLatencyPairsMs) {
+  assert.equal(p.length,4);assert.ok(p.every(v=>Number.isFinite(v)&&v>0));
+  assert.ok(p[2]>=p[0]&&p[3]>=p[1]);
+}
+assert.ok(Math.abs(median(ex.estimatedLatencyPairsMs.map(p=>p[1]/p[0]))-0.9114566318993316)<1e-10);
+assert.ok(Math.abs(median(ex.estimatedLatencyPairsMs.map(p=>p[3]/p[2]))-0.9698985603160164)<1e-10);
+assert.equal(ex.peakRssMedianGiB.length,2);
+assert.ok(ex.peakRssMedianGiB.every(v=>Number.isFinite(v)&&v>0));
 console.log('Native evidence invariants: PASS (curated dataset only)');
