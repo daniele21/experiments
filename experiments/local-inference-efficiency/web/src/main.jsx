@@ -2,9 +2,7 @@ import React, { useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import history from '../../ui/history.json';
 import './style.css';
-import { Overview, Configuration, Cache, nav, source } from './NativeOverview.jsx';
-import { Graph, Bandwidth, Ledger } from './NativeDiagnostics.jsx';
-import evidence from './native-evidence.json';
+import NativeExecutive from './NativeExecutive.jsx';
 
 const repository = 'https://github.com/daniele21/experiments/tree/main/experiments/local-inference-efficiency';
 const campaign = history.filter(run => run.campaign === 'mac-mini-m6-qwen4');
@@ -129,22 +127,8 @@ function LegacyApp() {
   );
 }
 
-function NativeDashboard(){
-  const {fixture} = evidence;
-  return <main className="native-evidence">
-    <header className="ne-header">
-      <div className="ne-kicker">Korgis Native / Physical research / {evidence.date}</div>
-      <h1>How fast can Qwen4 run on 32 GB?</h1>
-      <p className="subtitle">A same-weight, Metal-first inference study on Apple M6. What improved, what did not, and where the remaining latency lives.</p>
-      <div className="ne-meta"><span>{fixture.hardware}</span><span>{fixture.memoryGiB} GiB unified memory</span><span>{fixture.model}</span><span>{fixture.weights}</span><span>Same GGUF · {fixture.modelGiB} GiB</span><span>{fixture.prompt} input / {fixture.decode} decode tokens</span><span>{fixture.mode}</span></div>
-      <nav className="ne-nav" aria-label="Research sections">{nav.map(([id,label])=><a href={'#'+id} key={id}>{label}</a>)}</nav>
-    </header>
-    <Overview/><Configuration/><Cache/><Graph/><Bandwidth/><Ledger/>
-    <footer className="ne-footer">Exploratory results from one physical machine and fixture. No general serving or quality claims. No new quantization. <a href={source+'/docs/INDEX.md'}>Research documentation</a></footer>
-  </main>
-}
 function App(){
   const legacy=new URLSearchParams(window.location.search).get('view')==='legacy';
-  return <><nav className="dashboard-mode" aria-label="Benchmark collection"><a href="?view=native" aria-current={!legacy?'page':undefined}>Korgis Native · DwarfStar</a><a href="?view=legacy" aria-current={legacy?'page':undefined}>Earlier llama.cpp study</a></nav>{legacy?<LegacyApp/>:<NativeDashboard/>}</>;
+  return <><nav className="dashboard-mode" aria-label="Benchmark collection"><a href="?view=native" aria-current={!legacy?'page':undefined}>Korgis Native · DwarfStar</a><a href="?view=legacy" aria-current={legacy?'page':undefined}>Earlier llama.cpp study</a></nav>{legacy?<LegacyApp/>:<NativeExecutive/>}</>;
 }
 createRoot(document.getElementById('root')).render(<App />);
