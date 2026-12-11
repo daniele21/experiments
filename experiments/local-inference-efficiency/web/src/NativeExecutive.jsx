@@ -15,12 +15,12 @@ const a=pairs.map(p=>p[0]),b=pairs.map(p=>p[1]);
 const slow=xs=>xs.filter(x=>x<15).length;
 const register=source+'/docs/research/EVIDENCE-REGISTER.md';
 const changes=[
-  {name:'Phase-aware expert cache',area:'Memory',before:'Static 2 GiB target',after:'1 GiB prefill → 2 GiB decode',benefit:'Less cache reserved during prefill; full decode budget restored.',proof:'94 → 701 admitted expert slots; exact canaries. Earlier capacity trade-off, not a standalone P0-1 speed attribution.',link:register},
+  {name:'Phase-aware expert cache',area:'Memory',before:'Static 2 GiB target',after:'1 GiB prefill → 2 GiB decode',benefit:'50% lower cache target during prefill; 94 → 701 admitted expert slots at decode.',proof:'94 → 701 admitted expert slots; exact canaries. Earlier capacity trade-off, not a standalone P0-1 speed attribution.',link:register},
   {name:'Ordered resident bitmap',area:'Cache lookup',before:'Scan resident entries',after:'Indexed resident set, same victim order',benefit:'~98% fewer scan entries',proof:'Wave 3B prior report: ~98.3% fewer entries, ~81.7% lower scan duration. Isolated throughput effect confounded by regimes; not re-audited here.',link:register},
-  {name:'Persistent I/O worker policy',area:'Scheduling',before:'9 workers, default QoS',after:'4 workers, explicit Utility QoS',benefit:'Reduced worker count; consistent fast regime in the combined profile.',proof:'Wave 8 Utility vs Initiated median paired decode ratio 1.001747. No individual contribution to P0-1 established, no affinity guarantee.',link:source+'/docs/research/2026-12-11-wave8-phase-pool-gpu.md'}
+  {name:'Persistent I/O worker policy',area:'Scheduling',before:'9 workers, default QoS',after:'4 workers, explicit Utility QoS',benefit:'56% fewer I/O workers; consistent fast regime in the combined profile.',proof:'Wave 8 Utility vs Initiated median paired decode ratio 1.001747. No individual contribution to P0-1 established, no affinity guarantee.',link:source+'/docs/research/2026-12-11-wave8-phase-pool-gpu.md'}
 ];
 
-function ComparisonRow({label,before,after,unit,max,delta,description}){return <div className="ex-score-row"><div className="ex-score-label"><strong>{label}</strong><small>{description}</small></div><div className="ex-score-value"><span>{before}</span>{unit&&<small>{unit}</small>}</div><div className="ex-score-value after"><strong>{after}</strong>{unit&&<small>{unit}</small>}</div><div className="ex-score-delta">{delta}</div></div>}
+function ComparisonRow({label,before,after,unit,delta,description}){return <div className="ex-score-row"><div className="ex-score-label"><strong>{label}</strong><small>{description}</small></div><div className="ex-score-value"><span>{before}</span>{unit&&<small>{unit}</small>}</div><div className="ex-score-value after"><strong>{after}</strong>{unit&&<small>{unit}</small>}</div><div className="ex-score-delta">{delta}</div></div>}
 function Disclosure({id,title,subtitle,children}){return <details className="ex-disclosure" id={id}><summary><div><h3>{title}</h3><span>{subtitle}</span></div><span className="ex-chevron" aria-hidden="true">⌄</span></summary><div className="ex-disclosure-body">{children}</div></details>}
 
 export default function NativeExecutive(){
@@ -52,16 +52,7 @@ export default function NativeExecutive(){
     </div>
    </div>
    <div className="ex-footnote"><strong>Why two speed figures?</strong> The average includes two slow DwarfStar trials; the paired median is the conservative estimate. The six Korgis trials range from {f(Math.min(...b))} to {f(Math.max(...b))} tok/s.</div>
-   <div className="ex-scorecard">
-    <div className="ex-score-heading"><h2>Impact on the same workload</h2><span>6 matched pairs · P0-1</span></div>
-    <div className="ex-score-row ex-score-columns"><span>Metric</span><span>DwarfStar</span><span>Korgis</span><span>Paired median</span></div>
-    <ComparisonRow label="Prefill" before={f(avg(pairs,2),1)} after={f(avg(pairs,3),1)} unit="tok/s" delta={sign(change(pairs,2))} description="Mean input throughput"/>
-    <ComparisonRow label="First token" before={f(avg(latency,0,1000))} after={f(avg(latency,1,1000))} unit="s" delta={sign(change(latency,0))} description="Mean estimated native latency"/>
-    <ComparisonRow label="Complete inference" before={f(avg(latency,2,1000))} after={f(avg(latency,3,1000))} unit="s" delta={sign(change(latency,2))} description="Mean estimated prefill + decode"/>
-    <ComparisonRow label="Peak RSS" before={f(evidence.executive.peakRssMedianGiB[0])} after={f(evidence.executive.peakRssMedianGiB[1])} unit="GiB" delta="≈ unchanged" description="Median process resident memory"/>
-    <div className="ex-scope"><span>Same GGUF</span><span>Bitwise canary passed</span><span>512 input / 256 decode</span><span>Chunk 128 · MTP off</span></div>
-    <p className="ne-note">Latency is estimated from native benchmark throughput and first-step timing, not HTTP TTFT or startup time. The combined comparison does not isolate individual patches.</p>
-   </div>
+
   </section>
   <section className="ex-changes" aria-labelledby="ex-changes-title">
    <div className="ex-section-title"><div><div className="ne-kicker">What changed</div><h2 id="ex-changes-title">Three changes in the reference candidate</h2></div><span className="ex-tag">Same-weight runtime</span></div>
@@ -73,6 +64,18 @@ export default function NativeExecutive(){
     <details><summary>Evidence &amp; limits</summary><p>{c.proof}</p><a href={c.link}>Research notes</a></details>
    </article>)}</div>
    <p className="ex-footnote">The measured speed and stability benefit above belongs to the three changes together. Local metrics such as scan counts cannot be added up into a speedup.</p>
+  </section>
+  <section className="ex-impact" aria-label="Measured workload impact">
+   <div className="ex-scorecard">
+    <div className="ex-score-heading"><h2>Impact on the same workload</h2><span>6 matched pairs · P0-1</span></div>
+    <div className="ex-score-row ex-score-columns"><span>Metric</span><span>DwarfStar</span><span>Korgis</span><span>Paired median</span></div>
+    <ComparisonRow label="Prefill" before={f(avg(pairs,2),1)} after={f(avg(pairs,3),1)} unit="tok/s" delta={sign(change(pairs,2))} description="Mean input throughput"/>
+    <ComparisonRow label="First token" before={f(avg(latency,0,1000))} after={f(avg(latency,1,1000))} unit="s" delta={sign(change(latency,0))} description="Mean estimated native latency"/>
+    <ComparisonRow label="Complete inference" before={f(avg(latency,2,1000))} after={f(avg(latency,3,1000))} unit="s" delta={sign(change(latency,2))} description="Mean estimated prefill + decode"/>
+    <ComparisonRow label="Peak RSS" before={f(evidence.executive.peakRssMedianGiB[0])} after={f(evidence.executive.peakRssMedianGiB[1])} unit="GiB" delta="≈ unchanged" description="Median process resident memory"/>
+    <div className="ex-scope"><span>Same GGUF</span><span>Bitwise canary passed</span><span>512 input / 256 decode</span><span>Chunk 128 · MTP off</span></div>
+    <p className="ne-note">Latency is estimated from native benchmark throughput and first-step timing, not HTTP TTFT or startup time. The combined comparison does not isolate individual patches.</p>
+   </div>
   </section>
   <section className="ex-decisions" aria-labelledby="ex-decisions-title">
    <div className="ex-section-title"><div><div className="ne-kicker">What to keep</div><h2 id="ex-decisions-title">Recommended research configuration</h2></div></div>
