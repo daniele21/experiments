@@ -45,3 +45,14 @@ sweeps:
       runtime.ctx_size: [4096, 16384]
       inference.max_output_tokens: [256, 1024]
       inference.temperature: [0.0, 0.7]
+
+  thinking-total-budget:
+    # Total completion cap, NOT an enforced reasoning-token budget.
+    strategy: one_at_a_time
+    baseline:
+      inference:
+        temperature: 0.0
+        max_output_tokens: 2048
+        seed: 42
+    dimensions:
+      inference.max_output_tokens: [256, 1024, 2048, 4096]

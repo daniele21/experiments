@@ -141,18 +141,32 @@ class OpenAICompatibleJsonProvider:
                 if extra_clean:
                     kwargs["extra_body"] = extra_clean
 
+            controls = self.resolved.model.metadata.get("chat_controls")
+            if controls is not None:
+                if not isinstance(controls, Mapping):
+                    raise ValueError("chat_controls must be a mapping")
+                allowed = {"think", "reasoning_effort", "presence_penalty",
+                           "enable_thinking", "show_thinking"}
+                if set(controls) - allowed:
+                    raise ValueError("Unsupported comparison chat control")
+                extra = dict(kwargs.get("extra_body", {}))
+                if any(key in extra and extra[key] != value for key, value in controls.items()):
+                    raise ValueError("Request conflicts with registered comparison controls")
+                kwargs["extra_body"] = {**extra, **controls}
+
             response = self.client.chat.completions.create(**kwargs)
             return self._parse_chat_result(response, started, request=request)
         except Exception as exc:  # noqa: BLE001 - provider boundary normalizes evidence
             err_msg = str(exc).lower()
+            strict = self.resolved.model.metadata.get("comparison_thinking") is not None
             needs_retry = False
-            if "temperature" in err_msg and "temperature" in kwargs:
+            if not strict and "temperature" in err_msg and "temperature" in kwargs:
                 kwargs.pop("temperature", None)
                 needs_retry = True
-            if "top_p" in err_msg and "top_p" in kwargs:
+            if not strict and "top_p" in err_msg and "top_p" in kwargs:
                 kwargs.pop("top_p", None)
                 needs_retry = True
-            if "seed" in err_msg and "seed" in kwargs:
+            if not strict and "seed" in err_msg and "seed" in kwargs:
                 kwargs.pop("seed", None)
                 needs_retry = True
             if needs_retry:
@@ -188,15 +202,46 @@ class OpenAICompatibleJsonProvider:
         request: InferenceRequest | None = None,
     ) -> InferenceResult:
         latency_ms = (time.perf_counter() - started) * 1000
-        content = response.choices[0].message.content or ""
+        choice = response.choices[0]
+        content = choice.message.content or ""
         output_format = self.resolved.model.metadata.get("output_format")
         response_schema = request.response_schema if request else None
-        parsed = parse_chat_response_content(
-            content,
-            response_schema=response_schema,
-            output_format=output_format,
-        )
         usage = getattr(response, "usage", None)
+        metadata: dict[str, Any] = {"protocol": "chat-completions"}
+        comparison_mode = self.resolved.model.metadata.get("comparison_thinking")
+        error = None
+        if comparison_mode is not None:
+            details = getattr(usage, "completion_tokens_details", None)
+            reasoning_tokens = getattr(details, "reasoning_tokens", None)
+            completion_tokens = getattr(usage, "completion_tokens", None)
+            if (not isinstance(reasoning_tokens, int) or isinstance(reasoning_tokens, bool)
+                    or reasoning_tokens < 0
+                    or (isinstance(completion_tokens, int) and reasoning_tokens > completion_tokens)):
+                reasoning_tokens = None
+            reasoning = getattr(choice.message, "reasoning_content", None)
+            metadata.update({
+                "thinking_mode_requested": comparison_mode,
+                "reasoning_tokens_reported": reasoning_tokens,
+                "reasoning_content_present": bool(reasoning) if reasoning is not None else None,
+                "finish_reason": getattr(choice, "finish_reason", None),
+                "total_completion_cap": request.generation.max_output_tokens if request else None,
+                "reasoning_budget_enforced": False,
+            })
+            if comparison_mode == "off" and reasoning:
+                error = InferenceError(kind="invalid_response", message="Thinking-off returned reasoning")
+            elif metadata["finish_reason"] == "length":
+                error = InferenceError(kind="invalid_response", message="Completion truncated at token/context limit")
+            elif not content.strip():
+                error = InferenceError(kind="invalid_response", message="No final answer returned")
+        try:
+            parsed = parse_chat_response_content(
+                content, response_schema=response_schema, output_format=output_format,
+            ) if error is None else None
+        except (ValueError, TypeError) as exc:
+            if comparison_mode is None:
+                raise
+            parsed = None
+            error = InferenceError(kind="invalid_response", message=str(exc))
         return InferenceResult(
             provider_id=self.provider_id,
             model_id=self.model_id,
@@ -208,7 +253,9 @@ class OpenAICompatibleJsonProvider:
                 output_tokens=getattr(usage, "completion_tokens", None),
             ),
             estimated_cost_usd=_local_api_cost(self.resolved),
-            metadata={"protocol": "chat-completions"},
+            valid=error is None,
+            error=error,
+            metadata=metadata,
         )
 
 
