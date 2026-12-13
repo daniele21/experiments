@@ -128,11 +128,12 @@ def summarize_resource_samples(
     samples: Sequence[ResourceSample],
     *,
     sampling_error_count: int = 0,
+    source: str = _RESOURCE_SOURCE,
 ) -> ResourceSummary:
     ordered = sorted(samples, key=lambda sample: sample.captured_at_monotonic)
     if not ordered:
         return ResourceSummary(
-            source=_RESOURCE_SOURCE,
+            source=source,
             scope="unavailable",
             sample_count=0,
             sample_interval_ms=None,
@@ -176,7 +177,7 @@ def summarize_resource_samples(
     )
     scopes = {sample.scope for sample in ordered}
     return ResourceSummary(
-        source=_RESOURCE_SOURCE,
+        source=source,
         scope=next(iter(scopes)) if len(scopes) == 1 else "mixed",
         sample_count=len(ordered),
         sample_interval_ms=interval_ms,
@@ -244,10 +245,12 @@ def resource_telemetry_payload(
     samples: Sequence[ResourceSample],
     *,
     sampling_error_count: int = 0,
+    source: str = _RESOURCE_SOURCE,
 ) -> dict[str, Any]:
     summary = summarize_resource_samples(
         samples,
         sampling_error_count=sampling_error_count,
+        source=source,
     )
     return {
         "schema_version": "1",
@@ -264,12 +267,14 @@ class ResourceSamplingProvider:
         fetch: Callable[[], Mapping[str, Any]],
         runtime_aliases: Sequence[str],
         interval_seconds: float = 0.25,
+        source: str = _RESOURCE_SOURCE,
     ) -> None:
         self.delegate = delegate
         self.provider_id = delegate.provider_id
         self.fetch = fetch
         self.runtime_aliases = tuple(runtime_aliases)
         self.interval_seconds = interval_seconds
+        self.source = source
 
     def generate(self, request: InferenceRequest) -> InferenceResult:
         sampler = ResourceTelemetrySampler(
@@ -287,5 +292,6 @@ class ResourceSamplingProvider:
         metadata["resource_telemetry"] = resource_telemetry_payload(
             sampler.samples,
             sampling_error_count=sampler.error_count,
+            source=self.source,
         )
         return dataclasses.replace(result, metadata=metadata)

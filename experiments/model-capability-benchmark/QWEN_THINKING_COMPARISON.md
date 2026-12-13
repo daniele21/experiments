@@ -37,7 +37,7 @@ done
 ```
 
 Review native manifest, server log and results/scratch. Stop server with Ctrl-C;
-check worker audit. No native per-request RSS/TTFT/SSD claims yet.
+check worker audit. Native per-request RSS is sampled from the server PID (not total unified memory). Native CPU, TTFT, GPU and SSD counters remain unavailable; do not infer them.
 
 ## 2. Korgis
 

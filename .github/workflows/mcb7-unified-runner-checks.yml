@@ -57,6 +57,7 @@ jobs:
           tests/test_unified_runner.py
           tests/test_aggregation.py
           tests/test_runtime_providers.py
+          tests/test_qwen_comparison.py
           tests/test_runner_manifest.py
           tests/test_dashboard_publication.py
 
@@ -64,6 +65,8 @@ jobs:
         env:
           KORGIS_BASE_URL: http://127.0.0.1:1235/v1
           DWARFSTAR_BASE_URL: http://127.0.0.1:8080/v1
+          KORGIS_NATIVE_BASE_URL: http://127.0.0.1:8081/v1
+          KORGIS_NATIVE_MANIFEST: ci-preflight-placeholder.json
           OPENAI_API_KEY: ci-placeholder
           MINICPM_API_KEY: ci-placeholder
           TYPESAFE_API_KEY: ci-placeholder

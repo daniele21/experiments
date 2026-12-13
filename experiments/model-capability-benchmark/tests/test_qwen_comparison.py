@@ -82,3 +82,11 @@ def test_comparison_provider_keeps_evidence(mode, finish, reasoning, expected):
     assert result.metadata["reasoning_tokens_reported"] is None
     assert calls[0]["extra_body"]["think"] == (mode != "off")
     assert "response_format" not in calls[0]
+
+
+def test_native_rss_scope_is_not_korgis():
+    from model_capability_bench.telemetry.resources import resource_telemetry_payload
+
+    telemetry = resource_telemetry_payload([], source="native:darwin:ps:pid:rss")
+    assert telemetry["summary"]["source"] == "native:darwin:ps:pid:rss"
+    assert telemetry["summary"]["process_rss_bytes_peak"] is None

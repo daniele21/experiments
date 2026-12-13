@@ -4,7 +4,10 @@ from __future__ import annotations
 import json
 import os
 import re
-from collections.abc import Mapping
+import subprocess
+import time
+from collections.abc import Callable, Mapping
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 from urllib.request import ProxyHandler, build_opener
@@ -35,7 +38,7 @@ def validate_native_manifest(payload: Mapping[str, Any], *, expected_alias: str,
             or payload.get("effective_cache", {}).get("cache_experts") != 701
             or payload.get("host_model") != "Mac18,5"
             or payload.get("host_ram_bytes") != 32 * 1024**3):
-        raise ValueError("Native comparison requires qualified 8K single-session static2 settings")
+        raise ValueError("Native comparison requires declared 8K single-session static2 settings")
     if expected_profile == "static2" and payload.get("worker_config") != {
         "DS4_METAL_STREAMING_EXPERT_PREAD_THREADS": "4", "DS4_KN_PREAD_QOS": "utility"
     }:
@@ -72,5 +75,40 @@ def native_execution_metadata(model: ResolvedModel, environ: Mapping[str, str]) 
         "runtime_config": identity,
         "runtime_identity": {"identity": identity},
         "limitations": ["local launcher evidence; static cache, not phase D",
-                        "native per-request resource telemetry unavailable"],
+                        "native RSS is sampled single-process footprint; not total unified memory"],
     }
+
+
+def native_resource_fetcher(
+    model: ResolvedModel, environ: Mapping[str, str]
+) -> Callable[[], Mapping[str, Any]]:
+    """Sample the already-verified local server PID, not the client or whole host."""
+    payload = json.loads(Path(environ["KORGIS_NATIVE_MANIFEST"]).read_text())
+    pid = payload["pid"]
+    if type(pid) is not int or pid <= 1:
+        raise ValueError("Invalid native PID")
+
+    def fetch() -> Mapping[str, Any]:
+        raw = subprocess.check_output(
+            ["ps", "-p", str(pid), "-o", "rss="],
+            text=True, timeout=1.0, stderr=subprocess.DEVNULL,
+        ).strip()
+        rss = int(raw) * 1024  # Darwin ps RSS is KiB.
+        if rss <= 0:
+            raise ValueError("Missing native RSS")
+        return {"observation": {
+            "captured_at_utc": datetime.now(timezone.utc).isoformat(),
+            "captured_at_monotonic": time.monotonic(),
+            "platform": "darwin",
+            "system": {"total_memory_bytes": {
+                "value": payload["host_ram_bytes"], "source": "native-launch-manifest"}},
+            "runtimes": [{
+                "runtime_key": model.effective_model_id,
+                "model_id": model.model.model_id,
+                "backend": "ds4-server-metal",
+                "scope": "native-server-process",
+                "process_rss_bytes": {"value": rss, "source": "darwin:ps:pid:rss"},
+            }],
+        }}
+
+    return fetch
