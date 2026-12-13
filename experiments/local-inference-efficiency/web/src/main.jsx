@@ -1,7 +1,9 @@
 import React, { useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import history from '../../ui/history.json';
+import './brand-tokens.css';
 import './style.css';
+import NativeExecutive from './NativeExecutive.jsx';
 
 const repository = 'https://github.com/daniele21/experiments/tree/main/experiments/local-inference-efficiency';
 const campaign = history.filter(run => run.campaign === 'mac-mini-m6-qwen4');
@@ -58,7 +60,7 @@ function Metric({ metric, runs }) {
   );
 }
 
-function App() {
+function LegacyApp() {
   const [selected, select] = useState(workloads[0].id);
   const workload = workloads.find(item => item.id === selected);
   const runs = campaign.filter(run => run.status === 'observed' && run.workload === selected);
@@ -71,7 +73,7 @@ function App() {
   const zeroSwap = completed.length > 0 && completed.every(run => run.metrics.peak_swap_growth_bytes === 0);
   const baseline = campaign.find(run => run.variant === 'official-lazy');
   return (
-    <main>
+    <main id="main">
       <header>
         <span className="eyebrow">Local inference benchmarks</span>
         <h1>Qwen4 on Mac mini M6</h1>
@@ -126,4 +128,19 @@ function App() {
   );
 }
 
+function App(){
+  const legacy=new URLSearchParams(window.location.search).get('view')==='legacy';
+  const [theme,setTheme]=useState(document.documentElement.dataset.theme==='dark'?'dark':'light');
+  function toggleTheme(){
+    const next=theme==='dark'?'light':'dark';
+    setTheme(next);document.documentElement.dataset.theme=next;
+    try{localStorage.setItem('theme',next);const url=new URL(location.href);if(url.searchParams.has('theme')){url.searchParams.delete('theme');window.history.replaceState(null,'',url);}}catch(_){}
+  }
+  return <><a href="#main" className="skip-link">Skip to content</a>
+    <div className="site-context"><div className="site-context-inner">
+     <a className="site-brand" href="https://daniele21.github.io/">Daniele Moltisanti</a>
+     <nav aria-label="Benchmark collection"><a href="?view=native" aria-current={!legacy?'page':undefined}>Inference research</a><a className="legacy-link" href="?view=legacy" aria-current={legacy?'page':undefined}>Earlier llama.cpp study</a></nav>
+     <button className="theme-button" type="button" onClick={toggleTheme} aria-label={theme==='dark'?'Switch to light theme':'Switch to dark theme'}>{theme==='dark'?'Light mode':'Dark mode'}</button>
+    </div></div>{legacy?<LegacyApp/>:<NativeExecutive/>}</>;
+}
 createRoot(document.getElementById('root')).render(<App />);

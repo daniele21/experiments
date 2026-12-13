@@ -4,7 +4,23 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="Measured local Qwen4 inference results on an Apple M6 Mac mini.">
-  <title>Qwen4 on Mac mini M6</title>
+  <title>Qwen4 inference research on Apple M6 | Experiments</title>
+  <meta name="color-scheme" content="light dark">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;family=Plus+Jakarta+Sans:ital,wght@0,500;0,600;0,700;0,800;1,500;1,600&amp;display=swap" rel="stylesheet">
+  <script>
+    (function(){
+      let theme = 'light';
+      try {
+        const requested = new URLSearchParams(location.search).get('theme');
+        const stored = localStorage.getItem('theme');
+        const valid = value => value === 'dark' || value === 'light';
+        theme = valid(requested) ? requested : valid(stored) ? stored : matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+      } catch (_) {}
+      document.documentElement.dataset.theme = theme;
+    })();
+  </script>
 </head>
 <body>
   <div id="root"></div>
