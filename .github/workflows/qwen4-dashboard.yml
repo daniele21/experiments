@@ -38,6 +38,18 @@ jobs:
       - run: npm ci
       - run: node test-native-evidence.mjs
       - run: npm run build
+      - name: Install browser smoke tooling (CI only)
+        run: |
+          npm install --no-save --package-lock=false playwright@1.58.2
+          npx playwright install --with-deps chromium
+      - name: Validate executive rendering and interactions
+        run: node test-executive-browser.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: qwen4-executive-visual-review
+          path: experiments/local-inference-efficiency/web/visual-review
+          if-no-files-found: warn
       - uses: actions/upload-pages-artifact@v3
         if: github.ref == 'refs/heads/main'
         with:
