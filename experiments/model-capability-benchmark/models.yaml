@@ -4,6 +4,14 @@
 # Environment variables are resolved during preflight/runtime construction.
 
 providers:
+  korgis-native:
+    type: openai-compatible
+    base_url_env: KORGIS_NATIVE_BASE_URL
+    required_env: [KORGIS_NATIVE_BASE_URL, KORGIS_NATIVE_MANIFEST]
+    options:
+      protocol: chat-completions
+      local_provider_fee: 0
+
   dwarfstar:
     type: openai-compatible
     base_url_env: DWARFSTAR_BASE_URL
@@ -94,6 +102,13 @@ providers:
 
 
 runtimes:
+  korgis-native-local:
+    provider: korgis-native
+    deployment: local
+    lifecycle: external
+    options:
+      runtime_type: provider-api
+
   dwarfstar-local:
     provider: dwarfstar
     deployment: local
@@ -174,6 +189,138 @@ runtimes:
 
 
 models:
+  qwen4-35b-a3b-native-static2-off:
+    model_id: antirez/qwen4-35b-a3b-gguf
+    runtime_model_id: qwen4-35b-a3b-chat
+    runtime: korgis-native-local
+    family: qwen4
+    parameters_b: 35
+    artifact:
+      format: gguf
+      quantization: Q4_K-Routed-BF16
+      size_bytes: 66253568128
+      metadata:
+        sha256: "9f4ec1d7a5d00d838ff14ba914076367dd5fa9e58bcb502d0b958de1673ba956"
+        source_repo: antirez/qwen4-35b-a3b-gguf
+        provenance: native-operator-inventory-20261209
+    metadata:
+      active_parameters_b: 3
+      reasoning_policy: thinking-off
+      comparison_thinking: "off"
+      supports_response_format: false
+      chat_controls: {think: false, presence_penalty: 0}
+      native_profile: static2
+    tags: [local, open-weight, qwen, moe, native, qwen-comparison]
+
+  qwen4-35b-a3b-native-static2-low:
+    model_id: antirez/qwen4-35b-a3b-gguf
+    runtime_model_id: qwen4-35b-a3b-reasoner
+    runtime: korgis-native-local
+    family: qwen4
+    parameters_b: 35
+    artifact:
+      format: gguf
+      quantization: Q4_K-Routed-BF16
+      size_bytes: 66253568128
+      metadata:
+        sha256: "9f4ec1d7a5d00d838ff14ba914076367dd5fa9e58bcb502d0b958de1673ba956"
+        source_repo: antirez/qwen4-35b-a3b-gguf
+        provenance: native-operator-inventory-20261209
+    metadata:
+      active_parameters_b: 3
+      reasoning_policy: native-effort-low
+      comparison_thinking: "low"
+      supports_response_format: false
+      chat_controls: {think: true, presence_penalty: 0, reasoning_effort: low}
+      native_profile: static2
+    tags: [local, open-weight, qwen, moe, native, qwen-comparison]
+
+  qwen4-35b-a3b-native-static2-medium:
+    model_id: antirez/qwen4-35b-a3b-gguf
+    runtime_model_id: qwen4-35b-a3b-reasoner
+    runtime: korgis-native-local
+    family: qwen4
+    parameters_b: 35
+    artifact:
+      format: gguf
+      quantization: Q4_K-Routed-BF16
+      size_bytes: 66253568128
+      metadata:
+        sha256: "9f4ec1d7a5d00d838ff14ba914076367dd5fa9e58bcb502d0b958de1673ba956"
+        source_repo: antirez/qwen4-35b-a3b-gguf
+        provenance: native-operator-inventory-20261209
+    metadata:
+      active_parameters_b: 3
+      reasoning_policy: native-effort-medium
+      comparison_thinking: "medium"
+      supports_response_format: false
+      chat_controls: {think: true, presence_penalty: 0, reasoning_effort: medium}
+      native_profile: static2
+    tags: [local, open-weight, qwen, moe, native, qwen-comparison]
+
+  qwen4-35b-a3b-native-static2-high:
+    model_id: antirez/qwen4-35b-a3b-gguf
+    runtime_model_id: qwen4-35b-a3b-reasoner
+    runtime: korgis-native-local
+    family: qwen4
+    parameters_b: 35
+    artifact:
+      format: gguf
+      quantization: Q4_K-Routed-BF16
+      size_bytes: 66253568128
+      metadata:
+        sha256: "9f4ec1d7a5d00d838ff14ba914076367dd5fa9e58bcb502d0b958de1673ba956"
+        source_repo: antirez/qwen4-35b-a3b-gguf
+        provenance: native-operator-inventory-20261209
+    metadata:
+      active_parameters_b: 3
+      reasoning_policy: native-effort-high
+      comparison_thinking: "high"
+      supports_response_format: false
+      chat_controls: {think: true, presence_penalty: 0, reasoning_effort: high}
+      native_profile: static2
+    tags: [local, open-weight, qwen, moe, native, qwen-comparison]
+
+  qwen3.8-27b-ud-q4km-compare-off:
+    model_id: Qwen/Qwen3.8-27B
+    runtime_model_id: qwen3.8-27b-ud-q4km
+    runtime: korgis-local
+    family: qwen3.8
+    parameters_b: 27
+    artifact:
+      format: gguf
+      quantization: UD-Q4_K_M
+      size_bytes: 16464440224
+      metadata:
+        sha256: "322e194ff79741c7baa497c240f677f54b201b0efab44ca8e50f122b39123482"
+        source_repo: unsloth/Qwen3.8-27B-GGUF
+    metadata:
+      reasoning_policy: thinking-off
+      comparison_thinking: "off"
+      supports_response_format: false
+      chat_controls: {enable_thinking: false, show_thinking: true}
+    tags: [local, open-weight, qwen, qwen-comparison, ud-q4km]
+
+  qwen3.8-27b-ud-q4km-compare-on:
+    model_id: Qwen/Qwen3.8-27B
+    runtime_model_id: qwen3.8-27b-ud-q4km-thinking
+    runtime: korgis-local
+    family: qwen3.8
+    parameters_b: 27
+    artifact:
+      format: gguf
+      quantization: UD-Q4_K_M
+      size_bytes: 16464440224
+      metadata:
+        sha256: "322e194ff79741c7baa497c240f677f54b201b0efab44ca8e50f122b39123482"
+        source_repo: unsloth/Qwen3.8-27B-GGUF
+    metadata:
+      reasoning_policy: thinking-on
+      comparison_thinking: "on"
+      supports_response_format: false
+      chat_controls: {enable_thinking: true, show_thinking: true}
+    tags: [local, open-weight, qwen, qwen-comparison, ud-q4km]
+
   qwen4-35b-a3b-dwarfstar-q4:
     model_id: antirez/qwen4-35b-a3b-gguf
     runtime_model_id: qwen4-35b-a3b-chat

@@ -58,3 +58,61 @@ describe('Frontier manually selected model cohort', () => {
     assert.equal(results[1].pareto_latency, false);
   });
 });
+
+
+import { modelPresentation, hideOlderQwen, placeFrontierLabels } from '../modelPresentation.ts';
+describe('Frontier presentation',()=>{
+  it('distinguishes known thinking and historical keys without modifying identity',()=>{
+    assert.equal(modelPresentation('qwen4-35b-a3b-native-static2-medium').label,'Qwen 4 · Medium');
+    assert.equal(modelPresentation('qwen3.8-27b-ud-q4km-compare-on').label,'Qwen 3.8 · On');
+    assert.equal(modelPresentation('qwen3.8-27b-ud-q4km-thinking').historical,true);
+    assert.equal(modelPresentation('unknown-q4').label,'unknown-q4');
+  });
+  it('hides an older arm only when a matching measured comparison is present',()=>{
+    const old=point('qwen3.8-27b-ud-q4km',27,80);
+    const newer=point('qwen3.8-27b-ud-q4km-compare-off',27,82);
+    assert.deepEqual(hideOlderQwen([old,newer],'latency_p50_ms'),[newer]);
+    assert.deepEqual(hideOlderQwen([old,{...newer,latency_p50_ms:null}],'latency_p50_ms'),[old,{...newer,latency_p50_ms:null}]);
+    assert.equal(hideOlderQwen([old,{...newer,quantization:'q8'}],'latency_p50_ms').length,2);
+  });
+  it('keeps bounded, separated labels and prioritizes selected points at identical coordinates',()=>{
+    const items=Array.from({length:30},(_,i)=>({id:String(i),x:820,y:45,label:'Qwen 4 · Medium',priority:i===29?3:1}));
+    const labels=placeFrontierLabels(items,{left:78,right:884,top:15,bottom:281});
+    assert.ok(labels.has('29'));assert.ok(labels.size<30);
+    assert.ok([...labels.values()].every(p=>p.x>=78&&p.x<=884&&p.y>=15&&p.y<=281));
+    assert.equal(new Set([...labels.values()].map(p=>p.x+','+p.y)).size,labels.size);
+  });
+});
+
+
+import { familyClouds, familyLayout, nearbyClusters, convexHull, shortFamilyLabel, matchingOff } from './frontierFamilyLayout.ts';
+describe('Family clouds and focus',()=>{
+  const models=['off','low','medium','high'].map((mode,i)=>point('qwen4-35b-a3b-native-static2-'+mode,35,80+i,{family:'qwen4',quantization:'Q4_K-Routed-BF16'}));
+  const coords=models.map((point,i)=>({point,x:300+i*24,y:120+i%2*16}));
+  it('groups compact configurations and keeps distant points separate',()=>{
+    assert.equal(familyClouds(coords,766).length,1);
+    const distant=[coords[0],{...coords[1],x:700}];
+    assert.equal(familyClouds(distant,766).length,2);
+    assert.equal(nearbyClusters([{x:0,y:0},{x:90,y:0},{x:180,y:0}],100).length,2);
+    assert.equal(convexHull([{x:0,y:0},{x:0,y:0},{x:2,y:0}]).length,2);
+  });
+  it('keeps global dominance and coordinates unchanged under family focus',()=>{
+    const before=JSON.stringify(coords);
+    const a=familyLayout(coords,{left:78,right:884,top:14,bottom:282},true,null,null,p=>p.pareto_latency);
+    const b=familyLayout(coords,{left:78,right:884,top:14,bottom:282},true,'qwen4',null,p=>p.pareto_latency);
+    assert.equal(JSON.stringify(coords),before);
+    assert.deepEqual(a.clouds,b.clouds);
+    assert.equal(a.clouds[0].members.length,4);
+    assert.equal(familyLayout(coords,{left:78,right:884,top:14,bottom:282},false,null,null,()=>false).clouds.length,0);
+  });
+  it('preserves quantization differences and matches only current Off arms',()=>{
+    assert.equal(shortFamilyLabel(models[1],models),'Low');
+    const small=point('qwen3.5-2b-q4km',2,80,{family:'qwen3.5',quantization:'Q4_K_M'});
+    const other=point('qwen3.5-2b-bf16',2,81,{family:'qwen3.5',quantization:'BF16'});
+    assert.equal(shortFamilyLabel(small,[small,other]),'2B · Q4_K_M');
+    const noCloud=familyLayout([{point:small,x:100,y:100},{point:other,x:150,y:110}],{left:78,right:884,top:14,bottom:282},false,null,null,()=>false);
+    assert.equal(noCloud.names.get(small.model_signature),'Qwen 3.5 · 2B · Q4_K_M');
+    assert.equal(matchingOff(models[1],models),models[0]);
+    assert.equal(matchingOff(models[1],[{...models[0],quantization:'other'}]),undefined);
+  });
+});

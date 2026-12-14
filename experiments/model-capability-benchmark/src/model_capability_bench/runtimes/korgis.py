@@ -59,6 +59,12 @@ class KorgisControlClient:
             raise TypeError("Korgis health response must be an object")
         return payload
 
+    def status(self) -> dict[str, Any]:
+        payload = self.transport.request("GET", f"{self.root}/status").body
+        if not isinstance(payload, dict):
+            raise TypeError("Korgis status response must be an object")
+        return payload
+
     def resources(self) -> dict[str, Any]:
         payload = self.resource_transport.request(
             "GET",
@@ -157,10 +163,17 @@ class KorgisManagedRuntime:
             raise RuntimeError(
                 f"Korgis runtime {model.runtime.runtime_key!r} is not healthy"
             )
-        activation = control.activate(
-            model.effective_model_id,
-            self._runtime_config,
-        )
+        requested = dict(self._runtime_config)
+        comparison_mode = model.model.metadata.get("comparison_thinking")
+        if comparison_mode is not None:
+            if comparison_mode not in ("off", "on"):
+                raise ValueError("Unsupported Korgis comparison mode")
+            required = {"ctx_size": 8192, "enable_thinking": comparison_mode == "on",
+                        "show_thinking": True, "max_concurrent_requests": 1}
+            if any(key in requested and requested[key] != value for key, value in required.items()):
+                raise ValueError("Runtime override conflicts with Qwen comparison arm")
+            requested.update(required)
+        activation = control.activate(model.effective_model_id, requested)
         if activation.get("ok") is False:
             raise RuntimeError(
                 f"Korgis failed to activate {model.effective_model_id!r}: "
@@ -177,12 +190,39 @@ class KorgisManagedRuntime:
             for key in _KORGIS_RUNTIME_OVERRIDE_KEYS
             if key in effective_health
         }
-        for key, requested in self._runtime_config.items():
+        if comparison_mode is not None:
+            cfg = activation.get("cfg") or {}
+            for key in required:
+                if key not in effective_runtime_config and key in cfg:
+                    effective_runtime_config[key] = cfg[key]
+            # The pinned Korgis revision exposes concurrency in the per-model
+            # /status snapshot, not /health or activation.cfg.
+            key = model.effective_model_id
+            if activation.get("key") != key or effective_health.get("model_key") != key:
+                raise RuntimeError("Activated Korgis runtime is not the requested model")
+            if effective_runtime_config.get("max_concurrent_requests") is None:
+                status = control.status()
+                models = status.get("models")
+                resident = models.get(key) if isinstance(models, Mapping) else None
+                if status.get("default_model") != key or not isinstance(resident, Mapping):
+                    raise RuntimeError("Missing status for the activated Korgis model")
+                concurrency = resident.get("max_concurrent_requests")
+                if type(concurrency) is not int:
+                    raise RuntimeError("Missing effective Korgis concurrency in model status")
+                effective_runtime_config["max_concurrent_requests"] = concurrency
+            verified = self.environ.get("QWEN38_VERIFIED_GGUF")
+            if not verified or not cfg.get("model_path"):
+                raise RuntimeError("Missing locally verified Qwen3.8 artifact path")
+            if Path(verified).resolve() != Path(str(cfg["model_path"])).expanduser().resolve():
+                raise RuntimeError("Activated Qwen3.8 artifact differs from verified path")
+            if Path(verified).stat().st_size != 16464440224:
+                raise RuntimeError("Activated Qwen3.8 artifact size differs")
+        for key, value in requested.items():
             actual = effective_runtime_config.get(key)
-            if actual is not None and actual != requested:
+            if (comparison_mode is not None or actual is not None) and actual != value:
                 raise RuntimeError(
                     f"Korgis runtime override {key!r} was not applied: "
-                    f"requested={requested!r}, actual={actual!r}"
+                    f"requested={value!r}, actual={actual!r}"
                 )
         self._activation_by_model[model.model.model_key] = dict(activation)
         self._effective_runtime_config_by_model[model.model.model_key] = (

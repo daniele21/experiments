@@ -309,3 +309,7 @@ Further benchmark-science enhancements remain a repeated performance microbenchm
 
 Jev remains a bounded-decision suite on top of the same core. Its task semantics and rich
 Jev-specific dashboard stay intentionally separate from the generic capability report.
+
+## Qwen thinking comparison
+
+See [Qwen4 Native vs Qwen3.8 Korgis](QWEN_THINKING_COMPARISON.md) for the guarded, separate-runtime comparison campaign and total-completion-budget sweeps.

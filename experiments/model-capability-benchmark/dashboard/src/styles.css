@@ -6130,3 +6130,49 @@ button, a, summary, select { -webkit-tap-highlight-color: transparent; }
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+
+/* Frontier readability: identity is secondary; data positions are never jittered. */
+.frontier-global-spine { stroke:#64748b; stroke-dasharray:5 4; stroke-width:2; }
+.frontier-node-label { font-size:11px; font-weight:700; }
+.frontier-node:focus-visible { outline:none; }
+.frontier-node:focus-visible .frontier-node-dot { stroke:#172033; stroke-width:3; }
+.frontier-overlap-ring { fill:none; stroke:#64748b; stroke-width:1; stroke-dasharray:2 2; }
+.frontier-picker-group { font-size:10px; font-weight:750; padding:8px 8px 3px; border-top:1px solid #edf0f5; }
+.frontier-cohort-note { display:flex; flex-wrap:wrap; align-items:center; gap:8px 16px; color:#637087; font-size:11px; padding:0 4px; }
+.frontier-cohort-note label { display:flex; align-items:center; gap:6px; color:#344158; }
+.frontier-point-detail { display:flex; flex-wrap:wrap; align-items:center; gap:10px 24px; min-height:58px; border-top:1px solid var(--border); padding:12px 10px; color:#344158; }
+.frontier-point-detail > div { display:grid; gap:3px; min-width:0; }
+.frontier-point-detail > div:first-child { flex:1 1 190px; }
+.frontier-point-detail small, .frontier-table-runtime { color:#637087; font-size:10px; line-height:1.4; overflow-wrap:anywhere; }
+.frontier-point-detail strong { font-size:12px; overflow-wrap:anywhere; }
+.frontier-table-runtime { display:block; margin-top:3px; }
+
+.frontier-legend-dot.frontier-solid { background:#64748b; }
+.frontier-legend-dot.frontier-faded { background:#64748b; opacity:.4; }
+
+
+/* Family clouds are categorical envelopes in chart-space, not error bands. */
+.frontier-family-controls { display:grid; gap:8px; padding:8px 0 12px; }
+.frontier-family-buttons { display:flex; flex-wrap:wrap; gap:6px; align-items:center; }
+.frontier-family-buttons button { display:inline-flex; align-items:center; gap:6px; border:1px solid var(--border-strong,#d8dfe8); border-radius:8px; background:#fff; color:#344158; padding:6px 9px; font-size:11px; font-weight:650; cursor:pointer; }
+.frontier-family-buttons button[aria-pressed="true"] { background:#eaf0fa; border-color:#8194bf; color:#172033; }
+.frontier-family-buttons button i { width:8px;height:8px;border-radius:50%;display:inline-block; }
+.frontier-family-buttons button small { color:#64748b;font-size:10px; }
+.frontier-family-controls > label { display:flex;align-items:center;gap:6px;font-size:11px;color:#344158; }
+.frontier-family-controls > small { font-size:10px;color:#637087;line-height:1.4; }
+.frontier-family-title { font-size:11px;font-weight:800;paint-order:stroke;stroke:rgba(255,255,255,.92);stroke-width:3px;stroke-linejoin:round; }
+.frontier-node.family-deemphasized { opacity:.19; }
+.frontier-label-leader { opacity:.26;stroke-width:.8; }
+.frontier-family-detail { margin-top:12px;padding:12px;border:1px solid var(--border);border-radius:10px;display:grid;gap:8px; }
+.frontier-family-detail header { display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:6px; }
+.frontier-family-detail header strong { font-size:15px; }
+.frontier-family-detail small { font-size:10px;color:#637087;line-height:1.4; }
+.frontier-family-detail-scroll { overflow-x:auto; }
+.frontier-family-detail table { width:100%;border-collapse:collapse;font-size:11px;text-align:right;white-space:nowrap; }
+.frontier-family-detail th,.frontier-family-detail td { padding:8px 6px;border-bottom:1px solid var(--border); }
+.frontier-family-detail th:first-child,.frontier-family-detail td:first-child { text-align:left;white-space:normal;min-width:145px; }
+.frontier-family-detail td small { display:block; }
+.frontier-family-detail td button { border:0;background:none;color:#344158;font:inherit;font-weight:700;cursor:pointer;padding:0;text-align:left; }
+.mp-scatter .frontier-family-title { stroke:#111827;stroke-width:2px; }
+.mp-scatter .mp-family-point-label { font-size:10px;fill:currentColor;paint-order:stroke;stroke:#111827;stroke-width:2px; }
