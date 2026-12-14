@@ -5,6 +5,7 @@ from types import SimpleNamespace
 
 import pytest
 from benchmark_core import GenerationConfig, InferenceRequest
+
 from model_capability_bench import load_capability_suite
 from model_capability_bench.providers.openai_json import OpenAICompatibleJsonProvider
 from model_capability_bench.runner.sweeps import expand_sweep, load_sweep
@@ -29,8 +30,8 @@ def fixture_manifest():
 
 
 def test_native_manifest_fails_closed():
-    kwargs = dict(expected_alias="qwen4-35b-a3b-chat", expected_profile="static2",
-                  url="http://127.0.0.1:8081/v1")
+    kwargs = {"expected_alias": "qwen4-35b-a3b-chat", "expected_profile": "static2",
+              "url": "http://127.0.0.1:8081/v1"}
     payload = fixture_manifest()
     assert "pid" not in validate_native_manifest(payload, **kwargs)
     for key, bad in [("model_bytes", 1), ("context", 4096), ("profile", "reference"),

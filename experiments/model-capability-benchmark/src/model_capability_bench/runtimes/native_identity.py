@@ -7,7 +7,7 @@ import re
 import subprocess
 import time
 from collections.abc import Callable, Mapping
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 from urllib.request import ProxyHandler, build_opener
@@ -97,7 +97,7 @@ def native_resource_fetcher(
         if rss <= 0:
             raise ValueError("Missing native RSS")
         return {"observation": {
-            "captured_at_utc": datetime.now(timezone.utc).isoformat(),
+            "captured_at_utc": datetime.now(UTC).isoformat(),
             "captured_at_monotonic": time.monotonic(),
             "platform": "darwin",
             "system": {"total_memory_bytes": {
