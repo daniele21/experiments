@@ -84,7 +84,7 @@ function chart(story,frame,final,focus){
   }
   for(let i=0;i<=3;i++)out+=text(156+i*718/3,1144,i*step+"s",37,MUTED,500,"middle");
   out+=line(156,610,156,1090,GRID,'stroke-width="2"')+line(156,1090,874,1090,GRID,'stroke-width="2"');
-  out+=text(76,1210,"← Faster",42,BLUE,700)+text(908,1210,"Response time",42,MUTED,600,"end");
+  out+=text(76,1210,"← Faster",42,BLUE,700)+text(908,1210,"Response time · P50",40,MUTED,600,"end");
   if(final){
     const pts=story.frontier.map(id=>story.points.find(p=>p.model_signature===id));
     const length=pts.slice(1).reduce((n,p,i)=>n+Math.hypot(x(p)-x(pts[i]),y(p)-y(pts[i])),0);
@@ -143,7 +143,7 @@ export function frameSvg(story,scene,frame){
     if(hook){
       out+=text(76,1455,String(story.points.length),120,WHITE,700)+text(260,1410,"configurations",48,WHITE,600)+text(260,1470,"tested locally",48,MUTED,500);
     }else{
-      out+=fade(smooth(frame/12),fit(76,1408,claim?.heading??"Efficient configurations",62,BLUE,700)+fit(76,1485,claim?claim.count+" / "+claim.total+" "+(claim.againstName??"compared")+" modes":story.frontier.length+" frontier points",57,WHITE,700)+fit(76,1550,focus?quality(focus.quality)+" pts  ·  "+secs(focus.latency_p50_ms):"Within this cohort",48,MUTED,500));
+      out+=fade(smooth(frame/12),fit(76,1408,claim?.heading??"Efficient configurations",62,BLUE,700)+fit(76,1485,claim?"Beats "+claim.count+" / "+claim.total+" "+(claim.againstName??"compared")+" modes":story.frontier.length+" frontier points",57,WHITE,700)+fit(76,1550,focus?quality(focus.quality)+" pts  ·  "+secs(focus.latency_p50_ms):"Within this cohort",48,MUTED,500));
     }
   }else if(active.role==="comparison"){
     const ratio=claim.ratio,delta=claim.delta,appear=smooth(frame/20);
