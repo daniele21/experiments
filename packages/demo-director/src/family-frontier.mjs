@@ -71,8 +71,9 @@ export function frameSvg(story,scene,frame){
   const y=p=>1204-p.quality/100*580;
   const frontier=scene.kind==="frontier";
   const claim=active?story.claims[scene.group]:frontier?story.takeaway:null;
-  const heading=active?active.name:frontier?"The trade-off":"Does more thinking";
-  const heading2=active?claim.heading:frontier?"Quality vs. latency":"mean better AI?";
+  const reasoning=story.groups.some(g=>g.role==="effort"||g.role==="comparison");
+  const heading=active?active.name:frontier?"The trade-off":reasoning?"Does more thinking":"Which local model";
+  const heading2=active?claim.heading:frontier?"Quality vs. latency":reasoning?"mean better AI?":"fits your latency budget?";
   let out='<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="1920" viewBox="0 0 1080 1920" font-family="Arial, Helvetica, sans-serif"><defs><linearGradient id="bg" x2="0.85" y2="1"><stop stop-color="#122646"/><stop offset="1" stop-color="#081424"/></linearGradient></defs><rect width="1080" height="1920" fill="url(#bg)"/>';
   out+=text(92,184,"LOCAL AI  /  MODEL CAPABILITY BENCHMARK",26,"#9db5d7",700);
   out+=text(92,284,heading,64,active?.color??"#edf3ff",700)+text(92,357,heading2,54,"#edf3ff",700);
@@ -83,7 +84,7 @@ export function frameSvg(story,scene,frame){
   out+='<path d="M154 624 V1204 H864" fill="none" stroke="#8ca4c9" stroke-width="2"/>'+text(509,1304,"Response time (P50)  →",30,"#b6c8e2",700,"middle");
   const opacity=p=>{
     if(!active)return 1;
-    if(p.group!==scene.group)return p.group<scene.group?.27:.07;
+    if(p.group!==scene.group)return p.group<scene.group ? .27 : .07;
     const i=active.points.indexOf(p);return smooth((frame-i*12)/12);
   };
   if(frontier){
@@ -105,11 +106,14 @@ export function frameSvg(story,scene,frame){
   if(active){
     // All values remain readable in a fixed lower panel; chart labels may be omitted on collision.
     active.points.forEach((p,i)=>{const yy=1408+i*40;out+='<g opacity="'+opacity(p)+'">'+text(122,yy,p.label,27,p.color,700)+text(520,yy,quality(p.quality)+" pts",27,"#edf3ff",600,"end")+text(856,yy,secs(p.latency_p50_ms),27,"#edf3ff",600,"end")+'</g>';});
-    if(active.points.length<=4)out+=text(122,1598,claim.detail,29,"#edf3ff",700);
+    if(active.points.length<=4){
+      const summary=active.role==="comparison"?claim.line+" · "+claim.detail:claim.detail;
+      out+=text(122,1598,summary,active.role==="comparison"?27:29,"#edf3ff",700);
+    }
   }else if(frontier){
     out+=text(122,1420,claim?.heading??"Efficient configurations",38,"#edf3ff",700)+text(122,1490,claim?.line??story.frontier.length+" non-dominated points",33,"#9fc1ff",700)+text(122,1556,claim?.detail??"Within this selected cohort",27,"#c4d2e8");
   }else{
-    out+=text(122,1422,"Higher score. Lower latency.",36,"#edf3ff",700)+text(122,1491,"Three questions: size, effort, cost.",31,"#c4d2e8")+text(122,1554,"Real benchmark results",27,"#9fc1ff",700);
+    out+=text(122,1422,"Higher score. Lower latency.",36,"#edf3ff",700)+text(122,1491,"One chart. Measured trade-offs.",31,"#c4d2e8")+text(122,1554,"Real benchmark results",27,"#9fc1ff",700);
   }
   out+=text(92,1688,"Observed configurations · not a controlled causal comparison",24,"#a9bdd9")+text(92,1728,"Runtime, quantization and coverage may differ.",24,"#a9bdd9");
   out+='</svg>';return out;

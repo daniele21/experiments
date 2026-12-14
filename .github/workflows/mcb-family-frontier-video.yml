@@ -1,0 +1,28 @@
+name: MCB family frontier video
+on:
+  push:
+    paths:
+      - 'packages/demo-director/**'
+      - 'experiments/model-capability-benchmark/dashboard/src/modelPresentation.ts'
+      - 'experiments/model-capability-benchmark/dashboard/src/components/frontierSelection.ts'
+      - '.github/workflows/mcb-family-frontier-video.yml'
+  pull_request:
+    paths:
+      - 'packages/demo-director/**'
+      - 'experiments/model-capability-benchmark/dashboard/src/modelPresentation.ts'
+      - 'experiments/model-capability-benchmark/dashboard/src/components/frontierSelection.ts'
+      - '.github/workflows/mcb-family-frontier-video.yml'
+permissions:
+  contents: read
+jobs:
+  unit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.18.0'
+      - run: node --check family-frontier.mjs
+        working-directory: packages/demo-director
+      - run: node --test test/family-frontier.test.mjs
+        working-directory: packages/demo-director
