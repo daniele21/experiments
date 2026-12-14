@@ -9,19 +9,19 @@
       "configurations": [
         {
           "label": "0.8B",
-          "parameters_b": 0.8
+          "key": "qwen3.5-0.8b-q4km"
         },
         {
           "label": "2B",
-          "parameters_b": 2
+          "key": "qwen3.5-2b-q4km"
         },
         {
           "label": "4B",
-          "parameters_b": 4
+          "key": "qwen3.5-4b-q4km"
         },
         {
           "label": "9B",
-          "parameters_b": 9
+          "key": "qwen3.5-9b-q4km"
         }
       ]
     },

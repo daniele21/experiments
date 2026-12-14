@@ -24,7 +24,7 @@ export function buildStory(source,brief,sourceText=JSON.stringify(source)){
       require(c&&typeof c.label==="string"&&c.label.length<=16&&c.label.length>0&&[c.key!=null,c.mode!=null,c.parameters_b!=null].filter(Boolean).length===1,"Specify one exact selector per configuration");
       const matches=pool.filter(p=>familyPresentation(p.family,p.model_key).id===g.family&&(
         c.key!=null?p.model_key===c.key:c.mode!=null?modelPresentation(p.model_key,p.family).mode===c.mode:p.parameters_b===c.parameters_b));
-      require(matches.length===1,"Expected one measured configuration for "+g.family+" / "+c.label+", found "+matches.length+"; use exact key if ambiguous");
+      require(matches.length===1,"Expected one measured configuration for "+g.family+" / "+c.label+", found "+matches.length+"; candidates: "+matches.map(p=>p.model_key+" ["+(p.quantization??"unknown quantization")+", "+p.model_signature+"]").join(", ")+"; use exact key if ambiguous");
       const p=matches[0];
       require(typeof p.model_signature==="string"&&p.model_signature.length>0&&finite(p.quality)&&p.quality>=0&&p.quality<=100&&finite(p.latency_p50_ms)&&p.latency_p50_ms>0,"Invalid quality/latency for "+p.model_key);
       const summary=source.decision?.model_summaries?.find(m=>m.model_signature===p.model_signature);
@@ -140,7 +140,7 @@ export function frameSvg(story,scene,frame){
     out+=text(76,1632,secs(best.latency_p50_ms)+" P50 for "+best.label,29,muted,500);
   }else if(active){
     const delta=b.quality-a.quality;
-    out+=fade(intro,text(76,1495,signed(delta),82,white,700)+text(76,1536,"QUALITY POINTS",25,muted,700)+fit(518,1495,a.label+" → "+b.label,49,accent,700,398)+text(518,1536,"MODEL SIZE",25,muted,700));
+    out+=fade(intro,text(76,1495,signed(delta),82,white,700)+text(76,1536,"QUALITY POINTS",25,muted,700)+fit(518,1495,a.label+" → "+b.label,49,accent,700,398)+fit(518,1536,active.points.every(p=>p.quantization&&p.quantization===a.quantization)?"MODEL SIZE · "+a.quantization:"MODEL SIZE",25,muted,700,398));
     out+=fit(76,1590,quality(a.quality)+" → "+quality(b.quality)+" pts",31,white,600);
     out+=fit(76,1631,secs(a.latency_p50_ms)+" → "+secs(b.latency_p50_ms)+" P50",29,muted,500);
   }else{
