@@ -5,12 +5,14 @@ on:
       - 'packages/demo-director/**'
       - 'experiments/model-capability-benchmark/dashboard/src/modelPresentation.ts'
       - 'experiments/model-capability-benchmark/dashboard/src/components/frontierSelection.ts'
+      - 'experiments/model-capability-benchmark/dashboard/src/components/frontierFamilyLayout.ts'
       - '.github/workflows/mcb-family-frontier-video.yml'
   pull_request:
     paths:
       - 'packages/demo-director/**'
       - 'experiments/model-capability-benchmark/dashboard/src/modelPresentation.ts'
       - 'experiments/model-capability-benchmark/dashboard/src/components/frontierSelection.ts'
+      - 'experiments/model-capability-benchmark/dashboard/src/components/frontierFamilyLayout.ts'
       - '.github/workflows/mcb-family-frontier-video.yml'
 permissions:
   contents: read

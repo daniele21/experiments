@@ -2,6 +2,8 @@ import {createHash} from "node:crypto";
 import {familyPresentation,modelPresentation,hideOlderQwen} from "../../../experiments/model-capability-benchmark/dashboard/src/modelPresentation.ts";
 import {recalculateFrontier,observedDominates} from "../../../experiments/model-capability-benchmark/dashboard/src/components/frontierSelection.ts";
 
+import {convexHull,nearbyClusters} from "../../../experiments/model-capability-benchmark/dashboard/src/components/frontierFamilyLayout.ts";
+
 const require=(ok,msg)=>{if(!ok)throw Error(msg);};
 const finite=n=>typeof n==="number"&&Number.isFinite(n);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&apos;"}[c]));
@@ -71,6 +73,33 @@ const fade=(a,s)=>'<g opacity="'+a+'">'+s+'</g>';
 const fit=(x,y,s,size,color,weight=600,max=820,anchor="start")=>text(x,y,s,Math.min(size,Math.floor(max/Math.max(1,String(s).length*.58))),color,weight,anchor);
 const WHITE="#f4f7fc", MUTED="#b6c8e3", BLUE="#8ab5ff", GRID="#344b6b";
 const left=76,right=908;
+// Visual grouping only: share the dashboard's complete-linkage and hull geometry.
+// The wider mobile threshold preserves a compact scaling family without
+// connecting far-apart configurations through empty chart space.
+export function familyCloudLayer(story,projectX,projectY,plotWidth,frame,final,focus){
+  let out='<defs><clipPath id="family-cloud-plot"><rect x="145" y="580" width="756" height="522"/></clipPath></defs><g clip-path="url(#family-cloud-plot)" data-family-clouds="true">';
+  for(const g of story.groups){
+    const members=g.points.map(point=>({point,x:projectX(point),y:projectY(point)}));
+    if(members.length<2)continue;
+    const clusters=nearbyClusters(members,plotWidth*.40);
+    for(const cluster of clusters){
+      const hull=convexHull(cluster);
+      const focused=focus&&cluster.some(p=>p.point.model_signature===focus.model_signature);
+      const opacity=final?(focused ? .22 : .13):.14+.035*smooth(frame/18);
+      const color=g.color;
+      let shape;
+      if(hull.length===1){
+        shape='<circle cx="'+hull[0].x+'" cy="'+hull[0].y+'" r="31" fill="'+color+'"/>';
+      }else if(hull.length===2){
+        shape='<polyline points="'+hull.map(p=>p.x+','+p.y).join(' ')+'" fill="none" stroke="'+color+'" stroke-width="58" stroke-linecap="round"/>';
+      }else{
+        shape='<polygon points="'+hull.map(p=>p.x+','+p.y).join(' ')+'" fill="'+color+'" stroke="'+color+'" stroke-width="56" stroke-linejoin="round"/>';
+      }
+      out+='<g data-family-cloud="'+esc(g.family)+'" data-cloud-members="'+cluster.length+'" opacity="'+opacity+'">'+shape+'</g>';
+    }
+  }
+  return out+'</g>';
+}
 function chart(story,frame,final,focus){
   const maxSec=Math.max(...story.points.map(p=>p.latency_p50_ms))/1000;
   const step=Math.max(1,Math.ceil(maxSec/3)),xMax=step*3;
@@ -85,6 +114,7 @@ function chart(story,frame,final,focus){
   for(let i=0;i<=3;i++)out+=text(156+i*718/3,1144,i*step+"s",37,MUTED,500,"middle");
   out+=line(156,610,156,1090,GRID,'stroke-width="2"')+line(156,1090,874,1090,GRID,'stroke-width="2"');
   out+=text(76,1210,"← Faster",42,BLUE,700)+text(908,1210,"Response time · P50",40,MUTED,600,"end");
+  out+=familyCloudLayer(story,x,y,718,frame,final,focus);
   if(final){
     const pts=story.frontier.map(id=>story.points.find(p=>p.model_signature===id));
     const length=pts.slice(1).reduce((n,p,i)=>n+Math.hypot(x(p)-x(pts[i]),y(p)-y(pts[i])),0);
@@ -166,7 +196,7 @@ export function frameSvg(story,scene,frame){
     if(quant)out+=fit(76,1545,quant,38,MUTED,500);
   }
   // Compact methodological qualification; the exact per-configuration evidence stays in evidence.json.
-  out+=fit(76,1650,final?"Observed results · settings may differ":"Model Capability Benchmark",38,MUTED,500);
+  out+=fit(76,1650,final?"Observed results · settings may differ":hook?"Shading groups model families":"Model Capability Benchmark",38,MUTED,500);
   const idx=story.scenes.indexOf(scene),gap=10,w=(832-gap*(story.scenes.length-1))/story.scenes.length;
   story.scenes.forEach((s,i)=>{out+=rect(76+i*(w+gap),1690,w,7,"#31435f",3);if(i<=idx)out+=rect(76+i*(w+gap),1690,w*(i<idx?1:frame/(scene.frames-1)),7,accent,3);});
   return out+'</svg>';

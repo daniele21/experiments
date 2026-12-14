@@ -23,3 +23,6 @@ Requires Node >=22.18, Chromium and ffmpeg/ffprobe. Output 1080×1920, 30 fps, Q
 ```bash
 npm test
 ```
+
+### Family clouds (mobile)
+The opening and final scatter now group nearby configurations using the same complete-linkage and convex-hull primitives as the dashboard, with a mobile-specific distance threshold (40% of plot width). Rounded translucent envelopes or individual halos preserve family identity without spanning distant configurations. The highlighted final cluster is slightly stronger. Shading is categorical, not a confidence interval, density estimate, or quality/latency range. The fixed axes, observed points, selected cohort and Pareto calculation are unchanged. Numeric-only family scenes are unchanged.
