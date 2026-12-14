@@ -88,7 +88,7 @@ def _request(address, model, slot, before, stop, barrier):
             conn.close()
 
 
-def run(endpoint, model, engine, arm, clients, confirm, prior):
+def run(endpoint, model, engine, arm, clients, confirm, prior, quantization=None):
     if clients not in CLIENTS or not confirm:
         raise ValueError("Explicit qualification and a single 1/2/4-client wave required")
     if clients > 1 and not prior:
@@ -96,6 +96,7 @@ def run(endpoint, model, engine, arm, clients, confirm, prior):
     if arm not in {"metal", "cuda-gb10"} or engine not in {"llama.cpp", "vLLM", "Korgis"}:
         raise ValueError("Explicit reviewed engine/hardware labels required")
     model = cross_hardware.safe_label(model)
+    quantization = cross_hardware.safe_label(quantization) if quantization is not None else None
     if (arm == "metal" and platform.system() != "Darwin") or (
         arm == "cuda-gb10" and device_timeline.device_sample()[0] != "nvidia-gb10"
     ):
@@ -107,7 +108,7 @@ def run(endpoint, model, engine, arm, clients, confirm, prior):
         "created_at": dt.datetime.now(dt.timezone.utc).isoformat(),
         "scope": "concurrent_http_sse_wave", "status": "blocked",
         "identity_verified": False, "comparable": False,
-        "arm": arm, "engine": engine, "model": model, "clients": clients,
+        "arm": arm, "engine": engine, "model": model, "quantization": quantization, "clients": clients,
         "workload": PROMPT_VERSION, "max_output_tokens": OUTPUT,
         "memory_before": before, "metrics": {}, "requests": [], "timeline": [],
     }
@@ -124,11 +125,13 @@ def run(endpoint, model, engine, arm, clients, confirm, prior):
         barrier = threading.Barrier(clients + 1)
         timeline = report["timeline"]
         start = time.monotonic()
+        timeline.append(device_timeline.sample(start))
+        stream_probe._guard(before)
 
         def watch():
             # Device samples are sampled during the same observation window;
             # not attributed to individual requests. Guard independent of SSE arrival.
-            while not done.is_set() and len(timeline) < 70:
+            while not done.wait(1) and len(timeline) < 70:
                 timeline.append(device_timeline.sample(start))
                 try:
                     stream_probe._guard(before)
@@ -136,7 +139,6 @@ def run(endpoint, model, engine, arm, clients, confirm, prior):
                     stop.set()
                 if time.monotonic() - start > 60:
                     stop.set()
-                done.wait(1)
 
         monitor = threading.Thread(target=watch, daemon=True)
         monitor.start()
@@ -147,15 +149,29 @@ def run(endpoint, model, engine, arm, clients, confirm, prior):
                 wave_start = time.monotonic()
                 barrier.wait(timeout=5)
                 results = [f.result() for f in futures]
-                elapsed = time.monotonic() - wave_start
+                wave_end = time.monotonic()
+                elapsed = wave_end - wave_start
         finally:
             done.set()
             monitor.join(timeout=3)
+        if not monitor.is_alive():
+            timeline.append(device_timeline.sample(start))
+        else:
+            timeline = list(timeline)
+            report["timeline"] = timeline
+        stream_probe._guard(before)
         report["requests"] = results
         report["metrics"] = aggregate(results, elapsed)
         report["telemetry_summary"] = device_timeline.summarize(timeline, 1, completed=not monitor.is_alive())
         report["status"] = "observed" if not stop.is_set() and all(
             r["status"] == "observed" for r in results) else "failed"
+        if report["status"] == "observed" and not monitor.is_alive():
+            energy = device_timeline.workload_sensor_energy(timeline, wave_start - start, wave_end - start, 1)
+            tokens = report["metrics"]["completion_tokens"]
+            report["metrics"]["wave_sensor_joules_estimate"] = energy
+            report["metrics"]["sensor_joules_per_completion_token_estimate"] = (
+                energy / tokens if energy is not None and tokens is not None and tokens > 0 else None
+            )
         if report["status"] != "observed":
             report["reason"] = "Wave failed or host guard refused; verify external runtime idle"
     except (OSError, ValueError, RuntimeError, TypeError, http.client.HTTPException):
@@ -170,6 +186,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--endpoint", required=True)
     parser.add_argument("--model", required=True)
+    parser.add_argument("--quantization", required=True, help="Reviewed deployment quantization label")
     parser.add_argument("--engine", choices=("llama.cpp", "vLLM", "Korgis"), required=True)
     parser.add_argument("--arm", choices=("metal", "cuda-gb10"), required=True)
     parser.add_argument("--clients", type=int, choices=CLIENTS, required=True)
@@ -177,7 +194,7 @@ def main():
     parser.add_argument("--confirm-lower-concurrency-reviewed", action="store_true")
     args = parser.parse_args()
     report = run(args.endpoint, args.model, args.engine, args.arm, args.clients,
-                 args.confirm_qualified_exclusive_runtime, args.confirm_lower_concurrency_reviewed)
+                 args.confirm_qualified_exclusive_runtime, args.confirm_lower_concurrency_reviewed, args.quantization)
     print(device_timeline.save(report))
     return 0 if report["status"] == "observed" else 1
 
