@@ -1,7 +1,9 @@
 import { useState } from 'react';
 import type { FrontierPoint } from '../types';
 import { recalculateFrontier } from './frontierSelection';
-import { modelPresentation } from '../modelPresentation';
+import { modelPresentation, familyPresentation } from '../modelPresentation';
+import { familyLayout } from './frontierFamilyLayout';
+import { FamilyCloudLayer, FamilyCloudTitles, familyColor } from './FrontierFamilyVisuals';
 import { milliseconds, score } from '../utils';
 import './presentation.css';
 
@@ -13,7 +15,7 @@ const flags:Record<CleanFrontierMetric,'pareto_parameters'|'pareto_artifact_size
 export function cleanFrontierMetric(value:string|null):CleanFrontierMetric|null {
   return value!==null&&Object.prototype.hasOwnProperty.call(metricLabels,value)?value as CleanFrontierMetric:null;
 }
-export function CleanFrontier({points,metric,fixture,cohort,headline}:{points:FrontierPoint[];metric:CleanFrontierMetric;fixture:boolean;cohort:string;headline?:string|null}){
+export function CleanFrontier({points,metric,fixture,cohort,headline,showClouds=true,focusedFamily=null}:{points:FrontierPoint[];metric:CleanFrontierMetric;fixture:boolean;cohort:string;headline?:string|null;showClouds?:boolean;focusedFamily?:string|null}){
   const valid=recalculateFrontier(points.filter(p=>typeof p[metric]==='number'&&Number.isFinite(p[metric])&&p[metric]!>0&&typeof p.quality==='number'&&Number.isFinite(p.quality)&&p.quality!>=0&&p.quality!<=100));
   const [focus,setFocus]=useState<string|null>(null);
   const active=valid.find(p=>p.model_signature===focus);
@@ -31,6 +33,7 @@ export function CleanFrontier({points,metric,fixture,cohort,headline}:{points:Fr
   const lo=metric==='parameters_b'?min-pad:Math.max(0,min-pad),hi=max+pad;
   const x=(p:FrontierPoint)=>74+(transform(p[metric]!)-lo)/Math.max(Number.EPSILON,hi-lo)*542;
   const y=(p:FrontierPoint)=>294-p.quality!/(normalized?1:100)*260;
+  const layout=familyLayout(valid.map(point=>({point,x:x(point),y:y(point)})),{left:74,right:630,top:14,bottom:290},showClouds,focusedFamily,focus,p=>p[flags[metric]]);
   return <section className="mcb-presentation mp-clean" data-testid="mcb-frontier-presentation" data-clean="true" data-metric={metric}>
     <header className="mp-clean-header"><small>{fixture?'FIXTURE PREVIEW · NOT MEASURED DATA':'MODEL CAPABILITY BENCHMARK · FRONTIER'}</small><h2>{headline?.trim().slice(0,56)||'Quality vs '+metricLabels[metric]}</h2>{fixture&&<span className="mp-warning" data-testid="presentation-fixture">Fixture preview</span>}</header>
     <div className="mcb-presentation-plot mp-clean-plot" onKeyDown={e=>{if(e.key==='Escape')setFocus(null)}}>
@@ -39,15 +42,17 @@ export function CleanFrontier({points,metric,fixture,cohort,headline}:{points:Fr
         {[0,.25,.5,.75,1].map(t=><g key={t}><line x1="74" x2="616" y1={294-t*260} y2={294-t*260} className="mp-grid"/><text x="64" y={299-t*260} textAnchor="end">{quality(t*(normalized?1:100))}</text></g>)}
         {[0,1,2,3,4].map(t=><g key={t}><line x1={74+t*542/4} x2={74+t*542/4} y1="34" y2="294" className="mp-grid"/><text x={74+t*542/4} y="316" textAnchor="middle">{unit(inverse(lo+(hi-lo)*t/4))}</text></g>)}
         <path d="M74 34V294H616" className="mp-axis"/>
+        <FamilyCloudLayer layout={layout} focus={focusedFamily}/>
         {efficient.length>1&&<polyline points={efficient.map(p=>x(p)+','+y(p)).join(' ')} stroke="#8190a3" strokeWidth="2" strokeDasharray="5 5" fill="none" pointerEvents="none"/>}
         {active&&<path d={'M74 '+y(active)+'H'+x(active)+'V294'} stroke="#f6b85f" strokeDasharray="4 5" fill="none" pointerEvents="none"/>}
-        {valid.map(p=><g key={p.model_signature} role="button" tabIndex={0} aria-label={'Inspect '+p.model_key} aria-pressed={p.model_signature===focus}
+        {valid.map(p=><g key={p.model_signature} role="button" tabIndex={0} aria-label={'Inspect '+p.model_key} aria-pressed={p.model_signature===focus} opacity={focusedFamily!==null&&familyPresentation(p.family,p.model_key).id!==focusedFamily&&p!==active?.22:1}
           onPointerEnter={()=>setFocus(p.model_signature)} onFocus={()=>setFocus(p.model_signature)} onClick={()=>setFocus(p.model_signature)} onKeyDown={e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();setFocus(p.model_signature)}if(e.key==='Escape')setFocus(null)}}>
           {p===active&&<circle cx={x(p)} cy={y(p)} r="16" fill="#f6b85f" opacity=".22" pointerEvents="none"/>}
-          <circle cx={x(p)} cy={y(p)} r={p===active?9:p[flags[metric]]?7:4} fill={modelPresentation(p.model_key,p.family).color??'#8190a3'} opacity={p===active||p[flags[metric]]?1:.4} pointerEvents="none"/>
+          <circle cx={x(p)} cy={y(p)} r={p===active?9:p[flags[metric]]?7:4} fill={familyColor(p)} opacity={p===active||p[flags[metric]]||focusedFamily===familyPresentation(p.family,p.model_key).id?1:.55} pointerEvents="none"/>
+          {layout.labels.get(p.model_signature)&&<text x={layout.labels.get(p.model_signature)!.x} y={layout.labels.get(p.model_signature)!.y} textAnchor={layout.labels.get(p.model_signature)!.anchor} className="mp-family-point-label" pointerEvents="none">{layout.names.get(p.model_signature)}</text>}
           <circle cx={x(p)} cy={y(p)} r="13" fill="transparent" pointerEvents="all" data-testid={'frontier-clean-point-'+p.model_signature} data-model-key={p.model_key}/>
         </g>)}
-        {active&&<text x={Math.max(95,Math.min(595,x(active)))} y={Math.max(15,y(active)-20)} textAnchor="middle" style={{fill:'#f6b85f',fontWeight:700,fontSize:13}} pointerEvents="none">{chartLabel(active)}</text>}
+        <FamilyCloudTitles layout={layout} focus={focusedFamily}/>
         <text x="345" y="344" textAnchor="middle">{metricLabels[metric]} · lower is better →</text><text transform="translate(18 164) rotate(-90)" textAnchor="middle">Quality ↑</text>
       </svg>:<div className="mp-empty">No comparable measurements in this cohort.</div>}
       <section className="mp-clean-details single" data-testid="frontier-clean-details" aria-live="polite">
@@ -60,7 +65,7 @@ export function CleanFrontier({points,metric,fixture,cohort,headline}:{points:Fr
           <div className="mp-clean-model-title"><strong>Observed deployment trade-offs</strong></div>
           <div className="mp-clean-kpis"><div><span>Pareto-efficient</span><b>{efficient.length}</b></div><div><span>Measured configs</span><b>{valid.length}</b></div></div>
           <div className="mp-clean-delta"><strong style={{color:'#39bfa3'}}>Frontier</strong><span>Solid points: best measured trade-offs. Faded points: dominated. The dashed line connects efficient points.</span></div>
-          <div className="mp-clean-meta"><span>No universal winner; focus on the resource and quality trade-off.</span>{['Qwen 3.8','Qwen 4'].filter(name=>valid.some(p=>modelPresentation(p.model_key,p.family).name===name)).map(name=><span key={name} style={{color:name==='Qwen 3.8'?'#4268ce':'#087f70'}}>{name}</span>)}</div>
+          <div className="mp-clean-meta"><span>No universal winner; focus on the resource and quality trade-off.</span></div>
         </div>}
       </section>
     </div>

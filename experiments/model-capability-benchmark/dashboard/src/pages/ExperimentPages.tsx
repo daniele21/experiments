@@ -18,7 +18,9 @@ import { PageHeader } from '../components/Shell';
 import { FrontierModelPicker } from '../components/FrontierModelPicker';
 import { CleanFrontier, cleanFrontierMetric } from '../components/CleanFrontier';
 import { currentQuery, updateQuery } from '../queryState';
-import { modelPresentation, hideOlderQwen, placeFrontierLabels } from '../modelPresentation';
+import { modelPresentation, hideOlderQwen, familyPresentation } from '../modelPresentation';
+import { familyLayout } from '../components/frontierFamilyLayout';
+import { FamilyCloudLayer, FamilyCloudTitles, FamilyControls, FamilyDetail, familyColor } from '../components/FrontierFamilyVisuals';
 import { filterFrontierSelection, recalculateFrontier } from '../components/frontierSelection';
 
 type FrontierMetric =
@@ -98,6 +100,8 @@ function FrontierChart({
   onHover,
   onSelect,
   noModelsSelected,
+  showClouds,
+  focusedFamily,
 }: {
   points: FrontierPoint[];
   metric: FrontierMetric;
@@ -106,6 +110,8 @@ function FrontierChart({
   onHover: (signature: string | null) => void;
   onSelect: (signature: string) => void;
   noModelsSelected: boolean;
+  showClouds:boolean;
+  focusedFamily:string|null;
 }) {
   const pointsWithData = data.filter(
     (point) => finite(point[metric]) && finite(point.quality),
@@ -162,14 +168,8 @@ function FrontierChart({
           return metric === 'parameters_b' ? Math.pow(10, transformed) : transformed;
         });
 
-  const labelFor = (point:FrontierPoint) => {
-    const label=modelPresentation(point.model_key,point.family).label;
-    return label.length>32?label.slice(0,31)+'…':label;
-  };
-  const labels=placeFrontierLabels(pointsWithData.map(point=>({
-    id:point.model_signature,x:x(point),y:y(point),label:labelFor(point),
-    priority:point.model_signature===highlightedSignature?3:paretoFor(point,metric)?2:1,
-  })),{left:78,right:884,top:15,bottom:281});
+  const layout=familyLayout(pointsWithData.map(point=>({point,x:x(point),y:y(point)})),
+    {left:78,right:884,top:14,bottom:282},showClouds,focusedFamily,highlightedSignature,p=>paretoFor(p,metric));
   const sortedForLabels=[...pointsWithData].sort((a,b)=>
     Number(paretoFor(a,metric))-Number(paretoFor(b,metric)));
   const detail=pointsWithData.find(point=>point.model_signature===highlightedSignature);
@@ -212,6 +212,7 @@ function FrontierChart({
         <line x1="78" y1="286" x2="844" y2="286" className="frontier-axis" />
         <line x1="78" y1="36" x2="78" y2="286" className="frontier-axis" />
 
+        <FamilyCloudLayer layout={layout} focus={focusedFamily}/>
         {efficient.length>1&&<polyline points={efficient.map(point=>x(point)+','+y(point)).join(' ')} className="frontier-spine frontier-global-spine" pointerEvents="none"/>}
 
         {sortedForLabels.map((point) => {
@@ -221,7 +222,8 @@ function FrontierChart({
           const hasFocus = Boolean(highlightedSignature || selectedSignature);
           const cx = x(point);
           const cy = y(point);
-          const label=labels.get(point.model_signature);
+          const label=layout.labels.get(point.model_signature);
+          const inFamily=focusedFamily===null||familyPresentation(point.family,point.model_key).id===focusedFamily;
           const presentation=modelPresentation(point.model_key,point.family);
           const coincident=pointsWithData.filter(other=>x(other)===cx&&y(other)===cy).length;
 
@@ -233,7 +235,8 @@ function FrontierChart({
                 pareto ? 'pareto' : 'dominated',
                 isHighlighted ? 'highlighted' : '',
                 isSelected ? 'selected' : '',
-                hasFocus && !isHighlighted && !isSelected ? 'deemphasized' : '',
+                !inFamily&&!isHighlighted&&!isSelected ? 'family-deemphasized' : '',
+                !focusedFamily&&hasFocus && !isHighlighted && !isSelected ? 'deemphasized' : '',
               ].filter(Boolean).join(' ')}
               role="button"
               tabIndex={0}
@@ -253,15 +256,15 @@ function FrontierChart({
                 r={isHighlighted || isSelected ? 12 : 0}
               />
               <circle className="frontier-node-dot" cx={cx} cy={cy}
-                r={pareto ? 7 : 5.5} style={{fill:presentation.color??'#64748b',opacity:pareto?1:.45}}/>
+                r={pareto ? 7 : 5.5} style={{fill:familyColor(point),opacity:pareto||focusedFamily!==null&&inFamily||isHighlighted?1:.58}}/>
               {coincident>1&&<circle cx={cx} cy={cy} r="10" className="frontier-overlap-ring" pointerEvents="none"/>}
-              {label&&<text x={label.x} y={label.y} textAnchor={label.anchor}
-                className="frontier-node-label" pointerEvents="none">{labelFor(point)}</text>}
+              {label&&<g pointerEvents="none"><line x1={cx} y1={cy} x2={label.x} y2={label.y-4} className="frontier-label-leader" stroke={familyColor(point)}/><text x={label.x} y={label.y} textAnchor={label.anchor} className="frontier-node-label">{layout.names.get(point.model_signature)}</text></g>}
               <title>{presentation.label} · {point.quantization??'Quantization unknown'}{coincident>1?' · '+coincident+' coincident configurations':''}</title>
             </g>
           );
         })}
 
+        <FamilyCloudTitles layout={layout} focus={focusedFamily}/>
         <text x="462" y="332" textAnchor="middle" className="frontier-axis-title">
           {FRONTIER_METRICS[metric].label} · lower is better
         </text>
@@ -321,6 +324,8 @@ export function FrontierPage() {
   const [metric, setMetric] = useState<FrontierMetric>(()=>cleanFrontierMetric(currentQuery().get('metric'))??'latency_p50_ms');
   const [onlyEfficient,setOnlyEfficient]=useState(false);
   const [showOlder,setShowOlder]=useState(false);
+  const [showClouds,setShowClouds]=useState(true);
+  const [focusedFamily,setFocusedFamily]=useState<string|null>(null);
   const [family, setFamily] = useState(()=>{const requested=currentQuery().get('family');return requested&&payload?.families.includes(requested)?requested:'all'});
   const [selectedModelSignatures, setSelectedModelSignatures] = useState<string[] | null>(null);
   const [query, setQuery] = useState('');
@@ -350,6 +355,10 @@ export function FrontierPage() {
   );
   const paretoPoints = comparablePoints.filter((point) => paretoFor(point, metric));
   const paretoCount = paretoPoints.length;
+  const displayed=onlyEfficient?paretoPoints:comparablePoints;
+  const focus=displayed.some(p=>familyPresentation(p.family,p.model_key).id===focusedFamily)?focusedFamily:null;
+  const focusFamily=(id:string|null)=>{setFocusedFamily(id);setHoveredSignature(null);setSelectedSignature(null);};
+  const familyControls=<FamilyControls points={displayed} focus={focus} onFocus={focusFamily} clouds={showClouds} onClouds={setShowClouds}/>;
   const highlightedSignature = hoveredSignature ?? selectedSignature;
 
   const bestOverall = [...comparablePoints]
@@ -409,7 +418,8 @@ export function FrontierPage() {
       <label><span>Headline</span><input aria-label="Frontier headline" maxLength={56} value={headline} onChange={e=>{setHeadline(e.target.value);updateQuery({headline:e.target.value||null})}}/></label>
     </div>
     {olderControl}
-    <CleanFrontier key={metric+'|'+family+'|'+localPoints.map(p=>p.model_signature).join('|')} points={localPoints} metric={metric} fixture={Boolean(overview.fixture)} cohort={selectedFamilyLabel} headline={headline}/>
+    {familyControls}
+    <CleanFrontier key={metric+'|'+family+'|'+localPoints.map(p=>p.model_signature).join('|')} points={onlyEfficient?paretoPoints:localPoints} metric={metric} fixture={Boolean(overview.fixture)} cohort={selectedFamilyLabel} headline={headline} showClouds={showClouds} focusedFamily={focus}/>
   </div>;
 
   return (
@@ -494,11 +504,14 @@ export function FrontierPage() {
             <div className="frontier-legend">
               <span><i className="frontier-legend-dot frontier-solid" /> Best trade-off</span>
               <span><i className="frontier-legend-dot frontier-faded" /> Dominated</span>
-              {['Qwen 3.8','Qwen 4'].filter(name=>localPoints.some(p=>modelPresentation(p.model_key,p.family).name===name)).map(name=><span key={name}><i className="frontier-legend-dot" style={{background:name==='Qwen 3.8'?'#4268ce':'#087f70'}}/>{name}</span>)}
+
             </div>
           </div>
+          {familyControls}
           <FrontierChart
-            points={onlyEfficient?paretoPoints:localPoints}
+            points={displayed}
+            showClouds={showClouds}
+            focusedFamily={focus}
             noModelsSelected={selectedModelSignatures?.length === 0}
             metric={metric}
             highlightedSignature={highlightedSignature}
@@ -508,6 +521,7 @@ export function FrontierPage() {
               setSelectedSignature((current) => current === signature ? null : signature)
             }
           />
+          <FamilyDetail points={displayed} focus={focus} onSelect={signature=>{setHoveredSignature(null);setSelectedSignature(signature)}}/>
         </section>
 
         <aside className="frontier-insights-card">

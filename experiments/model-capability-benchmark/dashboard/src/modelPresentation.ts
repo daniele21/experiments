@@ -7,6 +7,15 @@ const qwen = (name: string, mode: string, color: string, runtime: string, histor
   group: name, color, runtime, historical,
 });
 
+export function familyPresentation(family:string|null|undefined,key:string):{name:string;color:string;id:string} {
+  const id=family?.trim().toLowerCase()||'unknown:'+key;
+  const known:Record<string,[string,string]>={'qwen3.5':['Qwen 3.5','#64748b'],'qwen3.8':['Qwen 3.8','#4268ce'],'qwen4':['Qwen 4','#087f70']};
+  if(known[id])return {id,name:known[id][0],color:known[id][1]};
+  let hash=0;for(const c of id)hash=(Math.imul(hash,31)+c.charCodeAt(0))>>>0;
+  const hue=hash%360;
+  return {id,name:family?family.replace(/[-_]/g,' ').replace(/\b[a-z]/g,c=>c.toUpperCase()):key,color:'hsl('+hue+' 55% 40%)'};
+}
+
 // Explicit registry keys: do not infer thinking or quantization from arbitrary suffixes.
 export function modelPresentation(key: string, family?: string | null): ModelPresentation {
   const match = key.match(/^qwen4-35b-a3b-native-static2-(off|low|medium|high)$/);
@@ -15,7 +24,10 @@ export function modelPresentation(key: string, family?: string | null): ModelPre
   if (key === 'qwen3.8-27b-ud-q4km-compare-on') return qwen('Qwen 3.8', 'On', '#4268ce', 'Korgis');
   if (key === 'qwen3.8-27b-ud-q4km') return qwen('Qwen 3.8', 'Off', '#4268ce', 'Korgis', true);
   if (key === 'qwen3.8-27b-ud-q4km-thinking') return qwen('Qwen 3.8', 'On', '#4268ce', 'Korgis', true);
-  return {name:key,mode:null,label:key,group:family??'Other',color:null,runtime:null,historical:false};
+  const familyInfo=familyPresentation(family,key);
+  const size=key.match(/^qwen3\.5-(\d+(?:\.\d+)?)b-(?:q4km|q8|bf16|ud-q2kxl)$/);
+  if(size)return {name:'Qwen 3.5',mode:null,label:'Qwen 3.5 · '+size[1]+'B',group:'Qwen 3.5',color:'#64748b',runtime:null,historical:false};
+  return {name:key,mode:null,label:key,group:familyInfo.name,color:familyInfo.color,runtime:null,historical:false};
 }
 
 const replacements: Record<string,string> = {
@@ -41,14 +53,14 @@ export function modelOrder(a: FrontierPoint,b: FrontierPoint): number {
 
 export type LabelCandidate = { id:string; x:number; y:number; label:string; priority:number };
 type LabelPosition = { x:number; y:number; anchor:'start'|'end'|'middle' };
-type Rect = {left:number;right:number;top:number;bottom:number};
+export type Rect = {left:number;right:number;top:number;bottom:number};
 const intersects=(a:Rect,b:Rect)=>a.left<b.right&&a.right>b.left&&a.top<b.bottom&&a.bottom>b.top;
 
 // SVG-space bounds. Never jitter data points; omit lower priority labels if
 // no free position exists. Every point remains accessible via the results table.
-export function placeFrontierLabels(items:LabelCandidate[],bounds:Rect):Map<string,LabelPosition> {
+export function placeFrontierLabels(items:LabelCandidate[],bounds:Rect,reserved:Rect[]=[],obstacles:LabelCandidate[]=items):Map<string,LabelPosition> {
   const placed=new Map<string,LabelPosition>();
-  const occupied:Rect[]=items.map(p=>({left:p.x-8,right:p.x+8,top:p.y-8,bottom:p.y+8}));
+  const occupied:Rect[]=[...reserved,...obstacles.map(p=>({left:p.x-8,right:p.x+8,top:p.y-8,bottom:p.y+8}))];
   for(const p of [...items].sort((a,b)=>b.priority-a.priority||a.x-b.x||a.y-b.y||a.id.localeCompare(b.id))){
     const width=p.label.length*6.8+6;
     const options:LabelPosition[]=[
@@ -57,6 +69,8 @@ export function placeFrontierLabels(items:LabelCandidate[],bounds:Rect):Map<stri
       {x:p.x,y:p.y-15,anchor:'middle'},{x:p.x,y:p.y+24,anchor:'middle'},
       {x:p.x+14,y:p.y-29,anchor:'start'},{x:p.x-14,y:p.y-29,anchor:'end'},
       {x:p.x+14,y:p.y+35,anchor:'start'},{x:p.x-14,y:p.y+35,anchor:'end'},
+      {x:p.x+18,y:p.y-48,anchor:'start'},{x:p.x-18,y:p.y-48,anchor:'end'},
+      {x:p.x+18,y:p.y+50,anchor:'start'},{x:p.x-18,y:p.y+50,anchor:'end'},
     ];
     for(const option of options){
       const left=option.anchor==='end'?option.x-width:option.anchor==='middle'?option.x-width/2:option.x;
