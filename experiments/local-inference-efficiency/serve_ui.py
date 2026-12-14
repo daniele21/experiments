@@ -38,6 +38,10 @@ class Handler(BaseHTTPRequestHandler):
         if self.path=="/api/runs":
             body=json.dumps(reports(),allow_nan=False).encode()
             kind="application/json"
+        elif self.path=="/api/cross-hardware":
+            from cross_hardware_view import reports as cross_reports
+            body=json.dumps(cross_reports(),allow_nan=False).encode()
+            kind="application/json"
         elif self.path=="/api/campaign":
             body=(ROOT/"campaign.json").read_bytes()
             kind="application/json"

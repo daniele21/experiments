@@ -4,3 +4,5 @@
 #matrix{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px}.variant{padding:14px;border:1px solid var(--line);border-radius:8px;overflow-wrap:anywhere}.variant p{font-size:13px;color:var(--muted);margin:7px 0}.variant code{font-size:11px;color:#c1d9e3}
 
 .timeline{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(290px,100%),1fr));gap:12px;margin:16px 0}.plot{border:1px solid var(--line);border-radius:8px;padding:12px;min-width:0}.plot h3{font-size:14px;margin:0 0 8px}.plot svg{width:100%;display:block}.plot p{font-size:12px}summary{cursor:pointer;color:var(--accent)}
+
+.cross-filters{margin-bottom:16px}.cross-workload{border-bottom:1px solid var(--line);padding:10px 0}.cross-workload h4{margin:0 0 6px;font-size:13px}.bar.metal{background:#78b8ff}.bar.cuda{background:#70dfc3}#cross-pair,#cross-timeline-run,#cross-model{max-width:100%}#cross-hardware h3{margin-top:24px}
