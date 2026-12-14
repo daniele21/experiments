@@ -1,12 +1,13 @@
 import { useState } from 'react';
 import type { FrontierPoint } from '../types';
 import { recalculateFrontier } from './frontierSelection';
-import { chartLabel } from './presentationLogic';
+import { modelPresentation } from '../modelPresentation';
+const chartLabel=(point:FrontierPoint)=>modelPresentation(point.model_key,point.family).label;
 import { milliseconds, score } from '../utils';
 import './presentation.css';
 
 export type CleanFrontierMetric='parameters_b'|'artifact_size_bytes'|'peak_rss_bytes'|'latency_p50_ms';
-const metricLabels:Record<CleanFrontierMetric,string>={parameters_b:'Parameters',artifact_size_bytes:'Artifact size',peak_rss_bytes:'Peak process RSS',latency_p50_ms:'Observed P50 latency'};
+const metricLabels:Record<CleanFrontierMetric,string>={parameters_b:'Parameters',artifact_size_bytes:'Artifact size',peak_rss_bytes:'Peak process RSS',latency_p50_ms:'Response time (P50)'};
 const flags:Record<CleanFrontierMetric,'pareto_parameters'|'pareto_artifact_size'|'pareto_peak_rss'|'pareto_latency'>={parameters_b:'pareto_parameters',artifact_size_bytes:'pareto_artifact_size',peak_rss_bytes:'pareto_peak_rss',latency_p50_ms:'pareto_latency'};
 export function cleanFrontierMetric(value:string|null):CleanFrontierMetric|null {
   return value!==null&&Object.prototype.hasOwnProperty.call(metricLabels,value)?value as CleanFrontierMetric:null;
@@ -30,7 +31,7 @@ export function CleanFrontier({points,metric,fixture,cohort,headline}:{points:Fr
   const x=(p:FrontierPoint)=>74+(transform(p[metric]!)-lo)/Math.max(Number.EPSILON,hi-lo)*542;
   const y=(p:FrontierPoint)=>294-p.quality!/(normalized?1:100)*260;
   return <section className="mcb-presentation mp-clean" data-testid="mcb-frontier-presentation" data-clean="true" data-metric={metric}>
-    <header className="mp-clean-header"><small>{fixture?'FIXTURE PREVIEW · NOT MEASURED DATA':'MODEL CAPABILITY BENCHMARK · FRONTIER'}</small><h2>{headline?.trim().slice(0,56)||'Quality × '+metricLabels[metric]}</h2>{fixture&&<span className="mp-warning" data-testid="presentation-fixture">Fixture preview</span>}</header>
+    <header className="mp-clean-header"><small>{fixture?'FIXTURE PREVIEW · NOT MEASURED DATA':'MODEL CAPABILITY BENCHMARK · FRONTIER'}</small><h2>{headline?.trim().slice(0,56)||'Quality vs '+metricLabels[metric]}</h2>{fixture&&<span className="mp-warning" data-testid="presentation-fixture">Fixture preview</span>}</header>
     <div className="mcb-presentation-plot mp-clean-plot" onKeyDown={e=>{if(e.key==='Escape')setFocus(null)}}>
       <div className="mp-plot-heading"><p>{cohort} · {metric==='parameters_b'?'Log scale':'Linear scale'}</p></div>
       {valid.length?<svg className="mp-scatter" viewBox="0 0 640 352" role="group" aria-label="Interactive Pareto frontier">

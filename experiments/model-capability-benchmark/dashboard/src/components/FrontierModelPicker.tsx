@@ -1,6 +1,7 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Check, ChevronDown, Search } from 'lucide-react';
 import type { FrontierPoint } from '../types';
+import { modelOrder, modelPresentation } from '../modelPresentation';
 
 interface FrontierModelPickerProps {
   models: FrontierPoint[];
@@ -36,8 +37,7 @@ export function FrontierModelPicker({
 
   const distinctModels = useMemo(
     () => [...new Map(models.map((model) => [model.model_signature, model])).values()]
-      .sort((a, b) => a.model_key.localeCompare(b.model_key)
-        || a.model_signature.localeCompare(b.model_signature)),
+      .sort(modelOrder),
     [models],
   );
   const availableSignatures = useMemo(
@@ -50,7 +50,7 @@ export function FrontierModelPicker({
   );
   const selectedCount = distinctModels.filter((model) => selectedSet.has(model.model_signature)).length;
   const filtered = distinctModels.filter((model) => [
-    model.model_key, model.family, model.quantization, model.parameters_b,
+    model.model_key, modelPresentation(model.model_key,model.family).label, model.family, model.quantization, model.parameters_b,
   ].some((value) => String(value ?? '').toLowerCase().includes(query.trim().toLowerCase())));
 
   const toggle = (signature: string) => {
@@ -72,7 +72,7 @@ export function FrontierModelPicker({
       >
         <span>
           {selectedCount === distinctModels.length
-            ? `All models (${distinctModels.length})`
+            ? `All configurations (${distinctModels.length})`
             : `${selectedCount} of ${distinctModels.length} selected`}
         </span>
         <ChevronDown size={15} aria-hidden="true" />
@@ -80,7 +80,7 @@ export function FrontierModelPicker({
       {open ? (
         <div className="frontier-model-panel" id={panelId}>
           <div className="frontier-model-panel-top">
-            <strong>Choose models</strong>
+            <strong>Choose configurations</strong>
             <span>{selectedCount} / {distinctModels.length} selected</span>
           </div>
           <div className="frontier-model-bulk">
@@ -97,7 +97,11 @@ export function FrontierModelPicker({
             />
           </label>
           <div className="frontier-model-options" role="group" aria-label="Available models">
-            {filtered.map((model) => (
+            {filtered.map((model,index) => {
+              const display=modelPresentation(model.model_key,model.family);
+              const previous=index?modelPresentation(filtered[index-1].model_key,filtered[index-1].family):null;
+              return <div key={model.model_signature}>
+              {previous?.group!==display.group&&<div className="frontier-picker-group" style={{color:display.color??undefined}}>{display.group}</div>}
               <label key={model.model_signature} className="frontier-model-option">
                 <input
                   type="checkbox"
@@ -108,15 +112,13 @@ export function FrontierModelPicker({
                   {selectedSet.has(model.model_signature) ? <Check size={12} /> : null}
                 </span>
                 <span className="frontier-model-option-text">
-                  <strong title={model.model_key}>{model.model_key}</strong>
+                  <strong title={model.model_key}>{display.label}</strong>
                   <small>
-                    {model.family ?? 'Other family'}
-                    {model.parameters_b != null ? ` · ${model.parameters_b}B` : ''}
-                    {model.quantization ? ` · ${model.quantization}` : ''}
+                    {[model.parameters_b==null?null:model.parameters_b+'B', model.quantization, display.runtime].filter(Boolean).join(' · ')}
                   </small>
                 </span>
-              </label>
-            ))}
+              </label></div>;
+            })}
             {filtered.length === 0 ? <p className="frontier-model-no-results">No matching models.</p> : null}
           </div>
           <div className="frontier-model-panel-footer">

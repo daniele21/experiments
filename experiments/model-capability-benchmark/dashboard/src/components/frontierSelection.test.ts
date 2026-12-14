@@ -58,3 +58,28 @@ describe('Frontier manually selected model cohort', () => {
     assert.equal(results[1].pareto_latency, false);
   });
 });
+
+
+import { modelPresentation, hideOlderQwen, placeFrontierLabels } from '../modelPresentation.ts';
+describe('Frontier presentation',()=>{
+  it('distinguishes known thinking and historical keys without modifying identity',()=>{
+    assert.equal(modelPresentation('qwen4-35b-a3b-native-static2-medium').label,'Qwen 4 · Medium');
+    assert.equal(modelPresentation('qwen3.8-27b-ud-q4km-compare-on').label,'Qwen 3.8 · On');
+    assert.equal(modelPresentation('qwen3.8-27b-ud-q4km-thinking').historical,true);
+    assert.equal(modelPresentation('unknown-q4').label,'unknown-q4');
+  });
+  it('hides an older arm only when a matching measured comparison is present',()=>{
+    const old=point('qwen3.8-27b-ud-q4km',27,80);
+    const newer=point('qwen3.8-27b-ud-q4km-compare-off',27,82);
+    assert.deepEqual(hideOlderQwen([old,newer],'latency_p50_ms'),[newer]);
+    assert.deepEqual(hideOlderQwen([old,{...newer,latency_p50_ms:null}],'latency_p50_ms'),[old,{...newer,latency_p50_ms:null}]);
+    assert.equal(hideOlderQwen([old,{...newer,quantization:'q8'}],'latency_p50_ms').length,2);
+  });
+  it('keeps bounded, separated labels and prioritizes selected points at identical coordinates',()=>{
+    const items=Array.from({length:30},(_,i)=>({id:String(i),x:820,y:45,label:'Qwen 4 · Medium',priority:i===29?3:1}));
+    const labels=placeFrontierLabels(items,{left:78,right:884,top:15,bottom:281});
+    assert.ok(labels.has('29'));assert.ok(labels.size<30);
+    assert.ok([...labels.values()].every(p=>p.x>=78&&p.x<=884&&p.y>=15&&p.y<=281));
+    assert.equal(new Set([...labels.values()].map(p=>p.x+','+p.y)).size,labels.size);
+  });
+});

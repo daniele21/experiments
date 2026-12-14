@@ -1,4 +1,5 @@
 import type { DecisionModelSummary } from '../types';
+import { modelPresentation } from '../modelPresentation.ts';
 import { observedDominates } from './frontierSelection.ts';
 import { cockpitMetricValue, type CockpitDataset } from './compareCockpitLogic.ts';
 export type PlotMetric = 'speed' | 'memory';
@@ -24,6 +25,8 @@ export function activeKeys(hovered: string | null, pinned: string[], valid: stri
 // guessed model family. Keep configuration identity available via full key.
 export function presentationName(model: Pick<DecisionModelSummary,'model_key'>): string {
   const key=model.model_key;
+  const display=modelPresentation(key);
+  if(display.mode&&!display.historical)return display.label;
   const aliases:Record<string,string>={
     'qwen3.8-27b-ud-q4km-thinking':'Qwen 27B Thinking',
     'qwen3.8-27b-ud-q4km':'Qwen 27B Non-thinking',

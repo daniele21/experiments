@@ -6130,3 +6130,20 @@ button, a, summary, select { -webkit-tap-highlight-color: transparent; }
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+
+/* Frontier readability: identity is secondary; data positions are never jittered. */
+.frontier-global-spine { stroke:#64748b; stroke-dasharray:5 4; stroke-width:2; }
+.frontier-node-label { font-size:11px; font-weight:700; }
+.frontier-node:focus-visible { outline:none; }
+.frontier-node:focus-visible .frontier-node-dot { stroke:#172033; stroke-width:3; }
+.frontier-overlap-ring { fill:none; stroke:#64748b; stroke-width:1; stroke-dasharray:2 2; }
+.frontier-picker-group { font-size:10px; font-weight:750; padding:8px 8px 3px; border-top:1px solid #edf0f5; }
+.frontier-cohort-note { display:flex; flex-wrap:wrap; align-items:center; gap:8px 16px; color:#637087; font-size:11px; padding:0 4px; }
+.frontier-cohort-note label { display:flex; align-items:center; gap:6px; color:#344158; }
+.frontier-point-detail { display:flex; flex-wrap:wrap; align-items:center; gap:10px 24px; min-height:58px; border-top:1px solid var(--border); padding:12px 10px; color:#344158; }
+.frontier-point-detail > div { display:grid; gap:3px; min-width:0; }
+.frontier-point-detail > div:first-child { flex:1 1 190px; }
+.frontier-point-detail small, .frontier-table-runtime { color:#637087; font-size:10px; line-height:1.4; overflow-wrap:anywhere; }
+.frontier-point-detail strong { font-size:12px; overflow-wrap:anywhere; }
+.frontier-table-runtime { display:block; margin-top:3px; }
