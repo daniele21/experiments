@@ -107,6 +107,37 @@ def summarize(rows, interval, *, completed):
     }
 
 
+def workload_sensor_energy(rows, start, end, interval):
+    """Estimate device sensor joules inside an exactly bracketed workload.
+
+    Require full coverage by adjacent valid samples; interpolate at boundaries,
+    never extrapolate or bridge missing/long-gap observations.
+    """
+    if not (math.isfinite(start) and math.isfinite(end) and 0 <= start < end):
+        return None
+    if len(rows) < 3:
+        return None
+    energy = covered = 0.0
+    for a, b in zip(rows, rows[1:]):
+        x, y = a["elapsed_s"], b["elapsed_s"]
+        if y <= x:
+            return None
+        lo, hi = max(x, start), min(y, end)
+        if hi <= lo:
+            continue
+        p, q = a.get("reported_power_w"), b.get("reported_power_w")
+        if (a.get("device") != "nvidia-gb10" or b.get("device") != "nvidia-gb10"
+                or value(p) is None or value(q) is None or y - x > 2.5 * interval):
+            return None
+        left = p + (q - p) * (lo - x) / (y - x)
+        right = p + (q - p) * (hi - x) / (y - x)
+        energy += (hi - lo) * (left + right) / 2
+        covered += hi - lo
+    if not math.isclose(covered, end - start, rel_tol=1e-8, abs_tol=1e-8):
+        return None
+    return energy
+
+
 def collect(seconds, interval, *, clock=time.monotonic, sleep=time.sleep, sampler=sample):
     if (type(seconds) is not int or not 1 <= seconds <= MAX_SECONDS
             or not math.isfinite(interval) or not MIN_INTERVAL <= interval <= 10):
