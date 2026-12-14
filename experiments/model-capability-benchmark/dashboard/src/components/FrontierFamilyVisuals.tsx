@@ -9,7 +9,7 @@ export function FamilyCloudLayer({layout,focus}:{layout:Layout;focus:string|null
     {layout.clouds.map(c=>{
       const dim=focus!==null&&focus!==c.family.id;
       const coords=c.hull.map(p=>p.x+','+p.y).join(' ');
-      return <g key={c.id} data-family-cloud={c.family.id} opacity={dim?.18:1}>
+      return <g key={c.id} data-family-cloud={c.family.id} opacity={dim ? .18 : 1}>
         {c.hull.length===1?<circle cx={c.hull[0].x} cy={c.hull[0].y} r="17" fill={c.family.color} fillOpacity=".10" stroke={c.family.color} strokeOpacity=".22"/>:
           c.hull.length===2?<polyline points={coords} fill="none" stroke={c.family.color} strokeWidth="30" strokeOpacity=".11" strokeLinecap="round"/>:
           <polygon points={coords} fill={c.family.color} fillOpacity=".08" stroke={c.family.color} strokeWidth="28" strokeOpacity=".10" strokeLinejoin="round"/>}
@@ -18,7 +18,7 @@ export function FamilyCloudLayer({layout,focus}:{layout:Layout;focus:string|null
   </g>;
 }
 export function FamilyCloudTitles({layout,focus}:{layout:Layout;focus:string|null}){
-  return <g pointerEvents="none" aria-hidden="true">{layout.clouds.map(c=>{const pos=layout.titles.get(c.id);return pos&&<text key={c.id} x={pos.x} y={pos.y} textAnchor={pos.anchor} className="frontier-family-title" style={{fill:c.family.color,opacity:focus!==null&&focus!==c.family.id?.18:1}}>{c.family.name}</text>;})}</g>;
+  return <g pointerEvents="none" aria-hidden="true">{layout.clouds.map(c=>{const pos=layout.titles.get(c.id);return pos&&<text key={c.id} x={pos.x} y={pos.y} textAnchor={pos.anchor} className="frontier-family-title" style={{fill:c.family.color,opacity:focus!==null&&focus!==c.family.id ? .18 : 1}}>{c.family.name}</text>;})}</g>;
 }
 export function FamilyControls({points,focus,onFocus,clouds,onClouds}:{points:FrontierPoint[];focus:string|null;onFocus:(id:string|null)=>void;clouds:boolean;onClouds:(value:boolean)=>void}){
   const families=frontierFamilies(points);

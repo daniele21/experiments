@@ -521,7 +521,7 @@ export function FrontierPage() {
               setSelectedSignature((current) => current === signature ? null : signature)
             }
           />
-          <FamilyDetail points={displayed} focus={focus} onSelect={signature=>{setHoveredSignature(null);setSelectedSignature(signature)}}/>
+          <FamilyDetail points={comparablePoints} focus={focus} onSelect={signature=>{setOnlyEfficient(false);setHoveredSignature(null);setSelectedSignature(signature)}}/>
         </section>
 
         <aside className="frontier-insights-card">

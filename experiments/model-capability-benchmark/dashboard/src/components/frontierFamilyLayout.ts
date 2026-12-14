@@ -72,7 +72,10 @@ export function familyLayout(projected:ProjectedPoint[],bounds:Rect,showClouds:b
     const f=familyPresentation(p.point.family,p.point.model_key);
     const cloud=clouds.find(c=>c.members.some(m=>m.point.model_signature===p.point.model_signature)&&titles.has(c.id));
     const peers=projected.filter(other=>familyPresentation(other.point.family,other.point.model_key).id===f.id).map(other=>other.point);
-    const name=cloud?shortFamilyLabel(p.point,peers):modelPresentation(p.point.model_key,p.point.family).label;
+    const display=modelPresentation(p.point.model_key,p.point.family);
+    const short=shortFamilyLabel(p.point,peers);
+    const name=cloud?short:short===p.point.model_key?short:
+      (display.mode||/^qwen3\.5-\d+(?:\.\d+)?b-/.test(p.point.model_key))?display.group+' · '+short:display.label;
     const label=name.length>34?name.slice(0,33)+'…':name;
     names.set(p.point.model_signature,label);
     return {id:p.point.model_signature,x:p.x,y:p.y,label,priority:p.point.model_signature===active?8:f.id===focus?6:efficient(p.point)?3:1};

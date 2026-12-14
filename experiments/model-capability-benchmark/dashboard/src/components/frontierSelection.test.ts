@@ -110,6 +110,8 @@ describe('Family clouds and focus',()=>{
     const small=point('qwen3.5-2b-q4km',2,80,{family:'qwen3.5',quantization:'Q4_K_M'});
     const other=point('qwen3.5-2b-bf16',2,81,{family:'qwen3.5',quantization:'BF16'});
     assert.equal(shortFamilyLabel(small,[small,other]),'2B · Q4_K_M');
+    const noCloud=familyLayout([{point:small,x:100,y:100},{point:other,x:150,y:110}],{left:78,right:884,top:14,bottom:282},false,null,null,()=>false);
+    assert.equal(noCloud.names.get(small.model_signature),'Qwen 3.5 · 2B · Q4_K_M');
     assert.equal(matchingOff(models[1],models),models[0]);
     assert.equal(matchingOff(models[1],[{...models[0],quantization:'other'}]),undefined);
   });

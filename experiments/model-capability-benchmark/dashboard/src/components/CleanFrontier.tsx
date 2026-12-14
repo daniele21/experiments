@@ -45,7 +45,7 @@ export function CleanFrontier({points,metric,fixture,cohort,headline,showClouds=
         <FamilyCloudLayer layout={layout} focus={focusedFamily}/>
         {efficient.length>1&&<polyline points={efficient.map(p=>x(p)+','+y(p)).join(' ')} stroke="#8190a3" strokeWidth="2" strokeDasharray="5 5" fill="none" pointerEvents="none"/>}
         {active&&<path d={'M74 '+y(active)+'H'+x(active)+'V294'} stroke="#f6b85f" strokeDasharray="4 5" fill="none" pointerEvents="none"/>}
-        {valid.map(p=><g key={p.model_signature} role="button" tabIndex={0} aria-label={'Inspect '+p.model_key} aria-pressed={p.model_signature===focus} opacity={focusedFamily!==null&&familyPresentation(p.family,p.model_key).id!==focusedFamily&&p!==active?.22:1}
+        {valid.map(p=><g key={p.model_signature} role="button" tabIndex={0} aria-label={'Inspect '+p.model_key} aria-pressed={p.model_signature===focus} opacity={focusedFamily!==null&&familyPresentation(p.family,p.model_key).id!==focusedFamily&&p!==active ? .22 : 1}
           onPointerEnter={()=>setFocus(p.model_signature)} onFocus={()=>setFocus(p.model_signature)} onClick={()=>setFocus(p.model_signature)} onKeyDown={e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();setFocus(p.model_signature)}if(e.key==='Escape')setFocus(null)}}>
           {p===active&&<circle cx={x(p)} cy={y(p)} r="16" fill="#f6b85f" opacity=".22" pointerEvents="none"/>}
           <circle cx={x(p)} cy={y(p)} r={p===active?9:p[flags[metric]]?7:4} fill={familyColor(p)} opacity={p===active||p[flags[metric]]||focusedFamily===familyPresentation(p.family,p.model_key).id?1:.55} pointerEvents="none"/>
