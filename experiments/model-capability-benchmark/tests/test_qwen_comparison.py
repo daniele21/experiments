@@ -90,3 +90,53 @@ def test_native_rss_scope_is_not_korgis():
     telemetry = resource_telemetry_payload([], source="native:darwin:ps:pid:rss")
     assert telemetry["summary"]["source"] == "native:darwin:ps:pid:rss"
     assert telemetry["summary"]["process_rss_bytes_peak"] is None
+
+
+@pytest.mark.parametrize("concurrency,valid", [(1, True), (2, False), (None, False)])
+def test_korgis_comparison_checks_scoped_status(tmp_path, monkeypatch, concurrency, valid):
+    from model_capability_bench.runtimes.korgis import KorgisManagedRuntime
+
+    model = load_capability_suite(ROOT).models.resolve("qwen3.8-27b-ud-q4km-compare-off")
+    key = model.effective_model_id
+    artifact = tmp_path / "verified.gguf"
+    artifact.touch()
+    original_stat = Path.stat
+
+    def stat(path, *args, **kwargs):
+        if path == artifact:
+            result = original_stat(path, *args, **kwargs)
+            return SimpleNamespace(st_size=16464440224, st_mode=result.st_mode)
+        return original_stat(path, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "stat", stat)
+    calls = []
+
+    class Control:
+        def health(self):
+            return {"ok": True, "model_key": key, "ctx_size": 8192,
+                    "enable_thinking": False, "show_thinking": True}
+
+        def activate(self, requested_key, config):
+            assert requested_key == key
+            assert config["max_concurrent_requests"] == 1
+            return {"ok": True, "key": key, "cfg": {"model_path": str(artifact)}}
+
+        def status(self):
+            calls.append("status")
+            return {"default_model": key, "max_concurrent_requests": 1,
+                    "models": {key: {"max_concurrent_requests": concurrency}}}
+
+    provider = object()
+    runtime = KorgisManagedRuntime(
+        environ={"KORGIS_BASE_URL": "http://127.0.0.1:1235/v1",
+                 "QWEN38_VERIFIED_GGUF": str(artifact), "MCB_RESOURCE_TELEMETRY": "0"},
+        provider_builder=lambda *_: provider,
+        control_factory=lambda **_: Control(),
+    )
+    if valid:
+        assert runtime.prepare(model) is provider
+        assert runtime.execution_metadata(model)["runtime_config"]["max_concurrent_requests"] == 1
+    else:
+        with pytest.raises(RuntimeError, match="concurrency|max_concurrent_requests"):
+            runtime.prepare(model)
+    assert calls == ["status"]

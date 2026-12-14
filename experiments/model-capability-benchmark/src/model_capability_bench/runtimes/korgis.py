@@ -59,6 +59,12 @@ class KorgisControlClient:
             raise TypeError("Korgis health response must be an object")
         return payload
 
+    def status(self) -> dict[str, Any]:
+        payload = self.transport.request("GET", f"{self.root}/status").body
+        if not isinstance(payload, dict):
+            raise TypeError("Korgis status response must be an object")
+        return payload
+
     def resources(self) -> dict[str, Any]:
         payload = self.resource_transport.request(
             "GET",
@@ -189,6 +195,21 @@ class KorgisManagedRuntime:
             for key in required:
                 if key not in effective_runtime_config and key in cfg:
                     effective_runtime_config[key] = cfg[key]
+            # The pinned Korgis revision exposes concurrency in the per-model
+            # /status snapshot, not /health or activation.cfg.
+            key = model.effective_model_id
+            if activation.get("key") != key or effective_health.get("model_key") != key:
+                raise RuntimeError("Activated Korgis runtime is not the requested model")
+            if effective_runtime_config.get("max_concurrent_requests") is None:
+                status = control.status()
+                models = status.get("models")
+                resident = models.get(key) if isinstance(models, Mapping) else None
+                if status.get("default_model") != key or not isinstance(resident, Mapping):
+                    raise RuntimeError("Missing status for the activated Korgis model")
+                concurrency = resident.get("max_concurrent_requests")
+                if type(concurrency) is not int:
+                    raise RuntimeError("Missing effective Korgis concurrency in model status")
+                effective_runtime_config["max_concurrent_requests"] = concurrency
             verified = self.environ.get("QWEN38_VERIFIED_GGUF")
             if not verified or not cfg.get("model_path"):
                 raise RuntimeError("Missing locally verified Qwen3.8 artifact path")

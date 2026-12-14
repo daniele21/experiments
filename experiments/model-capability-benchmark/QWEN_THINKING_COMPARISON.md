@@ -86,3 +86,14 @@ Dashboard is reused; no fabricated data or new default winner. Follow-up:
 native streaming timing/resource telemetry, hard-budget negotiation, wider
 reasoning/coding tasks, paired same-weight HTTP qualification and phase-D
 request lifecycle. No physical run or full CI result is asserted by this change.
+
+## Korgis pinned-revision activation evidence
+
+The 2026-12-14 pilot stopped before inference because the pinned Korgis revision
+`dde8104b4e4cc7dc3266abb3538db8388d585919` omits `max_concurrent_requests` from
+`/health` and activation `cfg`. The comparison adapter now reads the activated
+model's scoped `/status` snapshot when the field is missing. It still requires
+an observed integer value of 1, exact model/alias identity, verified artifact
+and requested thinking/context settings. Missing/mismatched values fail closed.
+Keep the failed zero-case run as diagnostic evidence outside canonical runs
+before repeating under the same run ID. No Korgis submodule change is needed.
