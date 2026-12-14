@@ -124,11 +124,11 @@ function renderCross(){
  for(const r of runs){
   if(r.scope==="native_llama_bench_import")for(const row of r.rows)crossRow("cross-native",[shortModel(r)+" · "+r.quantization,hardwareName(r.arm),workload(row),fmt(row.median_tps),fmt(row.stdev_tps)]);
   if(r.scope==="concurrent_http_sse_wave"||r.scope==="single_request_http_sse_diagnostic"){
-   const m=r.metrics;crossRow("cross-serving",[shortModel(r)+" · "+(r.engine??"HTTP"),hardwareName(r.arm),r.clients??1,r.status,fmt(m.median_first_content_s??m.first_content_s),fmt(m.aggregate_completion_tokens_per_second??m.completion_tokens_per_elapsed_second),m.successful_requests??"—",fmt(m.wave_elapsed_s??m.elapsed_s)]);
+   const m=r.metrics;crossRow("cross-serving",[shortModel(r)+(r.quantization?" · "+r.quantization:"")+" · "+(r.engine??"HTTP"),hardwareName(r.arm),r.clients??1,r.status,fmt(m.median_first_content_s??m.first_content_s),fmt(m.aggregate_completion_tokens_per_second??m.completion_tokens_per_elapsed_second),m.successful_requests??"—",fmt(m.wave_elapsed_s??m.elapsed_s),fmt(m.sensor_joules_per_completion_token_estimate)]);
   }
  }
  if(!el("cross-native").children.length)crossRow("cross-native",["No native evidence","—","—","—","—"]);
- if(!el("cross-serving").children.length)crossRow("cross-serving",["No serving evidence","—","—","—","—","—","—","—"]);
+ if(!el("cross-serving").children.length)crossRow("cross-serving",["No serving evidence","—","—","—","—","—","—","—","—"]);
  const ids=new Set(runs.map(r=>r.run_id));
  options("cross-pair",crossData.comparisons.map((p,i)=>[String(i),p]).filter(([,p])=>ids.has(p.metal_run_id)&&ids.has(p.cuda_run_id)).map(([i,p])=>[i,p.model.split("/").at(-1)+" · "+p.quantization+" · "+p.metal_run_id.slice(0,6)+"/"+p.cuda_run_id.slice(0,6)]),"Select a matched pair");
  options("cross-timeline-run",runs.filter(r=>r.timeline?.length).map(r=>[r.run_id,hardwareName(r.arm)+" · "+(r.engine??"Device")+" · "+r.run_id.slice(0,8)]),"Select a device observation");
