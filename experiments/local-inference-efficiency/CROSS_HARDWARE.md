@@ -95,17 +95,91 @@ proof of GPU cancellation. If it refuses or times out, verify the external
 runtime is idle before any further request. No raw text or prompts are saved.
 A single observation does not establish a performance baseline.
 
+## Device time series
+
+```bash
+python3 device_timeline.py --seconds 60 --interval 1
+```
+
+This is a read-only observation, not an inference trigger. Run on the physical
+serving host during an independently qualified workload. The sampler uses
+one bounded nvidia-smi command per sample on Linux ARM64 and the existing host
+memory observer. NVIDIA fields that are unsupported, invalid or missing are
+null. macOS currently exposes swap and native memory pressure only; there is
+no macOS power claim. Sampled minimum available host memory and peak swap,
+temperature and reported power are not exact peaks or per-model allocations.
+Sensor readings are device-wide, not AC wall power. Trapezoidal integration
+does not bridge missing or excessive gaps; coverage is reported explicitly.
+
+## Concurrent serving screening
+
+Use a small, already qualified, idle model on a dedicated host. Start with one
+client; inspect its output and device evidence, check the endpoint idle and
+capacity before explicitly advancing to two and then four clients. Do not run
+automatic sweeps or simultaneous other benchmarks. Example (replace actual
+served ID and quantization with your reviewed deployment):
+
+```bash
+python3 concurrency_probe.py --endpoint http://127.0.0.1:8000 \
+  --model YOUR_ACTUAL_SERVED_ID --engine vLLM --arm cuda-gb10 \
+  --quantization NVFP4 --clients 1 --confirm-qualified-exclusive-runtime
+# Only after reviewing the lower stage and checking idle/capacity:
+python3 concurrency_probe.py --endpoint http://127.0.0.1:8000 \
+  --model YOUR_ACTUAL_SERVED_ID --engine vLLM --arm cuda-gb10 \
+  --quantization NVFP4 --clients 2 --confirm-qualified-exclusive-runtime \
+  --confirm-lower-concurrency-reviewed
+```
+
+Four clients require the same confirmation after the two-client stage.
+These flags are operator assertions; they do not prove the configured
+checkpoint or enforce a server-side scheduler. Each wave is one request per
+client, with fixed versioned public prompts and a 128-token cap. Different
+slots have different topics; same client count uses the same slot prompts.
+Record the effective server config, verified artifact, cache policy and model
+identity separately. Do not infer native throughput, general scaling or p95
+from one small wave. Repeat matched waves and review cache effects before
+publishing comparisons.
+
+The probe measures total wall time, completion tokens from backend usage,
+aggregate tokens per wave second, successful/failed requests, and median
+first visible content/elapsed latency. Missing usage or a failed request
+prevents an aggregate token-rate claim. A monitor samples the device and
+checks memory and swap independently of SSE arrival. Short socket timeouts
+and cooperative stop are best effort; closing a connection does not prove
+backend cancellation. After any failed/refused run, verify the runtime idle
+before proceeding. No inference server lifecycle or memory guard is bypassed.
+
+A GB10 sensor energy/token **estimate** is emitted only for an observed wave,
+with a nonzero backend-reported completion count, at least three device
+samples and full valid power coverage bracketing the wave. It includes
+device idle/base consumption and prompt processing and uses completion
+tokens as denominator. No per-process attribution, baseline subtraction or
+wall-power claim; unavailable otherwise. Sampling itself adds overhead.
+
+## Local Result Explorer
+
+```bash
+python3 lab.py ui
+```
+
+Open http://127.0.0.1:8765. The read-only Hardware & serving comparison
+section discovers the bounded local cross-hardware reports, with filters for
+hardware, engine and model. Native pair bars only use the matching contract;
+serving observations and sensor timelines remain separate. Model labels
+are short with quantization secondary. Unknown values stay as a dash;
+no synthetic results. Existing Qwen4 diagnostics remain intact. This is
+the local lab explorer, not the published React dashboard or MCB frontier.
+The public dashboard still needs a reviewed evidence promotion.
+
 ## Next qualification gates
 
 1. First physical GB10 runner/preflight and small native canary.
 2. Native matched repetitions and actual context scaling.
-3. Dedicated time-series observer for device power and memory: distinguish
-   NVIDIA sensor readings, host available memory and process RSS. Integrate
-   only qualified power samples; no wall-power or per-process energy claim.
-4. Qualified concurrent endpoint workload (bounded 1/2/4 clients) and
-   cancellation; keep separate from single-request native throughput.
-5. Curate matched cross-hardware cohorts into the public Result Explorer.
-   Current JSON results are isolated, not yet rendered by that dashboard.
+3. Physically qualify the device observer, power sensor and sampling overhead;
+   exact peak unified memory and per-process energy remain unavailable.
+4. Physically qualify the bounded 1/2/4-client waves and cancellation.
+5. Curate matched cross-hardware cohorts into the public Result Explorer;
+   local explorer support is implemented, public promotion remains pending.
 6. Use MCB for quality; join only compatible artifact/workload identities.
 
 No central physical workflow is activated by this change. Local-runner-infra
