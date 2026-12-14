@@ -28,6 +28,15 @@ class DeviceTimelineTest(unittest.TestCase):
         self.assertEqual(telemetry.summarize(rows, 1, completed=True)["sample_window_sensor_joules"], 40)
         self.assertIsNone(telemetry.summarize(rows, 1, completed=False)["sample_window_sensor_joules"])
 
+
+    def test_energy_requires_complete_bracketing(self):
+        rows = [{"elapsed_s": t, "device": "nvidia-gb10", "reported_power_w": 20}
+                for t in (0, 1, 2, 3)]
+        self.assertAlmostEqual(telemetry.workload_sensor_energy(rows, 0.5, 2.5, 1), 40)
+        self.assertIsNone(telemetry.workload_sensor_energy(rows, 0.5, 3.5, 1))
+        rows[1]["reported_power_w"] = None
+        self.assertIsNone(telemetry.workload_sensor_energy(rows, 0.5, 2.5, 1))
+
     def test_invalid_sensor_values(self):
         for x in ("N/A", "nan", "inf", "-1", "101"):
             self.assertIsNone(telemetry.value(x, 100))
