@@ -1,0 +1,70 @@
+{
+  "version": 1,
+  "template": "family-frontier-story",
+  "format": "9:16",
+  "groups": [
+    {
+      "family": "qwen3.5",
+      "role": "scaling",
+      "configurations": [
+        {
+          "label": "0.8B",
+          "parameters_b": 0.8
+        },
+        {
+          "label": "2B",
+          "parameters_b": 2
+        },
+        {
+          "label": "4B",
+          "parameters_b": 4
+        },
+        {
+          "label": "9B",
+          "parameters_b": 9
+        }
+      ]
+    },
+    {
+      "family": "qwen4",
+      "role": "effort",
+      "configurations": [
+        {
+          "label": "Off",
+          "mode": "Off"
+        },
+        {
+          "label": "Low",
+          "mode": "Low"
+        },
+        {
+          "label": "Medium",
+          "mode": "Medium"
+        },
+        {
+          "label": "High",
+          "mode": "High"
+        }
+      ]
+    },
+    {
+      "family": "qwen3.8",
+      "role": "comparison",
+      "configurations": [
+        {
+          "label": "Off",
+          "mode": "Off"
+        },
+        {
+          "label": "On",
+          "mode": "On"
+        }
+      ]
+    }
+  ],
+  "takeaway": {
+    "family": "qwen3.8",
+    "label": "Off",
+    "against": "qwen4"
+  }
+}
