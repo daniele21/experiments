@@ -76,12 +76,74 @@ const left=76,right=908;
 // Visual grouping only: share the dashboard's complete-linkage and hull geometry.
 // The wider mobile threshold preserves a compact scaling family without
 // connecting far-apart configurations through empty chart space.
+// Mobile label geometry: all coordinates and fonts are 1080px source pixels.
+// Names are allocated first, then configuration labels; measured points never move.
+const PLOT={left:156,right:874,top:590,bottom:1205};
+const LABEL_AREA={left:160,right:915,top:552,bottom:1200};
+const FAMILY_FONT=46,POINT_FONT=42;
+const labelWidth=(s,size)=>Math.ceil(s.length*size*.61)+20;
+const intersects=(a,b,pad=0)=>a.left<b.right+pad&&a.right>b.left-pad&&a.top<b.bottom+pad&&a.bottom>b.top-pad;
+const clamp=(v,lo,hi)=>Math.max(lo,Math.min(hi,v));
+function segmentDistance(x,y,x1,y1,x2,y2){
+  const dx=x2-x1,dy=y2-y1;
+  const t=clamp(((x-x1)*dx+(y-y1)*dy)/(dx*dx+dy*dy||1),0,1);
+  return Math.hypot(x-x1-t*dx,y-y1-t*dy);
+}
+function cloudGroups(story,x,y,width){
+  return story.groups.flatMap(g=>nearbyClusters(g.points.map(point=>({point,x:x(point),y:y(point)})),width*.48).map(members=>({group:g,members})));
+}
+export function layoutChartLabels(story,x,y,focus,includePoints=true){
+  const nodes=story.points.map(point=>({point,x:x(point),y:y(point)}));
+  const clusters=cloudGroups(story,x,y,PLOT.right-PLOT.left);
+  const candidates=[],placed=[];
+  const obstacles=nodes.map(n=>({left:n.x-18,right:n.x+18,top:n.y-18,bottom:n.y+18}));
+  for(const {group:g,members} of clusters){
+    const singleton=members.length===1;
+    const n=singleton?members[0]:null;
+    const lines=singleton?[g.name,n.point.label]:[g.name];
+    candidates.push({kind:'family',family:g.family,id:g.family+':'+members.map(n=>n.point.model_signature).join(','),lines,members,color:g.color,priority:100+(singleton?5:0)+(focus&&members.some(n=>n.point.model_signature===focus.model_signature)?10:0)});
+    if(!singleton&&includePoints)for(const m of members)candidates.push({kind:'point',family:g.family,id:m.point.model_signature,lines:[m.point.label],members:[m],color:g.color,priority:focus?.model_signature===m.point.model_signature?90:m.point.pareto_latency?40:30});
+  }
+  for(const c of candidates.sort((a,b)=>b.priority-a.priority||a.id.localeCompare(b.id))){
+    const size=c.kind==='family'?FAMILY_FONT:POINT_FONT;
+    const sizes=c.lines.map((_,i)=>i?POINT_FONT:size);
+    const w=Math.max(...c.lines.map((s,i)=>labelWidth(s,sizes[i]))),h=sizes.reduce((a,b)=>a+b+4,0)+12;
+    if(w>LABEL_AREA.right-LABEL_AREA.left)continue;
+    const cx=c.members.reduce((s,n)=>s+n.x,0)/c.members.length,cy=c.members.reduce((s,n)=>s+n.y,0)/c.members.length;
+    const trials=[];
+    for(let dy=-280;dy<=280;dy+=28)for(let dx=-280;dx<=280;dx+=28){
+      const l=clamp(cx+dx-w/2,LABEL_AREA.left,LABEL_AREA.right-w),t=clamp(cy+dy-h/2,LABEL_AREA.top,LABEL_AREA.bottom-h);
+      const box={left:l,right:l+w,top:t,bottom:t+h};
+      if(obstacles.some(o=>intersects(box,o,5))||placed.some(p=>intersects(box,p.box,8)))continue;
+      const nearest=c.members.map(n=>({n,ex:clamp(n.x,box.left,box.right),ey:clamp(n.y,box.top,box.bottom)})).map(a=>({...a,d:Math.hypot(a.n.x-a.ex,a.n.y-a.ey)})).sort((a,b)=>a.d-b.d)[0];
+      if(nearest.d>(c.kind==='family'?250:125))continue;
+      const conflict=nodes.some(n=>n.point.model_signature!==nearest.n.point.model_signature&&segmentDistance(n.x,n.y,nearest.n.x,nearest.n.y,nearest.ex,nearest.ey)<10);
+      const cost=nearest.d+Math.hypot(cx-(l+w/2),cy-(t+h/2))*.18+(conflict?500:0)+(c.kind==='family'&&t>cy?8:0);
+      trials.push({box,nearest,cost});
+    }
+    trials.sort((a,b)=>a.cost-b.cost||a.box.top-b.box.top||a.box.left-b.box.left);
+    if(trials.length){const {box,nearest}=trials[0];placed.push({...c,box,nearest,sizes});}
+  }
+  return placed;
+}
+function chartLabelLayer(labels,frame,final,leaders){
+  return labels.map(p=>{
+    const opacity=p.kind==='family'?1:final?smooth((frame-36)/18):1;
+    const {left,right,top,bottom}=p.box,{n,ex,ey}=p.nearest;
+    if(leaders)return fade(opacity,line(n.x,n.y,ex,ey,p.color,'stroke-width="2.5" stroke-opacity=".85"'));
+    let out='<g data-chart-label="'+p.kind+'" data-family="'+esc(p.family)+'" data-config="'+esc(p.kind==='point'||p.members.length===1?n.point.label:'')+'">';
+    out+='<rect x="'+left+'" y="'+top+'" width="'+(right-left)+'" height="'+(bottom-top)+'" rx="12" fill="#101f34" stroke="'+(p.kind==='family'?p.color:'#101f34')+'" stroke-opacity=".5" stroke-width="2"/>';
+    let yy=top+7;
+    p.lines.forEach((s,i)=>{yy+=p.sizes[i];out+=text((left+right)/2,yy,s,p.sizes[i],p.color,700,'middle');yy+=4;});
+    return fade(opacity,out+'</g>');
+  }).join('');
+}
 export function familyCloudLayer(story,projectX,projectY,plotWidth,frame,final,focus){
-  let out='<defs><clipPath id="family-cloud-plot"><rect x="145" y="580" width="756" height="522"/></clipPath></defs><g clip-path="url(#family-cloud-plot)" data-family-clouds="true">';
+  let out='<defs><clipPath id="family-cloud-plot"><rect x="128" y="552" width="784" height="690"/></clipPath></defs><g clip-path="url(#family-cloud-plot)" data-family-clouds="true">';
   for(const g of story.groups){
     const members=g.points.map(point=>({point,x:projectX(point),y:projectY(point)}));
     if(members.length<2)continue;
-    const clusters=nearbyClusters(members,plotWidth*.40);
+    const clusters=nearbyClusters(members,plotWidth*.48);
     for(const cluster of clusters){
       const hull=convexHull(cluster);
       const focused=focus&&cluster.some(p=>p.point.model_signature===focus.model_signature);
@@ -104,44 +166,43 @@ function chart(story,frame,final,focus){
   const maxSec=Math.max(...story.points.map(p=>p.latency_p50_ms))/1000;
   const step=Math.max(1,Math.ceil(maxSec/3)),xMax=step*3;
   const yMin=Math.min(25,Math.floor(Math.min(...story.points.map(p=>p.quality))/25)*25);
-  const x=p=>156+p.latency_p50_ms/1000/xMax*718;
-  const y=p=>1090-(p.quality-yMin)/(100-yMin)*480;
-  let out=text(76,541,"Quality / 100",44,MUTED,600);
+  const x=p=>PLOT.left+p.latency_p50_ms/1000/xMax*(PLOT.right-PLOT.left);
+  const y=p=>PLOT.bottom-(p.quality-yMin)/(100-yMin)*(PLOT.bottom-PLOT.top);
+  const labels=layoutChartLabels(story,x,y,focus,final);
+  let out=text(76,520,"Quality / 100",48,MUTED,600);
   for(let n=yMin;n<=100;n+=25){
     const yy=y({quality:n});
-    out+=line(156,yy,874,yy,GRID,'stroke-width="2" stroke-opacity=".72"')+text(139,yy+13,n,37,MUTED,500,"end");
+    out+=line(PLOT.left,yy,PLOT.right,yy,GRID,'stroke-width="2" stroke-opacity=".72"')+text(139,yy+13,n,42,MUTED,500,"end");
   }
-  for(let i=0;i<=3;i++)out+=text(156+i*718/3,1144,i*step+"s",37,MUTED,500,"middle");
-  out+=line(156,610,156,1090,GRID,'stroke-width="2"')+line(156,1090,874,1090,GRID,'stroke-width="2"');
-  out+=text(76,1210,"← Faster",42,BLUE,700)+text(908,1210,"Response time · P50",40,MUTED,600,"end");
-  out+=familyCloudLayer(story,x,y,718,frame,final,focus);
+  for(let i=0;i<=3;i++)out+=text(PLOT.left+i*(PLOT.right-PLOT.left)/3,1265,i*step+"s",42,MUTED,500,"middle");
+  out+=line(PLOT.left,PLOT.top,PLOT.left,PLOT.bottom,GRID,'stroke-width="2"')+line(PLOT.left,PLOT.bottom,PLOT.right,PLOT.bottom,GRID,'stroke-width="2"');
+  out+=text(76,1330,"← Faster",44,BLUE,700)+text(908,1330,"Response time · P50",44,MUTED,600,"end");
+  out+=familyCloudLayer(story,x,y,PLOT.right-PLOT.left,frame,final,focus);
   if(final){
     const pts=story.frontier.map(id=>story.points.find(p=>p.model_signature===id));
     const length=pts.slice(1).reduce((n,p,i)=>n+Math.hypot(x(p)-x(pts[i]),y(p)-y(pts[i])),0);
     if(length>0)out+='<polyline points="'+pts.map(p=>x(p)+","+y(p)).join(" ")+'" fill="none" stroke="#c6d9fc" stroke-width="5" stroke-linecap="round" stroke-dasharray="'+length+' '+length+'" stroke-dashoffset="'+length*(1-smooth(frame/45))+'"/>';
   }
+  out+=chartLabelLayer(labels,frame,final,true);
   for(const p of story.points){
     const isFocus=p===focus,ring=final&&p.pareto_latency;
-    const opacity=final&&!ring&&!isFocus ? .48 : 1;
-    out+=fade(opacity,(ring||isFocus?'<circle cx="'+x(p)+'" cy="'+y(p)+'" r="'+(isFocus?28:20)+'" fill="'+p.color+'" fill-opacity=".12" stroke="'+p.color+'" stroke-opacity=".82" stroke-width="3"/>':'')+'<circle cx="'+x(p)+'" cy="'+y(p)+'" r="'+(isFocus?15:11)+'" fill="'+p.color+'" stroke="#0a1525" stroke-width="3"/>');
+    const nearest=Math.min(...story.points.filter(q=>q!==p).map(q=>Math.hypot(x(q)-x(p),y(q)-y(p))));
+    const radius=Math.max(7,Math.min(isFocus?17:15,nearest/2-1));
+    out+=fade(final&&!ring&&!isFocus ? .8 : 1,(ring||isFocus?'<circle cx="'+x(p)+'" cy="'+y(p)+'" r="'+(isFocus?28:20)+'" fill="'+p.color+'" fill-opacity=".12" stroke="'+p.color+'" stroke-opacity=".82" stroke-width="3"/>':'')+'<circle data-point="'+esc(p.model_signature)+'" cx="'+x(p)+'" cy="'+y(p)+'" r="'+radius+'" fill="'+p.color+'" stroke="#0a1525" stroke-width="2"/>');
   }
-  if(focus){
-    const px=x(focus),py=y(focus),rightSide=px<600;
-    const lx=px+(rightSide?29:-29);
-    out+=text(lx,py-35,focus.label,42,focus.color,700,rightSide?"start":"end");
+  out+=chartLabelLayer(labels,frame,final,false);
+  // Only exceptional dense/long-name cohorts need a compact fallback legend.
+  const missing=story.groups.filter(g=>!labels.some(p=>p.kind==='family'&&p.family===g.family));
+  if(missing.length){
+    const width=832/Math.min(2,missing.length);
+    missing.forEach((g,i)=>{const xx=76+(i%2)*width,yy=1375+Math.floor(i/2)*45;
+      out+=rect(xx,yy-20,20,20,g.color,10)+fit(xx+30,yy,g.name,42,g.color,700,width-42);});
   }
   return out;
 }
-function legend(story){
-  const columns=story.groups.length<=3?story.groups.length:2,w=832/columns;
-  return story.groups.map((g,i)=>{
-    const x=76+(i%columns)*w,y=1280+Math.floor(i/columns)*48;
-    return rect(x,y-20,20,20,g.color,10)+fit(x+30,y,g.name,40,g.color,700,w-42);
-  }).join("");
-}
 function rows(active,frame,best){
   const count=active.points.length,step=count>4?142:177;
-  let out=text(76,555,active.role==="effort"?"Mode":"Model",40,MUTED,600)+text(570,555,"Quality",40,MUTED,600,"end")+text(908,555,"Time",40,MUTED,600,"end");
+  let out=text(76,555,active.role==="effort"?"Mode":"Model",44,MUTED,600)+text(570,555,"Quality",44,MUTED,600,"end")+text(908,555,"Time · P50",44,MUTED,600,"end");
   for(const [i,p] of active.points.entries()){
     const yy=652+i*step,appear=smooth((frame-i*12)/16),isBest=active.role==="effort"&&p===best;
     const color=isBest?active.color:WHITE, barColor=isBest?active.color:active.role==="effort"?"#55738f":active.color;
@@ -166,14 +227,14 @@ export function frameSvg(story,scene,frame){
   const titles=hook?(reasoning?["More thinking.","Better AI?"]:["Local models.","Which trade-off?"]):final?(allStrict?["Faster.","Higher quality."]:["The efficient","frontier."]):active.role==="scaling"?["Bigger models.","Better scores?"]:active.role==="effort"?["More effort.","Better scores?"]:["Thinking has","a cost."];
   let out='<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="1920" viewBox="0 0 1080 1920" font-family="Arial, Helvetica, sans-serif"><defs><linearGradient id="bg" x1="0" x2="1" y1="0" y2="1"><stop stop-color="#162c49"/><stop offset=".6" stop-color="#0b172a"/><stop offset="1" stop-color="#080f1c"/></linearGradient></defs>'+rect(0,0,1080,1920,"url(#bg)");
   // Mobile-first: essential content ends at y=1585, leaving bottom and right UI room.
-  out+=rect(left,177,9,38,accent,4)+fit(101,208,active?active.name:final?"The takeaway":"Local AI benchmark",44,accent,700,795);
+  out+=rect(left,177,9,38,accent,4)+fit(101,208,active?active.name:final?"The takeaway":"Local AI benchmark",48,accent,700,795);
   out+=fit(left,326,titles[0],91,WHITE,700)+fit(left,421,titles[1],91,WHITE,700);
   if(hook||final){
-    out+=chart(story,frame,final,focus)+legend(story);
+    out+=chart(story,frame,final,focus);
     if(hook){
-      out+=text(76,1455,String(story.points.length),120,WHITE,700)+text(260,1410,"configurations",48,WHITE,600)+text(260,1470,"tested locally",48,MUTED,500);
+      out+=text(76,1510,String(story.points.length),120,WHITE,700)+text(260,1465,"configurations",50,WHITE,600)+text(260,1525,"tested locally",50,MUTED,500);
     }else{
-      out+=fade(smooth(frame/12),fit(76,1408,claim?.heading??"Efficient configurations",62,BLUE,700)+fit(76,1485,claim?"Beats "+claim.count+" / "+claim.total+" "+(claim.againstName??"compared")+" modes":story.frontier.length+" frontier points",57,WHITE,700)+fit(76,1550,focus?quality(focus.quality)+" pts  ·  "+secs(focus.latency_p50_ms):"Within this cohort",48,MUTED,500));
+      out+=fade(smooth(frame/12),fit(76,1430,claim?.heading??"Efficient configurations",62,BLUE,700)+fit(76,1510,claim?"Beats "+claim.count+" / "+claim.total+" "+(claim.againstName??"compared")+" modes":story.frontier.length+" frontier points",57,WHITE,700)+fit(76,1580,focus?quality(focus.quality)+" pts  ·  "+secs(focus.latency_p50_ms):"Within this cohort",48,MUTED,500));
     }
   }else if(active.role==="comparison"){
     const ratio=claim.ratio,delta=claim.delta,appear=smooth(frame/20);

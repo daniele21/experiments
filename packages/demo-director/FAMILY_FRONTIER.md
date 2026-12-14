@@ -13,7 +13,7 @@ EVIDENCE=../../experiments/model-capability-benchmark/results/analytics/dashboar
 node family-frontier.mjs --brief examples/mcb-qwen-family-frontier.json --evidence "$EVIDENCE" --output results/qwen-vertical-review-01 --samples-only
 ```
 
-Review the ZIP (first/middle/last frames for each scene, thumbnail, evidence.json and metadata). The Qwen example selects 10 configurations, 3.5 by parameter count, 4 and 3.8 by explicit registry modes; legacy replacements follow the dashboard rule. Ambiguous selections fail; replace the selector with an exact `key` from overview.frontier.points if multiple measurements match. No silent fallback or invented values. To render:
+Review the ZIP (first/middle/last frames for each scene, thumbnail, evidence.json and metadata). The Qwen example selects 10 configurations, 3.5 by explicit Q4_K_M registry keys, 4 and 3.8 by explicit registry modes; legacy replacements follow the dashboard rule. Ambiguous selections fail; replace the selector with an exact `key` from overview.frontier.points if multiple measurements match. No silent fallback or invented values. To render:
 ```bash
 node family-frontier.mjs --brief examples/mcb-qwen-family-frontier.json --evidence "$EVIDENCE" --output results/qwen-vertical-video-01
 ```
@@ -25,4 +25,7 @@ npm test
 ```
 
 ### Family clouds (mobile)
-The opening and final scatter now group nearby configurations using the same complete-linkage and convex-hull primitives as the dashboard, with a mobile-specific distance threshold (40% of plot width). Rounded translucent envelopes or individual halos preserve family identity without spanning distant configurations. The highlighted final cluster is slightly stronger. Shading is categorical, not a confidence interval, density estimate, or quality/latency range. The fixed axes, observed points, selected cohort and Pareto calculation are unchanged. Numeric-only family scenes are unchanged.
+The opening and final scatter now group nearby configurations using the same complete-linkage and convex-hull primitives as the dashboard, with a mobile-specific distance threshold (48% of plot width (adjusted for the taller mobile plot)). Rounded translucent envelopes or individual halos preserve family identity without spanning distant configurations. The highlighted final cluster is slightly stronger. Shading is categorical, not a confidence interval, density estimate, or quality/latency range. The fixed axes, observed points, selected cohort and Pareto calculation are unchanged. Numeric-only family scenes are unchanged.
+
+### Direct labels and phone-size review
+The opening uses in-plot family names and the mode names of isolated points; the final scene progressively introduces individual configuration labels at a fixed 42 source-pixel minimum (14 CSS px at a 360px viewport). Family names use 46 source pixels. The deterministic layout places family names before configuration labels and uses leader lines, obstacle checks and a compact fallback legend only when required. It never jitters data points. Very dense or unusually long-name cohorts may omit secondary point labels; all configurations remain in their dedicated numeric scenes. Both chart axes keep the same scale within the video. Sample-only mode now emits actual last-frame phone renders at 320 and 360 CSS px, plus mobile-audit.json with measured font sizes and text outside the viewport. The report is diagnostic, not an automatic guarantee of visual quality or platform safe areas. Review at both sizes before encoding.

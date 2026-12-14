@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {buildStory,frameSvg,FPS,familyCloudLayer} from "../src/family-frontier.mjs";
+import {buildStory,frameSvg,FPS,familyCloudLayer,layoutChartLabels} from "../src/family-frontier.mjs";
 // Synthetic test observations only; never export as a benchmark.
 const point=(key,family,quality,latency_p50_ms)=>({model_key:key,model_signature:key,family,quality,latency_p50_ms,deployment:"local"});
 const a=point("a","test-a",70,1000),b=point("b","test-a",80,2000),c=point("c","test-b",75,3000),d=point("d","test-b",90,6000);
@@ -43,4 +43,24 @@ test("cloud layer appears only in charts and does not change benchmark claims",(
     if(scene.kind==="frontier")assert.ok(svg.indexOf('data-family-clouds')<svg.indexOf('stroke-dashoffset'));
   }
   assert.equal(JSON.stringify(story),before);
+});
+
+test("direct mobile labels have priority, no bounding-box collisions and no point jitter",()=>{
+  // Synthetic positions model a compact size family, compact effort family and two distant modes.
+  const st=buildStory(src,brief);
+  const x=p=>156+p.latency_p50_ms/6000*718,y=p=>1205-(p.quality-25)/75*615;
+  const before=JSON.stringify(st);
+  const opening=layoutChartLabels(st,x,y,null,false);
+  assert.ok(opening.every(p=>p.kind==="family"));
+  assert.equal(new Set(opening.map(p=>p.family)).size,2);
+  const labels=layoutChartLabels(st,x,y,st.points[1],true);
+  assert.ok(labels.every(p=>p.sizes.every(size=>size>=42)));
+  for(const [i,p] of labels.entries()){
+    assert.ok(p.box.left>=160&&p.box.right<=915&&p.box.top>=552&&p.box.bottom<=1200);
+    assert.equal(p.nearest.n.x,x(p.nearest.n.point));assert.equal(p.nearest.n.y,y(p.nearest.n.point));
+    for(const q of labels.slice(i+1))assert.ok(p.box.right<=q.box.left||p.box.left>=q.box.right||p.box.bottom<=q.box.top||p.box.top>=q.box.bottom);
+  }
+  assert.equal(JSON.stringify(st),before);
+  assert.match(frameSvg(st,st.scenes[0],89),/data-chart-label="family"/);
+  assert.match(frameSvg(st,st.scenes.at(-1),209),/data-chart-label="point"/);
 });
