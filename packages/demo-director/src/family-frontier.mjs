@@ -61,60 +61,95 @@ export function buildStory(source,brief,sourceText=JSON.stringify(source)){
   const scenes=durations.map((seconds,i)=>({kind:i===0?"hook":i===durations.length-1?"frontier":"family",group:i-1,frames:seconds*FPS,seconds}));
   return {version:1,sourceSha256:hash(sourceText),resultView:source.result_view??"standard",groups,points,frontier:unique.map(p=>p.model_signature),claims,takeaway,scenes,totalFrames:scenes.reduce((n,s)=>n+s.frames,0),limitations:["Observed selected local configurations only; Pareto recomputed within this cohort.","Model, quantization, runtime, hardware and coverage may differ; no causal or statistical claim.","P50 is observed response latency, not time to first token."]};
 }
+
 const smooth=t=>{t=Math.max(0,Math.min(1,t));return t*t*(3-2*t);};
-const text=(x,y,s,size=32,fill="#edf3ff",weight=500,anchor="start")=>'<text x="'+x+'" y="'+y+'" font-size="'+size+'" fill="'+fill+'" font-weight="'+weight+'" text-anchor="'+anchor+'">'+esc(s)+'</text>';
+const text=(x,y,s,size=32,fill="#eff5ff",weight=500,anchor="start")=>'<text x="'+x+'" y="'+y+'" font-size="'+size+'" fill="'+fill+'" font-weight="'+weight+'" text-anchor="'+anchor+'">'+esc(s)+'</text>';
+const rect=(x,y,w,h,fill,rx=0)=>'<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" rx="'+rx+'" fill="'+fill+'"/>';
+const line=(x,y,x2,y2,stroke,extra="")=>'<path d="M'+x+' '+y+' L'+x2+' '+y2+'" fill="none" stroke="'+stroke+'" '+extra+'/>';
+const fade=(a,s)=>'<g opacity="'+a+'">'+s+'</g>';
+const fit=(x,y,s,size,color,weight=600,max=820,anchor="start")=>text(x,y,s,Math.min(size,Math.floor(max/Math.max(1,String(s).length*.58))),color,weight,anchor);
 export function frameSvg(story,scene,frame){
-  const progress=frame/(scene.frames-1),active=scene.kind==="family"?story.groups[scene.group]:null;
+  const active=scene.kind==="family"?story.groups[scene.group]:null;
+  const final=scene.kind==="frontier",hook=scene.kind==="hook";
+  const claim=active?story.claims[scene.group]:story.takeaway;
+  const accent=active?.color??"#89b4ff",white="#f4f7fc",muted="#a5b5cd",dim="#7488a5";
   const maxX=Math.max(...story.points.map(p=>p.latency_p50_ms))/1000;
-  const step=Math.max(1,Math.ceil(maxX/4));const xMax=step*4;
-  const x=p=>154+p.latency_p50_ms/1000/xMax*710;
-  const y=p=>1204-p.quality/100*580;
-  const frontier=scene.kind==="frontier";
-  const claim=active?story.claims[scene.group]:frontier?story.takeaway:null;
+  const step=Math.max(1,Math.ceil(maxX/4)),xMax=step*4;
+  // Fixed axes across every shot; no point jitter or geometry interpolation.
+  const x=p=>146+p.latency_p50_ms/1000/xMax*748;
+  const y=p=>1170-p.quality/100*644;
+  const intro=smooth(frame/12);
+  const reveal=p=>!active?1:p.group===scene.group?smooth((frame-active.points.indexOf(p)*15)/14):p.group<scene.group ? .34 : .12;
+  const a=active?.points[0],b=active?.points.at(-1);
+  const best=active?.points.slice().sort((a,b)=>b.quality-a.quality||a.latency_p50_ms-b.latency_p50_ms)[0];
+  const focus=final&&claim?story.points.find(p=>p.model_signature===claim.point):active?.role==="effort"?best:active?.role==="comparison"?b:null;
+  const allStrict=final&&claim?.line==="Faster and higher quality";
   const reasoning=story.groups.some(g=>g.role==="effort"||g.role==="comparison");
-  const heading=active?active.name:frontier?"The trade-off":reasoning?"Does more thinking":"Which local model";
-  const heading2=active?claim.heading:frontier?"Quality vs. latency":reasoning?"mean better AI?":"fits your latency budget?";
-  let out='<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="1920" viewBox="0 0 1080 1920" font-family="Arial, Helvetica, sans-serif"><defs><linearGradient id="bg" x2="0.85" y2="1"><stop stop-color="#122646"/><stop offset="1" stop-color="#081424"/></linearGradient></defs><rect width="1080" height="1920" fill="url(#bg)"/>';
-  out+=text(92,184,"LOCAL AI  /  MODEL CAPABILITY BENCHMARK",26,"#9db5d7",700);
-  out+=text(92,284,heading,64,active?.color??"#edf3ff",700)+text(92,357,heading2,54,"#edf3ff",700);
-  out+=text(92,432,story.points.length+" measured local configurations",30,"#a9bdd9");
-  story.groups.forEach((g,i)=>{const xx=94+(i%2)*410, yy=494+Math.floor(i/2)*45;out+='<circle cx="'+xx+'" cy="'+(yy-9)+'" r="8" fill="'+g.color+'"/>'+text(xx+20,yy,g.name,28,g.color,700);});
-  out+=text(154,586,"Quality score / 100 ↑",29,"#b6c8e2",700);
-  for(let i=0;i<=4;i++){const yy=1204-i*145,xx=154+i*177.5;out+='<path d="M154 '+yy+' H864 M'+xx+' 624 V1204" stroke="#6882a9" stroke-opacity=".20" stroke-width="2"/>'+text(135,yy+9,i*25,27,"#a9bdd9",500,"end")+text(xx,1252,i*step+"s",27,"#a9bdd9",500,"middle");}
-  out+='<path d="M154 624 V1204 H864" fill="none" stroke="#8ca4c9" stroke-width="2"/>'+text(509,1304,"Response time (P50)  →",30,"#b6c8e2",700,"middle");
-  const opacity=p=>{
-    if(!active)return 1;
-    if(p.group!==scene.group)return p.group<scene.group ? .27 : .07;
-    const i=active.points.indexOf(p);return smooth((frame-i*12)/12);
-  };
-  if(frontier){
+  const section=hook?"THE QUESTION":final?"THE TAKEAWAY":active.name.toUpperCase()+"  /  "+String(scene.group+1).padStart(2,"0");
+  let out='<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="1920" viewBox="0 0 1080 1920" font-family="Arial, Helvetica, sans-serif"><defs><linearGradient id="bg" x1="0" x2="1" y1="0" y2="1"><stop stop-color="#142741"/><stop offset=".56" stop-color="#0b172a"/><stop offset="1" stop-color="#080f1c"/></linearGradient><radialGradient id="halo"><stop stop-color="#345e9a" stop-opacity=".22"/><stop offset="1" stop-color="#345e9a" stop-opacity="0"/></radialGradient></defs>'+rect(0,0,1080,1920,"url(#bg)")+'<ellipse cx="310" cy="370" rx="550" ry="540" fill="url(#halo)"/>';
+  // Social-safe area: essential content stays above bottom overlays and left of action rail.
+  out+=rect(76,166,8,31,accent,4)+text(98,190,"LOCAL AI  /  EXPERIMENTS",25,muted,700);
+  out+=text(76,251,section,25,accent,700);
+  const titles=hook?(reasoning?["More thinking.","Better AI?"]:["Local models.","Which trade-off?"]):final?(allStrict?["Faster.","Higher quality."]:["The efficient","frontier."]):active.role==="scaling"?["Size changes","the trade-off."]:active.role==="effort"?["Reasoning effort.","Quality measured."]:["Thinking has","a cost."];
+  out+=fit(76,335,titles[0],76,white,700)+fit(76,415,titles[1],76,white,700);
+  // One dominant visual; restrained grid, explicit axis direction, direct family legend.
+  out+=text(146,487,"QUALITY  /  100",26,muted,700)+text(894,487,"HIGHER ↑",23,dim,600,"end");
+  out+=rect(112,510,814,688,"#0c182b",24);
+  for(let i=0;i<=4;i++){
+    const yy=1170-i*161,xx=146+i*187;
+    out+=line(146,yy,894,yy,"#8ba3c4",'stroke-opacity=".14" stroke-width="1.5"')+
+      line(xx,526,xx,1170,"#8ba3c4",'stroke-opacity=".08" stroke-width="1.5"')+
+      text(130,yy+8,i*25,23,dim,500,"end")+text(xx,1233,i*step+"s",25,muted,500,"middle");
+  }
+  out+=line(146,526,146,1170,"#526b90",'stroke-width="2"')+line(146,1170,894,1170,"#526b90",'stroke-width="2"');
+  out+=text(146,1281,"← FASTER",23,accent,700)+text(894,1281,"RESPONSE TIME · P50",24,muted,600,"end");
+  // Connect observed configurations only, without suggesting an interpolated score.
+  if(active&&(active.role==="scaling"||active.role==="comparison")){
+    for(let i=1;i<active.points.length;i++){const p=active.points[i],q=active.points[i-1];out+=fade(reveal(p),line(x(q),y(q),x(p),y(p),accent,'stroke-width="3" stroke-opacity=".64" stroke-dasharray="7 8" stroke-linecap="round"'));}
+  }
+  if(final){
     const pts=story.frontier.map(id=>story.points.find(p=>p.model_signature===id));
     const length=pts.slice(1).reduce((n,p,i)=>n+Math.hypot(x(p)-x(pts[i]),y(p)-y(pts[i])),0);
-    if(pts.length>1)out+='<polyline points="'+pts.map(p=>x(p)+","+y(p)).join(" ")+'" fill="none" stroke="#d4e5ff" stroke-width="4" stroke-linecap="round" stroke-dasharray="'+length+' '+length+'" stroke-dashoffset="'+length*(1-smooth(progress*3))+'"/>';
+    if(length>0)out+='<polyline points="'+pts.map(p=>x(p)+","+y(p)).join(" ")+'" fill="none" stroke="#c6d9fc" stroke-width="4" stroke-linecap="round" stroke-dasharray="'+length+' '+length+'" stroke-dashoffset="'+length*(1-smooth(frame/45))+'"/>';
   }
   for(const p of story.points){
-    const a=opacity(p);if(!a)continue;
-    const ring=(frontier&&p.pareto_latency)||(active&&p.group===scene.group);
-    out+='<g opacity="'+a+'">'+(ring?'<circle cx="'+x(p)+'" cy="'+y(p)+'" r="21" fill="'+p.color+'" fill-opacity=".12" stroke="'+p.color+'" stroke-opacity=".55" stroke-width="2"/>':'')+'<circle cx="'+x(p)+'" cy="'+y(p)+'" r="10" fill="'+p.color+'" stroke="#0c1b31" stroke-width="3"/></g>';
+    const opacity=reveal(p)*(final&&!p.pareto_latency&&focus!==p ? .64 : 1);
+    const isFocus=focus===p,ring=final&&p.pareto_latency||isFocus;
+    out+=fade(opacity,(ring?'<circle cx="'+x(p)+'" cy="'+y(p)+'" r="'+(isFocus?23:17)+'" fill="'+p.color+'" fill-opacity=".12" stroke="'+p.color+'" stroke-opacity=".7" stroke-width="2"/>':'')+'<circle cx="'+x(p)+'" cy="'+y(p)+'" r="'+(isFocus?12:9)+'" fill="'+p.color+'" stroke="#0a1525" stroke-width="3"/>');
   }
-  const labels=active?active.points:frontier&&story.takeaway?[story.points.find(p=>p.model_signature===story.takeaway.point)]:[];
-  const items=labels.map(p=>({id:p.model_signature,x:x(p)/2,y:y(p)/2,label:p.label,priority:1}));
+  const labels=active?active.points:final&&focus?[focus]:[];
+  const items=labels.map(p=>({id:p.model_signature,x:x(p)/2,y:y(p)/2,label:p.label,priority:focus===p?2:1}));
   const obstacles=story.points.map(p=>({id:p.model_signature,x:x(p)/2,y:y(p)/2,label:"",priority:0}));
-  const positions=placeFrontierLabels(items,{left:70,right:449,top:294,bottom:613},[],obstacles);
-  for(const p of labels){const at=positions.get(p.model_signature);if(at)out+='<g opacity="'+opacity(p)+'">'+text(at.x*2,at.y*2,p.label,27,p.color,700,at.anchor)+'</g>';}
-  out+='<rect x="92" y="1360" width="800" height="270" rx="28" fill="#192d48" stroke="#334d70" stroke-width="2"/>';
-  if(active){
-    // All values remain readable in a fixed lower panel; chart labels may be omitted on collision.
-    active.points.forEach((p,i)=>{const yy=1408+i*40;out+='<g opacity="'+opacity(p)+'">'+text(122,yy,p.label,27,p.color,700)+text(520,yy,quality(p.quality)+" pts",27,"#edf3ff",600,"end")+text(856,yy,secs(p.latency_p50_ms),27,"#edf3ff",600,"end")+'</g>';});
-    if(active.points.length<=4){
-      const summary=active.role==="comparison"?claim.line+" · "+claim.detail:claim.detail;
-      out+=text(122,1598,summary,active.role==="comparison"?27:29,"#edf3ff",700);
-    }
-  }else if(frontier){
-    out+=text(122,1420,claim?.heading??"Efficient configurations",38,"#edf3ff",700)+text(122,1490,claim?.line??story.frontier.length+" non-dominated points",33,"#9fc1ff",700)+text(122,1556,claim?.detail??"Within this selected cohort",27,"#c4d2e8");
+  const positions=placeFrontierLabels(items,{left:69,right:454,top:254,bottom:592},[],obstacles);
+  for(const p of labels){const at=positions.get(p.model_signature);if(at)out+=fade(reveal(p),text(at.x*2,at.y*2,p.label,29,p.color,700,at.anchor));}
+  // Legend uses stable columns and wraps deterministically for four families.
+  story.groups.forEach((g,i)=>{const xx=76+(i%2)*428,yy=1338+Math.floor(i/2)*40;out+=fade(active&&active!==g ? .55 : 1,rect(xx,yy-15,13,13,g.color,6)+fit(xx+25,yy,g.name,26,g.color,700,380));});
+  out+=line(76,1404,916,1404,"#526b90",'stroke-opacity=".65" stroke-width="1.5"');
+  // Different hierarchy per shot: a numeric hero rather than repeating the chart as a table.
+  if(hook){
+    out+=text(76,1504,String(story.points.length),92,white,700)+text(252,1471,"CONFIGURATIONS",29,muted,700)+text(252,1512,"MEASURED LOCALLY",29,muted,700);
+    out+=text(76,1583,"Quality vs. response time",35,accent,600);
+  }else if(active?.role==="comparison"){
+    const ratio=claim.ratio,delta=claim.delta;
+    out+=fade(intro,text(76,1498,ratio.toFixed(2)+"×",86,white,700)+text(76,1540,"P50 RESPONSE TIME",25,muted,700)+text(518,1498,signed(delta),76,accent,700)+text(518,1540,"QUALITY POINTS",25,muted,700));
+    out+=fit(76,1590,a.label+" "+secs(a.latency_p50_ms)+"  →  "+b.label+" "+secs(b.latency_p50_ms),32,white,600);
+    out+=fit(76,1631,quality(a.quality)+" → "+quality(b.quality)+" pts",29,muted,500);
+  }else if(active?.role==="effort"){
+    out+=fade(intro,fit(76,1495,best.label,77,accent,700,420)+text(76,1536,"HIGHEST OBSERVED SCORE",24,muted,700)+text(518,1495,quality(best.quality),76,white,700)+text(518,1536,"QUALITY / 100",24,muted,700));
+    out+=fit(76,1591,active.points.map(p=>p.label+" "+quality(p.quality)).join("  ·  "),30,white,600);
+    out+=text(76,1632,secs(best.latency_p50_ms)+" P50 for "+best.label,29,muted,500);
+  }else if(active){
+    const delta=b.quality-a.quality;
+    out+=fade(intro,text(76,1495,signed(delta),82,white,700)+text(76,1536,"QUALITY POINTS",25,muted,700)+fit(518,1495,a.label+" → "+b.label,49,accent,700,398)+text(518,1536,"MODEL SIZE",25,muted,700));
+    out+=fit(76,1590,quality(a.quality)+" → "+quality(b.quality)+" pts",31,white,600);
+    out+=fit(76,1631,secs(a.latency_p50_ms)+" → "+secs(b.latency_p50_ms)+" P50",29,muted,500);
   }else{
-    out+=text(122,1422,"Higher score. Lower latency.",36,"#edf3ff",700)+text(122,1491,"One chart. Measured trade-offs.",31,"#c4d2e8")+text(122,1554,"Real benchmark results",27,"#9fc1ff",700);
+    out+=fade(intro,fit(76,1476,claim?.heading??"Efficient configurations",49,accent,700)+text(76,1542,claim?claim.count+" / "+claim.total:String(story.frontier.length),67,white,700)+fit(350,1523,claim?"CONFIGURATIONS":"FRONTIER POINTS",25,muted,700,540)+fit(350,1557,claim?"DOMINATED":"IN THIS COHORT",25,muted,700,540));
+    if(focus)out+=fit(76,1620,quality(focus.quality)+" quality pts  ·  "+secs(focus.latency_p50_ms)+" P50",32,white,600);
   }
-  out+=text(92,1688,"Observed configurations · not a controlled causal comparison",24,"#a9bdd9")+text(92,1728,"Runtime, quantization and coverage may differ.",24,"#a9bdd9");
-  out+='</svg>';return out;
+  out+=text(76,1702,"Observed configurations; runtime, quantization and coverage may differ.",22,muted,500);
+  out+=text(76,1735,"MODEL CAPABILITY BENCHMARK",21,dim,700);
+  const idx=story.scenes.indexOf(scene),gap=8,w=(840-gap*(story.scenes.length-1))/story.scenes.length;
+  story.scenes.forEach((s,i)=>{out+=rect(76+i*(w+gap),1771,w,5,"#293a53",2);if(i<=idx)out+=rect(76+i*(w+gap),1771,w*(i<idx?1:frame/(scene.frames-1)),5,accent,2);});
+  return out+'</svg>';
 }
