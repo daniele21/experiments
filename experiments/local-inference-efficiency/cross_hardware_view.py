@@ -26,6 +26,7 @@ METRICS = (
     "observed_interval_sensor_joules", "sample_window_sensor_joules",
     "sampled_peak_gpu_temperature_c", "sampled_peak_reported_power_w",
     "sampled_min_host_available_bytes", "sampled_peak_swap_bytes",
+    "wave_sensor_joules_estimate", "sensor_joules_per_completion_token_estimate",
 )
 
 
@@ -60,6 +61,7 @@ def project(report):
                 raise ValueError("Invalid deployment label")
             result.update(arm=report["arm"], engine=report["engine"],
                           model=cross_hardware.safe_label(report["model"]),
+                          quantization=cross_hardware.safe_label(report["quantization"]) if report.get("quantization") else None,
                           clients=report["clients"] if report["clients"] in (1, 2, 4) else None)
         else:
             host = report.get("host", {})
