@@ -2,9 +2,10 @@ import { useState } from 'react';
 import type { FrontierPoint } from '../types';
 import { recalculateFrontier } from './frontierSelection';
 import { modelPresentation } from '../modelPresentation';
-const chartLabel=(point:FrontierPoint)=>modelPresentation(point.model_key,point.family).label;
 import { milliseconds, score } from '../utils';
 import './presentation.css';
+
+const chartLabel=(point:FrontierPoint)=>modelPresentation(point.model_key,point.family).label;
 
 export type CleanFrontierMetric='parameters_b'|'artifact_size_bytes'|'peak_rss_bytes'|'latency_p50_ms';
 const metricLabels:Record<CleanFrontierMetric,string>={parameters_b:'Parameters',artifact_size_bytes:'Artifact size',peak_rss_bytes:'Peak process RSS',latency_p50_ms:'Response time (P50)'};
@@ -38,12 +39,12 @@ export function CleanFrontier({points,metric,fixture,cohort,headline}:{points:Fr
         {[0,.25,.5,.75,1].map(t=><g key={t}><line x1="74" x2="616" y1={294-t*260} y2={294-t*260} className="mp-grid"/><text x="64" y={299-t*260} textAnchor="end">{quality(t*(normalized?1:100))}</text></g>)}
         {[0,1,2,3,4].map(t=><g key={t}><line x1={74+t*542/4} x2={74+t*542/4} y1="34" y2="294" className="mp-grid"/><text x={74+t*542/4} y="316" textAnchor="middle">{unit(inverse(lo+(hi-lo)*t/4))}</text></g>)}
         <path d="M74 34V294H616" className="mp-axis"/>
-        {efficient.length>1&&<polyline points={efficient.map(p=>x(p)+','+y(p)).join(' ')} stroke="#39bfa3" strokeWidth="2" strokeDasharray="5 5" fill="none" pointerEvents="none"/>}
+        {efficient.length>1&&<polyline points={efficient.map(p=>x(p)+','+y(p)).join(' ')} stroke="#8190a3" strokeWidth="2" strokeDasharray="5 5" fill="none" pointerEvents="none"/>}
         {active&&<path d={'M74 '+y(active)+'H'+x(active)+'V294'} stroke="#f6b85f" strokeDasharray="4 5" fill="none" pointerEvents="none"/>}
         {valid.map(p=><g key={p.model_signature} role="button" tabIndex={0} aria-label={'Inspect '+p.model_key} aria-pressed={p.model_signature===focus}
           onPointerEnter={()=>setFocus(p.model_signature)} onFocus={()=>setFocus(p.model_signature)} onClick={()=>setFocus(p.model_signature)} onKeyDown={e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();setFocus(p.model_signature)}if(e.key==='Escape')setFocus(null)}}>
           {p===active&&<circle cx={x(p)} cy={y(p)} r="16" fill="#f6b85f" opacity=".22" pointerEvents="none"/>}
-          <circle cx={x(p)} cy={y(p)} r={p===active?9:p[flags[metric]]?7:4} fill={p===active?'#f6b85f':p[flags[metric]]?'#39bfa3':'#8190a3'} opacity={active && p!==active && !p[flags[metric]] ? .35 : 1} pointerEvents="none"/>
+          <circle cx={x(p)} cy={y(p)} r={p===active?9:p[flags[metric]]?7:4} fill={modelPresentation(p.model_key,p.family).color??'#8190a3'} opacity={p===active||p[flags[metric]]?1:.4} pointerEvents="none"/>
           <circle cx={x(p)} cy={y(p)} r="13" fill="transparent" pointerEvents="all" data-testid={'frontier-clean-point-'+p.model_signature} data-model-key={p.model_key}/>
         </g>)}
         {active&&<text x={Math.max(95,Math.min(595,x(active)))} y={Math.max(15,y(active)-20)} textAnchor="middle" style={{fill:'#f6b85f',fontWeight:700,fontSize:13}} pointerEvents="none">{chartLabel(active)}</text>}
@@ -54,12 +55,12 @@ export function CleanFrontier({points,metric,fixture,cohort,headline}:{points:Fr
           <div className="mp-clean-model-title" title={active.model_key}><i style={{background:'#f6b85f'}}/><strong>{chartLabel(active)}</strong></div>
           <div className="mp-clean-kpis"><div><span>Quality</span><b>{quality(active.quality!)}</b></div><div><span>{metricLabels[metric]}</span><b>{unit(active[metric]!)}</b></div></div>
           <div className="mp-clean-delta"><strong>{active[flags[metric]]?'Efficient':'Dominated'}</strong><span>Observed Pareto state within the selected cohort</span></div>
-          <div className="mp-clean-meta"><span>{active.family??'Family unknown'} · {active.quantization??'Quantization unknown'}</span><span>{active.parameters_b==null?'Parameters unknown':active.parameters_b+'B parameters'}</span></div>
+          <div className="mp-clean-meta"><span>{[active.quantization??'Quantization unknown',modelPresentation(active.model_key,active.family).runtime].filter(Boolean).join(' · ')}</span><span>{active.parameters_b==null?'Parameters unknown':active.parameters_b+'B parameters'}</span></div>
         </div>:<div className="mp-clean-single">
           <div className="mp-clean-model-title"><strong>Observed deployment trade-offs</strong></div>
           <div className="mp-clean-kpis"><div><span>Pareto-efficient</span><b>{efficient.length}</b></div><div><span>Measured configs</span><b>{valid.length}</b></div></div>
-          <div className="mp-clean-delta"><strong style={{color:'#39bfa3'}}>Frontier</strong><span>Green: non-dominated. Gray: dominated. Dashed line connects observed efficient points.</span></div>
-          <div className="mp-clean-meta"><span>No universal winner; focus on the resource and quality trade-off.</span></div>
+          <div className="mp-clean-delta"><strong style={{color:'#39bfa3'}}>Frontier</strong><span>Solid points: best measured trade-offs. Faded points: dominated. The dashed line connects efficient points.</span></div>
+          <div className="mp-clean-meta"><span>No universal winner; focus on the resource and quality trade-off.</span>{['Qwen 3.8','Qwen 4'].filter(name=>valid.some(p=>modelPresentation(p.model_key,p.family).name===name)).map(name=><span key={name} style={{color:name==='Qwen 3.8'?'#4268ce':'#087f70'}}>{name}</span>)}</div>
         </div>}
       </section>
     </div>

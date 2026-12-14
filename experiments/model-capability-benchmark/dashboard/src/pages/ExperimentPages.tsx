@@ -110,7 +110,6 @@ function FrontierChart({
   const pointsWithData = data.filter(
     (point) => finite(point[metric]) && finite(point.quality),
   );
-  const [tooltip, setTooltip] = useState<FrontierPoint | null>(null);
 
   if (pointsWithData.length === 0) {
     return (
@@ -172,10 +171,8 @@ function FrontierChart({
     priority:point.model_signature===highlightedSignature?3:paretoFor(point,metric)?2:1,
   })),{left:78,right:884,top:15,bottom:281});
   const sortedForLabels=[...pointsWithData].sort((a,b)=>
-    Number(a.model_signature===highlightedSignature)-Number(b.model_signature===highlightedSignature) ||
     Number(paretoFor(a,metric))-Number(paretoFor(b,metric)));
-  const active=pointsWithData.find(point=>point.model_signature===highlightedSignature);
-  const detail=tooltip && tooltip.model_signature===highlightedSignature ? pointsWithData.find(point=>point.model_signature===tooltip.model_signature) : active;
+  const detail=pointsWithData.find(point=>point.model_signature===highlightedSignature);
   const detailName=detail ? modelPresentation(detail.model_key,detail.family) : null;
 
   return (
@@ -185,10 +182,7 @@ function FrontierChart({
         viewBox="0 0 900 340"
         role="group"
         aria-label="Quality versus deployment resource Pareto frontier"
-        onMouseLeave={() => {
-          setTooltip(null);
-          onHover(null);
-        }}
+        onMouseLeave={()=>onHover(null)}
       >
         <g className="frontier-grid">
           {yTicks.map((tick) => {
@@ -248,11 +242,8 @@ function FrontierChart({
               onFocus={()=>onHover(point.model_signature)}
               onBlur={()=>onHover(null)}
               onKeyDown={event=>{if(event.key==='Enter'||event.key===' '){event.preventDefault();onSelect(point.model_signature)}}}
-              onMouseEnter={() => {setTooltip(point);onHover(point.model_signature);}}
-              onMouseLeave={() => {
-                setTooltip(null);
-                onHover(null);
-              }}
+              onMouseEnter={()=>onHover(point.model_signature)}
+              onMouseLeave={()=>onHover(null)}
               onClick={() => onSelect(point.model_signature)}
             >
               <circle
@@ -262,7 +253,7 @@ function FrontierChart({
                 r={isHighlighted || isSelected ? 12 : 0}
               />
               <circle className="frontier-node-dot" cx={cx} cy={cy}
-                r={pareto ? 7 : 5.5} style={presentation.color?{fill:presentation.color,opacity:pareto?1:.45}:undefined}/>
+                r={pareto ? 7 : 5.5} style={{fill:presentation.color??'#64748b',opacity:pareto?1:.45}}/>
               {coincident>1&&<circle cx={cx} cy={cy} r="10" className="frontier-overlap-ring" pointerEvents="none"/>}
               {label&&<text x={label.x} y={label.y} textAnchor={label.anchor}
                 className="frontier-node-label" pointerEvents="none">{labelFor(point)}</text>}
@@ -407,15 +398,18 @@ export function FrontierPage() {
     ? (family === 'all' ? 'all local families' : family)
     : 'the selected models';
 
+  const olderControl=hiddenOlder>0?<div className="frontier-cohort-note"><label><input type="checkbox" checked={showOlder} onChange={event=>{setShowOlder(event.target.checked);setSelectedSignature(null);setHoveredSignature(null)}}/> Include older Qwen 3.8 configurations ({hiddenOlder})</label><small>New comparison entries preferred by default; historical evidence is preserved.</small></div>:null;
+
   if(clean)return <div className="frontier-page">
     <PageHeader eyebrow="Local deployment frontier" title="Pareto Frontier" description="Presentation Clean · observed deployment evidence" actions={<button type="button" className="frontier-download" onClick={()=>{setClean(false);updateQuery({clean:null})}}>Explore</button>}/>
     <div className="frontier-filter-bar">
       <label><span>X axis</span><select aria-label="Frontier metric" value={metric} onChange={e=>{const next=e.target.value as FrontierMetric;setMetric(next);updateQuery({metric:next})}}>{Object.entries(FRONTIER_METRICS).map(([key,config])=><option key={key} value={key}>{config.label}</option>)}</select></label>
       <label><span>Family</span><select aria-label="Frontier family" value={family} onChange={e=>{setFamily(e.target.value);setSelectedModelSignatures(null);updateQuery({family:e.target.value==='all'?null:e.target.value})}}><option value="all">All families</option>{(payload?.families??[]).map(value=><option key={value} value={value}>{value}</option>)}</select></label>
-      <FrontierModelPicker models={familyPoints} selectedSignatures={selectedModelSignatures} onChange={setSelectedModelSignatures}/>
+      <FrontierModelPicker models={availablePoints} selectedSignatures={selectedModelSignatures} onChange={setSelectedModelSignatures}/>
       <label><span>Headline</span><input aria-label="Frontier headline" maxLength={56} value={headline} onChange={e=>{setHeadline(e.target.value);updateQuery({headline:e.target.value||null})}}/></label>
     </div>
-    <CleanFrontier key={metric+'|'+family+'|'+localPoints.map(p=>p.model_signature).join('|')} points={recalculateFrontier(filterFrontierSelection(familyPoints,selectedModelSignatures))} metric={metric} fixture={Boolean(overview.fixture)} cohort={selectedFamilyLabel} headline={headline}/>
+    {olderControl}
+    <CleanFrontier key={metric+'|'+family+'|'+localPoints.map(p=>p.model_signature).join('|')} points={localPoints} metric={metric} fixture={Boolean(overview.fixture)} cohort={selectedFamilyLabel} headline={headline}/>
   </div>;
 
   return (
@@ -449,7 +443,7 @@ export function FrontierPage() {
             onChange={(event) => {
               const next=event.target.value as FrontierMetric;
               setMetric(next);updateQuery({metric:next});
-              setSelectedSignature(null);setHoveredSignature(null);setSelectedModelSignatures(null);
+              setSelectedSignature(null);setHoveredSignature(null);
             }}
           >
             {Object.entries(FRONTIER_METRICS).map(([key, config]) => (
@@ -464,6 +458,7 @@ export function FrontierPage() {
             value={family}
             onChange={(event) => {
               setFamily(event.target.value);
+              updateQuery({family:event.target.value==='all'?null:event.target.value});
               setSelectedModelSignatures(null);
               setHoveredSignature(null);
               setSelectedSignature(null);
@@ -486,7 +481,7 @@ export function FrontierPage() {
         />
       </section>
 
-      {hiddenOlder>0&&<div className="frontier-cohort-note"><label><input type="checkbox" checked={showOlder} onChange={event=>{setShowOlder(event.target.checked);setSelectedModelSignatures(null);setSelectedSignature(null);setHoveredSignature(null)}}/> Include older Qwen 3.8 configurations ({hiddenOlder})</label><small>New comparison entries preferred by default; historical evidence is preserved.</small></div>}
+      {olderControl}
       <div className="frontier-primary-grid">
         <section className="frontier-chart-card">
           <div className="frontier-card-heading">
@@ -497,8 +492,8 @@ export function FrontierPage() {
               </p>
             </div>
             <div className="frontier-legend">
-              <span><i className="frontier-legend-dot pareto" /> Best trade-off</span>
-              <span><i className="frontier-legend-dot dominated" /> Dominated</span>
+              <span><i className="frontier-legend-dot frontier-solid" /> Best trade-off</span>
+              <span><i className="frontier-legend-dot frontier-faded" /> Dominated</span>
               {['Qwen 3.8','Qwen 4'].filter(name=>localPoints.some(p=>modelPresentation(p.model_key,p.family).name===name)).map(name=><span key={name}><i className="frontier-legend-dot" style={{background:name==='Qwen 3.8'?'#4268ce':'#087f70'}}/>{name}</span>)}
             </div>
           </div>
@@ -540,12 +535,12 @@ export function FrontierPage() {
           <div className="frontier-insight">
             <span className="frontier-insight-icon"><TrendingUp size={16} /></span>
             <div>
-              <small>Largest quality gain</small>
+              <small>Largest frontier quality gap</small>
               <strong>{largestGain ? `+${largestGain.delta.toFixed(2)}` : '—'}</strong>
               <p>
                 {largestGain
                   ? `${modelPresentation(largestGain.from.model_key,largestGain.from.family).label} → ${modelPresentation(largestGain.to.model_key,largestGain.to.family).label}`
-                  : 'At least two Pareto points are needed for a scaling delta.'}
+                  : 'At least two measured frontier points are needed.'}
               </p>
             </div>
           </div>
@@ -646,11 +641,10 @@ export function FrontierPage() {
                     className={active ? 'active' : ''}
                     onMouseEnter={() => setHoveredSignature(point.model_signature)}
                     onMouseLeave={() => setHoveredSignature(null)}
-                    onClick={() =>
-                      setSelectedSignature((current) =>
-                        current === point.model_signature ? null : point.model_signature,
-                      )
-                    }
+                    onClick={() => {
+                      if(onlyEfficient&&!paretoFor(point,metric))setOnlyEfficient(false);
+                      setSelectedSignature(current=>current===point.model_signature?null:point.model_signature);
+                    }}
                   >
                     <td><strong title={point.model_key}>{modelPresentation(point.model_key,point.family).label}</strong>{modelPresentation(point.model_key,point.family).runtime&&<small className="frontier-table-runtime">{modelPresentation(point.model_key,point.family).runtime}</small>}</td>
                     <td>{point.family ?? '—'}</td>

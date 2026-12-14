@@ -6147,3 +6147,6 @@ button, a, summary, select { -webkit-tap-highlight-color: transparent; }
 .frontier-point-detail small, .frontier-table-runtime { color:#637087; font-size:10px; line-height:1.4; overflow-wrap:anywhere; }
 .frontier-point-detail strong { font-size:12px; overflow-wrap:anywhere; }
 .frontier-table-runtime { display:block; margin-top:3px; }
+
+.frontier-legend-dot.frontier-solid { background:#64748b; }
+.frontier-legend-dot.frontier-faded { background:#64748b; opacity:.4; }
