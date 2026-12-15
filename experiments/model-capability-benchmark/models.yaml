@@ -328,6 +328,9 @@ models:
       quantization: Q4_K_M
       metadata:
         resolved_by: korgis-model-registry
+        sha256: "aaf42c8b7c3cab2bf3d69c355048d4a0ee9973d48f16c731c0520ee914699223"
+        source_repo: unsloth/Qwen3.5-2B-GGUF
+        source_revision: "7938c998e44eb9f079e01a966c2d1431c6b8ef16"
     metadata:
       reasoning_policy: thinking-off
       comparison_thinking: "off"
@@ -346,6 +349,9 @@ models:
       quantization: Q4_K_M
       metadata:
         resolved_by: korgis-model-registry
+        sha256: "aaf42c8b7c3cab2bf3d69c355048d4a0ee9973d48f16c731c0520ee914699223"
+        source_repo: unsloth/Qwen3.5-2B-GGUF
+        source_revision: "7938c998e44eb9f079e01a966c2d1431c6b8ef16"
     metadata:
       reasoning_policy: thinking-on
       comparison_thinking: "on"
@@ -364,6 +370,9 @@ models:
       quantization: Q4_K_M
       metadata:
         resolved_by: korgis-model-registry
+        sha256: "00fe7986ff5f6b463e62455821146049db6f9313603938a70800d1fb69ef11a4"
+        source_repo: unsloth/Qwen3.5-4B-GGUF
+        source_revision: "1a02dbed1cdfe73efc3fa519c54126befb4faf68"
     metadata:
       reasoning_policy: thinking-off
       comparison_thinking: "off"
@@ -382,6 +391,9 @@ models:
       quantization: Q4_K_M
       metadata:
         resolved_by: korgis-model-registry
+        sha256: "00fe7986ff5f6b463e62455821146049db6f9313603938a70800d1fb69ef11a4"
+        source_repo: unsloth/Qwen3.5-4B-GGUF
+        source_revision: "1a02dbed1cdfe73efc3fa519c54126befb4faf68"
     metadata:
       reasoning_policy: thinking-on
       comparison_thinking: "on"
@@ -400,6 +412,9 @@ models:
       quantization: Q4_K_M
       metadata:
         resolved_by: korgis-model-registry
+        sha256: "03b74727a860a56338e042c4420bb3f04b2fec5734175f4cb9fa853daf52b7e8"
+        source_repo: unsloth/Qwen3.5-9B-GGUF
+        source_revision: "9f870da1e1c96da710c13926d36c6946bb7ebb38"
     metadata:
       reasoning_policy: thinking-off
       comparison_thinking: "off"
@@ -418,6 +433,9 @@ models:
       quantization: Q4_K_M
       metadata:
         resolved_by: korgis-model-registry
+        sha256: "03b74727a860a56338e042c4420bb3f04b2fec5734175f4cb9fa853daf52b7e8"
+        source_repo: unsloth/Qwen3.5-9B-GGUF
+        source_revision: "9f870da1e1c96da710c13926d36c6946bb7ebb38"
     metadata:
       reasoning_policy: thinking-on
       comparison_thinking: "on"

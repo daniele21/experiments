@@ -1,0 +1,69 @@
+# MCB-owned registry: verified Unsloth Q4_K_M artifacts, text-only.
+# User registry still takes precedence; MCB verifies actual path and SHA256.
+models:
+  qwen3.5-2b-q4km:
+    model_id: Qwen/Qwen3.5-2B
+    filename: Qwen3.5-2B-Q4_K_M.gguf
+    path: "~/.local-llm/models/Qwen3.5-2B-Q4_K_M.gguf"
+    lmstudio_path: unsloth/Qwen3.5-2B-GGUF
+    url: https://huggingface.co/unsloth/Qwen3.5-2B-GGUF/resolve/7938c998e44eb9f079e01a966c2d1431c6b8ef16/Qwen3.5-2B-Q4_K_M.gguf
+    sha256: "aaf42c8b7c3cab2bf3d69c355048d4a0ee9973d48f16c731c0520ee914699223"
+    size_gb: 1.28
+    quantization: Q4_K_M
+    backend: llama_server
+    thinking_mode: switchable
+    params:
+      ctx_size: 8192
+      startup_timeout: 300
+      max_concurrent_requests: 1
+      default_temperature: 0.7
+      default_top_p: 0.8
+      default_top_k: 20
+      enable_thinking: false
+      show_thinking: false
+    tags: [local, open-weight, qwen, local-benchmark, q4km]
+
+  qwen3.5-4b-q4km:
+    model_id: Qwen/Qwen3.5-4B
+    filename: Qwen3.5-4B-Q4_K_M.gguf
+    path: "~/.local-llm/models/Qwen3.5-4B-Q4_K_M.gguf"
+    lmstudio_path: unsloth/Qwen3.5-4B-GGUF
+    url: https://huggingface.co/unsloth/Qwen3.5-4B-GGUF/resolve/1a02dbed1cdfe73efc3fa519c54126befb4faf68/Qwen3.5-4B-Q4_K_M.gguf
+    sha256: "00fe7986ff5f6b463e62455821146049db6f9313603938a70800d1fb69ef11a4"
+    size_gb: 2.74
+    quantization: Q4_K_M
+    backend: llama_server
+    thinking_mode: switchable
+    params:
+      ctx_size: 8192
+      startup_timeout: 300
+      max_concurrent_requests: 1
+      default_temperature: 0.7
+      default_top_p: 0.8
+      default_top_k: 20
+      enable_thinking: false
+      show_thinking: false
+    tags: [local, open-weight, qwen, local-benchmark, q4km]
+
+  qwen3.5-9b-q4km:
+    model_id: Qwen/Qwen3.5-9B
+    filename: Qwen3.5-9B-Q4_K_M.gguf
+    path: "~/.local-llm/models/Qwen3.5-9B-Q4_K_M.gguf"
+    lmstudio_path: unsloth/Qwen3.5-9B-GGUF
+    url: https://huggingface.co/unsloth/Qwen3.5-9B-GGUF/resolve/9f870da1e1c96da710c13926d36c6946bb7ebb38/Qwen3.5-9B-Q4_K_M.gguf
+    sha256: "03b74727a860a56338e042c4420bb3f04b2fec5734175f4cb9fa853daf52b7e8"
+    size_gb: 5.68
+    quantization: Q4_K_M
+    backend: llama_server
+    thinking_mode: switchable
+    params:
+      ctx_size: 8192
+      startup_timeout: 300
+      max_concurrent_requests: 1
+      default_temperature: 0.7
+      default_top_p: 0.8
+      default_top_k: 20
+      enable_thinking: false
+      show_thinking: false
+    tags: [local, open-weight, qwen, local-benchmark, q4km]
+

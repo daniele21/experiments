@@ -84,10 +84,7 @@ disabled, and no competing inference, run `bash scripts/run_qwen35_pair_batch.sh
 for the first-wave smoke plan. To execute: `PLAN_ONLY=no PROFILE=smoke bash
 scripts/run_qwen35_pair_batch.sh 4 9`. After reviewing all smoke evidence, use
 `PLAN_ONLY=no PROFILE=core CONFIRM_RUN=yes bash scripts/run_qwen35_pair_batch.sh 4 9`.
-The batch uses registry-pinned hashes for 4B/9B and stops on a nonzero runner exit.
-The smaller models require registered local aliases and explicitly pinned artifact
-paths/hashes (`QWEN35_2B_GGUF`, `QWEN35_2B_SHA256`, `QWEN35_08B_GGUF`,
-`QWEN35_08B_SHA256`). Verify provenance before setting these. No downloads or
+The current batch uses pinned Unsloth hashes for 2B/4B/9B, and stops on a nonzero runner exit. See the updated Unsloth instructions below. The 0.8B requires a registered local alias and provenance-verified `QWEN35_08B_GGUF` / `QWEN35_08B_SHA256`. No downloads or
 remote execution are authorized by the script. Core acceptance still requires
 reviewing actual evidence; the batch does not certify publication readiness.
 
@@ -115,3 +112,44 @@ with an invalid response is counted as processed, not as a correct answer.
 The current-task ETA uses at least three observed case durations, not an
 extrapolation across different models or thinking modes. A failed or partial
 run is never presented as accepted evidence.
+
+## Verified Unsloth artifacts (December 15, 2026)
+
+The local owner inventory contains the 2B, 4B and 9B Unsloth Q4_K_M files.
+Their SHA256 values match the upstream pinned file revisions in
+`korgis-qwen35-unsloth.yaml`. These supersede the earlier LM Studio Community
+artifact assumption for the new local campaign; old evidence remains untouched.
+The 0.8B artifact remains unqualified. The older central workflows are pinned
+to their original source and must not be used for this new Unsloth cohort.
+
+Start a fresh local Korgis process with the MCB overlay, no downloads, no response
+cache, and the same Metal settings for all arms:
+
+```bash
+cd ~/Projects/experiments/korgis
+export LOCAL_LLM_REGISTRY_PATHS="$HOME/Projects/experiments/experiments/model-capability-benchmark/korgis-qwen35-unsloth.yaml"
+export LOCAL_LLM_SERVER_GPU_LAYERS=all
+export LOCAL_LLM_SERVER_FIT=false
+export LOCAL_LLM_N_THREADS="$(sysctl -n hw.logicalcpu)"
+uv run --frozen local-llm serve --model qwen3.5-4b-q4km --backend llama_server \
+  --host 127.0.0.1 --port 1235 --enable-admin-api --no-download --inference-cache-max-entries 0
+```
+
+With the server running, run from the MCB directory:
+
+```bash
+export CAMPAIGN="qwen35-m6-unsloth-core-$(date +%Y%m%d-%H%M%S)"
+echo "$CAMPAIGN" > /tmp/qwen35-core-campaign
+PLAN_ONLY=no PROFILE=smoke bash scripts/run_qwen35_pair_batch.sh 4 9 2
+# Only after successful smoke evidence, use a fresh campaign ID:
+export CAMPAIGN="qwen35-m6-unsloth-core-$(date +%Y%m%d-%H%M%S)"
+echo "$CAMPAIGN" > /tmp/qwen35-core-campaign
+PLAN_ONLY=no PROFILE=core CONFIRM_RUN=yes caffeinate -i bash scripts/run_qwen35_pair_batch.sh 4 9 2
+```
+
+The batch now preactivates the alias before each arm (the preceding run may
+unload the last resident model), uses the pinned hashes and defaults to the
+owner's local-llm paths, and stops on a nonzero exit. The actual activated
+path must match; a user registry override is not silently accepted.
+Six core arms total 2,808 configured cases. Progress:
+`python3 scripts/watch_qwen35_progress.py . --profile core --campaign "$(cat /tmp/qwen35-core-campaign)" --sizes 4 9 2`.

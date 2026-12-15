@@ -195,3 +195,18 @@ def test_qwen35_comparison_artifact_and_mode(tmp_path, bad, mode):
     else:
         assert runtime.prepare(model) is provider
         assert runtime.execution_metadata(model)["verified_artifact_sha256"] == expected
+
+
+def test_qwen35_unsloth_overlay_and_launcher_pins_agree():
+    import subprocess
+    import yaml
+    overlay = yaml.safe_load((ROOT / "korgis-qwen35-unsloth.yaml").read_text())["models"]
+    helper = (ROOT / "scripts/qwen35_local_artifacts.sh").read_text()
+    for size in ("2", "4", "9"):
+        entry = overlay[f"qwen3.5-{size}b-q4km"]
+        assert entry["lmstudio_path"] == f"unsloth/Qwen3.5-{size}B-GGUF"
+        assert entry["path"] == f"~/.local-llm/models/Qwen3.5-{size}B-Q4_K_M.gguf"
+        assert entry["sha256"] in helper
+        assert entry["thinking_mode"] == "switchable"
+    for script in ("run_qwen35_comparison.sh", "run_qwen35_pair_batch.sh", "qwen35_local_artifacts.sh"):
+        subprocess.run(["bash", "-n", str(ROOT / "scripts" / script)], check=True)

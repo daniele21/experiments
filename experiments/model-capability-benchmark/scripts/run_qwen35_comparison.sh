@@ -27,6 +27,12 @@ fi
 if pgrep -x ds4-server >/dev/null || pgrep -x ds4-bench >/dev/null; then
   echo "Stop native inference first" >&2; exit 2
 fi
+# Default to the provenance-verified Unsloth artifact. Explicit pairs remain
+# supported for separately qualified cohorts; the runtime checks actual SHA.
+if [[ -z "${QWEN35_GGUF:-}" && -z "${QWEN35_SHA256:-}" ]]; then
+  source scripts/qwen35_local_artifacts.sh
+  qwen35_artifact "$SIZE"
+fi
 : "${QWEN35_GGUF:?Path to the exact local Q4_K_M GGUF}"
 : "${QWEN35_SHA256:?Pinned SHA256 of that local GGUF}"
 test -f "$QWEN35_GGUF"
