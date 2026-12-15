@@ -56,6 +56,13 @@ class TerminalProgress:
         self.measured_cases = 0
         self.had_failure = False
         self._rendered_rows = 0
+        self.run_processed = 0
+        self.run_failures = 0
+        self.run_invalid = 0
+        self.run_resumed = 0
+        self.run_models: tuple[str, ...] = ()
+        self.run_capabilities: tuple[str, ...] = ()
+        self.finished_capabilities: set[tuple[str, str]] = set()
 
     def __enter__(self) -> Self:
         self.started = self.clock()
@@ -99,6 +106,12 @@ class TerminalProgress:
                 self.capability = event.capability_id
             if event.sample_id:
                 self.sample = event.sample_id
+            if kind == "run.started":
+                self.run_models = tuple(event.metadata.get("model_keys", ()))
+                self.run_capabilities = tuple(event.metadata.get("capability_ids", ()))
+                self.stage = "starting benchmark"
+            if kind == "capability.completed":
+                self.finished_capabilities.add((self.model, self.capability))
             if event.error_type or kind.endswith(".failed"):
                 self.had_failure = True
             phases = {
@@ -136,19 +149,24 @@ class TerminalProgress:
                     self.case_seconds += now - self.case_started
                     self.measured_cases += 1
                 self.case_started = None
+                self.run_processed += 1
                 if kind == "case.completed":
                     self.completed += 1
                     if event.metadata.get("valid") is False:
                         self.invalid += 1
+                        self.run_invalid += 1
                     self.stage = "running"
                 else:
                     self.failed += 1
+                    self.run_failures += 1
                     self.stage = "case failed"
             elif kind == "capability.aborted":
                 self.had_failure = True
                 self.stage = "circuit breaker aborted"
             elif kind == "case.skipped":
                 self.skipped += 1
+                self.run_processed += 1
+                self.run_resumed += 1
                 if event.metadata.get("previous_status") == "failed":
                     self.had_failure = True
                 self.stage = "resuming"
@@ -188,6 +206,19 @@ class TerminalProgress:
                 f" | elapsed {_duration(now - self.started)} | ETA {eta}{sample}"
             )
 
+    def run_line(self) -> str:
+        """Cumulative run counters, not a guessed total for future capabilities."""
+        with self._lock:
+            scope = ""
+            if self.model in self.run_models:
+                scope += f" | model {self.run_models.index(self.model)+1}/{len(self.run_models)}"
+            if self.capability in self.run_capabilities and len(self.run_models) == 1:
+                scope += f" | task {self.run_capabilities.index(self.capability)+1}/{len(self.run_capabilities)}"
+            return (
+                f"RUN | {self.run_processed} processed | {self.run_failures} errors"
+                f" | {self.run_invalid} invalid | {self.run_resumed} resumed{scope}"
+            )
+
     def render(self, *, force: bool = False) -> None:
         if not self.enabled:
             return
@@ -209,6 +240,7 @@ class TerminalProgress:
                     if part.startswith("[") or part == "cases --"
                 )
                 rows = [
+                    self.run_line(),
                     " | ".join(parts[:count_index] + parts[timing_index + 2:]),
                     " | ".join(parts[count_index:timing_index]),
                     " | ".join(parts[timing_index:timing_index + 2]),
@@ -220,5 +252,5 @@ class TerminalProgress:
                 ))
                 self._rendered_rows = len(rows)
             else:
-                self.stream.write(line + "\n")
+                self.stream.write(self.run_line() + " || " + line + "\n")
             self.stream.flush()

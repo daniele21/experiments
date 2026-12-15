@@ -17,6 +17,8 @@ for size in "$@"; do
     *) echo "Unsupported Qwen3.5 size: $size" >&2; exit 2 ;;
   esac
 done
+arm=0
+arm_total=$(($# * 2))
 for size in "$@"; do
   if [[ "$PLAN_ONLY" != yes ]]; then
     case "$size" in
@@ -40,7 +42,14 @@ for size in "$@"; do
     test -f "$QWEN35_GGUF"
   fi
   for mode in off on; do
-    echo "=== Qwen3.5 ${size}B thinking=$mode profile=$PROFILE campaign=$CAMPAIGN ==="
-    bash scripts/run_qwen35_comparison.sh "$size" "$mode"
+    arm=$((arm + 1))
+    echo "=== ARM $arm/$arm_total | Qwen 3.5 ${size}B | Thinking $mode | $PROFILE ==="
+    if bash scripts/run_qwen35_comparison.sh "$size" "$mode"; then
+      echo "=== ARM $arm/$arm_total | runner finished | review evidence ==="
+    else
+      rc=$?
+      echo "=== ARM $arm/$arm_total | FAILED (exit $rc) ===" >&2
+      exit "$rc"
+    fi
   done
 done

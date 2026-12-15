@@ -90,3 +90,28 @@ paths/hashes (`QWEN35_2B_GGUF`, `QWEN35_2B_SHA256`, `QWEN35_08B_GGUF`,
 `QWEN35_08B_SHA256`). Verify provenance before setting these. No downloads or
 remote execution are authorized by the script. Core acceptance still requires
 reviewing actual evidence; the batch does not certify publication readiness.
+
+## Live progress (read-only)
+
+The normal MCB renderer now keeps cumulative run counters alongside current-task
+progress. For the entire paired campaign, including the already-running Terminal
+session, use the standard-library-only observer in a separate terminal:
+
+```bash
+cd ~/Projects/experiments
+git fetch origin experiment/qwen35-m6-comparison
+git show FETCH_HEAD:experiments/model-capability-benchmark/scripts/watch_qwen35_progress.py > /tmp/watch_qwen35_progress.py
+python3 /tmp/watch_qwen35_progress.py "$HOME/Library/Application Support/Experiments/qwen35-m6/qwen35-smoke-20261215-01"
+```
+
+The viewer reads persisted events and the session status; it never restarts a
+benchmark, loads models, writes evidence or changes the runner. Ctrl+C exits only
+the viewer. For a core campaign specify `--profile core`; for a normal MCB
+checkout pass its directory and `--campaign CAMPAIGN`. Specify `--sizes 4 9 2
+0.8` for all eight arms. Non-interactive output is a plain snapshot; use
+`--once` to print a single snapshot. Planned totals are configured upper bounds
+until actual task events supply their observed selections. A case that completes
+with an invalid response is counted as processed, not as a correct answer.
+The current-task ETA uses at least three observed case durations, not an
+extrapolation across different models or thinking modes. A failed or partial
+run is never presented as accepted evidence.

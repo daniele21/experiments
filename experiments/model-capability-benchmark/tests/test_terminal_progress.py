@@ -124,7 +124,21 @@ def test_tty_refreshes_multiple_rows_without_wrapping(monkeypatch):
         _event(progress, "capability.started", planned_cases=60)
         progress.phase("inference")
     output = stream.getvalue()
-    assert "\033[2A" in output
+    assert "\033[3A" in output
     assert "ETA" in output
     for row in output.split("\r\033[2K")[1:]:
         assert len(row.split("\n")[0].split("\033")[0]) <= 79
+
+def test_cumulative_progress_survives_capability_reset():
+    progress = TerminalProgress(stream=StringIO())
+    _event(progress, "run.started", model_keys=["model"], capability_ids=["qa-abstention"])
+    _event(progress, "capability.started", planned_cases=3)
+    _event(progress, "case.completed", valid=False)
+    _event(progress, "case.failed")
+    _event(progress, "case.skipped")
+    assert "3 processed | 1 errors | 1 invalid | 1 resumed" in progress.run_line()
+    assert "task 1/1" in progress.run_line()
+    _event(progress, "capability.loading.started")
+    _event(progress, "capability.started", planned_cases=2)
+    assert "0/2 0%" in progress.line()
+    assert "3 processed" in progress.run_line()
