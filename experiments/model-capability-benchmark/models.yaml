@@ -281,6 +281,78 @@ models:
       native_profile: static2
     tags: [local, open-weight, qwen, moe, native, qwen-comparison]
 
+  qwen3.5-0.8b-q4km-compare-off:
+    model_id: unsloth/qwen3.5-0.8b
+    runtime_model_id: qwen3.5-0.8b-q4km
+    runtime: korgis-local
+    family: qwen3.5
+    parameters_b: 0.8
+    artifact:
+      format: gguf
+      quantization: Q4_K_M
+      metadata:
+        resolved_by: korgis-model-registry
+    metadata:
+      reasoning_policy: thinking-off
+      comparison_thinking: "off"
+      supports_response_format: false
+      chat_controls: {enable_thinking: false, show_thinking: true}
+    tags: [local, open-weight, qwen, qwen-comparison, q4km]
+
+  qwen3.5-2b-q4km-compare-off:
+    model_id: unsloth/qwen3.5-2b
+    runtime_model_id: qwen3.5-2b-q4km
+    runtime: korgis-local
+    family: qwen3.5
+    parameters_b: 2
+    artifact:
+      format: gguf
+      quantization: Q4_K_M
+      metadata:
+        resolved_by: korgis-model-registry
+    metadata:
+      reasoning_policy: thinking-off
+      comparison_thinking: "off"
+      supports_response_format: false
+      chat_controls: {enable_thinking: false, show_thinking: true}
+    tags: [local, open-weight, qwen, qwen-comparison, q4km]
+
+  qwen3.5-4b-q4km-compare-off:
+    model_id: unsloth/qwen3.5-4b
+    runtime_model_id: qwen3.5-4b-q4km
+    runtime: korgis-local
+    family: qwen3.5
+    parameters_b: 4
+    artifact:
+      format: gguf
+      quantization: Q4_K_M
+      metadata:
+        resolved_by: korgis-model-registry
+    metadata:
+      reasoning_policy: thinking-off
+      comparison_thinking: "off"
+      supports_response_format: false
+      chat_controls: {enable_thinking: false, show_thinking: true}
+    tags: [local, open-weight, qwen, qwen-comparison, q4km]
+
+  qwen3.5-9b-q4km-compare-off:
+    model_id: qwen/qwen3.5-9b
+    runtime_model_id: qwen3.5-9b-q4km
+    runtime: korgis-local
+    family: qwen3.5
+    parameters_b: 9
+    artifact:
+      format: gguf
+      quantization: Q4_K_M
+      metadata:
+        resolved_by: korgis-model-registry
+    metadata:
+      reasoning_policy: thinking-off
+      comparison_thinking: "off"
+      supports_response_format: false
+      chat_controls: {enable_thinking: false, show_thinking: true}
+    tags: [local, open-weight, qwen, qwen-comparison, q4km]
+
   qwen3.8-27b-ud-q4km-compare-off:
     model_id: Qwen/Qwen3.8-27B
     runtime_model_id: qwen3.8-27b-ud-q4km

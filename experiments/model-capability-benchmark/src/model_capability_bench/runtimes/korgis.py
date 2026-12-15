@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import hashlib
+import re
 from collections.abc import Callable, Mapping
 from pathlib import Path
 from typing import Any
@@ -115,6 +117,7 @@ class KorgisManagedRuntime:
         self._control_by_runtime: dict[str, KorgisControlClient] = {}
         self._activation_by_model: dict[str, dict[str, Any]] = {}
         self._runtime_config: dict[str, Any] = {}
+        self._verified_qwen35_by_model: dict[str, str] = {}
         self._effective_runtime_config_by_model: dict[str, dict[str, Any]] = {}
 
     def _control(self, model: ResolvedModel) -> KorgisControlClient:
@@ -210,13 +213,29 @@ class KorgisManagedRuntime:
                 if type(concurrency) is not int:
                     raise RuntimeError("Missing effective Korgis concurrency in model status")
                 effective_runtime_config["max_concurrent_requests"] = concurrency
-            verified = self.environ.get("QWEN38_VERIFIED_GGUF")
-            if not verified or not cfg.get("model_path"):
-                raise RuntimeError("Missing locally verified Qwen3.8 artifact path")
-            if Path(verified).resolve() != Path(str(cfg["model_path"])).expanduser().resolve():
-                raise RuntimeError("Activated Qwen3.8 artifact differs from verified path")
-            if Path(verified).stat().st_size != 16464440224:
-                raise RuntimeError("Activated Qwen3.8 artifact size differs")
+            if model.model.family == "qwen3.5":
+                verified = self.environ.get("QWEN35_VERIFIED_GGUF")
+                expected = self.environ.get("QWEN35_EXPECTED_SHA256", "")
+                if not verified or not cfg.get("model_path"):
+                    raise RuntimeError("Missing locally verified Qwen3.5 artifact path")
+                path = Path(verified).expanduser().resolve()
+                if path != Path(str(cfg["model_path"])).expanduser().resolve():
+                    raise RuntimeError("Activated Qwen3.5 artifact differs from verified path")
+                if not re.fullmatch(r"[a-f0-9]{64}", expected):
+                    raise RuntimeError("Missing valid pinned Qwen3.5 SHA256")
+                with path.open("rb") as artifact:
+                    actual = hashlib.file_digest(artifact, "sha256").hexdigest()
+                if actual != expected:
+                    raise RuntimeError("Activated Qwen3.5 artifact SHA256 differs")
+                self._verified_qwen35_by_model[model.model.model_key] = actual
+            else:
+                verified = self.environ.get("QWEN38_VERIFIED_GGUF")
+                if not verified or not cfg.get("model_path"):
+                    raise RuntimeError("Missing locally verified Qwen3.8 artifact path")
+                if Path(verified).resolve() != Path(str(cfg["model_path"])).expanduser().resolve():
+                    raise RuntimeError("Activated Qwen3.8 artifact differs from verified path")
+                if Path(verified).stat().st_size != 16464440224:
+                    raise RuntimeError("Activated Qwen3.8 artifact size differs")
         for key, value in requested.items():
             actual = effective_runtime_config.get(key)
             if (comparison_mode is not None or actual is not None) and actual != value:
@@ -255,6 +274,9 @@ class KorgisManagedRuntime:
     def execution_metadata(self, model: ResolvedModel) -> dict[str, Any]:
         activation = self._activation_by_model.get(model.model.model_key) or {}
         metadata: dict[str, Any] = {"runtime_source": "korgis"}
+        verified_hash = self._verified_qwen35_by_model.get(model.model.model_key)
+        if verified_hash:
+            metadata["verified_artifact_sha256"] = verified_hash
 
         runtime_identity = activation.get("runtime_identity")
         if isinstance(runtime_identity, Mapping):
@@ -298,5 +320,6 @@ class KorgisManagedRuntime:
                 f"Korgis failed to unload {model.effective_model_id!r}: {unloaded}"
             )
         self._activation_by_model.pop(model.model.model_key, None)
+        self._verified_qwen35_by_model.pop(model.model.model_key, None)
         self._effective_runtime_config_by_model.pop(model.model.model_key, None)
         self._runtime_config = {}

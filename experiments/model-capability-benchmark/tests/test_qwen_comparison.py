@@ -141,3 +141,55 @@ def test_korgis_comparison_checks_scoped_status(tmp_path, monkeypatch, concurren
         with pytest.raises(RuntimeError, match="concurrency|max_concurrent_requests"):
             runtime.prepare(model)
     assert calls == ["status"]
+
+
+@pytest.mark.parametrize("size", ["0.8", "2", "4", "9"])
+def test_qwen35_comparison_registry(size):
+    item = load_capability_suite(ROOT).models.resolve(
+        f"qwen3.5-{size}b-q4km-compare-off"
+    )
+    assert item.effective_model_id == f"qwen3.5-{size}b-q4km"
+    assert item.model.metadata["comparison_thinking"] == "off"
+    assert item.model.metadata["supports_response_format"] is False
+    assert item.model.metadata["chat_controls"]["enable_thinking"] is False
+
+
+@pytest.mark.parametrize("bad", [None, "path", "hash", "concurrency"])
+def test_qwen35_comparison_artifact_and_mode(tmp_path, bad):
+    import hashlib
+    from model_capability_bench.runtimes.korgis import KorgisManagedRuntime
+
+    model = load_capability_suite(ROOT).models.resolve("qwen3.5-4b-q4km-compare-off")
+    key = model.effective_model_id
+    path = tmp_path / "verified.gguf"
+    path.write_bytes(b"fixture")
+    expected = hashlib.sha256(b"fixture").hexdigest()
+
+    class Control:
+        def health(self):
+            return {"ok": True, "model_key": key, "ctx_size": 8192,
+                    "enable_thinking": False, "show_thinking": True,
+                    "max_concurrent_requests": 2 if bad == "concurrency" else 1}
+
+        def activate(self, requested_key, config):
+            assert requested_key == key
+            assert config["enable_thinking"] is False
+            return {"ok": True, "key": key, "cfg": {
+                "model_path": str(tmp_path / "other.gguf" if bad == "path" else path)
+            }}
+
+    provider = object()
+    runtime = KorgisManagedRuntime(
+        environ={"KORGIS_BASE_URL": "http://127.0.0.1:1235/v1",
+                 "QWEN35_VERIFIED_GGUF": str(path),
+                 "QWEN35_EXPECTED_SHA256": "0" * 64 if bad == "hash" else expected,
+                 "MCB_RESOURCE_TELEMETRY": "0"},
+        provider_builder=lambda *_: provider,
+        control_factory=lambda **_: Control(),
+    )
+    if bad:
+        with pytest.raises(RuntimeError):
+            runtime.prepare(model)
+    else:
+        assert runtime.prepare(model) is provider
+        assert runtime.execution_metadata(model)["verified_artifact_sha256"] == expected
