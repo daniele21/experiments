@@ -5,7 +5,7 @@ benchmark result is asserted. Extends [the 3.8/4 protocol](QWEN_THINKING_COMPARI
 Keep the M3 Pro historical results intact. Compare configurations, not architecture
 in isolation.
 
-## First wave
+## Paired thinking campaign
 
 | New model key | Artifact | Mode | Core cases |
 | --- | --- | --- | ---: |
@@ -14,15 +14,18 @@ in isolation.
 | qwen3.5-4b-q4km-compare-off | Q4_K_M | off | 468 |
 | qwen3.5-9b-q4km-compare-off | Q4_K_M | off | 468 |
 
-Start with 4B and 9B, then 0.8B/2B. Total 1,872 core cases. A second wave may
-study thinking on and other quantizations, separately.
+Each OFF key has a matching `-compare-on` key using the same runtime alias,
+artifact and core profile. Start with 4B and 9B, then 2B and 0.8B. Total 3,744
+core cases (1,872 in each mode). Keep other quantizations separate. Thinking
+ON uses the same total completion caps as OFF; truncations remain invalid
+observations, not silently retried. No separate reasoning budget is asserted.
 
 Use the same physical Apple M6 / 32 GiB, pinned Korgis revision and runtime
 binary as qwen-m6-core-01. Stop the Native server, other inference processes and
 competing workloads. Reuse the local Korgis registry aliases, no automatic model
 downloads. Pin each actual GGUF path/hash, verify provenance/quantization and
 record runtime identity. The runtime adapter checks activated alias, path,
-SHA256, context 8192, thinking off, show_thinking and concurrency 1; provider
+SHA256, context 8192, requested thinking mode, show_thinking and concurrency 1; provider
 uses the comparison controls, no forced response_format. A locally measured
 hash pins the bytes, but does not establish upstream provenance. Retain all
 invalid/truncated outputs and failures.
@@ -30,7 +33,8 @@ invalid/truncated outputs and failures.
 From this directory, with dependencies and local Korgis server prepared:
 
 ```bash
-bash scripts/run_qwen35_comparison.sh 4  # plan only by default
+bash scripts/run_qwen35_comparison.sh 4 off  # plan only by default
+bash scripts/run_qwen35_comparison.sh 4 on
 uv run --frozen --extra dev pytest tests/test_qwen_comparison.py
 ```
 
@@ -41,12 +45,14 @@ no-download (see existing protocol). In a second terminal:
 export QWEN35_GGUF=/absolute/path/to/actual-4B-Q4_K_M.gguf
 # Check this against the artifact provenance; record it before inference.
 export QWEN35_SHA256="$(shasum -a 256 "$QWEN35_GGUF" | awk '{print $1}')"
-PLAN_ONLY=no PROFILE=smoke bash scripts/run_qwen35_comparison.sh 4
+PLAN_ONLY=no PROFILE=smoke bash scripts/run_qwen35_comparison.sh 4 off
+PLAN_ONLY=no PROFILE=smoke bash scripts/run_qwen35_comparison.sh 4 on
 # Only after inspecting smoke evidence, actual runtime and host:
-PLAN_ONLY=no PROFILE=core CONFIRM_RUN=yes bash scripts/run_qwen35_comparison.sh 4
+PLAN_ONLY=no PROFILE=core CONFIRM_RUN=yes bash scripts/run_qwen35_comparison.sh 4 off
+PLAN_ONLY=no PROFILE=core CONFIRM_RUN=yes bash scripts/run_qwen35_comparison.sh 4 on
 ```
 
-Repeat for 9, 0.8 and 2, resetting the two artifact variables each time. Use a
+Repeat for 9, 2 and 0.8 in both modes, resetting the two artifact variables each time. Use a
 fresh CAMPAIGN value for reruns, never reuse run IDs. Do not mix the legacy
 mathematical-reasoning-v2 capability into the five-capability comparison.
 
@@ -70,3 +76,17 @@ mathematical-reasoning-v2 capability into the five-capability comparison.
 For the local-AI editorial story, the initial questions are whether a smaller
 model is sufficient for a narrow workload, how latency changes on the same host,
 and whether a quality/cost trade-off is meaningful for a specific use case.
+
+## Sequential local batch
+
+With the pinned Korgis server already running, admin API enabled, response cache
+disabled, and no competing inference, run `bash scripts/run_qwen35_pair_batch.sh`
+for the first-wave smoke plan. To execute: `PLAN_ONLY=no PROFILE=smoke bash
+scripts/run_qwen35_pair_batch.sh 4 9`. After reviewing all smoke evidence, use
+`PLAN_ONLY=no PROFILE=core CONFIRM_RUN=yes bash scripts/run_qwen35_pair_batch.sh 4 9`.
+The batch uses registry-pinned hashes for 4B/9B and stops on a nonzero runner exit.
+The smaller models require registered local aliases and explicitly pinned artifact
+paths/hashes (`QWEN35_2B_GGUF`, `QWEN35_2B_SHA256`, `QWEN35_08B_GGUF`,
+`QWEN35_08B_SHA256`). Verify provenance before setting these. No downloads or
+remote execution are authorized by the script. Core acceptance still requires
+reviewing actual evidence; the batch does not certify publication readiness.

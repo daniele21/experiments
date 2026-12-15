@@ -144,22 +144,24 @@ def test_korgis_comparison_checks_scoped_status(tmp_path, monkeypatch, concurren
 
 
 @pytest.mark.parametrize("size", ["0.8", "2", "4", "9"])
-def test_qwen35_comparison_registry(size):
+@pytest.mark.parametrize("mode", ["off", "on"])
+def test_qwen35_comparison_registry(size, mode):
     item = load_capability_suite(ROOT).models.resolve(
-        f"qwen3.5-{size}b-q4km-compare-off"
+        f"qwen3.5-{size}b-q4km-compare-{mode}"
     )
     assert item.effective_model_id == f"qwen3.5-{size}b-q4km"
-    assert item.model.metadata["comparison_thinking"] == "off"
+    assert item.model.metadata["comparison_thinking"] == mode
     assert item.model.metadata["supports_response_format"] is False
-    assert item.model.metadata["chat_controls"]["enable_thinking"] is False
+    assert item.model.metadata["chat_controls"]["enable_thinking"] is (mode == "on")
 
 
-@pytest.mark.parametrize("bad", [None, "path", "hash", "concurrency"])
-def test_qwen35_comparison_artifact_and_mode(tmp_path, bad):
+@pytest.mark.parametrize("bad", [None, "path", "hash", "concurrency", "thinking"])
+@pytest.mark.parametrize("mode", ["off", "on"])
+def test_qwen35_comparison_artifact_and_mode(tmp_path, bad, mode):
     import hashlib
     from model_capability_bench.runtimes.korgis import KorgisManagedRuntime
 
-    model = load_capability_suite(ROOT).models.resolve("qwen3.5-4b-q4km-compare-off")
+    model = load_capability_suite(ROOT).models.resolve(f"qwen3.5-4b-q4km-compare-{mode}")
     key = model.effective_model_id
     path = tmp_path / "verified.gguf"
     path.write_bytes(b"fixture")
@@ -168,12 +170,12 @@ def test_qwen35_comparison_artifact_and_mode(tmp_path, bad):
     class Control:
         def health(self):
             return {"ok": True, "model_key": key, "ctx_size": 8192,
-                    "enable_thinking": False, "show_thinking": True,
+                    "enable_thinking": (mode == "on") != (bad == "thinking"), "show_thinking": True,
                     "max_concurrent_requests": 2 if bad == "concurrency" else 1}
 
         def activate(self, requested_key, config):
             assert requested_key == key
-            assert config["enable_thinking"] is False
+            assert config["enable_thinking"] is (mode == "on")
             return {"ok": True, "key": key, "cfg": {
                 "model_path": str(tmp_path / "other.gguf" if bad == "path" else path)
             }}
