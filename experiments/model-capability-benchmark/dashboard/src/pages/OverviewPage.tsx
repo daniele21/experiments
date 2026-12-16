@@ -1,3 +1,5 @@
+import { matchesThinking, type ThinkingFilter as ThinkingMode } from '../modelPresentation';
+import { ThinkingFilter } from '../components/ThinkingFilter';
 import {
   BadgeDollarSign,
   Cpu,
@@ -118,6 +120,8 @@ function fallbackDecision(payload: OverviewPayload): DecisionPayload {
 export function OverviewPage() {
   const decision = overview.decision ?? fallbackDecision(overview);
   const initialQuery = currentQuery();
+  const [thinking, setThinking] = useState<ThinkingMode>('all');
+  const thinkingModels = useMemo(() => decision.model_summaries.filter(model => matchesThinking(model.model_key, thinking)), [decision.model_summaries, thinking]);
   const [deployment, setDeployment] = useState<DeploymentFilter>(() => {
     const value = initialQuery.get('deployment');
     return value === 'local' || value === 'api' ? value : 'all';
@@ -130,10 +134,10 @@ export function OverviewPage() {
 
   const deploymentModels = useMemo(
     () =>
-      decision.model_summaries.filter(
+      thinkingModels.filter(
         (model) => deployment === 'all' || model.deployment === deployment,
       ),
-    [decision.model_summaries, deployment],
+    [thinkingModels, deployment],
   );
   const visibleModels = useMemo(() => {
     if (visibleSignatures.length === 0) return deploymentModels;
@@ -255,8 +259,9 @@ export function OverviewPage() {
         }
       />
 
+      <ThinkingFilter value={thinking} onChange={mode => {setThinking(mode); changeVisibleModels([]); setSelectedSignatures([]);}} />
       <ModelFilterBar
-        models={decision.model_summaries}
+        models={thinkingModels}
         visibleSignatures={visibleSignatures}
         deployment={deployment}
         onVisibleSignaturesChange={changeVisibleModels}

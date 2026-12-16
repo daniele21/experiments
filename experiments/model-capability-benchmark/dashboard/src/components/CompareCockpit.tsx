@@ -1,3 +1,4 @@
+import { modelShortLabel } from '../modelVisuals';
 import { ArrowUpRight, Check, ChevronRight, Copy, Info, Layers3, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { InteractiveScatter, PresentationPanel, PRESENTATION_VIEWS, presentationView, type PresentationView } from './PresentationPanel';
@@ -210,7 +211,7 @@ export function CompareCockpit({ selected, field, datasetRows, onModeChange, onM
         <span className="dc-model-caption"><i className={'dc-swatch dc-swatch-'+LETTERS[i].toLowerCase()}/>{LETTERS[i]} · Model</span>
         <select value={m.model_key} aria-label={'Model '+LETTERS[i]} onChange={event=>onModelChange(i,event.target.value)}>
           {field.filter(item=>item.model_key===m.model_key || !selected.some(other=>other.model_key===item.model_key))
-            .map(item=><option value={item.model_key} key={item.model_key}>{item.model_key}</option>)}
+            .map(item=><option value={item.model_key} key={item.model_key}>{item.model_key.includes("-compare-") && item.model_key.startsWith("qwen3.5-") ? modelShortLabel(item.model_key) : item.model_key}</option>)}
         </select>
       </label>)}
     </div>

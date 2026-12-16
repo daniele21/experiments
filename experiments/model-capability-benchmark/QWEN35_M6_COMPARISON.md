@@ -153,3 +153,31 @@ owner's local-llm paths, and stops on a nonzero exit. The actual activated
 path must match; a user registry override is not silently accepted.
 Six core arms total 2,808 configured cases. Progress:
 `python3 scripts/watch_qwen35_progress.py . --profile core --campaign "$(cat /tmp/qwen35-core-campaign)" --sizes 4 9 2`.
+
+
+## Inspect current results without inference
+
+The launcher already assigns separate model keys and model signatures to each
+mode. The registry alias is shared; do not group by runtime alias or base model
+ID. The dashboard renders the explicit comparison keys as Qwen 3.5 + size +
+quantization + thinking mode. Legacy keys without explicit mode remain unknown.
+
+After the campaign finishes, from the benchmark directory:
+
+```bash
+uv run --frozen model-bench project --rebuild --export-dashboard
+python3 scripts/inspect_qwen35_projection.py --campaign "$(cat /tmp/qwen35-core-campaign)"
+uv run --frozen model-bench dashboard-build
+open results/analytics/dashboard.html
+```
+
+The inspector prints requested mode, signature, planned/completed/failed case
+counts, projected CURRENT capabilities for each run, and whether the model
+signature is represented in the decision summary. It never writes raw evidence.
+A missing or partial arm is not a measured zero or a completed result. CURRENT
+continues to require completed capability evidence, and later partial attempts
+do not displace a prior completed one. Review Runs for excluded or older arms.
+The Thinking filter is available in Overview, Models, Compare and Frontier;
+the ON filter includes explicit native effort levels. Use All modes to compare
+ON and OFF side by side. Do not publish a rebuilt snapshot if historical local
+run evidence is missing.

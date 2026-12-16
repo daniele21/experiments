@@ -1,3 +1,5 @@
+import { matchesThinking, type ThinkingFilter as ThinkingMode } from '../modelPresentation';
+import { ThinkingFilter } from '../components/ThinkingFilter';
 import { CompareDecision } from '../components/CompareDecision';
 import { DatasetContextPanel } from '../components/DatasetGuide';
 import {
@@ -70,7 +72,8 @@ function SectionTitle({
 }
 
 export function ModelsPage() {
-  const models = [...decisionModels].sort(
+  const [thinking, setThinking] = useState<ThinkingMode>('all');
+  const models = decisionModels.filter(model => matchesThinking(model.model_key, thinking)).sort(
     (a, b) => (b.overall_quality_score ?? -1) - (a.overall_quality_score ?? -1),
   );
   return (
@@ -82,6 +85,7 @@ export function ModelsPage() {
       />
       <section className="analysis-card">
         <SectionTitle
+          aside={<ThinkingFilter value={thinking} onChange={setThinking} />}
           title="Model leaderboard"
           description="CURRENT decision cohort. Select a model for the full capability and execution profile."
         />
@@ -138,7 +142,7 @@ export function ModelsPage() {
               <span>{model.execution_environment?.cpu_model ?? model.runtime_key}</span>
             </AppLink>
           )) : (
-            <div className="empty-visual">Project real runs to populate decision summaries.</div>
+            <div className="empty-visual">No CURRENT models match this filter. Check Runs for incomplete evidence.</div>
           )}
         </div>
       </section>

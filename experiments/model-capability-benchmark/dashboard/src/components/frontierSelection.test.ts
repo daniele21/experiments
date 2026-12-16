@@ -116,3 +116,26 @@ describe('Family clouds and focus',()=>{
     assert.equal(matchingOff(models[1],[{...models[0],quantization:'other'}]),undefined);
   });
 });
+
+
+import { matchesThinking } from '../modelPresentation.ts';
+import { modelShortLabel } from '../modelVisuals.ts';
+
+describe('Qwen 3.5 paired thinking', () => {
+  it('keeps ON/OFF distinct across labels and filtering, with legacy unknown', () => {
+    const keys = ['0.8', '2', '4', '9'].flatMap(size =>
+      ['on', 'off'].map(mode => 'qwen3.5-'+size+'b-q4km-compare-'+mode));
+    assert.equal(new Set(keys.map(key => modelShortLabel(key))).size, 8);
+    assert.equal(new Set(keys.map(key => modelPresentation(key).label)).size, 8);
+    assert.equal(keys.filter(key => matchesThinking(key, 'on')).length, 4);
+    assert.equal(keys.filter(key => matchesThinking(key, 'off')).length, 4);
+    assert.equal(matchesThinking('qwen3.5-4b-q4km', 'unknown'), true);
+    assert.equal(matchesThinking('unrelated-compare-on', 'on'), false);
+    const off = point(keys[5], 4, 60, {family:'qwen3.5',quantization:'Q4_K_M'});
+    const on = point(keys[4], 4, 80, {family:'qwen3.5',quantization:'Q4_K_M'});
+    assert.equal(shortFamilyLabel(off,[off,on]), '4B · Q4 · OFF');
+    assert.equal(shortFamilyLabel(on,[off,on]), '4B · Q4 · ON');
+    assert.equal(matchingOff(on,[off,on]), off);
+    assert.equal(recalculateFrontier([off,on]).length,2);
+  });
+});

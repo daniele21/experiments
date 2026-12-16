@@ -1,3 +1,5 @@
+import { matchesThinking, type ThinkingFilter as ThinkingMode } from '../modelPresentation';
+import { ThinkingFilter } from '../components/ThinkingFilter';
 import { useMemo, useState } from 'react';
 import {
   Boxes,
@@ -319,6 +321,7 @@ function downloadFrontierCsv(points: FrontierPoint[], metric: FrontierMetric) {
 
 export function FrontierPage() {
   const payload = overview.frontier;
+  const [thinking, setThinking] = useState<ThinkingMode>('all');
   const [clean,setClean]=useState(()=>currentQuery().get('clean')==='1');
   const [headline,setHeadline]=useState(()=>currentQuery().get('headline')??'');
   const [metric, setMetric] = useState<FrontierMetric>(()=>cleanFrontierMetric(currentQuery().get('metric'))??'latency_p50_ms');
@@ -337,10 +340,10 @@ export function FrontierPage() {
     () =>
       (payload?.points ?? []).filter(
         (point) =>
-          point.deployment === 'local' &&
+          point.deployment === 'local' && matchesThinking(point.model_key, thinking) &&
           (family === 'all' || point.family === family),
       ),
-    [payload, family],
+    [payload, family, thinking],
   );
 
   const availablePoints=useMemo(()=>showOlder?familyPoints:hideOlderQwen(familyPoints,metric),[familyPoints,showOlder,metric]);
@@ -412,6 +415,7 @@ export function FrontierPage() {
   if(clean)return <div className="frontier-page">
     <PageHeader eyebrow="Local deployment frontier" title="Pareto Frontier" description="Presentation Clean · observed deployment evidence" actions={<button type="button" className="frontier-download" onClick={()=>{setClean(false);updateQuery({clean:null})}}>Explore</button>}/>
     <div className="frontier-filter-bar">
+      <ThinkingFilter value={thinking} onChange={mode=>{setThinking(mode);setSelectedModelSignatures(null);setHoveredSignature(null);setSelectedSignature(null)}}/>
       <label><span>X axis</span><select aria-label="Frontier metric" value={metric} onChange={e=>{const next=e.target.value as FrontierMetric;setMetric(next);updateQuery({metric:next})}}>{Object.entries(FRONTIER_METRICS).map(([key,config])=><option key={key} value={key}>{config.label}</option>)}</select></label>
       <label><span>Family</span><select aria-label="Frontier family" value={family} onChange={e=>{setFamily(e.target.value);setSelectedModelSignatures(null);updateQuery({family:e.target.value==='all'?null:e.target.value})}}><option value="all">All families</option>{(payload?.families??[]).map(value=><option key={value} value={value}>{value}</option>)}</select></label>
       <FrontierModelPicker models={availablePoints} selectedSignatures={selectedModelSignatures} onChange={setSelectedModelSignatures}/>
@@ -446,6 +450,7 @@ export function FrontierPage() {
       />
 
       <section className="frontier-filter-bar">
+      <ThinkingFilter value={thinking} onChange={mode=>{setThinking(mode);setSelectedModelSignatures(null);setHoveredSignature(null);setSelectedSignature(null)}}/>
         <label>
           <span>X axis</span>
           <select

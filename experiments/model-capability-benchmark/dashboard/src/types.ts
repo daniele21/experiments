@@ -90,6 +90,7 @@ export interface QualityPolicy {
 }
 
 export interface DecisionModelSummary extends DashboardModel {
+  requested_thinking?: string | null;
   result_policy?: 'standard' | 'consolidated-latest-attempt';
   quality_policy_id: string;
   overall_quality_score: number | null;
@@ -219,6 +220,7 @@ export interface DecisionPayload {
 }
 
 export interface FrontierPoint {
+  requested_thinking?: string | null;
   model_key: string;
   model_signature: string;
   family: string | null;

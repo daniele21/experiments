@@ -210,3 +210,15 @@ def test_qwen35_unsloth_overlay_and_launcher_pins_agree():
         assert entry["thinking_mode"] == "switchable"
     for script in ("run_qwen35_comparison.sh", "run_qwen35_pair_batch.sh", "qwen35_local_artifacts.sh"):
         subprocess.run(["bash", "-n", str(ROOT / "scripts" / script)], check=True)
+
+
+
+def test_qwen35_modes_have_different_model_signatures():
+    from model_capability_bench.observability.signatures import model_signature
+    registry = load_capability_suite(ROOT).models
+    for size in ("0.8", "2", "4", "9"):
+        off = registry.resolve(f"qwen3.5-{size}b-q4km-compare-off")
+        on = registry.resolve(f"qwen3.5-{size}b-q4km-compare-on")
+        assert off.effective_model_id == on.effective_model_id
+        assert off.model.artifact == on.model.artifact
+        assert model_signature(off) != model_signature(on)

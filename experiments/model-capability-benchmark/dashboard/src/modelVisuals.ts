@@ -41,6 +41,8 @@ export function modelVisual(modelSignature: string): ModelVisual {
 }
 
 export function modelShortLabel(value: string): string {
+  const paired = value.match(/^qwen3\.5-(0\.8|2|4|9)b-q4km-compare-(off|on)$/);
+  if (paired) return 'Qwen 3.5 '+paired[1]+'B Q4 '+paired[2].toUpperCase();
   return value
     .replace(/-q\d.*$/i, '')
     .replace(/-nano-/i, ' ')

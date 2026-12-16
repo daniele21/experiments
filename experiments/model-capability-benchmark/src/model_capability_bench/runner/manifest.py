@@ -81,6 +81,7 @@ def write_run_artifacts(
                         )
                     )
                 ),
+                "requested_thinking": resolved.model.metadata.get("comparison_thinking"),
                 "model_signature": model_signatures.get(model_key),
                 "execution_signature": execution_signatures.get(model_key),
                 "execution_metadata": execution_metadata.get(model_key),

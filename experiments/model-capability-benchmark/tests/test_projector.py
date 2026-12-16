@@ -539,3 +539,33 @@ def test_decision_overview_aggregates_known_api_cost(tmp_path: Path) -> None:
     assert model["provider_cost_per_1k_cases_usd"] == 2.0
     assert model["provider_cost_pricing"]["as_of"] == "2026-09-20"
     assert model["provider_cost_pricing"]["source"] == "Fixture frozen pricing"
+
+
+
+def test_qwen35_paired_modes_remain_distinct_in_current_and_dashboard(tmp_path: Path) -> None:
+    results = tmp_path / "results"
+    off = "qwen3.5-4b-q4km-compare-off"
+    on = "qwen3.5-4b-q4km-compare-on"
+    for key, value, latency in ((off, 0.6, 100.0), (on, 0.8, 900.0)):
+        _write_run(results, run_id=key, completed_at="2026-12-15T10:00:00+00:00",
+                   score=value, latency_ms=latency, model_key=key, model_signature="sha256:model:" + key)
+    _write_run(results, run_id="partial-on", completed_at="2026-12-16T10:00:00+00:00",
+               score=0.99, status="PARTIAL", model_key=on, model_signature="sha256:model:" + on)
+    summary = project_results(results_root=results, rebuild=True)
+    connection = duckdb.connect(summary.database_path, read_only=True)
+    try:
+        assert set(connection.execute("SELECT model_key, primary_value FROM v_current_quality_results").fetchall()) == {(off, 0.6), (on, 0.8)}
+        assert connection.execute("SELECT result_state FROM v_model_history WHERE run_id = 'partial-on'").fetchone() == ("PARTIAL",)
+    finally:
+        connection.close()
+    exported = export_dashboard_data(database_path=Path(summary.database_path), output_dir=results / "analytics" / "dashboard")
+    overview = json.loads(Path(exported["overview"]).read_text())
+    models = {item["model_key"]: item for item in overview["decision"]["model_summaries"]}
+    assert set(models) == {off, on}
+    assert models[off]["requested_thinking"] == "off"
+    assert models[on]["requested_thinking"] == "on"
+    assert models[off]["latency_p50_ms"] == 100.0
+    assert models[on]["latency_p50_ms"] == 900.0
+    assert models[off]["family"] == models[on]["family"] == "qwen3.5"
+    assert models[off]["quantization"] == models[on]["quantization"] == "Q4_K_M"
+    assert {point["model_key"] for point in overview["frontier"]["points"]} == {off, on}

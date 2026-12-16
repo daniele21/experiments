@@ -161,6 +161,7 @@ def export_dashboard_data(
                         else artifact.get("size_bytes")
                     ),
                     "tags": cfg.get("tags") or [],
+                    "requested_thinking": (cfg.get("metadata") or {}).get("comparison_thinking"),
                 }
 
         decision = build_decision_overview(connection, current)
@@ -172,6 +173,7 @@ def export_dashboard_data(
                 "quantization",
                 "artifact_format",
                 "artifact_size_bytes",
+                "requested_thinking",
             ):
                 summary[key] = metadata.get(key)
         frontier = build_frontier_payload(decision["model_summaries"])

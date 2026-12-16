@@ -49,6 +49,7 @@ export function familyClouds(projected:ProjectedPoint[],width:number){
 }
 export function shortFamilyLabel(p:FrontierPoint,peers:FrontierPoint[]):string{
   const display=modelPresentation(p.model_key,p.family);
+  if (/^qwen3\.5-(0\.8|2|4|9)b-q4km-compare-(off|on)$/.test(p.model_key) && display.mode) return p.parameters_b+'B · Q4 · '+display.mode.toUpperCase();
   let name=display.mode ? display.mode+(display.historical?' (legacy)':'') :
     /^qwen3\.5-\d+(?:\.\d+)?b-/.test(p.model_key)&&p.parameters_b!=null ? p.parameters_b+'B' : display.label;
   const same=peers.filter(other=>{

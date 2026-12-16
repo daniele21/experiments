@@ -60,6 +60,7 @@ def build_frontier_payload(
             "family": family,
             "parameters_b": parameters_b,
             "quantization": summary.get("quantization"),
+            "requested_thinking": summary.get("requested_thinking"),
             "artifact_size_bytes": summary.get("artifact_size_bytes"),
             "peak_rss_bytes": resources.get("process_rss_bytes_peak"),
             "latency_p50_ms": summary.get("latency_p50_ms"),

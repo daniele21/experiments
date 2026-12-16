@@ -18,6 +18,12 @@ export function familyPresentation(family:string|null|undefined,key:string):{nam
 
 // Explicit registry keys: do not infer thinking or quantization from arbitrary suffixes.
 export function modelPresentation(key: string, family?: string | null): ModelPresentation {
+  const paired35 = key.match(/^qwen3\.5-(0\.8|2|4|9)b-q4km-compare-(off|on)$/);
+  if (paired35) {
+    const mode = paired35[2] === 'on' ? 'On' : 'Off';
+    return {name:'Qwen 3.5', mode, label:'Qwen 3.5 · '+paired35[1]+'B · Q4 · '+mode.toUpperCase(),
+      group:'Qwen 3.5', color:'#64748b', runtime:'Korgis', historical:false};
+  }
   const match = key.match(/^qwen4-35b-a3b-native-static2-(off|low|medium|high)$/);
   if (match) return qwen('Qwen 4', match[1][0].toUpperCase()+match[1].slice(1), '#087f70', 'Korgis Native');
   if (key === 'qwen3.8-27b-ud-q4km-compare-off') return qwen('Qwen 3.8', 'Off', '#4268ce', 'Korgis');
@@ -28,6 +34,14 @@ export function modelPresentation(key: string, family?: string | null): ModelPre
   const size=key.match(/^qwen3\.5-(\d+(?:\.\d+)?)b-(?:q4km|q8|bf16|ud-q2kxl)$/);
   if(size)return {name:'Qwen 3.5',mode:null,label:'Qwen 3.5 · '+size[1]+'B',group:'Qwen 3.5',color:'#64748b',runtime:null,historical:false};
   return {name:key,mode:null,label:key,group:familyInfo.name,color:familyInfo.color,runtime:null,historical:false};
+}
+
+export type ThinkingFilter = 'all' | 'on' | 'off' | 'unknown';
+export function matchesThinking(key: string, filter: ThinkingFilter): boolean {
+  if (filter === 'all') return true;
+  const mode = modelPresentation(key).mode;
+  if (filter === 'unknown') return mode === null;
+  return filter === 'off' ? mode === 'Off' : mode !== null && mode !== 'Off';
 }
 
 const replacements: Record<string,string> = {
