@@ -1375,3 +1375,63 @@ for publication. A partial rebuild replaces the local public bundle, so do not
 commit it as a full historical snapshot. Before publishing, run the coverage
 check against the previous main snapshot (see script help) and manually review
 for private content. Do not commit raw runs, archives or generated DuckDB files.
+
+### Reasoning effort and reasoning-token budgets (Korgis)
+
+Muse Glimmer 1.5 LM Studio Q4_K historical baseline
+`muse-glimmer-1.5-30b-q4k-lmstudio` is displayed as **Thinking XHigh (native default)**.
+Its run IDs, model key and signatures remain unchanged. Evidence: the publisher's
+GGUF revision `85c133da355876bc4d488681b11aa1666b9fee02` advertises SHA-256
+`84af091514b304c0ca3aee7ab4dbb69e1ea83cc52e805ccb82e4a1b3c66b127c`,
+the same artifact the benchmark launcher checks. Its embedded
+`tokenizer.chat_template` (SHA-256 `ea996e9c9830d740c1527fbd51a3dd88ef2633bbfce9a6e969b2d617af5f5be3`)
+defaults to `reasoning_effort=xhigh`, rendering strength 512; low/medium/high
+render 8/32/256. This is artifact/template evidence, not a contemporaneous
+capture of the historical rendered prompt. The b13501 runtime is referenced at
+`76559a2ae2a098a09386e04b0a36d6bce6d0f2d7`. The built-in Muse template shipped
+in llama.cpp is different; do not infer the GGUF default from that file.
+
+Use the same running Korgis instance and the same GGUF. The registry extension
+declares which request controls the exact model supports. Plan a generic effort
+sweep from the benchmark root:
+
+```bash
+export KORGIS_BASE_URL=http://127.0.0.1:1235/v1
+export BENCHMARK_TIMEOUT_SECONDS=240
+uv run --frozen model-bench sweep --model muse-glimmer-1.5-30b-q4k-lmstudio \
+  --sweep reasoning-effort --profile smoke --run-group muse-effort-smoke --plan-only
+```
+
+Remove `--plan-only` to execute. The scope of smoke is the existing smoke
+profile, not 20 globally selected cases. Use `--profile core` and a new
+run group for full-suite measurements. These points go into the existing
+Sensitivity view after projection/publication. No hard reasoning budget is
+implied by effort. A generic `--sweep reasoning-budget` is also available
+for model/parser combinations that advertise budget support, but **not** for
+Muse Glimmer b13501: its specialized parser does not populate the budget
+start/end delimiters.
+
+For separate regular leaderboard models use the three registered arms
+`muse-glimmer-1.5-30b-q4k-lmstudio-thinking-low`,
+`muse-glimmer-1.5-30b-q4k-lmstudio-thinking-medium`,
+`muse-glimmer-1.5-30b-q4k-lmstudio-thinking-high`. For example:
+
+```bash
+MODEL=muse-glimmer-1.5-30b-q4k-lmstudio-thinking-low \
+  PROFILE=core CAMPAIGN=muse-glimmer15-lmstudio-thinking-low-v1 \
+  bash scripts/run_muse_glimmer_benchmark.sh
+```
+
+Reuse the same campaign when resuming an interrupted regular run. All three
+arms share the original runtime model ID and artifact, but have distinct
+comparison model keys. Other models can use the same sweep engine by declaring
+verified reasoning controls in their Korgis registry and using the model's
+supported levels. MCB validates runtime support via the active Korgis health
+response before generating cases. A requested configuration is not proof of
+the measured number of reasoning tokens; absent usage evidence remains unknown.
+
+For a model that supports a different set of levels, use
+`--reasoning-efforts high,medium,low` (first level is baseline) instead of
+`--sweep reasoning-effort`. For supported hard-budget runtimes use
+`--reasoning-budgets 512,256,128`. These options select the corresponding
+sweep automatically.

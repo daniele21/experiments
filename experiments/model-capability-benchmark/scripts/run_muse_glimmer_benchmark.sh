@@ -9,7 +9,7 @@ case "$MODEL" in
     REPO="meta-models/Muse-Glimmer-1.5-30B-GGUF"
     EXPECTED="ded20b3bb3e98b9872a53e6e4c59b4b2e4c77d793c9559ac5c534d415addeb91"
     ;;
-  muse-glimmer-1.5-30b-q4k-lmstudio)
+  muse-glimmer-1.5-30b-q4k-lmstudio|muse-glimmer-1.5-30b-q4k-lmstudio-thinking-low|muse-glimmer-1.5-30b-q4k-lmstudio-thinking-medium|muse-glimmer-1.5-30b-q4k-lmstudio-thinking-high)
     REPO="lmstudio-community/Muse-Glimmer-1.5-30B-GGUF"
     EXPECTED="84af091514b304c0ca3aee7ab4dbb69e1ea83cc52e805ccb82e4a1b3c66b127c"
     ;;

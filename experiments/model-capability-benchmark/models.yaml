@@ -229,6 +229,82 @@ models:
         resolved_by: korgis-model-registry
     metadata:
       reasoning_policy: native-template-default
+      display_name: Muse Glimmer 1.5 30B Q4_K · Thinking XHigh (native default)
+      text_only: true
+      speculative_decoding: false
+    tags: [local, open-weight, dense, reasoning, muse-glimmer, gguf]
+
+  muse-glimmer-1.5-30b-q4k-lmstudio-thinking-low:
+    model_id: meta-models/Muse-Glimmer-1.5-30B
+    runtime_model_id: muse-glimmer-1.5-30b-q4k-lmstudio
+    runtime: korgis-local
+    family: muse-glimmer
+    parameters_b: 29.6
+    artifact:
+      format: gguf
+      quantization: Q4_K
+      size_bytes: 15686273760
+      metadata:
+        sha256: "84af091514b304c0ca3aee7ab4dbb69e1ea83cc52e805ccb82e4a1b3c66b127c"
+        source_repo: lmstudio-community/Muse-Glimmer-1.5-30B-GGUF
+        filename: Muse-Glimmer-1.5-30B-INT4-Q4_K.gguf
+        required_runtime: "llama.cpp>=b13501"
+        resolved_by: korgis-model-registry
+    metadata:
+      reasoning_policy: explicit
+      chat_controls:
+        reasoning_effort: low
+      display_name: Muse Glimmer 1.5 30B Q4_K · Thinking Low
+      text_only: true
+      speculative_decoding: false
+    tags: [local, open-weight, dense, reasoning, muse-glimmer, gguf]
+
+  muse-glimmer-1.5-30b-q4k-lmstudio-thinking-medium:
+    model_id: meta-models/Muse-Glimmer-1.5-30B
+    runtime_model_id: muse-glimmer-1.5-30b-q4k-lmstudio
+    runtime: korgis-local
+    family: muse-glimmer
+    parameters_b: 29.6
+    artifact:
+      format: gguf
+      quantization: Q4_K
+      size_bytes: 15686273760
+      metadata:
+        sha256: "84af091514b304c0ca3aee7ab4dbb69e1ea83cc52e805ccb82e4a1b3c66b127c"
+        source_repo: lmstudio-community/Muse-Glimmer-1.5-30B-GGUF
+        filename: Muse-Glimmer-1.5-30B-INT4-Q4_K.gguf
+        required_runtime: "llama.cpp>=b13501"
+        resolved_by: korgis-model-registry
+    metadata:
+      reasoning_policy: explicit
+      chat_controls:
+        reasoning_effort: medium
+      display_name: Muse Glimmer 1.5 30B Q4_K · Thinking Medium
+      text_only: true
+      speculative_decoding: false
+    tags: [local, open-weight, dense, reasoning, muse-glimmer, gguf]
+
+  muse-glimmer-1.5-30b-q4k-lmstudio-thinking-high:
+    model_id: meta-models/Muse-Glimmer-1.5-30B
+    runtime_model_id: muse-glimmer-1.5-30b-q4k-lmstudio
+    runtime: korgis-local
+    family: muse-glimmer
+    parameters_b: 29.6
+    artifact:
+      format: gguf
+      quantization: Q4_K
+      size_bytes: 15686273760
+      metadata:
+        sha256: "84af091514b304c0ca3aee7ab4dbb69e1ea83cc52e805ccb82e4a1b3c66b127c"
+        source_repo: lmstudio-community/Muse-Glimmer-1.5-30B-GGUF
+        filename: Muse-Glimmer-1.5-30B-INT4-Q4_K.gguf
+        required_runtime: "llama.cpp>=b13501"
+        resolved_by: korgis-model-registry
+    metadata:
+      reasoning_policy: explicit
+      chat_controls:
+        reasoning_effort: high
+      display_name: Muse Glimmer 1.5 30B Q4_K · Thinking High
       text_only: true
       speculative_decoding: false
     tags: [local, open-weight, dense, reasoning, muse-glimmer, gguf]

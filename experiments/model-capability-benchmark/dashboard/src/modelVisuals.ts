@@ -41,6 +41,8 @@ export function modelVisual(modelSignature: string): ModelVisual {
 }
 
 export function modelShortLabel(value: string): string {
+  const muse = value.match(/^muse-glimmer-1\.5-30b-q4k-lmstudio(?:-thinking-(low|medium|high))?$/);
+  if (muse) return 'Muse Glimmer '+(muse[1]?.toUpperCase() ?? 'XHIGH');
   const paired = value.match(/^qwen3\.5-(0\.8|2|4|9)b-q4km-compare-(off|on)$/);
   if (paired) return 'Qwen 3.5 '+paired[1]+'B Q4 '+paired[2].toUpperCase();
   return value

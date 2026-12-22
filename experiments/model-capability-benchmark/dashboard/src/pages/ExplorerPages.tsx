@@ -1,3 +1,4 @@
+import { modelDisplayLabel } from '../modelPresentation';
 import { matchesThinking, type ThinkingFilter as ThinkingMode } from '../modelPresentation';
 import { ThinkingFilter } from '../components/ThinkingFilter';
 import { CompareDecision } from '../components/CompareDecision';
@@ -108,7 +109,7 @@ export function ModelsPage() {
               key={model.model_signature}
             >
               <span className="table-model">
-                <strong>{model.model_key}</strong>
+                <strong>{modelDisplayLabel(model.model_key)}</strong>
                 <DeploymentBadge deployment={model.deployment} />
               </span>
               <span>
@@ -410,7 +411,7 @@ export function CapabilityPage({ payload }: { payload: CapabilityPayload }) {
         {summaries.length ? summaries.map((item) => (
           <div className="model-score-card" key={item.model_signature}>
             <div>
-              <strong>{item.model_key}</strong>
+              <strong>{modelDisplayLabel(item.model_key)}</strong>
               <DeploymentBadge deployment={capabilityModels.find((m) => m.model_key === item.model_key)?.deployment ?? 'unknown'} />
             </div>
             <b>{score(item.normalized_quality_score)}</b>

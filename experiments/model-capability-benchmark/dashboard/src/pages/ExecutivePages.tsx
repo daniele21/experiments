@@ -1,3 +1,4 @@
+import { modelDisplayLabel } from '../modelPresentation';
 import {
   BadgeDollarSign,
   Crown,
@@ -209,7 +210,7 @@ function OverallScorecard({ items }: { items: QualityRankItem[] }) {
             >
               <div className="scorecard-overall-topline">
                 <span className="scorecard-rank-badge">{rank}</span>
-                <strong>{model.model_key}</strong>
+                <strong>{modelDisplayLabel(model.model_key)}</strong>
               </div>
               <div className="scorecard-overall-meta">
                 <ScorecardRuntimeMeta model={model} />
@@ -269,7 +270,7 @@ function DatasetPodiumCard({
           >
             {rank === 1 ? <Crown className="scorecard-crown" size={17} /> : null}
             <span className="scorecard-rank-badge">{rank}</span>
-            <strong className="scorecard-podium-model">{model.model_key}</strong>
+            <strong className="scorecard-podium-model">{modelDisplayLabel(model.model_key)}</strong>
             <ScorecardRuntimeMeta model={model} />
             <strong className="scorecard-podium-score">{scoreValue(score)}</strong>
           </div>
@@ -430,7 +431,7 @@ function QualityBars({ items }: { items: QualityRankItem[] }) {
         <div className={index === 0 ? 'executive-rank-row winner' : 'executive-rank-row'} key={model.model_signature}>
           <span className="executive-rank-number">{index + 1}</span>
           <div className="executive-rank-model">
-            <strong>{model.model_key}</strong>
+            <strong>{modelDisplayLabel(model.model_key)}</strong>
             <span className="executive-rank-meta">
               <span>{model.deployment === 'local' ? 'Local' : 'API'}{model.family ? ` · ${model.family}` : ''}</span>
               {!model.quality_coverage_complete && model.quality_total_capabilities ? (
@@ -660,7 +661,7 @@ function TradeoffPlot({
           }}
         >
           <div className="executive-point-tooltip-title">
-            <strong>{hovered.model.model_key}</strong>
+            <strong>{modelDisplayLabel(hovered.model.model_key)}</strong>
             <RuntimeBadge model={hovered.model} compact />
           </div>
           <div className="executive-point-tooltip-metrics">
@@ -1248,7 +1249,7 @@ function ReliabilityBars({ models }: { models: DecisionModelSummary[] }) {
         return (
           <div className={tiedBest ? 'executive-reliability-row best' : 'executive-reliability-row'} key={model.model_signature}>
             <div>
-              <strong>{model.model_key}{model.result_policy === 'consolidated-latest-attempt' ? ' · consolidated' : ''}</strong>
+              <strong>{modelDisplayLabel(model.model_key)}{model.result_policy === 'consolidated-latest-attempt' ? ' · consolidated' : ''}</strong>
               <span className="executive-model-meta">
                 <span>{model.quality_coverage_complete ? 'Complete quality coverage' : 'Partial quality coverage'}</span>
                 <RuntimeBadge model={model} compact />

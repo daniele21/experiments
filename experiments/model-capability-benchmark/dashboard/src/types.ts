@@ -246,6 +246,7 @@ export interface FrontierPayload {
 }
 
 export interface SensitivityPoint {
+  campaign?: string;
   run_id: string;
   configuration_id: string;
   sweep_id: string;

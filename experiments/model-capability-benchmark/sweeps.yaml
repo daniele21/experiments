@@ -56,3 +56,21 @@ sweeps:
         seed: 42
     dimensions:
       inference.max_output_tokens: [256, 1024, 2048, 4096]
+
+  reasoning-effort:
+    strategy: one_at_a_time
+    baseline:
+      inference:
+        reasoning_effort: xhigh
+    dimensions:
+      inference.reasoning_effort: [low, medium, high, xhigh]
+
+  reasoning-budget:
+    # Only for explicitly supported model/parser combinations.
+    strategy: one_at_a_time
+    baseline:
+      inference:
+        max_output_tokens: 2048
+        reasoning_budget: 512
+    dimensions:
+      inference.reasoning_budget: [128, 256, 512]

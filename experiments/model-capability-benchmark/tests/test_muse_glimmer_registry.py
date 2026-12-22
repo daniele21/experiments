@@ -46,3 +46,16 @@ def test_korgis_muse_glimmer_aliases_are_unique():
         for alias in {key, entry.get("model_id", key)}:
             assert alias not in aliases or aliases[alias] == key, alias
             aliases[alias] = key
+
+
+def test_reasoning_arms_share_artifact_and_runtime_without_relabeling_baseline():
+    registry = load_registry(ROOT / "models.yaml")
+    key = "muse-glimmer-1.5-30b-q4k-lmstudio"
+    base = registry.resolve(key)
+    assert base.model.metadata["reasoning_policy"] == "native-template-default"
+    assert "XHigh" in base.model.metadata["display_name"]
+    for level in ("low", "medium", "high"):
+        arm = registry.resolve(f"{key}-thinking-{level}")
+        assert arm.effective_model_id == base.effective_model_id
+        assert arm.model.artifact == base.model.artifact
+        assert arm.model.metadata["chat_controls"] == {"reasoning_effort": level}

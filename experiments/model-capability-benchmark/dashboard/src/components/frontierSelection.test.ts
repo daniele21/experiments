@@ -139,3 +139,15 @@ describe('Qwen 3.5 paired thinking', () => {
     assert.equal(recalculateFrontier([off,on]).length,2);
   });
 });
+
+
+describe('Muse Glimmer reasoning labels', () => {
+  it('distinguishes existing native XHigh and explicit effort arms', () => {
+    const key = 'muse-glimmer-1.5-30b-q4k-lmstudio';
+    const keys = [key, ...['low','medium','high'].map(level => key+'-thinking-'+level)];
+    assert.equal(modelPresentation(key).mode, 'XHigh');
+    assert.equal(new Set(keys.map(key => modelShortLabel(key))).size, 4);
+    assert.equal(new Set(keys.map(key => modelPresentation(key).label)).size, 4);
+    assert.equal(keys.every(key => matchesThinking(key, 'on')), true);
+  });
+});
