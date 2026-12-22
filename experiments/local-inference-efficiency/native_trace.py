@@ -87,7 +87,7 @@ def read_trace(stream, *, include_tokens=False):
     return geometry, rows
 
 
-def summarize_public_trace(path):
+def summarize_public_trace(path, native_geometry=None):
     """Bounded smoke-only replay; export no per-route IDs or file paths."""
     from cache_replay import replay
     from class_lru_replay import replay_class_lru
@@ -104,10 +104,13 @@ def summarize_public_trace(path):
                for slots in (54, 108, 216, 432) for policy in ("lru", "lfu", "belady")]
     results += [{"slots_per_bank": slots, "policy": "native-class-lru-approx", **replay_class_lru(rows, slots)}
                 for slots in (54, 108, 216, 432)]
+    from bank_geometry import match_trace
+    verified_geometry = match_trace(banks,native_geometry)
     return {"schema": "expert-public-trace-summary/v1", "records": len(rows),
             "routes": sum(len(row["experts"]) for row in rows),
             "banks": len(banks), "simulation_only": True,
-            "actual_slots_verified": False, "results": results}
+            "actual_slots_verified": verified_geometry is not None, "native_bank_geometry":verified_geometry,
+            "native_parity_verified":False, "results": results}
 
 
 def main():

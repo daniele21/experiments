@@ -1,0 +1,13 @@
+diff --git a/src/llama-moe-cache.cpp b/src/llama-moe-cache.cpp
+--- a/src/llama-moe-cache.cpp
++++ b/src/llama-moe-cache.cpp
+@@ -558,4 +558,9 @@
+             }
+             g.lru.init(model.layers.size(), n_expert, g.n_slots);
++            if (pread_qwen && !no_alloc) {
++                LLAMA_LOG_INFO("LAB_MOE_BANK bank=%zu layers=%zu experts=%d slots=%d planned_bytes=%zu\n",
++                    static_cast<size_t>(&g - groups.data()), g.layers.size(), n_expert, g.n_slots,
++                    static_cast<size_t>(alloc_size(g, g.n_slots)));
++            }
+             size_t n_scales = 0;
+             for (const auto & rows : g.scale_rows) {

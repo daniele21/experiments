@@ -265,6 +265,8 @@ class NativeDiagnostics:
     def __init__(self, stream):
         self.stream=stream
         self.tail=bytearray()
+        from bank_geometry import BankGeometry
+        self.bank_geometry=BankGeometry()
         self.bytes_read=0
         self.thread=threading.Thread(target=self.drain,daemon=True)
         self.thread.start()
@@ -272,6 +274,7 @@ class NativeDiagnostics:
         try:
             while chunk:=self.stream.read(4096):
                 self.bytes_read+=len(chunk)
+                self.bank_geometry.feed(chunk)
                 self.tail.extend(chunk)
                 del self.tail[:-self.LIMIT]
         except OSError:
@@ -298,7 +301,7 @@ class NativeDiagnostics:
         lookup_rejections=[{"layer":int(m[1]),"tokens":int(m[2]),"routed":int(m[3]),"reason":m[4]} for m in re.finditer(r"LAB_MOE_LOOKUP_REJECT layer=(\d+) tokens=(\d+) routed=(\d+) reason=(lora|slot_map|expert_binding|matmul_support|row_lookup_support)",raw)][-8:]
         geometry=list(re.finditer(r"LAB_CONTEXT_UBATCH requested=(\d+) actual=(\d+)",raw))
         context_ubatch={"requested":int(geometry[0][1]),"actual":int(geometry[0][2])} if len(geometry)==1 else None
-        return {"context_ubatch":context_ubatch,"cache_io":io_summary(raw),"moe_slot_rejections":slot_rejections,"moe_lookup_rejections":lookup_rejections,"stderr_bytes":self.bytes_read,"stderr_tail_truncated":self.bytes_read>self.LIMIT,
+        return {"context_ubatch":context_ubatch,"cache_io":io_summary(raw),"bank_geometry":self.bank_geometry.result() if not self.thread.is_alive() else None,"moe_slot_rejections":slot_rejections,"moe_lookup_rejections":lookup_rejections,"stderr_bytes":self.bytes_read,"stderr_tail_truncated":self.bytes_read>self.LIMIT,
                 "stderr_drain_complete":not self.thread.is_alive(),"assertions":assertions[-8:],
                 "exception_codes":exception_codes[-8:],"categories":categories}
 
@@ -750,7 +753,7 @@ def run(args):
                 # Child is stopped. No raw routes leave this private temporary directory.
                 report["status"] = "blocked"
                 try:
-                    report["public_trace"] = summarize_public_trace(trace_path)
+                    report["public_trace"] = summarize_public_trace(trace_path, report["native_diagnostics"].get("bank_geometry"))
                 except (OSError, ValueError, TypeError):
                     raise Refusal("public_trace_missing_or_invalid")
                 report.update(status="observed", reason="bounded_inference_complete")
