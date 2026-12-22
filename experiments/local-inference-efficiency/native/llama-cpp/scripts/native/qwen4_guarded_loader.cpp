@@ -299,7 +299,7 @@ int main(int argc, char ** argv) {
         if (argv[1][0] != '/') return 2;
         for (const char * name : {"KORGIS_QWEN_FILE_ONLY", "KORGIS_QWEN_PLE_PREAD", "KORGIS_QWEN_PLE_FILE_ONLY",
                 "KORGIS_QWEN_COMPACT_PREFILL", "KORGIS_QWEN_WAVE_LOOKAHEAD", "KORGIS_QWEN_ADAPTIVE_PREFILL",
-                "KORGIS_QWEN_IO_PIPELINE", "KORGIS_QWEN_IO_WORKERS", "KORGIS_QWEN_BATCHED_UPLOAD", "KORGIS_QWEN_COMPACT_WAVES"}) {
+                "KORGIS_QWEN_IO_PIPELINE", "KORGIS_QWEN_IO_WORKERS", "KORGIS_QWEN_BATCHED_UPLOAD", "KORGIS_QWEN_COMPACT_WAVES", "KORGIS_QWEN_EVICTION"}) {
             if (std::getenv(name)) return 2;
         }
         const char * profile = std::getenv("LAB_QWEN_PROFILE");
@@ -323,6 +323,11 @@ int main(int argc, char ** argv) {
         else if (!std::strcmp(profile,"pipeline-batched-2w")) {
             workers = "2";
             if (setenv("KORGIS_QWEN_BATCHED_UPLOAD","1",1)) return 2;
+        }
+        else if (!std::strcmp(profile,"pipeline-age-2w") || !std::strcmp(profile,"pipeline-decay-2w")) {
+            if (!generate || probe_tokens || chunked || boundary_outputs) return 2;
+            workers = "2";
+            if (setenv("KORGIS_QWEN_EVICTION",!std::strcmp(profile,"pipeline-age-2w") ? "age" : "decay",1)) return 2;
         }
         else if (!std::strcmp(profile,"pipeline-4w")) workers = "4";
         else if (!std::strcmp(profile,"pipeline-2w-2g")) { cache_mib = 2048; workers = "2"; }
