@@ -1,14 +1,17 @@
 from pathlib import Path
 
+import pytest
 import yaml
 from benchmark_core import load_registry, preflight_models
 
 ROOT = Path(__file__).resolve().parents[1]
-KEY = "muse-glimmer-1.5-30b-q4k"
-SHA256 = "ded20b3bb3e98b9872a53e6e4c59b4b2e4c77d793c9559ac5c534d415addeb91"
 
 
-def test_muse_glimmer_registry_matches_official_text_artifact():
+@pytest.mark.parametrize("KEY, SHA256, size, source", [
+    ("muse-glimmer-1.5-30b-q4k", "ded20b3bb3e98b9872a53e6e4c59b4b2e4c77d793c9559ac5c534d415addeb91", 15_686_273_440, "meta-models/Muse-Glimmer-1.5-30B-GGUF"),
+    ("muse-glimmer-1.5-30b-q4k-lmstudio", "84af091514b304c0ca3aee7ab4dbb69e1ea83cc52e805ccb82e4a1b3c66b127c", 15_686_273_760, "lmstudio-community/Muse-Glimmer-1.5-30B-GGUF"),
+])
+def test_muse_glimmer_registry_matches_published_text_artifact(KEY, SHA256, size, source):
     registry = load_registry(ROOT / "models.yaml")
     item = registry.resolve(KEY)
     entry = yaml.safe_load(
@@ -19,7 +22,8 @@ def test_muse_glimmer_registry_matches_official_text_artifact():
     assert item.model.model_id == entry["model_id"] == "meta-models/Muse-Glimmer-1.5-30B"
     artifact = item.model.artifact
     assert artifact.quantization == entry["quantization"] == "Q4_K"
-    assert artifact.size_bytes == 15_686_273_440
+    assert artifact.size_bytes == size
+    assert artifact.metadata["source_repo"] == entry["lmstudio_path"] == source
     assert artifact.metadata["sha256"] == entry["sha256"] == SHA256
     assert artifact.metadata["filename"] == entry["filename"]
     assert entry["thinking_mode"] == "always"

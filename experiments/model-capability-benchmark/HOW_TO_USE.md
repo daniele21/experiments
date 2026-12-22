@@ -467,6 +467,27 @@ Review core reports, then rebuild the dashboard only from complete historical ru
 evidence and run the existing dashboard publication coverage gate against origin/main
 requiring muse-glimmer-1.5-30b-q4k. No automatic push to main.
 
+### LM Studio Community variant (separate benchmark identity)
+
+The [LM Studio Community GGUF](https://huggingface.co/lmstudio-community/Muse-Glimmer-1.5-30B-GGUF/blob/main/Muse-Glimmer-1.5-30B-INT4-Q4_K.gguf) has the same filename but a distinct published hash and byte size. Do not relabel or symlink it as the official Meta artifact. Its separate model key is `muse-glimmer-1.5-30b-q4k-lmstudio`. The existing file in the LM Studio cache is used directly, with no redownload.
+
+Stop the current Korgis server. From the repository root, with the compatible llama-server and registry overlay configured as above:
+
+```bash
+cd korgis
+uv run --frozen local-llm serve --model muse-glimmer-1.5-30b-q4k-lmstudio --enable-admin-api --no-download --port 1235
+```
+
+From another terminal, under experiments/model-capability-benchmark:
+
+```bash
+MODEL=muse-glimmer-1.5-30b-q4k-lmstudio CAMPAIGN=muse-glimmer15-lmstudio-v1 PROFILE=smoke bash scripts/run_muse_glimmer_benchmark.sh
+# Review the smoke reports before running core.
+MODEL=muse-glimmer-1.5-30b-q4k-lmstudio CAMPAIGN=muse-glimmer15-lmstudio-v1 PROFILE=core bash scripts/run_muse_glimmer_benchmark.sh
+```
+
+The launcher validates the publisher-specific SHA-256. Keep distinct campaign/model keys for different artifacts. The exact relationship between their tensor data and chat-template metadata has not been verified.
+
 ## 5. API models
 
 OpenAI:
