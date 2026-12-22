@@ -20,6 +20,7 @@ from benchmark_core import (
 from model_capability_bench.analytics.dashboard_build import build_dashboard
 from model_capability_bench.analytics.dashboard_export import export_dashboard_data
 from model_capability_bench.analytics.projector import project_results
+from model_capability_bench.live_monitor import add_arguments as add_watch_arguments, watch
 from model_capability_bench.reporting import (
     load_benchmark_report,
     load_reporting_config,
@@ -85,6 +86,9 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument("--root", type=Path, default=ROOT)
     sub = parser.add_subparsers(dest="command", required=True)
+
+    monitor = sub.add_parser("watch", help="Watch live benchmark progress and quality (read-only).")
+    add_watch_arguments(monitor)
 
     run = sub.add_parser("run", help="Execute a model × capability benchmark matrix.")
     run.add_argument("--models", default="all")
@@ -297,6 +301,9 @@ def _catalog_payload(bundle, command: str) -> Any:
 def main() -> int:
     args = build_parser().parse_args()
     root = args.root.resolve()
+
+    if args.command == "watch":
+        return watch(args, root)
 
     if args.command == "consolidate":
         output = args.output_dir or root / "results" / "runs" / args.run_id

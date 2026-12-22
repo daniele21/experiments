@@ -892,6 +892,46 @@ done
 The break is deliberate: if one vertical fails, inspect it before continuing the model
 campaign.
 
+### Live benchmark monitor (any MCB model)
+
+From the MCB directory, in a separate terminal:
+
+```bash
+uv run --frozen model-bench watch
+```
+
+By default, the monitor selects the most recently updated campaign and profile,
+then follows that campaign's newly announced runs. It reads events, state and
+evaluation evidence only; it does not invoke models, modify runs, build the
+dashboard, or stop inference. Ctrl+C exits the monitor alone.
+
+For a specific sequential five-capability campaign (including future, not yet
+announced runs), use:
+
+```bash
+uv run --frozen model-bench watch --campaign muse-glimmer15-lmstudio-v1 --full-suite
+```
+
+Use `--profile smoke`, `--profile core`, `--expect-capabilities cap1,cap2`,
+`--run-dir /path/to/custom/run` (repeatable), `--results-root /path/to/results`,
+`--interval 5`, or `--once` when needed. The default refresh is three seconds.
+Non-interactive output prints one snapshot. The standard five-capability
+expectation is opt-in; arbitrary single-capability or multi-model runs are not
+silently treated as full-suite campaigns.
+
+Rows are separated by model, capability and run ID. Progress uses latest case
+states (completed plus technical failures) and exact planned counts when
+announced, otherwise explicitly provisional suite counts. Scores use the
+capability's primary metric on the latest completed evaluation per case; missing
+metrics and unsupported reducers are unavailable, not zero. OOS detection uses
+the canonical evaluation reducer. Invalid evaluations are tracked separately;
+technical failures without evaluation are not accuracy observations. Last-10
+scores are computed on the most recent evaluated cases and are not comparable
+to a full benchmark. ETA is capability-specific after at least three measured
+completions. A partial or interrupted run does not become a completed benchmark
+or publication approval. Historical runs from a different suite version do
+not use the current suite's quality metric definitions.
+
 ## 13. Project after a completed core vertical
 
 Incremental projection:
