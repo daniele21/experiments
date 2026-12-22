@@ -17,3 +17,12 @@ def test_health_must_advertise_requested_controls():
         validate_runtime_reasoning({"reasoning_budget": 128}, health)
     with pytest.raises(ValueError, match="effort"):
         validate_runtime_reasoning({"reasoning_effort": "low"}, {})
+
+
+def test_numeric_strength_is_opt_in_and_cannot_mix_with_native_effort():
+    health = {"reasoning_controls": {"system_strength_values": [32, 64, 256, 512]}}
+    validate_runtime_reasoning({"reasoning_strength": 64}, health)
+    with pytest.raises(ValueError, match="strength"):
+        validate_runtime_reasoning({"reasoning_strength": 128}, health)
+    with pytest.raises(ValueError, match="not both"):
+        requested_reasoning({}, {"reasoning_strength": 64, "reasoning_effort": "medium"})

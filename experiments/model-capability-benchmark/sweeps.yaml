@@ -74,3 +74,12 @@ sweeps:
         reasoning_budget: 512
     dimensions:
       inference.reasoning_budget: [128, 256, 512]
+
+  reasoning-strength:
+    # Numeric conditioning, not token caps. Requires template opt-in.
+    strategy: one_at_a_time
+    baseline:
+      inference:
+        reasoning_strength: 512
+    dimensions:
+      inference.reasoning_strength: [32, 64, 256, 512]

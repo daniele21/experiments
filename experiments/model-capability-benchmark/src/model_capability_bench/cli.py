@@ -148,6 +148,7 @@ def build_parser() -> argparse.ArgumentParser:
     sweep.add_argument("--sweep", default="generation-sensitivity")
     reasoning_group = sweep.add_mutually_exclusive_group()
     reasoning_group.add_argument("--reasoning-efforts", help="Comma-separated supported levels; first is baseline.")
+    reasoning_group.add_argument("--reasoning-strengths", help="Comma-separated numeric conditioning values; first is baseline.")
     reasoning_group.add_argument("--reasoning-budgets", help="Comma-separated token budgets; first is baseline.")
     sweep.add_argument("--capabilities", default="all")
     sweep.add_argument("--profile")
@@ -512,9 +513,10 @@ def main() -> int:
             if args.cache_dir is not None
             else defaults.cache_dir
         )
-        custom = args.reasoning_efforts or args.reasoning_budgets
+        custom = args.reasoning_efforts or args.reasoning_budgets or args.reasoning_strengths
         if custom:
-            dimension = "reasoning_effort" if args.reasoning_efforts else "reasoning_budget"
+            dimension = ("reasoning_effort" if args.reasoning_efforts else
+                         "reasoning_strength" if args.reasoning_strengths else "reasoning_budget")
             sweep_id = dimension.replace("_", "-")
             if args.sweep not in ("generation-sensitivity", sweep_id):
                 raise ValueError("Reasoning values conflict with the selected sweep")
@@ -522,7 +524,7 @@ def main() -> int:
             values = [value.strip() for value in custom.split(",") if value.strip()]
             if not values:
                 raise ValueError("Provide at least one reasoning value")
-            if dimension == "reasoning_budget":
+            if dimension in {"reasoning_budget", "reasoning_strength"}:
                 values = [int(value) for value in values]
             sweep_spec = load_sweep(root, sweep_id)
             sweep_spec = replace(

@@ -46,3 +46,9 @@ def test_reasoning_sweeps_are_separate_and_keep_completion_cap_independent():
     budget = expand_sweep(load_sweep(ROOT, "reasoning-budget"))
     assert {p.inference_config["reasoning_budget"] for p in budget} == {128, 256, 512}
     assert all(p.inference_config["max_output_tokens"] == 2048 for p in budget)
+
+
+def test_numeric_strength_sweep_settings():
+    points = expand_sweep(load_sweep(ROOT, "reasoning-strength"))
+    assert {p.inference_config["reasoning_strength"] for p in points} == {32, 64, 256, 512}
+    assert [p.inference_config["reasoning_strength"] for p in points if p.is_baseline] == [512]

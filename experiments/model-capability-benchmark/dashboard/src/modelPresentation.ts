@@ -19,10 +19,15 @@ export function familyPresentation(family:string|null|undefined,key:string):{nam
 // Explicit registry keys: do not infer thinking or quantization from arbitrary suffixes.
 export function modelPresentation(key: string, family?: string | null): ModelPresentation {
   // The original LM Studio artifact pins the native XHigh template default.
-  const muse = key.match(/^muse-glimmer-1\.5-30b-q4k-lmstudio(?:-thinking-(low|medium|high))?$/);
+  const muse = key.match(/^muse-glimmer-1\.5-30b-q4k-lmstudio(?:-thinking-(low-32|medium-64|low|medium|high))?$/);
   if (muse) {
-    const mode = muse[1] ? muse[1][0].toUpperCase()+muse[1].slice(1) : "XHigh";
-    return {name:"Muse Glimmer 1.5 30B", mode, label:"Muse Glimmer 1.5 30B · Thinking "+mode+(muse[1]?"":" (default)"), group:"Muse Glimmer 1.5 30B",color:"#7c3aed",runtime:"Korgis · Q4_K",historical:false};
+    const preset: Record<string,[string,string]> = {
+      "low-32": ["Low","Thinking Low (32)"], "medium-64": ["Medium","Thinking Medium (64)"],
+      low: ["Low","Native Low (8)"], medium: ["Medium","Native Medium (32)"],
+      high: ["High","Thinking High (256)"], xhigh: ["XHigh","Thinking XHigh (512, default)"],
+    };
+    const [mode, label] = preset[muse[1] ?? "xhigh"];
+    return {name:"Muse Glimmer 1.5 30B", mode, label:"Muse Glimmer 1.5 30B · "+label, group:"Muse Glimmer 1.5 30B",color:"#7c3aed",runtime:"Korgis · Q4_K",historical:false};
   }
   const paired35 = key.match(/^qwen3\.5-(0\.8|2|4|9)b-q4km-compare-(off|on)$/);
   if (paired35) {

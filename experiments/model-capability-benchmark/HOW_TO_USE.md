@@ -1435,3 +1435,26 @@ For a model that supports a different set of levels, use
 `--sweep reasoning-effort`. For supported hard-budget runtimes use
 `--reasoning-budgets 512,256,128`. These options select the corresponding
 sweep automatically.
+
+#### Custom Muse reasoning scale (32 / 64 / 256 / 512)
+
+The experiment-specific labels are Low=32, Medium=64, High=256 and XHigh=512.
+These are numeric conditioning values, not hard reasoning-token limits.
+The embedded LM Studio template recognizes an explicit `Reasoning strength:`
+system instruction and suppresses its default. Rendering the exact pinned
+template for a plain text/JSON-object request confirms that the explicit
+32, 256 and 512 directives produce identical prompts to native medium, high
+and xhigh respectively. 64 is a custom experimental value, not a native preset;
+its effect on generated reasoning length and accuracy is not yet measured.
+
+```bash
+uv run --frozen model-bench sweep --model muse-glimmer-1.5-30b-q4k-lmstudio \
+  --reasoning-strengths 512,32,64,256 --profile smoke \
+  --run-group muse-strength-smoke-v1 --progress
+```
+
+For canonical leaderboard runs use model keys ending in
+`-thinking-low-32`, `-thinking-medium-64`, or the existing `-thinking-high`.
+The original XHigh benchmark and legacy native low=8, native medium=32 keys
+remain intact; their display names distinguish them from the custom scale.
+Restart Korgis after updating the pinned submodule to advertise numeric controls.

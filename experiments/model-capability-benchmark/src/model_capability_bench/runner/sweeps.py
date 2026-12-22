@@ -11,7 +11,7 @@ import yaml
 
 _INFERENCE_KEYS = {
     "temperature", "max_output_tokens", "seed", "stop",
-    "top_p", "top_k", "min_p", "repeat_penalty", "reasoning_effort", "reasoning_budget",
+    "top_p", "top_k", "min_p", "repeat_penalty", "reasoning_effort", "reasoning_budget", "reasoning_strength",
 }
 _RUNTIME_KEYS = {
     "backend", "ctx_size", "max_kv_size", "n_gpu_layers", "n_threads",
@@ -67,6 +67,12 @@ def _validate_config(namespace: str, config: dict[str, Any]) -> None:
 
     if "reasoning_effort" in config and config["reasoning_effort"] not in ("minimal", "low", "medium", "high", "xhigh"):
         raise ValueError("inference.reasoning_effort must be minimal, low, medium, high or xhigh")
+    if "reasoning_strength" in config:
+        strength = config["reasoning_strength"]
+        if type(strength) is not int or strength <= 0:
+            raise ValueError("inference.reasoning_strength must be a positive integer")
+        if "reasoning_effort" in config:
+            raise ValueError("Choose reasoning effort or numeric strength, not both")
     if "reasoning_budget" in config:
         budget = config["reasoning_budget"]
         if type(budget) is not int or budget < 0:
@@ -174,7 +180,7 @@ def expand_sweep(spec: SweepSpec) -> tuple[SweepPoint, ...]:
         spec,
         inference=dict(spec.baseline_inference),
         runtime=dict(spec.baseline_runtime),
-        label="baseline" + "".join(f" · {k}={v}" for k, v in spec.baseline_inference.items() if k in {"reasoning_effort", "reasoning_budget"}),
+        label="baseline" + "".join(f" · {k}={v}" for k, v in spec.baseline_inference.items() if k in {"reasoning_effort", "reasoning_budget", "reasoning_strength"}),
         changed_dimension=None,
         is_baseline=True,
     )

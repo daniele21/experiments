@@ -149,7 +149,7 @@ class OpenAICompatibleJsonProvider:
                 if not isinstance(controls, Mapping):
                     raise ValueError("chat_controls must be a mapping")
                 allowed = {"think", "reasoning_effort", "presence_penalty",
-                           "enable_thinking", "show_thinking", "reasoning_budget"}
+                           "enable_thinking", "show_thinking", "reasoning_budget", "reasoning_strength"}
                 if set(controls) - allowed:
                     raise ValueError("Unsupported comparison chat control")
                 extra = dict(kwargs.get("extra_body", {}))

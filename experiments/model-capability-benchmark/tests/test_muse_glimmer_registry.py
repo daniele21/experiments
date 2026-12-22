@@ -59,3 +59,16 @@ def test_reasoning_arms_share_artifact_and_runtime_without_relabeling_baseline()
         assert arm.effective_model_id == base.effective_model_id
         assert arm.model.artifact == base.model.artifact
         assert arm.model.metadata["chat_controls"] == {"reasoning_effort": level}
+
+
+def test_custom_strength_arms_share_artifact_and_keep_native_arms_immutable():
+    registry = load_registry(ROOT / "models.yaml")
+    key = "muse-glimmer-1.5-30b-q4k-lmstudio"
+    base = registry.resolve(key)
+    for level, strength in (("low", 32), ("medium", 64)):
+        arm = registry.resolve(f"{key}-thinking-{level}-{strength}")
+        assert arm.effective_model_id == base.effective_model_id
+        assert arm.model.artifact == base.model.artifact
+        assert arm.model.metadata["chat_controls"] == {"reasoning_strength": strength}
+        native = registry.resolve(f"{key}-thinking-{level}")
+        assert native.model.metadata["chat_controls"] == {"reasoning_effort": level}

@@ -467,3 +467,14 @@ def test_muse_explicit_arm_forwards_effort_and_keeps_runtime_id():
     assert call["model"] == "muse-glimmer-1.5-30b-q4k-lmstudio"
     assert result.valid
     assert result.metadata["reasoning_effort_requested"] == "low"
+
+
+def test_muse_numeric_strength_arm_forwards_numeric_control():
+    model = load_capability_suite(ROOT).models.resolve("muse-glimmer-1.5-30b-q4k-lmstudio-thinking-medium-64")
+    provider = build_inference_provider(model, {"KORGIS_BASE_URL": "http://korgis.test/v1"})
+    result = provider.generate(InferenceRequest(request_id="r", input="hello"))
+    call = _FakeOpenAI.instances[-1].chat_calls[0]
+    assert call["extra_body"]["reasoning_strength"] == 64
+    assert "reasoning_effort" not in call["extra_body"]
+    assert result.valid
+    assert result.metadata["reasoning_strength_requested"] == 64
