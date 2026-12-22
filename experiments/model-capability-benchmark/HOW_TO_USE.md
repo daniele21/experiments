@@ -422,6 +422,51 @@ versions and generation budgets; native reasoning and runtime build differences
 remain relevant when comparing efficiency. Results are not assumed to exist before
 actual inference finishes.
 
+## 4f. Meta Muse Glimmer 1.5 30B (official INT4 Q4_K)
+
+[Model card](https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B) ·
+[Exact GGUF](https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-GGUF/blob/main/Muse-Glimmer-1.5-30B-INT4-Q4_K.gguf).
+The official language-model artifact is 15,686,273,440 bytes. Model card total
+parameters are 29.6B including the perception encoder; MCB runs text only.
+No mmproj or DFlash drafter is loaded for the canonical baseline. A subsequent
+speculative-decoding comparison needs a distinct execution lineage.
+Use an upstream llama-server b13501 or newer (conservative floor after
+[1.5 support](https://github.com/ggml-org/llama.cpp/pull/35153)).
+This profile retains native template reasoning, not a purported thinking-off mode.
+Meta documents xhigh as the template default; confirm actual behavior at smoke.
+The benchmark keeps the existing deterministic sampling and output budgets.
+
+Download only the exact text artifact if absent (requires sufficient free disk):
+```bash
+MODEL_DIR="$HOME/.lmstudio/models/meta-models/Muse-Glimmer-1.5-30B-GGUF"
+mkdir -p "$MODEL_DIR"
+hf download meta-models/Muse-Glimmer-1.5-30B-GGUF Muse-Glimmer-1.5-30B-INT4-Q4_K.gguf --local-dir "$MODEL_DIR"
+shasum -a 256 "$MODEL_DIR/Muse-Glimmer-1.5-30B-INT4-Q4_K.gguf"
+# Expected: ded20b3bb3e98b9872a53e6e4c59b4b2e4c77d793c9559ac5c534d415addeb91
+```
+
+With other inference servers stopped, from the experiments repository root:
+```bash
+export LOCAL_LLM_REGISTRY_PATHS="$PWD/experiments/model-capability-benchmark/korgis-muse-glimmer.yaml"
+export KORGIS_CONTROL_TIMEOUT_SECONDS=660
+cd korgis
+uv run --frozen local-llm serve --model muse-glimmer-1.5-30b-q4k --enable-admin-api --no-download --port 1235
+```
+
+From another terminal, under experiments/model-capability-benchmark:
+```bash
+uv sync --extra dev
+CAMPAIGN=muse-glimmer15-v1 PROFILE=smoke bash scripts/run_muse_glimmer_benchmark.sh
+# Inspect all five scratch reports before proceeding.
+CAMPAIGN=muse-glimmer15-v1 PROFILE=core bash scripts/run_muse_glimmer_benchmark.sh
+```
+
+If native reasoning truncates an answer, record it; do not silently change the
+canonical token budgets. Reuse an explicit campaign identifier when resuming.
+Review core reports, then rebuild the dashboard only from complete historical run
+evidence and run the existing dashboard publication coverage gate against origin/main
+requiring muse-glimmer-1.5-30b-q4k. No automatic push to main.
+
 ## 5. API models
 
 OpenAI:
