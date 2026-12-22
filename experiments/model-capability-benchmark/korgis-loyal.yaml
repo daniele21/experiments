@@ -15,7 +15,8 @@ models:
       ctx_size: 8192
       startup_timeout: 600
       max_concurrent_requests: 1
-      n_gpu_layers: -1
+      llama_server_gpu_layers: all
+      llama_server_fit: false
       default_temperature: 0.0
       enable_thinking: false
       show_thinking: false
@@ -36,7 +37,8 @@ models:
       ctx_size: 8192
       startup_timeout: 600
       max_concurrent_requests: 1
-      n_gpu_layers: -1
+      llama_server_gpu_layers: all
+      llama_server_fit: false
       default_temperature: 0.0
       enable_thinking: true
       show_thinking: false

@@ -24,6 +24,8 @@ def test_loyal_registry_matches_dedicated_korgis_overlay(key, thinking):
     assert item.model.metadata["chat_controls"]["enable_thinking"] is thinking
     assert entry["params"]["enable_thinking"] is thinking
     assert entry["params"]["llama_server_bin_env"] == "LOYAL_LLAMA_SERVER_BIN"
+    assert entry["params"]["llama_server_gpu_layers"] == "all"
+    assert entry["params"]["llama_server_fit"] is False
     assert entry["params"]["ctx_size"] == 8192
     assert entry["params"]["max_concurrent_requests"] == 1
     assert preflight_models(registry, registry.select(model_keys=[key]),

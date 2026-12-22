@@ -62,6 +62,8 @@ export LOYAL_LLAMA_SERVER_BIN="$HOME/Personal/runtime/llama.cpp-loyal-metal/buil
   -p "Return the capital of Italy in one word."
 ```
 
+Korgis uses the `llama_server_gpu_layers` setting, not legacy `n_gpu_layers`, for its managed subprocess. The overlay requests `all` and disables automatic fitting so context and placement are not silently changed. The pinned Korgis also checks a parseable version/build and requires build 10621 or later by default; `--version` must be accepted. If newer CLI flags or chat-template parsing cannot pass the smoke, investigate the adapter rather than permitting an unvalidated runtime.
+
 Inspect the startup log for Metal device, TQ1_0 offload and CPU fallbacks.
 A process that starts, or GPU layers reported offloaded, does not establish
 that all ternary matmuls use Metal or that the Hadamard transform is correct.
