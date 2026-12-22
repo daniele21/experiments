@@ -721,6 +721,54 @@ models:
       - q4
       - 4b
 
+  loyal-6gb:
+    model_id: LoyalAI/loyal-6gb
+    runtime_model_id: loyal-6gb
+    runtime: korgis-local
+    family: loyal
+    parameters_b: 26.9
+    artifact:
+      format: gguf
+      quantization: TQ1_0
+      size_bytes: 6163839520
+      metadata:
+        sha256: "fd6c4ab8bad7bd626b70c14fe139818b2501c54ced96130672afc01aed8ec079"
+        source_repo: LoyalAI/loyal-6gb
+        filename: loyal-6gb.gguf
+        resolved_by: korgis-model-registry
+        required_runtime: loyal-explicit-post-llama.cpp
+        decoder_quantization: TQ1_0
+        output_quantization: Q3_K
+        embedding_quantization: Q2_K
+    metadata:
+      reasoning_policy: thinking-off
+      chat_controls: {enable_thinking: false, show_thinking: false}
+    tags: [local, open-weight, loyal, ternary, qwen3.8, 27b, tq1_0]
+
+  loyal-6gb-thinking:
+    model_id: LoyalAI/loyal-6gb
+    runtime_model_id: loyal-6gb-thinking
+    runtime: korgis-local
+    family: loyal
+    parameters_b: 26.9
+    artifact:
+      format: gguf
+      quantization: TQ1_0
+      size_bytes: 6163839520
+      metadata:
+        sha256: "fd6c4ab8bad7bd626b70c14fe139818b2501c54ced96130672afc01aed8ec079"
+        source_repo: LoyalAI/loyal-6gb
+        filename: loyal-6gb.gguf
+        resolved_by: korgis-model-registry
+        required_runtime: loyal-explicit-post-llama.cpp
+        decoder_quantization: TQ1_0
+        output_quantization: Q3_K
+        embedding_quantization: Q2_K
+    metadata:
+      reasoning_policy: thinking-on
+      chat_controls: {enable_thinking: true, show_thinking: false}
+    tags: [local, open-weight, loyal, ternary, qwen3.8, 27b, tq1_0, thinking-on]
+
   ternary-bonsai2-27b-ptq1:
     model_id: prism-ml/Ternary-Bonsai-2-27B-gguf
     runtime_model_id: ternary-bonsai2-27b-ptq1
