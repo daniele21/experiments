@@ -7,11 +7,10 @@ it supports the Qwen architecture and TQ1_0 Metal matmul.
 Sources: [model card](https://huggingface.co/LoyalAI/loyal-6gb),
 [Metal TQ1_0 PR #35093](https://github.com/ggml-org/llama.cpp/pull/35093).
 
-The MCB registry contains two aliases for the same exact artifact and a
-model-specific Korgis overlay. The pinned Korgis revision already resolves
-`llama_server_bin_env` and forwards `enable_thinking` using
-`chat_template_kwargs`. No Korgis core or submodule change is needed for
-this pilot. Korgis integration is not yet a runtime validation.
+Korgis owns the model profiles and the opt-in `loyal-metal-v1` runtime recipe.
+The MCB registry contains two aliases for the same exact artifact, routed through
+the pinned Korgis submodule. No external runtime environment variable or model
+registry overlay is needed. Native preparation is not proof of correct inference.
 
 ## 1. Check the original artifact (on Mac)
 
@@ -27,48 +26,28 @@ cat runtime/llama-cpp-base-commit.txt
 If absent, download the official repository with `hf download LoyalAI/loyal-6gb --local-dir "$MODEL_DIR"`.
 Do not silently substitute a different checkpoint or repacked artifact.
 
-## 2. Build an isolated runtime
+## 2. Prepare the dedicated runtime through Korgis
 
-First attempt the merged Metal commit (the PR reports tests with Loyal and
-the publisher patch). The patch is from an older base; whether it applies
-cleanly to the merged commit must be verified. Do not ignore a failed patch.
-Do not replace Homebrew llama.cpp or the existing PrismML / Korgis runtime.
+From the experiments checkout, initialize the exact pinned Korgis revision:
 
 ```bash
-MODEL_DIR="$HOME/.lmstudio/models/LoyalAI/loyal-6gb"
-mkdir -p "$HOME/Personal/runtime"
-cd "$HOME/Personal/runtime"
-git clone https://github.com/ggml-org/llama.cpp.git llama.cpp-loyal-metal
-cd llama.cpp-loyal-metal
-git checkout --detach 8f504eec6c21bf13002fb32ffde8996deb14744f
-git apply --check "$MODEL_DIR/runtime/llama-cpp-explicit-post.patch" &&
-git apply "$MODEL_DIR/runtime/llama-cpp-explicit-post.patch" &&
-cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DGGML_METAL=ON -DGGML_CUDA=OFF &&
-cmake --build build --parallel 8 --target llama-server llama-cli
+cd "$HOME/Personal/experiments"
+git switch experiment/loyal-6gb-mcb
+git pull --ff-only
+git submodule update --init korgis
+cd korgis
+uv run --frozen local-llm runtime prepare loyal-6gb
+uv run --frozen local-llm runtime status loyal-6gb
 ```
 
-If the patch does not apply or build fails, stop and retain the output:
-port/review the patch before attempting a Metal claim. For a separate CPU-only
-correctness control, use a **different** clone, check out the exact
-publisher base commit in `runtime/llama-cpp-base-commit.txt`, apply the same
-patch, build with Metal disabled and run with GPU layers 0. Do not publish
-that control as Metal efficiency evidence.
-
-```bash
-export LOYAL_LLAMA_SERVER_BIN="$HOME/Personal/runtime/llama.cpp-loyal-metal/build/bin/llama-server"
-"$LOYAL_LLAMA_SERVER_BIN" --version
-"$HOME/Personal/runtime/llama.cpp-loyal-metal/build/bin/llama-cli" \
-  -m "$MODEL_DIR/loyal-6gb.gguf" -c 8192 -ngl 99 -n 32 \
-  -p "Return the capital of Italy in one word."
-```
-
-Korgis uses the `llama_server_gpu_layers` setting, not legacy `n_gpu_layers`, for its managed subprocess. The overlay requests `all` and disables automatic fitting so context and placement are not silently changed. The pinned Korgis also checks a parseable version/build and requires build 10621 or later by default; `--version` must be accepted. If newer CLI flags or chat-template parsing cannot pass the smoke, investigate the adapter rather than permitting an unvalidated runtime.
-
-Inspect the startup log for Metal device, TQ1_0 offload and CPU fallbacks.
-A process that starts, or GPU layers reported offloaded, does not establish
-that all ternary matmuls use Metal or that the Hadamard transform is correct.
-Check predictable independent prompts and compare CPU/Metal results when
-possible. Record the runtime source revision, patch hash and binary version.
+Preparation is explicit and idempotent. Korgis verifies the publisher patch's
+pinned SHA-256, checks out the pinned upstream Metal commit, disables CUDA and
+excludes only the publisher CUDA hunks that no longer apply to upstream.
+All remaining hunks must apply exactly. The dedicated verified executable
+is published in `~/.local-llm/runtimes/`; stock llama.cpp and the PrismML
+runtime are not changed. The thinking profile shares this cache.
+If preparation fails, stop and inspect the output. Do not start a benchmark
+using the stock binary, or treat a successful build as evidence of Metal correctness.
 
 ## 3. Serve via Korgis
 
@@ -77,8 +56,7 @@ In a new Mac terminal:
 
 ```bash
 cd "$HOME/Personal/experiments/korgis"
-export LOCAL_LLM_REGISTRY_PATHS="$HOME/Personal/experiments/experiments/model-capability-benchmark/korgis-loyal.yaml"
-export LOYAL_LLAMA_SERVER_BIN="$HOME/Personal/runtime/llama.cpp-loyal-metal/build/bin/llama-server"
+uv run --frozen local-llm runtime status loyal-6gb
 uv run --frozen local-llm serve --model loyal-6gb \
   --enable-admin-api --no-download --port 1235
 ```
@@ -93,7 +71,7 @@ curl -fsS http://127.0.0.1:1235/v1/chat/completions \
   -d '{"model":"loyal-6gb","messages":[{"role":"user","content":"Return JSON with answer equal to 42."}],"temperature":0,"max_tokens":128,"enable_thinking":false,"response_format":{"type":"json_object"}}'
 ```
 
-Confirm nonempty final answer and no thinking leakage. If this fails, inspect
+Confirm nonempty final answer and no thinking leakage. Inspect actual Metal offload, CPU fallbacks and the path-free runtime identity; a build or startup alone is not performance evidence. If this fails, inspect
 the Korgis and llama-server logs; do not start a benchmark of failed requests.
 
 ## 4. MCB smoke (12 structured-output cases)

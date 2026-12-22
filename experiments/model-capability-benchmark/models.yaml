@@ -736,7 +736,7 @@ models:
         source_repo: LoyalAI/loyal-6gb
         filename: loyal-6gb.gguf
         resolved_by: korgis-model-registry
-        required_runtime: loyal-explicit-post-llama.cpp
+        required_runtime: loyal-metal-v1
         decoder_quantization: TQ1_0
         output_quantization: Q3_K
         embedding_quantization: Q2_K
@@ -760,7 +760,7 @@ models:
         source_repo: LoyalAI/loyal-6gb
         filename: loyal-6gb.gguf
         resolved_by: korgis-model-registry
-        required_runtime: loyal-explicit-post-llama.cpp
+        required_runtime: loyal-metal-v1
         decoder_quantization: TQ1_0
         output_quantization: Q3_K
         embedding_quantization: Q2_K
