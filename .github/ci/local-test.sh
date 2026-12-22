@@ -14,3 +14,16 @@ python3 -m compileall -q \
   python3 -m unittest discover -s tests -v
   python3 native/llama-cpp/scripts/native/run_expert_reader_smoke.py
 )
+
+# One-shot contract check for exact MCB/Korgis pin; no models or inference.
+git submodule update --init --depth 1 korgis
+expected="$(git ls-tree HEAD korgis | awk '{print $3}')"
+actual="$(git -C korgis rev-parse HEAD)"
+[[ "$actual" == "$expected" ]] || { echo "Korgis submodule does not match pinned commit"; exit 2; }
+command -v uv >/dev/null
+scratch="$(mktemp -d "${RUNNER_TEMP:-/tmp}/loyal-mcb-contract.XXXXXX")"
+trap 'rm -rf "$scratch"' EXIT
+export UV_PROJECT_ENVIRONMENT="$scratch/venv"
+cd experiments/model-capability-benchmark
+uv run --frozen --extra dev pytest -q tests/test_loyal_registry.py
+uv run --frozen model-bench validate-config --models loyal-6gb,loyal-6gb-thinking
