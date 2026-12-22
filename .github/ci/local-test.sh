@@ -26,4 +26,4 @@ trap 'rm -rf "$scratch"' EXIT
 export UV_PROJECT_ENVIRONMENT="$scratch/venv"
 cd experiments/model-capability-benchmark
 uv run --frozen --extra dev pytest -q tests/test_loyal_registry.py
-uv run --frozen model-bench validate-config --models loyal-6gb,loyal-6gb-thinking
+KORGIS_BASE_URL=http://127.0.0.1:1235/v1 uv run --frozen model-bench validate-config --models loyal-6gb,loyal-6gb-thinking
