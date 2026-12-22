@@ -19,7 +19,9 @@ def test_muse_glimmer_registry_matches_published_text_artifact(KEY, SHA256, size
     )["models"][KEY]
     assert item.runtime.lifecycle == "managed"
     assert item.effective_model_id == KEY
-    assert item.model.model_id == entry["model_id"] == "meta-models/Muse-Glimmer-1.5-30B"
+    assert item.model.model_id == "meta-models/Muse-Glimmer-1.5-30B"
+    expected_alias = source if KEY.endswith("-lmstudio") else item.model.model_id
+    assert entry["model_id"] == expected_alias
     artifact = item.model.artifact
     assert artifact.quantization == entry["quantization"] == "Q4_K"
     assert artifact.size_bytes == size
@@ -33,3 +35,14 @@ def test_muse_glimmer_registry_matches_published_text_artifact(KEY, SHA256, size
     assert item.model.metadata["speculative_decoding"] is False
     assert preflight_models(registry, registry.select(model_keys=[KEY]),
                             {"KORGIS_BASE_URL": "http://127.0.0.1:1235/v1"}).ok
+
+
+def test_korgis_muse_glimmer_aliases_are_unique():
+    # Mirror the pinned Korgis registry invariant: both map keys and model_id
+    # values are aliases and must have exactly one owner.
+    entries = yaml.safe_load((ROOT / "korgis-muse-glimmer.yaml").read_text())["models"]
+    aliases = {}
+    for key, entry in entries.items():
+        for alias in {key, entry.get("model_id", key)}:
+            assert alias not in aliases or aliases[alias] == key, alias
+            aliases[alias] = key

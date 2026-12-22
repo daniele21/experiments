@@ -22,7 +22,8 @@ models:
     tags: [local, open-weight, dense, reasoning, local-benchmark]
 
   muse-glimmer-1.5-30b-q4k-lmstudio:
-    model_id: meta-models/Muse-Glimmer-1.5-30B
+    # Korgis model_id is an alias and must be unique across the merged registry.
+    model_id: lmstudio-community/Muse-Glimmer-1.5-30B-GGUF
     filename: Muse-Glimmer-1.5-30B-INT4-Q4_K.gguf
     lmstudio_path: lmstudio-community/Muse-Glimmer-1.5-30B-GGUF
     path: "~/.lmstudio/models/lmstudio-community/Muse-Glimmer-1.5-30B-GGUF/Muse-Glimmer-1.5-30B-INT4-Q4_K.gguf"
