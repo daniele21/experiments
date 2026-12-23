@@ -47,6 +47,8 @@ STAGE="$(mktemp -d "$(dirname "$DEST")/.qwen-candidate.XXXXXXXX")"
 python3 "$DIR/native/run_expert_reader_smoke.py"
 bash "$DIR/apply_qwen4_cache_pread_candidate.sh" "$SOURCE"
 cp "$ROOT/tests/native/qwen4_file_only_smoke.cpp" "$SOURCE/src/korgis-file-only-smoke.cpp"
+cp "$ROOT/tests/native/ggml_bank_migration_smoke.h" "$SOURCE/src/korgis-ggml-bank-migration-smoke.h"
+cp "$ROOT/../../prototypes/bank_resize_transaction.h" "$SOURCE/src/korgis-bank-resize-transaction.h"
 cp "$DIR/native/qwen4_candidate_fit.cpp" "$SOURCE/src/korgis-qwen4-candidate-fit.cpp"
 cat >> "$SOURCE/src/CMakeLists.txt" <<'CMAKE'
 
