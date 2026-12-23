@@ -169,6 +169,10 @@ def build_parser() -> argparse.ArgumentParser:
     sweep.add_argument("--run-group", required=True)
     sweep.add_argument("--output-root", type=Path)
     sweep.add_argument("--cache-dir", type=Path)
+    sweep.add_argument(
+        "--max-consecutive-failures", type=int, default=10,
+        help="Abort a capability after N consecutive failures or invalid outputs (0 disables).",
+    )
     sweep.add_argument("--plan-only", action="store_true")
     sweep.add_argument(
         "--progress",
@@ -598,6 +602,7 @@ def main() -> int:
                 seed=seed,
                 resume=defaults.resume,
                 retry_failures=defaults.retry_failures,
+                max_consecutive_failures=args.max_consecutive_failures or None,
                 run_id=identity.run_id,
                 configuration_id=point.configuration_id,
                 inference_config=point.inference_config,
