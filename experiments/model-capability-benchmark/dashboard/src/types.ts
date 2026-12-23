@@ -57,6 +57,7 @@ export interface CapabilityCell {
   task_id: string;
   profile: string;
   sample_count: number;
+  status?: string;
   failure_count: number;
   primary_metric: string;
   primary_value: number | null;
@@ -298,6 +299,7 @@ export interface OverviewPayload {
   runs: Array<Record<string, unknown>>;
   decision?: DecisionPayload;
   frontier?: FrontierPayload;
+  comparison_scopes?: Record<"core" | "advanced", ComparisonScope>;
   sensitivity?: SensitivityPayload;
 }
 
@@ -430,4 +432,37 @@ export interface RunPayload {
     first_at: string;
     last_at: string;
   }>;
+}
+
+export interface ComparisonCoverage {
+  model_signature: string;
+  model_key: string;
+  eligible: boolean;
+  matched_capabilities: number;
+  expected_capabilities: number;
+  issues: Array<{capability_id: string; reason: string; observed?: number; expected?: number}>;
+}
+
+export interface BinaryEvidence {
+  model_signature: string;
+  model_key: string;
+  capability_id: string;
+  benchmark_signature: string;
+  metric: string;
+  metric_matches_primary: boolean;
+  outcomes: Record<string, number>;
+  ci95: [number, number] | null;
+  difficulty: Array<{difficulty: string; n: number; score: number; ci95: [number, number] | null}>;
+}
+
+export interface ComparisonScope {
+  scope: 'core' | 'advanced';
+  profile: string;
+  expected_cases: Record<string, number>;
+  benchmark_signatures: Record<string, string>;
+  coverage: ComparisonCoverage[];
+  decision: DecisionPayload;
+  frontier: FrontierPayload;
+  binary_evidence: BinaryEvidence[];
+  legacy_snapshot?: boolean;
 }

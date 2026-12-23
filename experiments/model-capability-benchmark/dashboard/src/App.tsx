@@ -3,6 +3,7 @@ import { capabilityPayloads } from './data';
 import { usePathname } from './router';
 import { Shell } from './components/Shell';
 import { DatasetCatalogPage } from './components/DatasetGuide';
+import { MethodologyPage } from './pages/MethodologyPage';
 import { OverviewPage } from './pages/OverviewPage';
 import { FrontierPage, SensitivityPage } from './pages/ExperimentPages';
 import { ExecutivePage, type ExecutiveView } from './pages/ExecutivePages';
@@ -33,6 +34,8 @@ export function App() {
   let page: ReactNode;
   if (pathname === '/' || pathname === '/overview') {
     page = <OverviewPage />;
+  } else if (pathname === '/benchmarks') {
+    page = <MethodologyPage />;
   } else if (pathname === '/executive') {
     page = <ExecutivePage view="scorecard" />;
   } else if (executiveMatch) {

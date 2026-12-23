@@ -1,3 +1,4 @@
+import { legacyScopes } from './comparisonScopes';
 import overviewFixture from './data/overview.fixture.json';
 import capabilityFixture from './data/structured-output.fixture.json';
 import type {
@@ -20,8 +21,14 @@ declare global {
   }
 }
 
-export const overview =
+export const rawOverview =
   (window.__MCB_DASHBOARD_DATA__?.overview ?? window.__MCB_OVERVIEW__ ?? overviewFixture) as OverviewPayload;
+
+export const comparisonScopes = rawOverview.comparison_scopes ?? legacyScopes(rawOverview);
+// Fixture-only demo retains the embedded example; live published evidence uses aligned cohorts.
+export const overview: OverviewPayload = rawOverview.fixture ? rawOverview : {
+  ...rawOverview, decision: comparisonScopes.core.decision, frontier: comparisonScopes.core.frontier,
+};
 
 export const capability =
   (window.__MCB_DASHBOARD_DATA__?.capabilities['structured-output']

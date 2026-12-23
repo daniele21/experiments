@@ -10,7 +10,7 @@ import {
   Star,
   TrendingUp,
 } from 'lucide-react';
-import { overview } from '../data';
+import { overview, comparisonScopes } from '../data';
 import type {
   FrontierPoint,
   SensitivityPoint,
@@ -320,7 +320,14 @@ function downloadFrontierCsv(points: FrontierPoint[], metric: FrontierMetric) {
 }
 
 export function FrontierPage() {
-  const payload = overview.frontier;
+  const [scope,setScope]=useState<'core'|'advanced'>(()=>currentQuery().get('scope')==='advanced'?'advanced':'core');
+  return <><div className="frontier-filter-bar"><label>Benchmark suite <select
+    value={scope} onChange={e=>{const next=e.target.value as 'core'|'advanced';setScope(next);updateQuery({scope:next,family:null});}}>
+    <option value="core">Core · 468 cases</option><option value="advanced">Advanced · 300 cases</option></select></label></div>
+    <FrontierContent key={scope} scope={scope}/></>;
+}
+function FrontierContent({scope}:{scope:'core'|'advanced'}) {
+  const payload = scope==='core' ? overview.frontier : comparisonScopes.advanced.frontier;
   const [thinking, setThinking] = useState<ThinkingMode>('all');
   const [clean,setClean]=useState(()=>currentQuery().get('clean')==='1');
   const [headline,setHeadline]=useState(()=>currentQuery().get('headline')??'');
@@ -431,7 +438,7 @@ export function FrontierPage() {
       <PageHeader
         eyebrow="Local deployment frontier"
         title="Pareto Frontier"
-        description="Find the best measured trade-offs between quality and response time. Change the horizontal axis to explore model size or memory."
+        description={scope.toUpperCase()+" · Complete aligned benchmark configurations only. Change the horizontal axis to explore model size or memory."}
         actions={
           <div className="frontier-header-kpis">
             <button type="button" className="frontier-download" onClick={()=>{setClean(true);updateQuery({clean:"1",metric,family:family==="all"?null:family})}}>Clean 4:5</button>

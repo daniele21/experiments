@@ -16,6 +16,8 @@ import type { ReactNode } from 'react';
 import {
   modelPayloads,
   overview,
+  rawOverview,
+  comparisonScopes,
   runPayloads,
 } from '../data';
 import type {
@@ -49,8 +51,12 @@ import {
 } from '../components/ModelParameters';
 import { AppLink, PageHeader } from '../components/Shell';
 
-const decisionModels = overview.decision?.model_summaries ?? [];
-const decisionDatasets = overview.decision?.dataset_summaries ?? [];
+// Explorers keep historical evidence, even when it is excluded from a ranking.
+const decisionModels = [...new Map([...(rawOverview.decision?.model_summaries ?? []),
+  ...Object.values(modelPayloads).flatMap(m=>m.decision_summary?[m.decision_summary]:[])]
+  .map(m=>[m.model_signature,m])).values()];
+const decisionDatasets = [...(rawOverview.decision?.dataset_summaries ?? []),
+  ...comparisonScopes.advanced.decision.dataset_summaries];
 
 function SectionTitle({
   title,
@@ -87,8 +93,8 @@ export function ModelsPage() {
       <section className="analysis-card">
         <SectionTitle
           aside={<ThinkingFilter value={thinking} onChange={setThinking} />}
-          title="Model leaderboard"
-          description="CURRENT decision cohort. Select a model for the full capability and execution profile."
+          title="Model evidence catalogue"
+          description="Historical scores may have different coverage and lineages. Use Benchmarks or Frontier for aligned rankings."
         />
         <div className="premium-table model-table">
           <div className="premium-table-row head">
@@ -185,7 +191,7 @@ export function ModelPage({ signature }: { signature: string }) {
 
       <section className="model-kpi-grid">
         <div className="mini-kpi">
-          <span>Overall quality</span><strong>{score(summary?.overall_quality_score)}</strong>
+          <span>Historical aggregate</span><strong>{score(summary?.overall_quality_score)}</strong>
           <small>/100 · {summary?.quality_coverage_complete ? 'complete coverage' : 'partial coverage'}</small>
         </div>
         <div className="mini-kpi">

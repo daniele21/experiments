@@ -171,7 +171,7 @@ def _selected_cohorts(
 
     by_cap_model: dict[tuple[str, str], list[dict[str, Any]]] = defaultdict(list)
     for row in current:
-        by_cap_model[(str(row["capability_id"]), str(row["model_key"]))].append(row)
+        by_cap_model[(str(row["capability_id"]), str(row["model_signature"]))].append(row)
 
     filtered: list[dict[str, Any]] = []
     for (cap_id, _), rows in by_cap_model.items():
@@ -323,7 +323,14 @@ def _load_case_evidence(
         )
         in cell_keys
     ]
-    return cases, metric_map
+    # The runner aggregates latest completed attempts. Keep every attempt in DuckDB,
+    # but do not inflate decision telemetry or uncertainty with repeated attempts.
+    latest: dict[tuple[str, str], dict[str, Any]] = {}
+    for case in cases:
+        key = (str(case["run_id"]), str(case["case_id"]))
+        if key not in latest or int(case["attempt"]) > int(latest[key]["attempt"]):
+            latest[key] = case
+    return list(latest.values()), metric_map
 
 
 def _load_pricing(
@@ -674,7 +681,7 @@ def build_decision_overview(
         tuple[str, str, str], list[dict[str, Any]]
     ] = defaultdict(list)
     for case in cases:
-        model_key = str(case["model_key"])
+        model_key = str(case["model_signature"])
         capability_id = str(case["capability_id"])
         dataset_id = str(case["dataset_id"])
         cases_by_model[model_key].append(case)
@@ -684,18 +691,18 @@ def build_decision_overview(
     model_meta: dict[str, dict[str, Any]] = {}
     model_cells: dict[str, list[dict[str, Any]]] = defaultdict(list)
     for cell in cells:
-        model_key = str(cell["model_key"])
+        model_key = str(cell["model_signature"])
         model_cells[model_key].append(cell)
         if model_key not in model_meta:
             cfg = (
-                models_config.get(model_key)
+                models_config.get(str(cell["model_key"]))
                 or models_config.get(str(cell.get("effective_model_id") or ""))
                 or models_config.get(str(cell.get("model_id") or ""))
                 or {}
             )
             artifact = cfg.get("artifact") or {}
             model_meta[model_key] = {
-                "model_key": model_key,
+                "model_key": str(cell["model_key"]),
                 "model_signature": str(cell["model_signature"]),
                 "model_id": cell.get("model_id"),
                 "effective_model_id": cell.get("effective_model_id"),
@@ -781,7 +788,7 @@ def build_decision_overview(
         pricing = _pricing_for_model(
             run_pricing,
             run_id=str(latest_cell["run_id"]),
-            model_key=model_key,
+            model_key=str(meta["model_key"]),
             model_id=meta.get("model_id"),
             effective_model_id=meta.get("effective_model_id"),
             provider_key=meta.get("provider_key"),
@@ -833,7 +840,7 @@ def build_decision_overview(
         model_key = str(cell["model_key"])
         capability_id = str(cell["capability_id"])
         observed = _aggregate_case_metrics(
-            cases_by_cell[(model_key, capability_id)],
+            cases_by_cell[(str(cell["model_signature"]), capability_id)],
             deployment=str(cell.get("deployment") or ""),
         )
         capability_pricing = _pricing_for_model(
@@ -873,9 +880,10 @@ def build_decision_overview(
         _annotate_pareto(rows, y_key="normalized_quality_score")
 
     dataset_summaries: list[dict[str, Any]] = []
-    for (model_key, capability_id, dataset_id), dataset_cases in sorted(
+    for (model_signature, capability_id, dataset_id), dataset_cases in sorted(
         cases_by_dataset.items()
     ):
+        model_key = str(dataset_cases[0]["model_key"])
         sample_cell = cell_by_key[
             (
                 str(dataset_cases[0]["run_id"]),

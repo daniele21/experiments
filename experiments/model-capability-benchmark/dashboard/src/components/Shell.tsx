@@ -62,6 +62,7 @@ export function Shell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const navigation = [
     ['/overview', BarChart3, 'Overview'],
+    ['/benchmarks', FileBarChart2, 'Benchmarks'],
     ['/executive/scorecard', Presentation, 'Executive'],
     ['/models', Boxes, 'Models'],
     ['/datasets', BookOpen, 'Datasets'],
