@@ -129,6 +129,18 @@ export const datasetGuides: DatasetGuide[] = [
     tiers: { smoke: 12, core: 40, extended: 72 },
     caution: 'Difficulty is authored/provisional, not empirically calibrated. Final answer only; no reasoning trace is scored. The suite caps generation at 256 tokens.',
   },
+  ...([
+    ['advanced-structured-v1','Advanced · Structured output','advanced-structured-output','Exact match','Reconcile typed records and compute requested fields.','One invoice and its credit note','Reconciled integer-cent JSON'],
+    ['advanced-grounded-qa-v1','Advanced · Grounded QA','advanced-qa-abstention','Grounded correctness','Answer with exact necessary source IDs or abstain.','Directory maps project to team; register maps team to lead.','Answer and both source IDs'],
+    ['advanced-math-v1','Advanced · Mathematical reasoning','advanced-mathematical-reasoning','Final-answer accuracy','Solve constrained optimization and multi-step arithmetic.','Maximum sum of non-adjacent positions under constraints','Exact integer'],
+    ['advanced-intent-v1','Advanced · Intent classification','advanced-intent-classification','Intent accuracy','Discriminate twelve fine-grained support actions.','One purchase was booked twice in my completed transactions.','card_payment_duplicate'],
+    ['advanced-near-oos-v1','Advanced · Near-domain OOS','advanced-oos-calibration','Invalid-aware OOS correctness','Distinguish supported actions from adjacent unsupported requests.','How can I change my ATM PIN using the mobile app?','other'],
+  ] as const).map(([id,name,cap,metric,purpose,input,output]):DatasetGuide=>({
+    id,name,group:name,version:1,status:'current',origin:'repository-authored',capabilityIds:[cap],
+    caseCount:60,purpose,measures:purpose,metric,example:{input,output},
+    difficulty:{medium:20,hard:20,challenge:20},
+    caution:'Independent Advanced v1 pilot: 60 fixed cases, 12 smoke cases. Authored difficulty labels and template-based examples require empirical calibration; never pool with Core.'
+  })),
 ];
 
 export const activeDatasetGuides = datasetGuides.filter(guide => guide.status === 'current');

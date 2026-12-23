@@ -1,0 +1,66 @@
+datasets:
+  advanced-structured-v1:
+    version: '1'
+    adapter: structured-output-controlled
+    source: repository-authored
+    revision: v1
+    split: controlled
+    license: repository-authored
+    sample_schema_version: '1'
+    cache_mode: repository
+    options:
+      path: data/advanced-structured-v1.json
+      human_reviewed: false
+      difficulty_labels: authored-provisional
+  advanced-grounded-qa-v1:
+    version: '1'
+    adapter: controlled-yaml
+    source: repository-authored
+    revision: v1
+    split: controlled
+    license: repository-authored
+    sample_schema_version: '1'
+    cache_mode: repository
+    options:
+      path: data/advanced-grounded-qa-v1.json
+      human_reviewed: false
+      difficulty_labels: authored-provisional
+  advanced-math-v1:
+    version: '1'
+    adapter: controlled-yaml
+    source: repository-authored
+    revision: v1
+    split: controlled
+    license: repository-authored
+    sample_schema_version: '1'
+    cache_mode: repository
+    options:
+      path: data/advanced-math-v1.json
+      human_reviewed: false
+      difficulty_labels: authored-provisional
+  advanced-intent-v1:
+    version: '1'
+    adapter: controlled-yaml
+    source: repository-authored
+    revision: v1
+    split: controlled
+    license: repository-authored
+    sample_schema_version: '1'
+    cache_mode: repository
+    options:
+      path: data/advanced-intent-v1.json
+      human_reviewed: false
+      difficulty_labels: authored-provisional
+  advanced-near-oos-v1:
+    version: '1'
+    adapter: controlled-yaml
+    source: repository-authored
+    revision: v1
+    split: controlled
+    license: repository-authored
+    sample_schema_version: '1'
+    cache_mode: repository
+    options:
+      path: data/advanced-near-oos-v1.json
+      human_reviewed: false
+      difficulty_labels: authored-provisional

@@ -361,9 +361,10 @@ def add_arguments(parser: argparse.ArgumentParser) -> None:
 def watch(args: argparse.Namespace, root: Path) -> int:
     if not 1 <= args.interval <= 300:
         raise SystemExit("--interval must be between 1 and 300 seconds")
-    suite = yaml.safe_load((root / "suite.yaml").read_text())["suite"]
+    advanced = getattr(args, "suite", "core") == "advanced"
+    suite = yaml.safe_load((root / ("suite-advanced.yaml" if advanced else "suite.yaml")).read_text())["suite"]
     specs = suite["capabilities"]
-    expected = list(CORE_CAPS) if args.full_suite else []
+    expected = list(specs if advanced else CORE_CAPS) if args.full_suite else []
     if args.expect_capabilities:
         expected += [c.strip() for c in args.expect_capabilities.split(",") if c.strip()]
     expected = list(dict.fromkeys(expected))
@@ -375,7 +376,8 @@ def watch(args: argparse.Namespace, root: Path) -> int:
         while True:
             infos = discover(args.results_root or root / "results", args.run_dir)
             candidates = [i for i in infos if (not campaign or i.campaign == campaign)
-                          and (not profile or i.profile == profile)]
+                          and (not profile or i.profile == profile)
+                          and (not i.capabilities or bool(set(i.capabilities) & set(specs)))]
             if candidates:
                 latest = max(candidates, key=lambda i: i.modified)
                 campaign, profile = campaign or latest.campaign, profile or latest.profile

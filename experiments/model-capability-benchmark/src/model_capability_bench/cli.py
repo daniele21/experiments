@@ -75,7 +75,7 @@ def _selection(value: str, available: list[str]) -> tuple[str, ...]:
 
 def _select_capabilities(bundle, raw_value: str) -> tuple[str, ...]:
     canonical = [c.spec.capability_id for c in bundle.resolved_capabilities]
-    available = canonical + list(CAPABILITY_ALIASES.keys())
+    available = canonical + [alias for alias, target in CAPABILITY_ALIASES.items() if target in canonical]
     selected = _selection(raw_value, available)
     return tuple(dict.fromkeys(resolve_capability_id(c) for c in selected))
 
@@ -86,6 +86,8 @@ def build_parser() -> argparse.ArgumentParser:
         description="Unified model capability benchmark runner.",
     )
     parser.add_argument("--root", type=Path, default=ROOT)
+    parser.add_argument("--suite", choices=("core", "advanced"), default="core",
+                        help="Independent suite; default keeps historical Core behavior.")
     sub = parser.add_subparsers(dest="command", required=True)
 
     monitor = sub.add_parser("watch", help="Watch live benchmark progress and quality (read-only).")
@@ -326,7 +328,7 @@ def main() -> int:
         output = args.output_dir or root / "results" / "runs" / args.run_id
         summary = consolidate_runs(
             sources=args.run_dir, output_dir=output, run_id=args.run_id,
-            run_group=args.run_group, suite=load_capability_suite(root), plan_only=args.plan_only,
+            run_group=args.run_group, suite=load_capability_suite(root, suite_name=args.suite), plan_only=args.plan_only,
         )
         if not args.plan_only:
             reporting_config = load_reporting_config(root)
@@ -490,8 +492,9 @@ def main() -> int:
         )
         return 0
 
-    bundle = load_capability_suite(root)
+    bundle = load_capability_suite(root, suite_name=args.suite)
     defaults = load_runner_defaults(root)
+    default_profile = defaults.default_profile if args.suite == "core" else bundle.suite.default_profile
 
     if args.command in {"models", "tasks", "datasets", "capabilities"}:
         _json(_catalog_payload(bundle, args.command))
@@ -499,7 +502,7 @@ def main() -> int:
 
     if args.command == "plan":
         capability_ids = _select_capabilities(bundle, args.capabilities)
-        profile = args.profile or defaults.default_profile
+        profile = args.profile or default_profile
         _json(
             plan_benchmark(
                 bundle,
@@ -518,7 +521,7 @@ def main() -> int:
                 + ", ".join(sorted(available_models))
             )
         capability_ids = _select_capabilities(bundle, args.capabilities)
-        profile = args.profile or defaults.default_profile
+        profile = args.profile or default_profile
         seed = args.seed if args.seed is not None else defaults.default_seed
         cache_dir = (
             args.cache_dir.resolve()
@@ -649,7 +652,7 @@ def main() -> int:
 
     if args.command == "estimate":
         capability_ids = _select_capabilities(bundle, args.capabilities)
-        profile = args.profile or defaults.default_profile
+        profile = args.profile or default_profile
         seed = args.seed if args.seed is not None else defaults.default_seed
         cache_dir = (
             args.cache_dir.resolve()
@@ -687,7 +690,7 @@ def main() -> int:
         return 0 if result.ok else 2
 
     capability_ids = _select_capabilities(bundle, args.capabilities)
-    profile = args.profile or defaults.default_profile
+    profile = args.profile or default_profile
     seed = args.seed if args.seed is not None else defaults.default_seed
     resume = defaults.resume if args.resume is None else args.resume
     retry_failures = (

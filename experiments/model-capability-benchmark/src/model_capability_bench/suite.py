@@ -104,13 +104,16 @@ class CapabilitySuiteBundle:
         return tuple(arms)
 
 
-def load_capability_suite(root: str | Path) -> CapabilitySuiteBundle:
+def load_capability_suite(root: str | Path, *, suite_name: str = "core") -> CapabilitySuiteBundle:
     root_path = Path(root)
+    if suite_name not in {"core", "advanced"}:
+        raise ValueError(f"Unknown suite: {suite_name}")
+    suffix = "" if suite_name == "core" else "-advanced"
     models = load_registry(root_path / "models.yaml")
-    tasks = build_task_registry(root_path / "tasks.yaml")
-    datasets = build_dataset_registry(root_path / "datasets.yaml")
-    profiles = load_dataset_profiles(root_path / "profiles.yaml")
-    suite = load_suite_spec(root_path / "suite.yaml")
+    tasks = build_task_registry(root_path / f"tasks{suffix}.yaml")
+    datasets = build_dataset_registry(root_path / f"datasets{suffix}.yaml")
+    profiles = load_dataset_profiles(root_path / f"profiles{suffix}.yaml")
+    suite = load_suite_spec(root_path / f"suite{suffix}.yaml")
     resolved = validate_suite(
         suite,
         tasks=tasks,

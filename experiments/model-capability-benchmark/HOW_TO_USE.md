@@ -1480,3 +1480,84 @@ For canonical leaderboard runs use model keys ending in
 The original XHigh benchmark and legacy native low=8, native medium=32 keys
 remain intact; their display names distinguish them from the custom scale.
 Restart Korgis after updating the pinned submodule to advertise numeric controls.
+
+## MCB Advanced v1 (independent suite, calibration pilot)
+
+Core configuration files, case data, metric names, and signatures are unchanged.
+The dashboard's **Benchmarks** view and **Frontier** selector separate the frozen
+468-case Core v3 cohort from the new 300-case Advanced v1 cohort. Historical
+versions, runs and incomplete configurations remain in Models, Capabilities and
+Runs, but do not enter the aligned ranking. The older Core math v2 is still
+accessible and is not mixed with math v3 in an aligned score.
+
+Advanced is deliberately opt-in. The global `--suite advanced` option comes
+**before** the subcommand. From this benchmark directory:
+
+```bash
+uv run --frozen model-bench --suite advanced plan
+uv run --frozen model-bench --suite advanced run \
+  --models muse-glimmer-1.5-30b-q4k-lmstudio-thinking-medium-64 \
+  --profile smoke --run-group mcb-advanced-smoke \
+  --run-id muse-medium-advanced-smoke-v1
+```
+
+The smoke profile executes 12 cases per capability (60 total). After starting
+the matching Korgis runtime and checking the smoke result:
+
+```bash
+uv run --frozen model-bench --suite advanced run \
+  --models muse-glimmer-1.5-30b-q4k-lmstudio-thinking-medium-64 \
+  --profile advanced --run-group mcb-advanced-v1 \
+  --run-id muse-medium-advanced-v1
+```
+
+To resume, use the same command and run ID. In a separate terminal:
+
+```bash
+uv run --frozen model-bench --suite advanced watch \
+  --campaign mcb-advanced-v1 --profile advanced --full-suite
+```
+
+To refresh the local dashboard without inference, use
+`uv run --frozen model-bench project --export-dashboard` (incremental projection)
+and to publish use `uv run --frozen model-bench publish --push`; the latter
+builds the publication in a temporary database and enforces historical coverage.
+The public JSON includes both suites; no inference is invoked during projection
+or publication. Previously published bundles lack complete case evidence, so
+the compatibility view checks available aggregates and flags reprojecting for
+paired comparisons. Use the original local evidence to obtain all statistics.
+
+### Comparison policy
+
+- Core: exact five published v3 lineages, 60/60/40/154/154 cases, profile core.
+- Advanced: five pinned v1 lineages, 60 cases per capability, profile advanced,
+  seed 42, normal 2048 output cap. Smoke, other seeds and changed generation
+  policies are retained as evidence but cannot enter the fixed frontier.
+- Distinct artifact signatures cannot be grouped by registry model key. Missing,
+  mismatched, partial or mixed-budget cells never enter an aligned leaderboard.
+- Decision telemetry uses the latest completed evidence rather than counting
+  repeated attempts. Require full binary case metrics, exact shared sample IDs,
+  and consistency with the primary aggregate where the metric is identical.
+- The previous Core OOS reducer is unchanged for historical compatibility. Its
+  legacy aggregate may credit invalid in-domain predictions; the paired OOS
+  diagnostic and Advanced primary metric use `oos_correct` (invalid = incorrect).
+- Wilson 95% intervals are per binary metric, and the Benchmarks page provides
+  paired delta, 2,000-draw bootstrap CI, exact McNemar p-value and A-only/tie/B-only
+  counts. These are exploratory conditional on the fixed authored sample; related
+  templates and uncorrected multiple comparisons limit statistical interpretation.
+- Identical per-capability scores and token totals for two requested thinking
+  levels are surfaced as a runtime-control audit cue, not proof of a backend bug.
+
+### Advanced v1 content and calibration
+
+Five independent suites of 60 cases: complex structured output and
+reconciliation; multi-source grounded QA with exact evidence IDs and strict
+abstention; math/constraint optimization; fine-grained support intents; and
+balanced near-domain OOS (30 supported + 30 adjacent unsupported requests).
+Each has 20 medium, 20 hard and 20 challenge labels authored before inference.
+The checked-in JSON files can be reproduced by `scripts/generate_advanced_v1.py`.
+Do not overwrite a released revision: changes require a new version and cohort.
+These are original, deterministic, **template-based pilot** cases, not a
+human-reviewed or empirically calibrated leaderboard corpus. Verify difficulty,
+ambiguity and saturation with Qwen 3.5 4B, Qwen 3.8 Off/On and Muse Low/Medium/XHigh
+before scaling to every configuration. Tool calling is a separate future scope.

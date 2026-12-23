@@ -1,0 +1,124 @@
+from collections import Counter
+from pathlib import Path
+
+from benchmark_core import InferenceResult, TaskExecutionContext
+from model_capability_bench.analytics.comparison_scope import ADVANCED_SIGNATURES
+from model_capability_bench.observability import benchmark_signature
+from model_capability_bench.runner.capability_data import load_capability_datasets
+from model_capability_bench.runner.planning import plan_benchmark
+from model_capability_bench.suite import load_capability_suite
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def test_advanced_frozen_catalog_and_oracle(tmp_path):
+    core = load_capability_suite(ROOT)
+    advanced = load_capability_suite(ROOT, suite_name="advanced")
+    assert core.suite.suite_id == "capability-core" and core.suite.version == "3"
+    assert advanced.suite.suite_id == "capability-advanced" and advanced.suite.version == "1"
+    assert advanced.suite.default_profile == "advanced"
+    assert plan_benchmark(advanced, profile_id="advanced")["planned_cases_per_model"] == 300
+    assert plan_benchmark(advanced, profile_id="smoke")["planned_cases_per_model"] == 60
+    for cap in advanced.resolved_capabilities:
+        task = advanced.tasks.get(cap.spec.task_id)
+        loaded = load_capability_datasets(suite=advanced, capability=cap,
+            profile=advanced.profiles["advanced"], profile_id="advanced",
+            cache_dir=tmp_path, seed=42, cache={})
+        assert benchmark_signature(suite_id=advanced.suite.suite_id, suite_version=advanced.suite.version,
+            capability=cap, task=task, loaded_datasets=loaded, profile_id="advanced",
+            generation=advanced.suite.generation, seed=42) == ADVANCED_SIGNATURES[cap.spec.capability_id]
+        for dataset_id, dataset in loaded.items():
+            assert len(dataset.samples) == 60
+            assert Counter(s.metadata["difficulty"] for s in dataset.samples) == {
+                "medium":20, "hard":20, "challenge":20}
+            if cap.spec.capability_id == "advanced-oos-calibration":
+                assert Counter(s.expected == "other" for s in dataset.samples) == {True:30, False:30}
+            for sample in dataset.samples:
+                ctx = TaskExecutionContext(run_id="oracle", dataset_id=dataset_id,
+                    profile="advanced", generation=advanced.suite.generation)
+                task.build_request(sample, ctx)
+                expected = sample.expected
+                tid = cap.spec.task_id
+                if tid == "grounded-qa":
+                    output = {"answer":expected["answer"], "abstain":not expected["answerable"],
+                              "evidence_ids":expected["evidence_ids"]}
+                elif tid == "intent-classification":
+                    output = {"label":expected}
+                elif tid == "calibrated-intent-classification":
+                    output = {"label":expected,"confidence":1.0}
+                elif tid == "mathematical-reasoning":
+                    output = {"answer":expected}
+                else:
+                    output = expected
+                result = task.evaluate(sample, InferenceResult(provider_id="test",model_id="oracle",
+                    raw_output=output,normalized_output=output,latency_ms=1), ctx)
+                primary = next(m.name for m in cap.spec.metrics if m.primary)
+                assert result.valid
+                assert next(m.value for m in result.metrics if m.name == primary) == 1, sample.sample_id
+                if tid == "grounded-qa" and expected["answerable"]:
+                    wrong = {**output,"evidence_ids":[]}
+                    outcome = task.evaluate(sample, InferenceResult(provider_id="test",model_id="oracle",
+                        raw_output=wrong,normalized_output=wrong,latency_ms=1),ctx)
+                    assert next(m.value for m in outcome.metrics if m.name=="grounded_correct")==0
+                if tid == "calibrated-intent-classification":
+                    wrong = {"label":expected,"confidence":2.0}
+                    outcome = task.evaluate(sample, InferenceResult(provider_id="test",model_id="oracle",
+                        raw_output=wrong,normalized_output=wrong,latency_ms=1),ctx)
+                    assert next(m.value for m in outcome.metrics if m.name=="oos_correct")==0
+
+
+def test_advanced_runner_projection_and_scope_end_to_end(tmp_path):
+    import json
+    from model_capability_bench.runner import CapabilityRunner, EvidenceStore, RunnerConfig
+    from model_capability_bench.runner.manifest import write_run_artifacts
+    from model_capability_bench.analytics.projector import project_results
+    from model_capability_bench.analytics.dashboard_export import export_dashboard_data
+
+    advanced = load_capability_suite(ROOT, suite_name="advanced")
+    outputs = {}
+    for cap in advanced.resolved_capabilities:
+        loaded = load_capability_datasets(suite=advanced, capability=cap,
+            profile=advanced.profiles["advanced"], profile_id="advanced",
+            cache_dir=tmp_path, seed=42, cache={})
+        for result in loaded.values():
+            for sample in result.samples:
+                e = sample.expected
+                tid = cap.spec.task_id
+                outputs[sample.sample_id] = (
+                    {"answer":e["answer"],"abstain":not e["answerable"],"evidence_ids":e["evidence_ids"]}
+                    if tid=="grounded-qa" else {"label":e,"confidence":1.0}
+                    if tid=="calibrated-intent-classification" else {"label":e}
+                    if tid=="intent-classification" else {"answer":e}
+                    if tid=="mathematical-reasoning" else e)
+
+    class Oracle:
+        provider_id = "fixture"
+        def generate(self, request):
+            output = outputs[request.request_id.rsplit(":",1)[1]]
+            return InferenceResult(provider_id="fixture",model_id="oracle",raw_output=output,
+                                   normalized_output=output,latency_ms=1)
+    class Runtime:
+        def prepare(self, model): return Oracle()
+        def release(self, model): pass
+
+    run_dir = tmp_path / "runs" / "advanced-fixture"
+    config = RunnerConfig(run_group="fixture",profile="advanced",run_id="advanced-fixture",
+                          model_keys=("qwen3.5-2b-q4km",),seed=42)
+    runner = CapabilityRunner(suite=advanced,runtime_resolver=lambda model: Runtime(),
+        evidence_store=EvidenceStore(run_dir),cache_dir=tmp_path,
+        environ={"KORGIS_BASE_URL":"http://fake.local/v1"})
+    summary = runner.run(config)
+    assert summary.planned_cases == summary.completed_cases == 300
+    write_run_artifacts(suite=advanced,config=config,summary=summary,output_dir=run_dir)
+    manifest=json.loads((run_dir/"run_manifest.json").read_text())
+    assert "suite-advanced.yaml" in manifest["config_checksums"]
+    projection=project_results(results_root=tmp_path)
+    assert projection.projected_runs==1
+    export=export_dashboard_data(database_path=Path(projection.database_path),output_dir=tmp_path/"dashboard")
+    snapshot=json.loads(Path(export["bundle"]).read_text())
+    scopes=snapshot["overview"]["comparison_scopes"]
+    assert not scopes["core"]["decision"]["model_summaries"]
+    assert scopes["advanced"]["coverage"][0]["eligible"]
+    assert scopes["advanced"]["decision"]["model_summaries"][0]["overall_quality_score"] == 100
+    assert len(scopes["advanced"]["binary_evidence"]) == 5
+    assert len(snapshot["runs"]) == 1 and len(snapshot["models"]) == 1

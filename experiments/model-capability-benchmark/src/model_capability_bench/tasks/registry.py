@@ -28,4 +28,8 @@ def build_task_plugins() -> TaskPluginRegistry:
 
 def build_task_registry(catalog_path: str | Path) -> TaskRegistry:
     specs = load_task_specs(Path(catalog_path))
-    return TaskRegistry.from_specs(specs, build_task_plugins())
+    plugins = build_task_plugins()
+    if Path(catalog_path).name == "tasks-advanced.yaml":
+        from model_capability_bench.tasks.grounded_qa import GroundedQaTask
+        plugins.register("grounded-qa", GroundedQaTask)
+    return TaskRegistry.from_specs(specs, plugins)
