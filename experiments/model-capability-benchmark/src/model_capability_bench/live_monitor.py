@@ -13,6 +13,8 @@ from typing import Any
 
 import yaml
 
+from .qualification_monitor import discover_qualifications, render_qualification
+
 CORE_CAPS = (
     "structured-output", "qa-abstention", "mathematical-reasoning",
     "intent-classification", "oos-calibration",
@@ -374,13 +376,25 @@ def watch(args: argparse.Namespace, root: Path) -> int:
     tty = sys.stdout.isatty()
     try:
         while True:
-            infos = discover(args.results_root or root / "results", args.run_dir)
+            results_root = args.results_root or root / "results"
+            infos = discover(results_root, args.run_dir)
+            qualifications = [
+                q for q in discover_qualifications(results_root)
+                if (not campaign or q[1]["campaign"] == campaign)
+                and (not profile or profile == "smoke")
+            ] if advanced and not args.run_dir else []
             candidates = [i for i in infos if (not campaign or i.campaign == campaign)
                           and (not profile or i.profile == profile)
                           and (not i.capabilities or bool(set(i.capabilities) & set(specs)))]
-            if candidates:
-                latest = max(candidates, key=lambda i: i.modified)
+            latest = max(candidates, key=lambda i: i.modified, default=None)
+            qualification = max(qualifications, key=lambda q: q[2], default=None)
+            if qualification is not None and (latest is None or qualification[2] >= latest.modified):
+                campaign, profile = campaign or qualification[1]["campaign"], profile or "smoke"
+            elif latest is not None:
                 campaign, profile = campaign or latest.campaign, profile or latest.profile
+            qualification = next((q for q in qualifications if q[1]["campaign"] == campaign and profile == "smoke"), None)
+            candidates = [i for i in candidates if i.campaign == campaign and i.profile == profile]
+            if candidates:
                 selected = [i for i in candidates if i.campaign == campaign and i.profile == profile]
                 now = time.time()
                 cells, starts = [], []
@@ -393,6 +407,15 @@ def watch(args: argparse.Namespace, root: Path) -> int:
                 view = render(cells, campaign, profile, now, min(starts) if starts else None, color=tty)
             else:
                 view = f"MCB LIVE | Waiting for matching run evidence ({campaign or 'latest campaign'})"
+            if qualification is not None:
+                path, state, _ = qualification
+                header = f"MCB LIVE | {text(campaign)} | {text(profile)}"
+                qualification_view = render_qualification(path, state)
+                if candidates:
+                    view = header + "\n" + qualification_view + "\n\n" + view.split("\n", 1)[1]
+                else:
+                    view = header + "\n" + qualification_view + "\n\nWaiting for benchmark run evidence."
+                    view += "\nCtrl+C closes the monitor only."
             if tty and not args.once:
                 print("\033[2J\033[H" + view, flush=True)
             else:

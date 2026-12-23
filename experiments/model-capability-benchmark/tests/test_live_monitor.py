@@ -132,6 +132,38 @@ class LiveMonitorTests(unittest.TestCase):
         self.assertIn("100.0%", output.getvalue())
         self.assertIn("1/4", output.getvalue())
 
+    def test_qualification_only_then_benchmark_same_campaign(self):
+        from model_capability_bench.qualification_monitor import MODEL
+        import os
+        import time
+
+        (self.root / "suite-advanced.yaml").write_text(json.dumps({"suite": {"version": "3", "capabilities": SPECS}}))
+        path = self.root / "scratch" / "qualification-campaign"
+        path.mkdir(parents=True)
+        now = time.time()
+        (path / "qualification.progress.json").write_text(json.dumps({
+            "schema_version": 1, "campaign": path.name, "suite": "advanced", "profile": "smoke",
+            "model_key": MODEL, "phase": "validating", "pid": os.getpid(),
+            "started_at": now, "updated_at": now, "budgets": [64], "points": [],
+        }))
+        parser = argparse.ArgumentParser()
+        add_arguments(parser)
+        args = parser.parse_args(["--once", "--results-root", str(self.root), "--campaign", path.name])
+        args.suite = "advanced"
+        output = io.StringIO()
+        with contextlib.redirect_stdout(output):
+            watch(args, self.root)
+        self.assertIn("QUALIFICATION | Validating", output.getvalue())
+        self.assertIn("0/2 probes", output.getvalue())
+        write(self.run / "events.jsonl", [event("run.started", 1, run_group=path.name,
+                                                  profile="smoke", model_keys=["m1"],
+                                                  capability_ids=["foo"], suite_version="3")])
+        output = io.StringIO()
+        with contextlib.redirect_stdout(output):
+            watch(args, self.root)
+        self.assertIn("QUALIFICATION", output.getvalue())
+        self.assertIn("Completed cases", output.getvalue())
+
     def test_eta_uses_three_completed_attempts(self):
         events = [event("run.started", 1),
                   event("capability.started", 2, model_key="m1", capability_id="foo", planned_cases=4)]

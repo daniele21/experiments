@@ -118,6 +118,31 @@ uv run --frozen model-bench --suite advanced sweep \
   --profile smoke --run-group "$CAMPAIGN" --progress
 ```
 
+In terminal 3, use the same campaign name printed/selected in terminal 2:
+
+```bash
+cd "$HOME/Personal/experiments/experiments/model-capability-benchmark"
+uv run --frozen model-bench --suite advanced watch \
+  --campaign "$CAMPAIGN" --profile smoke --full-suite --interval 2
+```
+
+Set `CAMPAIGN` explicitly in this independent shell (it is not inherited
+from terminal 2). The monitor discovers the qualification's atomic
+`qualification.progress.json` before any benchmark run exists, shows the
+validation/uncapped/budget stages, completion and reasoning usage after each
+probe, and keeps the qualification summary when MCB starts. The original
+`qualification.json` remains the authoritative pass/fail evidence.
+
+During an active non-streaming probe, the monitor optionally polls local
+Korgis health/status and llama-server's loopback `/slots` endpoint. The native
+`next_token.n_decoded` count is live **combined decoding**, not a reasoning-only
+counter. Korgis output chunks are never interpreted as tokens. This requires
+exclusive inference and an available single active slot; unavailable or
+ambiguous telemetry is displayed as `--` without modifying server settings.
+No inference payloads are read or persisted by the monitor. Old qualifier
+processes do not produce the new progress sidecar; start a fresh campaign to
+use the feature. Closing the monitor never stops qualification or MCB.
+
 A measured pass needs trustworthy provider-reported reasoning token counts and
 an uncapped control that exceeds the budget. If the provider doesn't expose
 reasoning counts, the test can only pass behaviorally: combined completion
