@@ -351,3 +351,7 @@ Jev-specific dashboard stay intentionally separate from the generic capability r
 ## Qwen thinking comparison
 
 See [Qwen4 Native vs Qwen3.8 Korgis](QWEN_THINKING_COMPARISON.md) for the guarded, separate-runtime comparison campaign and total-completion-budget sweeps.
+
+### Provider failures in new runs
+
+A confirmed HTTP 4xx/5xx or typed transport, authentication, timeout or configuration failure is recorded as a technical failed case; raw evidence remains available and the case is not evaluated or scored. Successful completions that cannot be parsed remain invalid model output. Unclassified legacy provider errors without status or typed transport evidence are not silently reclassified. Sweeps accept `--max-consecutive-failures N` (default 10, 0 disables) just like the run command. Existing historical run artifacts are not rewritten; previously misclassified HTTP-error runs must be excluded from comparisons or rerun.
