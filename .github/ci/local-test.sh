@@ -19,3 +19,8 @@ python3 -m compileall -q \
 python3 -m unittest discover \
   -s experiments/model-capability-benchmark/tests \
   -p 'test_qwen_reasoning_budget_qualification.py' -v
+
+# Qualification progress and telemetry contract (read-only, mocked HTTP).
+python3 -m unittest discover \
+  -s experiments/model-capability-benchmark/tests \
+  -p 'test_qualification_monitor.py' -v
