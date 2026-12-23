@@ -69,7 +69,8 @@ def must_http(port, path, payload=None, *, timeout=10):
 
 def capture_mcb_wire():
     """Use actual smoke selection, task, generation config and OpenAI SDK wire serialization."""
-    import httpx
+    # The locked OpenAI 3.x SDK uses httpx2, not httpx.
+    import httpx2 as httpx
     from openai import OpenAI
     from benchmark_core import TaskExecutionContext, resolve_capability_context
     from model_capability_bench.model_card_sampling import resolve_card_sampling
@@ -191,7 +192,7 @@ def change_key(payload, key, value=ABSENT):
 def historical_control(native):
     """The known direct-native success settings, not the publisher baseline."""
     result = copy.deepcopy(native)
-    result.update(temperature=0.0, min_p=0.05, repeat_penalty=1.1)
+    result.update(temperature=0.0, top_p=0.8, min_p=0.05, repeat_penalty=1.1)
     for key in ("presence_penalty", "frequency_penalty", "response_format"):
         result.pop(key, None)
     return result
@@ -240,12 +241,15 @@ def main():
     parser.add_argument("--korgis-root", type=Path, default=ROOT.parent.parent / "korgis")
     parser.add_argument("--timeout", type=int, default=180)
     parser.add_argument("--max-probes", type=int, default=10)
+    parser.add_argument("--capture-only", action="store_true", help="Validate actual MCB serialization offline; do not contact Korgis")
     parser.add_argument("--force-json", action="store_true", help="Use only if the running Korgis was explicitly launched with LOCAL_LLM_FORCE_JSON=true")
     args = parser.parse_args()
     if not (1 <= args.port <= 65535 and 10 <= args.timeout <= 600 and 2 <= args.max_probes <= 16):
         parser.error("Require valid loopback port, timeout 10–600s and 2–16 sequential probes")
     wire, expected = capture_mcb_wire()
     emit({"stage": "mcb_wire", "case": CASE, "fingerprint": fingerprint(wire), "settings": safe_settings(wire)})
+    if args.capture_only:
+        return 0
     health = must_http(args.port, "/health")
     loaded = health.get("loaded_models") or []
     if any(key != ALIAS for key in loaded):
