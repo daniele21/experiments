@@ -81,14 +81,14 @@ function SectionTitle({
 export function ModelsPage() {
   const [thinking, setThinking] = useState<ThinkingMode>('all');
   const models = decisionModels.filter(model => matchesThinking(model.model_key, thinking)).sort(
-    (a, b) => (b.overall_quality_score ?? -1) - (a.overall_quality_score ?? -1),
+    (a, b) => a.model_key.localeCompare(b.model_key) || a.model_signature.localeCompare(b.model_signature),
   );
   return (
     <>
       <PageHeader
         eyebrow="Current model signatures"
         title="Models"
-        description="Rank and shortlist models by quality, coverage, observed latency and known provider cost."
+        description="Browse model evidence across benchmark versions. Use Benchmarks or Frontier for comparable rankings."
       />
       <section className="analysis-card">
         <SectionTitle
@@ -360,12 +360,21 @@ export function ModelPage({ signature }: { signature: string }) {
   );
 }
 
-export function CapabilityPage({ payload }: { payload: CapabilityPayload }) {
-  const capabilityModels = decisionModels.filter((model) =>
-    payload.cells.some((cell) => cell.model_signature === model.model_signature),
-  );
-  const summaries = payload.decision?.capability_summaries ?? [];
-  const datasets = payload.decision?.dataset_summaries ?? [];
+export function CapabilityPage({ payload: rawPayload }: { payload: CapabilityPayload }) {
+  const scope = [comparisonScopes.core, comparisonScopes.advanced].find(item=>rawPayload.capability_id in item.expected_cases);
+  const preferred = scope?.benchmark_signatures[rawPayload.capability_id];
+  const signatures = rawPayload.benchmark_signatures;
+  const [signature, setSignature] = useState(preferred && signatures.includes(preferred) ? preferred : signatures[0] ?? '');
+  const lineage = signatures.includes(signature) ? signature : signatures[0];
+  const lineageCells=rawPayload.cells.filter(cell=>cell.benchmark_signature===lineage);
+  // Only validated scope evidence may rank; other lineages remain browsable.
+  const expected = preferred===lineage ? scope?.expected_cases[rawPayload.capability_id] : undefined;
+  const summaries=expected!=null ? (scope?.decision.capability_summaries??[]).filter(item=>
+    item.capability_id===rawPayload.capability_id&&item.benchmark_signature===lineage&&item.sample_count===expected) : [];
+  const scored = new Set(summaries.map(item=>item.model_signature));
+  const datasets=(scope?.decision.dataset_summaries??[]).filter(item=>item.capability_id===rawPayload.capability_id&&scored.has(item.model_signature));
+  const capabilityModels = (scope?.decision.model_summaries??[]).filter(model=>scored.has(model.model_signature));
+  const payload = {...rawPayload,cells:lineageCells};
   const capabilityTradeoffModels = capabilityModels.map((model) => {
     const summary = summaries.find((item) => item.model_signature === model.model_signature);
     return summary
@@ -392,10 +401,11 @@ export function CapabilityPage({ payload }: { payload: CapabilityPayload }) {
           known_provider_cost_quality_pareto:
             summary.known_provider_cost_quality_pareto,
         }
-      : model;
+      : {...model, overall_quality_score:null, latency_p50_ms:null, latency_p95_ms:null};
   });
-  const families = Array.from(new Set(payload.family_breakdown.map((row) => row.family)));
-  const comparison = payload.comparison;
+  const hasUnambiguousDiagnostics=signatures.length===1;
+  const families = hasUnambiguousDiagnostics ? Array.from(new Set(payload.family_breakdown.map((row) => row.family))) : [];
+  const comparison = hasUnambiguousDiagnostics ? payload.comparison : undefined;
 
   return (
     <>
@@ -413,6 +423,16 @@ export function CapabilityPage({ payload }: { payload: CapabilityPayload }) {
         }
       />
 
+      <section className="analysis-card">
+        <SectionTitle title="Benchmark lineage" description="Only the validated suite cohort enters capability trade-offs. Historical, incomplete or unverified cells remain visible as evidence."/>
+        <label>Benchmark signature <select value={lineage} onChange={event=>setSignature(event.target.value)}>
+          {signatures.map(sig=><option key={sig} value={sig}>{sig.slice(0,30)}…{sig.slice(-10)}</option>)}
+        </select></label>
+        <p>{summaries.length} scored configurations · {expected??"unverified"} expected cases per configuration</p>
+        {lineageCells.filter(cell=>!scored.has(cell.model_signature)).length>0&&<details><summary>Other evidence for this lineage</summary>
+          {lineageCells.filter(cell=>!scored.has(cell.model_signature)).map(cell=><p key={cell.run_id+cell.model_signature}>{cell.model_key} · {cell.sample_count} cases · {percent(cell.primary_value)} (not included in trade-offs)</p>)}
+        </details>}
+      </section>
       <section className="capability-hero-grid">
         {summaries.length ? summaries.map((item) => (
           <div className="model-score-card" key={item.model_signature}>
@@ -457,7 +477,7 @@ export function CapabilityPage({ payload }: { payload: CapabilityPayload }) {
 
       <section className="two-panel-grid">
         <div className="analysis-card">
-          <SectionTitle title="Failure-family breakdown" description="Where the capability-level quality gap comes from." />
+          <SectionTitle title="Failure-family breakdown" description="Historical diagnostic evidence (not part of the scope ranking)." />
           <div className="family-breakdown">
             {families.map((family) => (
               <div className="family-group" key={family}>
@@ -486,7 +506,7 @@ export function CapabilityPage({ payload }: { payload: CapabilityPayload }) {
         <div className="analysis-card">
           <SectionTitle title="Disagreement preview" description="Paired valid evaluations only; pipeline failures stay separate." />
           <div className="disagreement-preview">
-            {payload.disagreements.slice(0, 5).map((item) => (
+            {(hasUnambiguousDiagnostics ? payload.disagreements.slice(0, 5) : []).map((item) => (
               <div key={item.sample_id}>
                 <span><strong>{item.sample_id}</strong><small>{item.family} · {item.difficulty}</small></span>
                 <OutcomeBadge outcome={item.outcome} />
@@ -504,8 +524,13 @@ export function CapabilityPage({ payload }: { payload: CapabilityPayload }) {
 }
 
 export function DatasetPage({ datasetId }: { datasetId: string }) {
-  const rows = decisionDatasets.filter((item) => item.dataset_id === datasetId);
-  const models = decisionModels.filter((model) =>
+  const historical = decisionDatasets.filter(item=>item.dataset_id===datasetId);
+  const scopeDecisions=[comparisonScopes.core.decision,comparisonScopes.advanced.decision];
+  const aligned = scopeDecisions.flatMap(d=>d.dataset_summaries).filter(item=>item.dataset_id===datasetId);
+  const capabilities=[...new Set([...aligned,...historical].map(item=>item.capability_id))];
+  const [selectedCapability,setSelectedCapability]=useState(capabilities[0]??'');
+  const rows=aligned.filter(item=>item.capability_id===selectedCapability);
+  const models = scopeDecisions.flatMap(d=>d.model_summaries).filter((model) =>
     rows.some((row) => row.model_signature === model.model_signature),
   );
   const ranked = [...rows].sort(
@@ -543,9 +568,13 @@ export function DatasetPage({ datasetId }: { datasetId: string }) {
       <PageHeader
         eyebrow="Dataset detail"
         title={datasetId}
-        description="Dataset-level ranking and execution trade-offs behind the capability result."
+        description="Dataset-level comparisons within a validated suite and capability; other evidence is kept separate."
       />
       <DatasetContextPanel datasetId={datasetId} primaryMetric={rows[0]?.primary_metric} sampleCount={rows[0]?.sample_count} />
+      {capabilities.length>1&&<label>Capability <select value={selectedCapability} onChange={event=>setSelectedCapability(event.target.value)}>{capabilities.map(cap=><option key={cap} value={cap}>{capabilityLabel(cap)}</option>)}</select></label>}
+      {historical.some(item=>item.capability_id===selectedCapability&&!rows.some(row=>row.model_signature===item.model_signature))&&<section className="analysis-card"><details><summary>Historical or excluded dataset evidence (unranked)</summary>
+        {historical.filter(item=>item.capability_id===selectedCapability&&!rows.some(row=>row.model_signature===item.model_signature)).sort((a,b)=>a.model_key.localeCompare(b.model_key)).map(item=><p key={item.model_signature}>{item.model_key} · {item.sample_count} cases · {score(item.normalized_quality_score)}</p>)}
+      </details></section>}
       {rows.length ? (<>
       <section className="dataset-detail-grid">
         <div className="analysis-card">
@@ -597,7 +626,7 @@ export function DatasetPage({ datasetId }: { datasetId: string }) {
         <SectionTitle title="Models on this dataset" description="Quality, observed latency and known provider cost." />
         <DatasetHeatmap datasets={rows} models={models} />
       </section>
-      </>) : <div className="dataset-guide-empty">No CURRENT run evidence for this dataset version. The guide above describes its benchmark design; historical results are kept separate.</div>}
+      </>) : <div className="dataset-guide-empty">No validated cohort evidence for this dataset and capability yet. Historical evidence is kept separate.</div>}
 
       <MethodologyAccordion policyLabel={overview.decision?.quality_policy.label} />
     </>

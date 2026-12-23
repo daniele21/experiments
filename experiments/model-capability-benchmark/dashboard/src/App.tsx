@@ -56,14 +56,14 @@ export function App() {
     const capabilityId = decodeURIComponent(capabilityMatch[1]);
     const payload = capabilityPayloads[capabilityId];
     page = payload ? (
-      <CapabilityPage payload={payload} />
+      <CapabilityPage key={capabilityId} payload={payload} />
     ) : (
       <PlaceholderPage title="Capability not found" />
     );
   } else if (pathname === '/datasets') {
     page = <DatasetCatalogPage />;
   } else if (datasetMatch) {
-    page = <DatasetPage datasetId={decodeURIComponent(datasetMatch[1])} />;
+    page = <DatasetPage key={datasetMatch[1]} datasetId={decodeURIComponent(datasetMatch[1])} />;
   } else if (pathname === '/frontier') {
     page = <FrontierPage />;
   } else if (pathname === '/sensitivity') {
