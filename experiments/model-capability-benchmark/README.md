@@ -12,6 +12,8 @@ For controlled Korgis llama.cpp v0.3/v1 **external endpoint** release regression
 see [Korgis llama v1 comparison protocol](KORGIS_LLAMA_V1_ENDPOINT_REGRESSION.md).
 This protocol is not a completed measurement or a hardware-safety attestation.
 
+For the initial NVIDIA GB10 hardware qualification and matched Mac/Spark campaign, see [DGX Spark campaign](DGX_SPARK_CAMPAIGN.md).
+
 ## Current status
 
 - MCB-0 baseline: complete;

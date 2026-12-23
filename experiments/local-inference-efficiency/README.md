@@ -2,6 +2,10 @@
 
 Research lab for native inference engineering, independent of Korgis. First campaign: Qwen4-35B-A3B UD-Q4_K_M on Apple Silicon. Keep the existing two GGUF shards; no automatic download, conversion, cache purge or production policy changes.
 
+## Cross-hardware efficiency (Metal / GB10 CUDA)
+
+See [the matched cross-hardware campaign](CROSS_HARDWARE.md) for native llama-bench planning, evidence import and comparisons, plus a separate HTTP SSE diagnostic. No physical load is authorized by the plan or importer.
+
 ## Public results dashboard
 
 [Qwen4 on Mac mini M6](https://daniele21.github.io/experiments/) shows the published comparison. The React app reads the curated history at build time. For local development, run `npm ci` and `npm run dev` in `web/`. The diagnostic UI below accepts local evidence files.
