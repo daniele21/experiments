@@ -1,0 +1,85 @@
+diff --git a/ggml/src/ggml-metal/ggml-metal.cpp b/ggml/src/ggml-metal/ggml-metal.cpp
+--- a/ggml/src/ggml-metal/ggml-metal.cpp
++++ b/ggml/src/ggml-metal/ggml-metal.cpp
+@@ -1020,4 +1020,23 @@
++// Experimental caller-synchronized access to an actual shared tensor.
++// Never expose a private buffer or a view. No storage-mode inference from name.
++static void * korgis_metal_shared_tensor_span(ggml_tensor * t, size_t offset, size_t bytes) {
++    if (!t || !t->buffer || !t->data || t->view_src || !ggml_is_contiguous(t) || !bytes ||
++            t->buffer->iface.get_base != ggml_backend_metal_buffer_shared_get_base) return nullptr;
++    auto ctx = (ggml_metal_buffer_t)t->buffer->context;
++    if (!ctx || !ggml_metal_buffer_is_shared(ctx)) return nullptr;
++    const size_t tensor_bytes = ggml_nbytes(t);
++    if (offset > tensor_bytes || bytes > tensor_bytes-offset) return nullptr;
++    const auto base = reinterpret_cast<uintptr_t>(ggml_metal_buffer_get_base(ctx));
++    const auto data = reinterpret_cast<uintptr_t>(t->data);
++    const size_t capacity = ggml_backend_buffer_get_size(t->buffer);
++    if (!base || data < base || data-base > capacity || tensor_bytes > capacity-(data-base)) return nullptr;
++    return static_cast<unsigned char *>(t->data)+offset;
++}
++
+ static void * ggml_backend_metal_get_proc_address(ggml_backend_reg_t reg, const char * name) {
++    if (strcmp(name, "korgis_metal_shared_tensor_span_v1") == 0) {
++        return (void *)korgis_metal_shared_tensor_span;
++    }
+     if (strcmp(name, "ggml_backend_get_features") == 0) {
+         return (void *)ggml_backend_metal_get_features;
+     }
+diff --git a/src/llama-moe-cache.cpp b/src/llama-moe-cache.cpp
+--- a/src/llama-moe-cache.cpp
++++ b/src/llama-moe-cache.cpp
+@@ -401,3 +401,6 @@
+     uint64_t upload_us = 0;
++    bool direct_bank_read = false;
++    size_t direct_bank_bytes = 0;
++    size_t direct_bank_reads = 0;
+     bool batched_upload = false;
+     size_t upload_chunks = 0;
+@@ -557,3 +560,10 @@
+         const bool pipelined = staging_bytes && pipeline_mode && strcmp(pipeline_mode, "1") == 0;
++        if (const char * direct = std::getenv("KORGIS_QWEN_DIRECT_BANK")) {
++            if (strcmp(direct,"1") != 0 || !pread_qwen || !model.has_file_only_experts() ||
++                    compact_prefill || pipelined || no_alloc) {
++                throw std::runtime_error("direct bank read requires actual standard serial file-only cache");
++            }
++            direct_bank_read = true;
++        }
+         const char * batch_mode = std::getenv("KORGIS_QWEN_BATCHED_UPLOAD");
+         if (batch_mode && strcmp(batch_mode, "0") != 0 && strcmp(batch_mode, "1") != 0) {
+@@ -1190,5 +1200,29 @@
+                 if (pread_qwen) {
+                     for (size_t j = i; j < i + n; ++j) {
+                         const auto & fill = fills[j];
++                        if (direct_bank_read) {
++                            using span_fn = void * (*)(ggml_tensor *, size_t, size_t);
++                            auto dev = ggml_backend_get_device(backend);
++                            auto reg = dev ? ggml_backend_dev_backend_reg(dev) : nullptr;
++                            auto span = reg ? reinterpret_cast<span_fn>(ggml_backend_reg_get_proc_address(
++                                reg,"korgis_metal_shared_tensor_span_v1")) : nullptr;
++                            // All earlier GPU reads must finish before CPU mutates a bank slot.
++                            const auto sync_start = std::chrono::steady_clock::now();
++                            ggml_backend_synchronize(backend);
++                            upload_us += std::chrono::duration_cast<std::chrono::microseconds>(
++                                std::chrono::steady_clock::now()-sync_start).count();
++                            if (!span || fill.slot < 0 || static_cast<size_t>(fill.slot) >= g.n_slots ||
++                                    expert_size != bank->nb[2] || !expert_size) {
++                                GGML_ABORT("Qwen direct bank capability unavailable");
++                            }
++                            void * target = span(bank,static_cast<size_t>(fill.slot)*expert_size,expert_size);
++                            if (!target || !read_selected(w,fill.expert,1,target,expert_size)) {
++                                GGML_ABORT("Qwen direct bank read failed");
++                            }
++                            direct_bank_bytes += expert_size;
++                            ++direct_bank_reads;
++                            // Scale uploads below remain unchanged; never publish partial weights.
++                            continue;
++                        }
+                         if (!read_selected(w, fill.expert, 1,
+                                 expert_staging.data(), expert_staging.size())) {
+@@ -1310,3 +1344,6 @@
+             LLAMA_LOG_INFO("korgis_qwen_upload_fences: batched = %d, chunks = %zu, fences = %zu\n",
+                 int(batched_upload), upload_chunks, upload_fences);
++            if (direct_bank_read) {
++                LLAMA_LOG_INFO("LAB_DIRECT_BANK bytes=%zu reads=%zu\n",direct_bank_bytes,direct_bank_reads);
++            }
+             if (lookahead_bytes) {

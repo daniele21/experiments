@@ -36,7 +36,7 @@ SWEEP_WINDOW_BYTES=256*MIB
 SWEEP_HASH_PAGING=64*MIB
 PROFILES={"serial-1g":(1024,0),"serial-2g":(2048,0),"pipeline-1w":(1024,1),"pipeline-2w":(1024,2),"pipeline-batched-2w":(1024,2),"pipeline-4w":(1024,4),"pipeline-2w-2g":(2048,2),
           "pipeline-2w-4g":(4096,2),"pipeline-2w-6g":(6144,2),"pipeline-2w-8g":(8192,2),
-          "prefill-adaptive":(1024,2),"prefill-compact":(1024,2),"prefill-compact-3w":(1024,2),"prefill-lookahead":(1024,2)}
+          "prefill-adaptive":(1024,2),"prefill-compact":(1024,2),"prefill-compact-3w":(1024,2),"prefill-lookahead":(1024,2),"serial-direct-1g":(1024,0)}
 PREFILL_MODES={"prefill-adaptive":"adaptive","prefill-compact":"compact","prefill-compact-3w":"compact","prefill-lookahead":"lookahead"}
 
 def profile_caps(name):
@@ -52,6 +52,7 @@ def profile_config(name):
     return {"ctx":1024,"batch":32,"ubatch":32 if mode!="standard" else 8,"expert_cache_mib":cache,
             "file_only_moe":True,"file_only_ple":True,"io_pipeline":bool(workers),
             "io_workers":workers,"batched_upload":name=="pipeline-batched-2w","adaptive_prefill":mode!="standard",
+            "direct_bank_read":name=="serial-direct-1g",
             "prefill_mode":mode,"compact_wave_limit":3 if name=="prefill-compact-3w" else 2 if mode in ("compact","lookahead") else 0,"single_cap_bytes":single,"payload_cap_bytes":total}
 
 def io_summary(raw):
@@ -74,6 +75,12 @@ def io_summary(raw):
         if mode not in (0,1) or not 0<=syncs<=chunks or (mode==0 and syncs!=chunks) or (chunks and not syncs):
             return None
         data.update(batched_upload=bool(mode),upload_chunks=chunks,upload_fences=syncs)
+    direct=list(re.finditer(r"LAB_DIRECT_BANK bytes=(\d+) reads=(\d+)",raw))
+    if direct:
+        if len(direct)!=1:return None
+        size,reads=map(int,direct[0].groups())
+        if size!=data["logical_bytes"] or reads!=data["read_ranges"] or not size or not reads:return None
+        data.update(direct_bank_bytes=size,direct_bank_reads=reads)
     counts=list(re.finditer(r"llama_moe_cache: ubatch\s+(?:<= 8|> 8): hits = (\d+), misses = (\d+) \((\d+) on the CPU\)",raw))
     if counts:
         data.update(cache_hits=sum(int(m[1]) for m in counts),cache_misses=sum(int(m[2]) for m in counts),cpu_misses=sum(int(m[3]) for m in counts))
@@ -565,6 +572,8 @@ def run(args):
     reclaim_aware=policy in ("reclaim-aware","reclaim-sweep")
     if policy not in ("strict","reclaim-aware","reclaim-sweep") or (reclaim_aware and not generate) or (config["expert_cache_mib"]>2048 and not sweep) or (profile in PREFILL_MODES and (not one or probe_tokens!=32 or strategy!="native" or not sweep)):
         raise Refusal("invalid_memory_policy")
+    if profile=="serial-direct-1g" and (not generate or one or strategy!="native" or comparison is not None):
+        raise Refusal("invalid_direct_bank_profile")
     if not generate and profile!="serial-1g":
         raise Refusal("profile_requires_inference")
     if strategy not in ("native","chunked","boundary-outputs") or (chunked and (not generate or (one and probe_tokens!=32))) or (strategy=="boundary-outputs" and (not one or probe_tokens!=32)):
@@ -797,11 +806,14 @@ def run(args):
             geometry=(report.get("native_diagnostics") or {}).get("context_ubatch")
             if geometry:
                 config["actual_ubatch"]=geometry["actual"]
+            if io and "direct_bank_bytes" in io:
+                report["metrics"].update(direct_bank_bytes=io["direct_bank_bytes"],direct_bank_reads=io["direct_bank_reads"])
             if io and "upload_chunks" in io:
                 report["metrics"].update(upload_chunks=io["upload_chunks"],upload_fences=io["upload_fences"])
             io_matches=official or (io and io["pipeline"]==int(config["io_pipeline"]) and io["workers"]==config["io_workers"]
                                     and io.get("batched_upload",False)==config["batched_upload"]
-                                    and (not config["batched_upload"] or io.get("upload_fences",0)>0))
+                                    and (not config["batched_upload"] or io.get("upload_fences",0)>0)
+                                    and bool(io.get("direct_bank_bytes"))==config["direct_bank_read"])
             if generate and report["status"]=="observed" and (not io_matches or not geometry or geometry["requested"]!=config["ubatch"] or not 1<=geometry["actual"]<=config["ubatch"] or (not config["adaptive_prefill"] and geometry["actual"]!=8)):
                 report.update(status="blocked",reason="cache_io_evidence_missing_or_mismatch")
         if "generation" in report:

@@ -60,7 +60,7 @@ target_compile_features(korgis-qwen4-candidate-fit PRIVATE cxx_std_17)
 CMAKE
 # Commit the exact patched tree in this disposable upstream checkout.
 # Never identify modified source with the official v1.1.1 source commit.
-git -C "$SOURCE" add src
+git -C "$SOURCE" add src ggml
 git -C "$SOURCE" diff --cached --check
 STAMP="$(git -C "$SOURCE" show -s --format=%cI "$PIN")"
 GIT_AUTHOR_DATE="$STAMP" GIT_COMMITTER_DATE="$STAMP" \

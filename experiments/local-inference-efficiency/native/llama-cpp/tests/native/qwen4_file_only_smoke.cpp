@@ -4,6 +4,7 @@
 #include "korgis-expert-range-reader.h"
 #include "ggml.h"
 #include "ggml-backend.h"
+#include "ggml-alloc.h"
 #include "ggml-cpu.h"
 #include "ggml-cpp.h"
 #include "korgis-expert-read-pipeline.h"
@@ -475,6 +476,36 @@ static void ple_equivalence(const char * root) {
     std::puts("PASS: synthetic F32 PLE gather equivalence with exact selected reads");
 }
 
+static void shared_bank_span_smoke() {
+    ggml_backend_load_all();
+    auto dev=ggml_backend_dev_by_type(GGML_BACKEND_DEVICE_TYPE_IGPU);
+    if (!dev) dev=ggml_backend_dev_by_type(GGML_BACKEND_DEVICE_TYPE_GPU);
+    if (!dev) {std::puts("DIRECT_BANK_SPAN_SKIP: no GPU");return;}
+    auto reg=ggml_backend_dev_backend_reg(dev);
+    using span_fn=void * (*)(ggml_tensor *,size_t,size_t);
+    auto span=reinterpret_cast<span_fn>(ggml_backend_reg_get_proc_address(reg,"korgis_metal_shared_tensor_span_v1"));
+    if (!span) {std::puts("DIRECT_BANK_SPAN_SKIP: backend capability unavailable");return;}
+    require(span(nullptr,0,1)==nullptr,"null span");
+    std::unique_ptr<ggml_backend,decltype(&ggml_backend_free)> backend(ggml_backend_dev_init(dev,nullptr),&ggml_backend_free);
+    require(backend!=nullptr,"direct span backend");
+    std::unique_ptr<ggml_context,decltype(&ggml_free)> ctx(ggml_init({ggml_tensor_overhead()*4,nullptr,true}),&ggml_free);
+    require(ctx!=nullptr,"direct span context");
+    auto *tensor=ggml_new_tensor_1d(ctx.get(),GGML_TYPE_I32,1024);
+    std::unique_ptr<ggml_backend_buffer,decltype(&ggml_backend_buffer_free)> buffer(
+        ggml_backend_alloc_ctx_tensors(ctx.get(),backend.get()),&ggml_backend_buffer_free);
+    require(buffer!=nullptr,"direct span allocation");
+    ggml_backend_synchronize(backend.get());
+    require(span(tensor,ggml_nbytes(tensor),1)==nullptr,"span range bounds");
+    require(span(tensor,0,0)==nullptr,"zero span");
+    auto *ptr=span(tensor,0,ggml_nbytes(tensor));
+    if (!ptr) {std::puts("DIRECT_BANK_SPAN_SKIP: default buffer not shared");return;}
+    std::vector<uint32_t> expected(1024,0x13579bdf),actual(1024);
+    std::memcpy(ptr,expected.data(),ggml_nbytes(tensor));
+    ggml_backend_tensor_get(tensor,actual.data(),0,ggml_nbytes(tensor));
+    require(actual==expected,"shared span byte parity");
+    std::puts("DIRECT_BANK_SPAN_PASS");
+}
+
 int main(int argc, char ** argv) {
     try {
         require(argc == 2 || (argc == 3 && std::strcmp(argv[2], "--require-routed-gpu") == 0),
@@ -541,6 +572,7 @@ int main(int argc, char ** argv) {
         std::puts("PASS: strict mmap interiors, shared boundary pages, retained pread and metadata-only ggml buffer");
         routed_equivalence(argv[1], require_routed_gpu);
         ple_equivalence(argv[1]);
+        shared_bank_span_smoke();
         if (require_routed_gpu) std::puts("PASS: strict routed GPU synthetic oracle");
         return 0;
     } catch (const std::exception & exc) {

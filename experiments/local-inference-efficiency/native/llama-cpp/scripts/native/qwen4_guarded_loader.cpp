@@ -299,7 +299,7 @@ int main(int argc, char ** argv) {
         if (argv[1][0] != '/') return 2;
         for (const char * name : {"KORGIS_QWEN_FILE_ONLY", "KORGIS_QWEN_PLE_PREAD", "KORGIS_QWEN_PLE_FILE_ONLY",
                 "KORGIS_QWEN_COMPACT_PREFILL", "KORGIS_QWEN_WAVE_LOOKAHEAD", "KORGIS_QWEN_ADAPTIVE_PREFILL",
-                "KORGIS_QWEN_IO_PIPELINE", "KORGIS_QWEN_IO_WORKERS", "KORGIS_QWEN_BATCHED_UPLOAD", "KORGIS_QWEN_COMPACT_WAVES"}) {
+                "KORGIS_QWEN_IO_PIPELINE", "KORGIS_QWEN_IO_WORKERS", "KORGIS_QWEN_BATCHED_UPLOAD", "KORGIS_QWEN_COMPACT_WAVES", "KORGIS_QWEN_DIRECT_BANK"}) {
             if (std::getenv(name)) return 2;
         }
         const char * profile = std::getenv("LAB_QWEN_PROFILE");
@@ -317,7 +317,11 @@ int main(int argc, char ** argv) {
         size_t cache_mib = 1024;
         const char * workers = nullptr;
         bool adaptive=false, compact=false, lookahead=false;
-        if (!std::strcmp(profile,"serial-2g")) cache_mib = 2048;
+        if (!std::strcmp(profile,"serial-direct-1g")) {
+            if (!generate || probe_tokens || chunked || document) return 2;
+            if (setenv("KORGIS_QWEN_DIRECT_BANK","1",1)) return 2;
+        }
+        else if (!std::strcmp(profile,"serial-2g")) cache_mib = 2048;
         else if (!std::strcmp(profile,"pipeline-1w")) workers = "1";
         else if (!std::strcmp(profile,"pipeline-2w")) workers = "2";
         else if (!std::strcmp(profile,"pipeline-batched-2w")) {
