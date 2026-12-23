@@ -1,6 +1,8 @@
 import { useMemo, useRef, useState, type ReactNode } from 'react';
 import { ArrowDownToLine, ArrowUpRight, CheckCircle2, ChevronDown, Filter, Info, Search } from 'lucide-react';
 import { useInsightScope } from '../InsightScope';
+import { filterScope, type InsightFilters } from '../insightFilters';
+import { InsightFilterBar } from '../components/InsightFilters';
 import { ArchiveComparison, EvidenceArchive } from '../components/EvidenceArchive';
 import { capabilityScope } from '../evidenceArchive';
 import { rawOverview } from '../data';
@@ -72,14 +74,14 @@ function ParetoPlot({points,axis,selected,onSelect,log,svgRef}:{points:Point[];a
     {coords.map(p=>{const loc=labels.get(p.id);return loc?<text key={p.id} x={loc.x} y={loc.y} textAnchor={loc.anchor} fill="#354758" fontWeight={p.id===selected?700:500} fontSize="11" pointerEvents="none">{p.label}</text>:null;})}
   </svg>;
 }
-function Landscape({scope:baseScope}:{scope:ComparisonScope}){
-  const [cap,setCap]=useState('all'),[axis,setAxis]=useState<Axis>('p50'),[family,setFamily]=useState('all'),[device,setDevice]=useState('all'),[deployment,setDeployment]=useState('all');
-  const scope=useMemo(()=>capabilityScope(baseScope,rawOverview,cap),[baseScope,cap]);
+function Landscape({scope,archiveScope,filters,caseSlice}:{scope:ComparisonScope;archiveScope:ComparisonScope;filters:InsightFilters;caseSlice:boolean}){
+  const cap='all';
+  const [axis,setAxis]=useState<Axis>('p50'),[device,setDevice]=useState('all'),[deployment,setDeployment]=useState('all');
   const models=useModels(scope);
   const [minQuality,setMinQuality]=useState(''),[maxMemory,setMaxMemory]=useState(''),[maxLatency,setMaxLatency]=useState(''),[log,setLog]=useState(false),[selected,setSelected]=useState<string|null>(null),[search,setSearch]=useState('');
   const [frontOnly,setFrontOnly]=useState(false);
   const svgRef=useRef<SVGSVGElement>(null);
-  const filtered=models.filter(m=> (family==='all'||m.family===family)&&(device==='all'||hardware(m)===device)&&(deployment==='all'||m.deployment===deployment)&&(!search||label(m).toLowerCase().includes(search.toLowerCase()))).filter(m=>{
+  const filtered=models.filter(m=> (device==='all'||!models.some(x=>hardware(x)===device)||hardware(m)===device)&&(deployment==='all'||m.deployment===deployment)&&(!search||label(m).toLowerCase().includes(search.toLowerCase()))).filter(m=>{
     const v=measures(scope,m,cap);
     return (minQuality===''||finite(v.quality)&&v.quality>=Number(minQuality))&&(maxMemory===''||finite(v.memory)&&v.memory<=Number(maxMemory))&&(maxLatency===''||finite(v.p95)&&v.p95<=Number(maxLatency));
   });
@@ -89,33 +91,36 @@ function Landscape({scope:baseScope}:{scope:ComparisonScope}){
   const better=active?points.filter(p=>p.model.model_signature!==active.model.model_signature&&p.x<=active.x&&p.quality>=active.quality&&(p.x<active.x||p.quality>active.quality)).sort((a,b)=>a.x-b.x)[0]:undefined;
   const best=[...points].sort((a,b)=>b.quality-a.quality||a.x-b.x)[0];
   const lowest=[...points].sort((a,b)=>a.x-b.x||b.quality-a.quality)[0];
-  const exportRows=()=>download(`mcb-${scope.scope}-${cap}-${axis}.csv`,csv([['suite','capability','model','signature','quality','axis',AXES[axis].unit,'pareto','recorded hardware','runtime'],...displayed.map(p=>[scope.scope,cap,label(p.model),p.model.model_signature,p.quality,axis,p.x,p.isFrontier,hardware(p.model),p.model.runtime_key])]),'text/csv');
+  const exportRows=()=>download(`mcb-${scope.scope}-${axis}.csv`,csv([['suite','capabilities','difficulty','datasets','case types','quality policy','cases','model','signature','quality','axis',AXES[axis].unit,'pareto','recorded hardware','runtime'],...displayed.map(p=>[scope.scope,Object.keys(scope.expected_cases).join(';'),filters.difficulties.join(';'),filters.datasets.join(';'),filters.caseTypes.join(';'),caseSlice?'diagnostic case accuracy':p.model.quality_policy_id,p.model.observed_case_count,label(p.model),p.model.model_signature,p.quality,axis,p.x,p.isFrontier,hardware(p.model),p.model.runtime_key])]),'text/csv');
   return <>
     <Head title="Model Landscape" description="Find the best observed trade-off for your workload and deployment constraints." actions={<button className="ins-btn" onClick={exportRows} disabled={!displayed.length}><ArrowDownToLine size={16}/> Export CSV</button>}/>
     <EvidenceStatus scope={scope}/>
-    <div className="ins-filters"><CapSelect scope={scope} cap={cap} setCap={setCap}/><Select name="Deployment" value={deployment} onChange={setDeployment} options={['local','api','all'].map(value=>({value,label:value==='all'?'Local + API':value==='local'?'Local':'API'}))}/><Select name="Family" value={family} onChange={setFamily} options={[{value:'all',label:'All families'},...Array.from(new Set(models.map(m=>m.family).filter((f):f is string=>!!f))).sort().map(value=>({value,label:familyPresentation(value,value).name}))]}/><Select name="Recorded hardware" value={device} onChange={setDevice} options={[{value:'all',label:'All environments'},...Array.from(new Set(models.map(hardware))).sort().map(value=>({value,label:value}))]}/>
+    <div className="ins-filters"><Select name="Deployment" value={deployment} onChange={setDeployment} options={['local','api','all'].map(value=>({value,label:value==='all'?'Local + API':value==='local'?'Local':'API'}))}/><Select name="Recorded hardware" value={device} onChange={setDevice} options={[{value:'all',label:'All environments'},...Array.from(new Set(models.map(hardware))).sort().map(value=>({value,label:value}))]}/>
       <details className="ins-constraints"><summary><Filter size={15}/> Constraints <ChevronDown size={14}/></summary><div className="ins-constraint-body"><label>Minimum quality<input type="number" min="0" max="100" placeholder="Any" value={minQuality} onChange={e=>setMinQuality(e.target.value)}/></label><label>Max P95 (s)<input type="number" min="0" placeholder="Any" value={maxLatency} onChange={e=>setMaxLatency(e.target.value)}/></label><label>Max peak RSS (GiB)<input type="number" min="0" placeholder="Any" value={maxMemory} onChange={e=>setMaxMemory(e.target.value)}/></label><button className="ins-btn" onClick={()=>{setMinQuality('');setMaxLatency('');setMaxMemory('')}}>Reset</button></div></details>
     </div>
-    <Panel title="Pareto Frontier · aligned cohort" description={`${points.length} measured configurations · ${points.filter(p=>p.isFrontier).length} non-dominated · ${filtered.length-points.length} excluded from plot (missing measure / log scale)`} actions={<div className="ins-actions"><button className="ins-btn" disabled={!points.length} onClick={()=>{if(svgRef.current)download(`mcb-${scope.scope}-${axis}.svg`,new XMLSerializer().serializeToString(svgRef.current),'image/svg+xml')}}><ArrowDownToLine size={15}/> SVG</button><AppLink href={'/frontier?scope='+scope.scope} className="ins-btn">Presentation <ArrowUpRight size={14}/></AppLink></div>}>
+    <Panel title="Pareto Frontier · aligned cohort" description={`${caseSlice?'Diagnostic accuracy · ':''}${points.length} measured configurations · ${points.filter(p=>p.isFrontier).length} non-dominated · ${filtered.length-points.length} excluded from plot (missing measure / log scale)`} actions={<div className="ins-actions"><button className="ins-btn" disabled={!points.length} onClick={()=>{if(svgRef.current)download(`mcb-${scope.scope}-${axis}.svg`,new XMLSerializer().serializeToString(svgRef.current),'image/svg+xml')}}><ArrowDownToLine size={15}/> SVG</button><AppLink href={'/frontier?scope='+scope.scope} className="ins-btn">Full-suite presentation <ArrowUpRight size={14}/></AppLink></div>}>
       <div className="ins-plot-controls"><div className="ins-segment" role="group" aria-label="Pareto axis">{(Object.keys(AXES) as Axis[]).map(a=><button key={a} aria-pressed={axis===a} onClick={()=>setAxis(a)}>{a==='p50'?'P50 latency':a==='p95'?'P95 latency':a==='weights'?'Weights':a==='memory'?'Memory':'API cost'}</button>)}</div><label className="ins-check"><input type="checkbox" checked={log} onChange={e=>setLog(e.target.checked)}/> Log scale</label><label className="ins-check"><input type="checkbox" checked={frontOnly} onChange={e=>setFrontOnly(e.target.checked)}/> Frontier only</label></div>
       <div className="ins-plot-viewport"><ParetoPlot points={displayed} axis={axis} selected={active?.model.model_signature??null} onSelect={setSelected} log={log} svgRef={svgRef}/></div>
       <div className="ins-legend">{Array.from(new Set(displayed.map(p=>p.model.family??'unknown'))).map(f=><span key={f}><i style={{background:familyPresentation(f,f).color}}/>{familyPresentation(f,f).name}</span>)}<span><i className="ins-dash"/> Non-dominated</span></div>
       <div className="ins-three">{best&&<div><small>Highest observed quality</small><strong>{format(best.quality,2)}</strong><span>{label(best.model)}</span></div>}{lowest&&<div><small>Lowest {AXES[axis].label.toLowerCase()}</small><strong>{valueWith(lowest.x,AXES[axis].unit,axis==='cost'?2:1)}</strong><span>{label(lowest.model)}</span></div>}{active&&<div className="ins-focus"><small>Selected configuration</small><strong>{active.isFrontier?'Non-dominated':'Dominated'}</strong><span>{label(active.model)}{better?' · '+shortLabel(better.model)+' is no worse on both axes':''}</span><AppLink href={'/models/'+encodeURIComponent(active.model.model_signature)}>Model evidence →</AppLink></div>}</div>
-      <p className="ins-footnote">Frontier is recomputed for the current selection. Overall quality requires complete aligned coverage; a selected capability only requires aligned evidence for that capability; hardware describes recorded execution, not a normalization; legacy summaries show their latest environment only. Peak RSS is process memory, not total unified memory. API cost requires complete pricing.</p>
+      <p className="ins-footnote">Frontier is recomputed for the current selection. Quality requires complete aligned coverage of the selected benchmarks; pooled latency requires case evidence for multi-capability subsets; hardware describes recorded execution, not a normalization; legacy summaries show their latest environment only. Peak RSS is process memory, not total unified memory. API cost requires complete pricing.</p>
     </Panel>
-    <Panel title="Comparable configuration results" description={`Ordered by quality · ${displayed.length} plotted`} actions={<label className="ins-search"><Search size={15}/><input aria-label="Filter models" placeholder="Search models" value={search} onChange={e=>setSearch(e.target.value)}/></label>}>
-      <div className="ins-table-scroll"><table className="ins-table"><thead><tr><th>Configuration</th><th>Quality</th><th>P50</th><th>P95</th><th>Weights</th><th>Peak RSS</th><th>Frontier</th></tr></thead><tbody>{[...displayed].sort((a,b)=>b.quality-a.quality||a.x-b.x).map(p=>{const v=measures(scope,p.model,cap);return <tr key={p.model.model_signature} className={p===active?'selected':''}><td><button className="ins-model-link" onClick={()=>setSelected(p.model.model_signature)}><i style={{background:color(p.model)}}/>{label(p.model)}</button><small>{hardware(p.model)} · {p.model.runtime_key}</small></td><td>{format(v.quality,2)}</td><td>{valueWith(v.p50,'s')}</td><td>{valueWith(v.p95,'s')}</td><td>{valueWith(v.weights,'GiB')}</td><td>{valueWith(v.memory,'GiB')}</td><td>{p.isFrontier?<span className="ins-positive"><CheckCircle2 size={14}/> Yes</span>:'—'}</td></tr>;})}</tbody></table></div>
-      {!displayed.length&&<Empty>No measured configuration matches the current constraints. Try changing the axis or filters.</Empty>}
+    <Panel title="Comparable configuration results" description={`Ordered by quality · ${displayed.length} plotted · ${filtered.length} matching`} actions={<label className="ins-search"><Search size={15}/><input aria-label="Filter models" placeholder="Search models" value={search} onChange={e=>setSearch(e.target.value)}/></label>}>
+      <div className="ins-table-scroll"><table className="ins-table"><thead><tr><th>Configuration</th><th>Quality</th><th>P50</th><th>P95</th><th>Weights</th><th>Peak RSS</th><th>Frontier</th></tr></thead><tbody>{[...filtered].sort((a,b)=>(measures(scope,b,cap).quality??-1)-(measures(scope,a,cap).quality??-1)).filter(m=>!frontOnly||displayed.some(p=>p.model.model_signature===m.model_signature)).map(m=>{const v=measures(scope,m,cap);const p=points.find(p=>p.model.model_signature===m.model_signature);return <tr key={m.model_signature} className={p&&p===active?'selected':''}><td><button className="ins-model-link" onClick={()=>setSelected(m.model_signature)}><i style={{background:color(m)}}/>{label(m)}</button><small>{hardware(m)} · {m.runtime_key}</small></td><td>{format(v.quality,2)}</td><td>{valueWith(v.p50,'s')}</td><td>{valueWith(v.p95,'s')}</td><td>{valueWith(v.weights,'GiB')}</td><td>{valueWith(v.memory,'GiB')}</td><td>{p?.isFrontier?<span className="ins-positive"><CheckCircle2 size={14}/> Yes</span>:'—'}</td></tr>;})}</tbody></table></div>
+      {!displayed.length&&<Empty>No configuration is plottable on this axis. Matching scores remain in the table when available.</Empty>}
     </Panel>
-    <EvidenceArchive scope={baseScope}/><AppLink href="/benchmarks">View coverage audit →</AppLink>
+    <EvidenceArchive scope={archiveScope}/><AppLink href="/benchmarks">View coverage audit →</AppLink>
   </>;
 }
 
-function Comparison({scope}:{scope:ComparisonScope}){
+function Comparison({scope,caseSlice}:{scope:ComparisonScope;caseSlice:boolean}){
   const models=useModels(scope);
   const params=new URLSearchParams(location.search||location.hash.split('?')[1]||'');
   const fromQuery=(key:string,index:number)=>{const v=params.get(key);return models.find(m=>m.model_key===v||m.model_signature===v)?.model_signature??models[index]?.model_signature??models[0]?.model_signature??'';};
-  const [a,setA]=useState(()=>fromQuery('modelA',0)),[b,setB]=useState(()=>fromQuery('modelB',1)),[cap,setCap]=useState('all');
+  const [requestedA,setA]=useState(()=>fromQuery('modelA',0)),[requestedB,setB]=useState(()=>fromQuery('modelB',1)),[requestedCap,setCap]=useState('all');
+  const a=models.find(m=>m.model_signature===requestedA)?.model_signature??models[0]?.model_signature??'';
+  const b=models.find(m=>m.model_signature===requestedB)?.model_signature??models.find(m=>m.model_signature!==a)?.model_signature??a;
+  const cap=Object.hasOwn(scope.expected_cases,requestedCap)?requestedCap:'all';
   const [scaleAxis,setScaleAxis]=useState<'tokens'|'latency'|'weights'>('tokens');
   const A=models.find(m=>m.model_signature===a),B=models.find(m=>m.model_signature===b);
   if(!A||!B)return <><Head title="Model Comparison" description="Compare aligned configurations on the same benchmark cases."/><Empty>No comparable configurations in this suite yet.</Empty></>;
@@ -129,7 +134,7 @@ function Comparison({scope}:{scope:ComparisonScope}){
   const scaleCoords=variantPoints.map(p=>({id:p.m.model_signature,x:52+773*p.x/maxX,y:190-(p.q-minQ)/(100-minQ)*161,label:shortLabel(p.m),priority:p.m.model_signature===b?10:1}));
   const scaleLabels=placeFrontierLabels(scaleCoords,{left:52,right:825,top:15,bottom:190});
   const difficultyRows=rows.flatMap(c=>{const l=scope.binary_evidence.find(e=>e.capability_id===c&&e.model_signature===a),r=scope.binary_evidence.find(e=>e.capability_id===c&&e.model_signature===b);if(!l||!r)return [];return l.difficulty.map(d=>({cap:c,d,l:d,r:r.difficulty.find(x=>x.difficulty===d.difficulty)}));});
-  const audit=reasoningAudit(scope).filter(w=>w.a===A.model_key||w.b===A.model_key||w.a===B.model_key||w.b===B.model_key);
+  const audit=(caseSlice?[]:reasoningAudit(scope)).filter(w=>w.a===A.model_key||w.b===A.model_key||w.a===B.model_key||w.b===B.model_key);
   function avgTokens(v:ReturnType<typeof measures>,d:ReturnType<typeof diagnosticSummary>){
     return d&&d.output_tokens_total!=null?format(d.output_tokens_total/d.n):v.recordedTokens!=null&&v.n?format(v.recordedTokens/v.n)+'*':'—';
   }
@@ -137,14 +142,17 @@ function Comparison({scope}:{scope:ComparisonScope}){
     <Head title="Model Comparison" description="Look beyond the aggregate score: strengths, trade-offs and matched-case outcomes."/>
     <EvidenceStatus scope={scope}/>
     <div className="ins-filters ins-compare-filter"><ModelSelect name="Model A" models={models} value={a} onChange={setA}/><ModelSelect name="Model B" models={models} value={b} onChange={setB}/><CapSelect scope={scope} cap={cap} setCap={setCap}/></div>
+    {models.length>2&&<Panel title="Selected configuration comparison" description="All configurations in the shared selection; choose two using Model A / Model B for paired statistics.">
+      <div className="ins-table-scroll"><table className="ins-table"><thead><tr><th>Configuration</th><th>Quality</th>{rows.map(c=><th key={c}>{capLabel(c)}</th>)}<th>P50</th><th>P95</th></tr></thead><tbody>{models.map(m=>{const v=measures(scope,m,cap);return <tr key={m.model_signature}><td>{label(m)}<small>{m.runtime_key}</small></td><td>{format(v.quality,2)}</td>{rows.map(c=><td key={c}>{format(capSummary(scope,m.model_signature,c)?.normalized_quality_score,2)}</td>)}<td>{valueWith(v.p50,'s')}</td><td>{valueWith(v.p95,'s')}</td></tr>})}</tbody></table></div>
+    </Panel>}
     {a===b&&<Note>Select two different configurations for paired statistics.</Note>}
     <div className="ins-comparison-tiles">{[A,B].map((m,i)=>{const v=measures(scope,m,cap);return <section className="ins-model-card" key={i}><div className="ins-model-tag"><i style={{background:color(m)}}/>{i===0?'MODEL A':'MODEL B'}</div><h2>{label(m)}</h2><p>{hardware(m)} · {m.runtime_key}</p><div className="ins-three"><div><small>Quality</small><strong>{format(v.quality,2)}</strong></div><div><small>P50</small><strong>{valueWith(v.p50,'s')}</strong></div><div><small>P95</small><strong>{valueWith(v.p95,'s')}</strong></div></div></section>})}</div>
     {a!==b&&finite(av.quality)&&finite(bv.quality)&&<div className="ins-three ins-comparison-delta">
-      <div><small>B − A official quality</small><strong>{bv.quality-av.quality>0?'+':''}{format(bv.quality-av.quality,2)} pp</strong><span>Descriptive difference, not a significance claim</span></div>
+      <div><small>B − A {caseSlice?'diagnostic accuracy':'quality'}</small><strong>{bv.quality-av.quality>0?'+':''}{format(bv.quality-av.quality,2)} pp</strong><span>Descriptive difference, not a significance claim</span></div>
       <div><small>B − A observed tail latency</small><strong>{finite(av.p95)&&av.p95>0&&finite(bv.p95)?(bv.p95>=av.p95?'+':'')+format((bv.p95/av.p95-1)*100,1)+'%':'—'}</strong><span>P95, relative to A</span></div>
       <div><small>B − A output tokens / case</small><strong>{diagnosticsA?.output_tokens_total!=null&&diagnosticsA.output_tokens_total>0&&diagnosticsB?.output_tokens_total!=null?format((diagnosticsB.output_tokens_total/diagnosticsB.n/(diagnosticsA.output_tokens_total/diagnosticsA.n)-1)*100,1)+'%':'—'}</strong><span>Only complete token counters; not reasoning-only</span></div>
     </div>}
-    <Panel title="Capability fingerprint" description="Official capability scores · paired diagnostic delta only when original same-case evidence is present.">
+    <Panel title="Capability fingerprint" description={caseSlice?"Diagnostic accuracy on selected matched cases.":"Official capability scores · paired diagnostic delta only when original same-case evidence is present."}>
       <div className="ins-table-scroll"><table className="ins-table ins-fingerprint"><thead><tr><th>Capability</th><th>Model A</th><th>Model B</th><th>Paired Δ B−A (95% CI)</th></tr></thead><tbody>{rows.map(c=>{
         const l=capSummary(scope,a,c),r=capSummary(scope,b,c);
         const lb=scope.binary_evidence.find(x=>x.model_signature===a&&x.capability_id===c),rb=scope.binary_evidence.find(x=>x.model_signature===b&&x.capability_id===c);
@@ -179,17 +187,19 @@ function Comparison({scope}:{scope:ComparisonScope}){
 
 function Reliability({scope}:{scope:ComparisonScope}){
   const models=useModels(scope);
-  const [cap,setCap]=useState('all'),[family,setFamily]=useState('all'),[limit,setLimit]=useState('20'),[selected,setSelected]=useState<string[]>(models.slice(0,4).map(m=>m.model_signature));
-  const rows=models.filter(m=>family==='all'||m.family===family).map(m=>({m,v:measures(scope,m,cap),d:diagnosticSummary(scope,m.model_signature,cap)}));
-  const curves=rows.filter(r=>selected.includes(r.m.model_signature)&&r.d&&Object.keys(r.d.sla).length>0);
+  const [requestedCap,setCap]=useState('all'),[limit,setLimit]=useState('20'),[selected,setSelected]=useState<string[]|null>(null);
+  const cap=Object.hasOwn(scope.expected_cases,requestedCap)?requestedCap:'all';
+  const modelSelection=selected?.filter(id=>models.some(m=>m.model_signature===id))??models.slice(0,4).map(m=>m.model_signature);
+  const rows=models.map(m=>({m,v:measures(scope,m,cap),d:diagnosticSummary(scope,m.model_signature,cap)}));
+  const curves=rows.filter(r=>modelSelection.includes(r.m.model_signature)&&r.d&&Object.keys(r.d.sla).length>0);
   const colors=['#3776a0','#29947a','#a65f90','#d7a24a','#6876b1','#657483'];
   const px=(s:number)=>52+(Math.log10(s)/Math.log10(600))*780,py=(p:number)=>245-p*210;
   return <>
     <Head title="Reliability & Efficiency" description="Measure useful work, tail latency and failure composition—not just score."/>
     <EvidenceStatus scope={scope}/>
-    <div className="ins-filters"><CapSelect scope={scope} cap={cap} setCap={setCap}/><Select name="Family" value={family} onChange={setFamily} options={[{value:'all',label:'All families'},...Array.from(new Set(models.map(m=>m.family).filter((f):f is string=>!!f))).map(value=>({value,label:familyPresentation(value,value).name}))]}/><Select name="Latency SLA" value={limit} onChange={setLimit} options={SLA_SECONDS.map(s=>({value:String(s),label:s+' s'}))}/></div>
+    <div className="ins-filters"><CapSelect scope={scope} cap={cap} setCap={setCap}/><Select name="Latency SLA" value={limit} onChange={setLimit} options={SLA_SECONDS.map(s=>({value:String(s),label:s+' s'}))}/></div>
     <Panel title="Quality under an SLA" description="Fraction of all completed benchmark cases with a correct result within each recorded inference duration. Log time axis.">
-      <div className="ins-model-choices">{rows.map(r=><label key={r.m.model_signature} className="ins-check"><input type="checkbox" checked={selected.includes(r.m.model_signature)} disabled={!selected.includes(r.m.model_signature)&&selected.length>=6} onChange={e=>setSelected(prev=>e.target.checked?[...prev,r.m.model_signature]:prev.filter(x=>x!==r.m.model_signature))}/> {shortLabel(r.m)}</label>)}</div>
+      <div className="ins-model-choices">{rows.map(r=><label key={r.m.model_signature} className="ins-check"><input type="checkbox" checked={modelSelection.includes(r.m.model_signature)} disabled={!modelSelection.includes(r.m.model_signature)&&modelSelection.length>=6} onChange={e=>setSelected(e.target.checked?[...modelSelection,r.m.model_signature]:modelSelection.filter(x=>x!==r.m.model_signature))}/> {shortLabel(r.m)}</label>)}</div>
       {curves.length?<><div className="ins-plot-viewport"><svg className="ins-plot" viewBox="0 0 865 282" role="img" aria-label="Correct responses under latency budgets">
         {Array.from({length:5},(_,i)=>i/4).map(y=><g key={y}><line x1="52" x2="832" y1={py(y)} y2={py(y)} stroke="#e3e8ec"/><text x="43" y={py(y)+4} textAnchor="end" fontSize="11" fill="#657483">{Math.round(y*100)}%</text></g>)}
         {[1,5,20,60,120,600].map(x=><text x={px(x)} y="264" fontSize="11" textAnchor="middle" fill="#657483" key={x}>{x}s</text>)}
@@ -215,7 +225,8 @@ function Reliability({scope}:{scope:ComparisonScope}){
 }
 
 function BenchmarkIntelligence({scope}:{scope:ComparisonScope}){
-  const [selected,setSelected]=useState(Object.keys(scope.expected_cases)[0]??''),[filter,setFilter]=useState('mixed'),[query,setQuery]=useState('');
+  const [requested,setSelected]=useState(Object.keys(scope.expected_cases)[0]??''),[filter,setFilter]=useState('mixed'),[query,setQuery]=useState('');
+  const selected=Object.hasOwn(scope.expected_cases,requested)?requested:Object.keys(scope.expected_cases)[0]??'';
   const results=Object.keys(scope.expected_cases).map(cap=>({cap,h:health(scope,cap)}));
   const current=results.find(r=>r.cap===selected)?.h;
   const excluded=scope.coverage.filter(c=>!c.eligible);
@@ -239,7 +250,11 @@ function BenchmarkIntelligence({scope}:{scope:ComparisonScope}){
 }
 
 export function InsightsPage({view}:{view:'landscape'|'comparison'|'reliability'|'intelligence'}){
-  const {scope}=useInsightScope();
-  // Reset local selection when switching suites; never compare Core with Advanced.
-  return <div className="ins-page" key={scope.scope}>{view==='landscape'?<Landscape scope={scope}/>:view==='comparison'?<><Comparison scope={scope}/><ArchiveComparison/></>:view==='reliability'?<Reliability scope={scope}/>:<BenchmarkIntelligence scope={scope}/>}</div>;
+  const {scope:base,filters,setFilters}=useInsightScope();
+  const candidate=useMemo(()=>filters.capabilities.length===1?capabilityScope(base,rawOverview,filters.capabilities[0]):base,[base,filters.capabilities]);
+  const result=useMemo(()=>filterScope(candidate,filters),[candidate,filters]);
+  const {scope}=result;
+  // Preserve local plot controls while shared filters change; reset between distinct suites.
+  return <div className="ins-page"><InsightFilterBar key={base.scope} base={base} candidate={candidate} filters={filters} setFilters={setFilters} result={result}/>
+    <div className="ins-page" key={base.scope}>{view==='landscape'?<Landscape scope={scope} archiveScope={base} filters={filters} caseSlice={result.caseSlice}/>:view==='comparison'?<><Comparison scope={scope} caseSlice={result.caseSlice}/><ArchiveComparison/></>:view==='reliability'?<Reliability scope={scope}/>:<BenchmarkIntelligence scope={scope}/>}</div></div>;
 }

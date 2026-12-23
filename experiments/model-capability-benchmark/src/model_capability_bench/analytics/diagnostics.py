@@ -80,6 +80,9 @@ def diagnostic_case(case: Mapping[str, Any], outcome: int, task_metrics: Mapping
         "output_tokens": tokens(case.get("output_tokens")),
         "reasoning_tokens": tokens(case.get("reasoning_tokens")),
         "difficulty": case.get("difficulty") or "unclassified",
+        "dataset_id": case.get("dataset_id"),
+        "case_family": case.get("family"),
+        "challenge_type": case.get("challenge_type"),
     }
 
 

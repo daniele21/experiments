@@ -105,3 +105,27 @@
 .ins-plot-viewport{width:100%;overflow-x:auto;min-width:0}
 @media(max-width:760px){.insight-shell .sidebar{overflow:hidden;width:100%}.insight-shell .nav-stack,.insight-shell .archive-nav{max-width:100%;overflow-x:auto}.insight-shell .nav-item{white-space:nowrap;flex-shrink:0}.ins-plot-viewport .ins-plot{min-width:530px}}
 @media(max-width:760px){.insight-shell .nav-stack{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}.insight-shell .nav-stack .nav-item{white-space:normal;min-width:0}.ins-three>div:last-child:nth-child(odd),.ins-summary>div:last-child:nth-child(odd){grid-column:1/-1}.ins-model-card .ins-three>div:last-child:nth-child(odd){grid-column:auto}.ins-plot-viewport{overscroll-behavior-inline:contain}}
+
+.ins-global-filter{display:grid;gap:12px;padding:15px 17px;border-radius:10px;border:1px solid var(--ins-line);background:#fff;min-width:0}
+.ins-global-filter-head{display:flex;justify-content:space-between;align-items:center;gap:12px;font-size:14px}
+.ins-global-filter-head small{font-size:11px;color:#71818c;margin-left:6px}
+.ins-global-grid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px}
+.ins-multi{position:relative;min-width:0;display:grid;gap:5px}
+.ins-multi-label{font-size:11px;font-weight:650;color:#637681}
+.ins-multi-trigger{min-width:0;background:#fff;border:1px solid #d5dfe3;border-radius:6px;padding:8px 10px;display:flex;align-items:center;justify-content:space-between;gap:6px;color:#223846;font-size:13px;min-height:36px;cursor:pointer}
+.ins-multi-trigger span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.ins-multi-trigger svg{flex:none}.ins-multi-trigger.active{background:#edf5f2;border-color:#85b7aa;color:#175b4e}.ins-multi-trigger:disabled{background:#f4f6f7;color:#9aa7ad;cursor:not-allowed}
+.ins-multi-menu{position:absolute;z-index:30;top:calc(100% + 5px);left:0;min-width:100%;width:max-content;max-width:min(360px,85vw);background:white;border:1px solid #d2e0e0;border-radius:8px;box-shadow:0 10px 24px #243b4926;padding:7px;display:grid;gap:5px}
+.ins-multi:nth-child(n+5) .ins-multi-menu{left:auto;right:0}
+.ins-multi-search{display:flex;align-items:center;gap:6px;padding:6px;border:1px solid #d7e1e4;border-radius:5px;color:#71818c}
+.ins-multi-search input{border:0;outline:0;min-width:0;width:100%;font-size:12px}
+.ins-multi-all{display:flex;justify-content:space-between;gap:18px;border:0;background:#f2f6f6;border-radius:5px;padding:8px;color:#34535a;cursor:pointer;text-align:left;font-size:12px;font-weight:650}
+.ins-multi-options{max-height:270px;overflow:auto;display:grid;gap:2px}
+.ins-multi-options label{display:flex;align-items:flex-start;gap:7px;padding:7px 6px;border-radius:4px;cursor:pointer;color:#344a55;font-size:12px;line-height:1.35}
+.ins-multi-options label:hover{background:#eff5f3}.ins-multi-options input{accent-color:#287e6c;margin:2px 0 0;flex:none}
+.ins-multi-footer{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:5px 3px 1px;color:#71818c}.ins-multi-footer button{font-size:12px;background:#226c5e;color:white;border:0;border-radius:4px;padding:5px 10px;cursor:pointer}
+.ins-filter-chips{display:flex;flex-wrap:wrap;gap:5px}.ins-filter-chips button{display:inline-flex;align-items:center;gap:6px;max-width:100%;border:1px solid #cfe0da;background:#edf5f2;color:#256354;border-radius:5px;padding:5px 7px;font-size:11px;cursor:pointer}.ins-filter-chips svg{flex:none}
+.ins-filter-status{display:flex;align-items:center;gap:8px 15px;flex-wrap:wrap;font-size:11px;color:#71818c}.ins-filter-status strong{color:#344d55;font-size:12px}
+.ins-filter-warning{margin:0;color:#786335;font-size:11px;line-height:1.5}
+@media(max-width:1050px){.ins-global-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.ins-multi:nth-child(3n) .ins-multi-menu{left:auto;right:0}.ins-multi:nth-child(5) .ins-multi-menu{left:0;right:auto}}
+@media(max-width:600px){.ins-global-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.ins-multi:nth-child(odd) .ins-multi-menu{left:0;right:auto}.ins-multi:nth-child(even) .ins-multi-menu{left:auto;right:0}.ins-global-filter-head small{display:block;margin-left:0}}

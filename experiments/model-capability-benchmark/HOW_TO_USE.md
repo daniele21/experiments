@@ -1622,3 +1622,26 @@ evidence and benchmark scores are not changed by the analytics layer.
   memory; time/size comparisons are observational, not causal estimates.
 - The existing `/frontier` presentation/export route and `/sensitivity` sweep
   archive remain available; the main navigation prioritizes the new views.
+
+### Shared analysis filters
+
+The insight pages share multi-select filters for model families, exact model
+configurations, benchmark capabilities, difficulty, dataset and case type.
+Selections within one control are OR-ed; different controls are AND-ed. Core
+and Advanced keep independent selections and are never pooled. The historical
+archive has independent family, configuration and capability filters.
+
+Capability-only subsets use the equal-weight mean of their recorded primary
+scores. Pooled latency is calculated from aligned case durations, not averaged
+percentiles; without cases a multi-capability subset may have no latency.
+Difficulty/dataset/case-type selections use the same recorded case identities
+and metadata across configurations, and report case-weighted diagnostic
+accuracy (invalid responses are incorrect), not the official benchmark score.
+No subset cost is inferred. Weight and peak process RSS are configuration/run
+measurements, not measurements of the selected cases alone. Inconsistent or
+missing evidence is disclosed rather than imputed.
+
+Older aggregate-only bundles retain all historical scores but cannot provide
+difficulty or case-type analytics. Rebuild the projection from original run
+records as described above; no model inference is necessary. The extra case
+metadata fields are optional for backwards compatibility.

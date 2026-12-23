@@ -64,3 +64,12 @@ def test_task_secondary_metrics_and_selective_risk_use_top_label_not_oos():
     assert high["accepted"]==1 and high["coverage"]==1/3 and high["risk"]==1
     assert s["latency_p99_ms_observed"] == 1980
     assert s["secondary_metrics"]["answerability_accuracy"]=={"n":1,"mean":1}
+
+def test_case_filter_metadata_is_preserved_without_raw_output():
+    result = diagnostic_case(case(dataset_id="dataset-a", family="math", difficulty="hard",
+                                  challenge_type="multi-hop", raw_output={"private": "text"}), 1)
+    assert result["dataset_id"] == "dataset-a"
+    assert result["case_family"] == "math"
+    assert result["difficulty"] == "hard"
+    assert result["challenge_type"] == "multi-hop"
+    assert "raw_output" not in result

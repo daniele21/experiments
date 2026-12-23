@@ -5,9 +5,9 @@ import { archiveModels, archiveRuns, matchesArchive, sameRecordedCohort, capabil
 import type { CapabilityCell, ComparisonScope, DashboardModel, DashboardBundle, OverviewPayload, ModelPayload, RunPayload } from './types';
 const model=(id:string)=>({model_signature:id,model_key:id,runtime_key:'local',model_id:id,effective_model_id:id,provider_key:'local',deployment:'local'}) as DashboardModel;
 const cell=(id:string,run:string,signature='v3')=>({model_signature:id,model_key:id,run_id:run,benchmark_signature:signature,execution_signature:'exec',capability_id:'qa',task_id:'qa',profile:'core',sample_count:60,primary_metric:'accuracy',primary_value:0.5,failure_count:0,completed_at_utc:'2026-01-01'}) as CapabilityCell;
-const base={models:[model('A')],runs:[{run_id:'latest'}],cells:[cell('A','latest')]} as OverviewPayload;
-const models={B:{model_signature:'B',model:model('B'),current_cells:[],history:[{...cell('B','old','v1'),result_state:'HISTORICAL'}],decision_summary:null}} as Record<string,ModelPayload>;
-const runs={old:{run:{run_id:'old',status:'COMPLETED'},models:[model('B'),model('C')],cells:[cell('C','old')]},latest:{run:{run_id:'latest',status:'PARTIAL'},models:[model('A')],cells:[cell('A','latest')]}} as Record<string,RunPayload>;
+const base={models:[model('A')],runs:[{run_id:'latest'}],cells:[cell('A','latest')]} as unknown as OverviewPayload;
+const models={B:{model_signature:'B',model:model('B'),current_cells:[],history:[{...cell('B','old','v1'),result_state:'HISTORICAL'}],decision_summary:null}} as unknown as Record<string,ModelPayload>;
+const runs={old:{run:{run_id:'old',status:'COMPLETED'},models:[model('B'),model('C')],cells:[cell('C','old')]},latest:{run:{run_id:'latest',status:'PARTIAL'},models:[model('A')],cells:[cell('A','latest')]}} as unknown as Record<string,RunPayload>;
 const scope={scope:'core',profile:'core',coverage:[],expected_cases:{qa:60},benchmark_signatures:{qa:'v3'},decision:{model_summaries:[model('A')],capability_summaries:[],dataset_summaries:[]}} as unknown as ComparisonScope;
 test('archive preserves summary-less models and historical runs, deduplicating by identity',()=>{
   const rows=archiveModels(base,models,runs);

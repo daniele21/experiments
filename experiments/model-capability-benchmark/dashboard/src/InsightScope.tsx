@@ -1,20 +1,22 @@
 import { createContext, useContext, useState, useEffect, type ReactNode } from 'react';
 import { comparisonScopes } from './data';
 import type { ScopeId } from './insights';
+import { emptyFilters, type InsightFilters } from './insightFilters';
 
-const ScopeContext=createContext<{scopeId:ScopeId;setScopeId:(v:ScopeId)=>void}>({scopeId:'core',setScopeId:()=>{}});
+const ScopeContext=createContext<{scopeId:ScopeId;setScopeId:(v:ScopeId)=>void;filters:InsightFilters;setFilters:(v:InsightFilters)=>void}>({scopeId:'core',setScopeId:()=>{},filters:emptyFilters(),setFilters:()=>{}});
 export function InsightScopeProvider({children}:{children:ReactNode}){
   const [scopeId,setScopeId]=useState<ScopeId>(()=>{
     const requested=new URLSearchParams(location.search||location.hash.split('?')[1]||'').get('scope');
     if(requested==='core'||requested==='advanced')return requested;
     try{return sessionStorage.getItem('mcb-suite')==='advanced'?'advanced':'core'}catch{return 'core'}
   });
+  const [bySuite,setBySuite]=useState<Record<ScopeId,InsightFilters>>({core:emptyFilters(),advanced:emptyFilters()});
   useEffect(()=>{try{sessionStorage.setItem('mcb-suite',scopeId)}catch{/* file/private browsing */}},[scopeId]);
-  return <ScopeContext.Provider value={{scopeId,setScopeId}}>{children}</ScopeContext.Provider>;
+  return <ScopeContext.Provider value={{scopeId,setScopeId,filters:bySuite[scopeId],setFilters:v=>setBySuite(prev=>({...prev,[scopeId]:v}))}}>{children}</ScopeContext.Provider>;
 }
 export function useInsightScope(){
-  const {scopeId,setScopeId}=useContext(ScopeContext);
-  return {scopeId,setScopeId,scope:comparisonScopes[scopeId]};
+  const {scopeId,setScopeId,filters,setFilters}=useContext(ScopeContext);
+  return {scopeId,setScopeId,scope:comparisonScopes[scopeId],filters,setFilters};
 }
 export function SuiteSelector(){
   const {scopeId,setScopeId,scope}=useInsightScope();

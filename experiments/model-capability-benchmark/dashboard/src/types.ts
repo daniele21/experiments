@@ -476,6 +476,9 @@ export interface DiagnosticCase {
   output_tokens: number | null;
   reasoning_tokens: number | null;
   difficulty: string;
+  dataset_id?: string;
+  case_family?: string;
+  challenge_type?: string;
   secondary?: Record<string, number>;
 }
 export interface DiagnosticSummary {

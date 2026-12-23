@@ -3,7 +3,9 @@ import { archiveConfigurations, archivedRuns } from '../data';
 import { archiveStatus, matchesArchive, sameRecordedCohort, type ArchiveFilter } from '../evidenceArchive';
 import type { CapabilityCell, ComparisonScope } from '../types';
 import { AppLink } from './Shell';
-import { modelDisplayLabel, matchesThinking, type ThinkingFilter as ThinkingMode } from '../modelPresentation';
+import { MultiSelect } from './InsightFilters';
+import { matches } from '../insightFilters';
+import { familyPresentation, modelDisplayLabel, matchesThinking, type ThinkingFilter as ThinkingMode } from '../modelPresentation';
 import { ThinkingFilter } from './ThinkingFilter';
 import { capabilityLabel, milliseconds, percent, score } from '../utils';
 
@@ -15,23 +17,26 @@ export function EvidenceArchive({scope}: {scope: ComparisonScope}) {
   const [filter,setFilter]=useState<ArchiveFilter>('all');
   const [thinking,setThinking]=useState<ThinkingMode>('all');
   const [search,setSearch]=useState('');
-  const [cap,setCap]=useState('all');
-  const rows=archiveConfigurations.filter(r=>matchesArchive(r,scope,filter) && matchesThinking(r.model.model_key,thinking) &&
+  const [capsSelected,setCaps]=useState<string[]>([]),[families,setFamilies]=useState<string[]>([]),[models,setModels]=useState<string[]>([]);
+  const cap=capsSelected.length===1?capsSelected[0]:'all';
+  const rows=archiveConfigurations.filter(r=>matchesArchive(r,scope,filter) && matchesThinking(r.model.model_key,thinking) && matches(families,r.model.family??'unknown') && matches(models,r.model.model_signature) &&
     (r.model.model_key+' '+r.model.runtime_key+' '+r.model.model_signature).toLowerCase().includes(search.toLowerCase()) &&
-    (cap==='all'||r.cells.some(c=>c.capability_id===cap)));
+    (!capsSelected.length||r.cells.some(c=>capsSelected.includes(c.capability_id))));
   const caps=[...new Set(archiveConfigurations.flatMap(r=>r.cells.map(c=>c.capability_id)))].sort();
   return <section className="ins-panel">
     <div className="ins-panel-head"><div><h2>All experiment evidence</h2><p>{archiveConfigurations.length} published configurations · {archivedRuns.length} published runs. Scores outside the aligned cohort are descriptive, never used for overall ranking.</p></div><AppLink href="/runs" className="ins-btn">Run archive</AppLink></div>
     <ThinkingFilter value={thinking} onChange={setThinking}/><div className="ins-filters"><label className="ins-select"><span>Evidence</span><select value={filter} onChange={e=>setFilter(e.target.value as ArchiveFilter)}>{filters.map(f=><option key={f.id} value={f.id}>{f.label}</option>)}</select></label>
-    <label className="ins-select"><span>Capability</span><select value={cap} onChange={e=>setCap(e.target.value)}><option value="all">All capabilities</option>{caps.map(c=><option key={c} value={c}>{capabilityLabel(c)}</option>)}</select></label>
+    <MultiSelect name="Archive families" values={families} onChange={v=>{setFamilies(v);setModels([])}} options={[...new Set(archiveConfigurations.map(r=>r.model.family??'unknown'))].sort().map(value=>({value,label:familyPresentation(value,value).name}))}/>
+    <MultiSelect name="Archive models" values={models} onChange={setModels} options={archiveConfigurations.filter(r=>matches(families,r.model.family??'unknown')).map(r=>({value:r.model.model_signature,label:modelDisplayLabel(r.model.model_key)+' · '+r.model.model_signature.slice(-8)}))}/>
+    <MultiSelect name="Archive benchmark types" values={capsSelected} onChange={setCaps} options={caps.map(value=>({value,label:capabilityLabel(value)}))}/>
     <label className="ins-search"><input aria-label="Search archive" placeholder="Search configurations" value={search} onChange={e=>setSearch(e.target.value)}/></label></div>
-    <p className="ins-footnote">{rows.length} of {archiveConfigurations.length} configurations · comparability is relative to the selected {scope.scope.toUpperCase()} suite.</p>
-    <div className="ins-table-scroll"><table className="ins-table"><thead><tr><th>Configuration</th><th>Evidence status</th><th>{cap==='all'?'Recorded aggregate':'Recorded result'}</th><th>Recorded P50</th><th>Results</th></tr></thead><tbody>
-    {rows.map(r=>{const s=archiveStatus(r,scope);const m=r.model;const cells=cap==='all'?r.cells:r.cells.filter(c=>c.capability_id===cap);return <tr key={m.model_signature}>
+    <p className="ins-footnote">{rows.length} of {archiveConfigurations.length} configurations · Independent archive filters; comparability is relative to the selected {scope.scope.toUpperCase()} suite.</p>
+    <div className="ins-table-scroll"><table className="ins-table"><thead><tr><th>Configuration</th><th>Evidence status</th><th>{capsSelected.length>1?'Selected results':cap==='all'?'Recorded aggregate':'Recorded result'}</th><th>Recorded P50</th><th>Results</th></tr></thead><tbody>
+    {rows.map(r=>{const s=archiveStatus(r,scope);const m=r.model;const cells=r.cells.filter(c=>matches(capsSelected,c.capability_id));return <tr key={m.model_signature}>
       <td><AppLink href={'/models/'+encodeURIComponent(m.model_signature)}>{modelDisplayLabel(m.model_key)}</AppLink><small>{m.runtime_key} · {m.model_signature.slice(-10)}</small></td>
       <td>{s.comparable?'Aligned':s.partial?'Partial':s.hasScope?'Other lineage / unverified':'Other suite'}{s.coverage&&<small>{s.coverage.matched_capabilities}/{s.coverage.expected_capabilities} aligned capabilities</small>}</td>
-      <td>{cap==='all'?<>{score(r.summary?.overall_quality_score)}<small>{r.summary?.quality_policy_id??'No aggregate'} · {r.summary?.observed_case_count??'—'} cases</small></>:<>{percent(cells[0]?.primary_value)}<small>{cells[0]?.profile} · {cells[0]?.sample_count} cases · latest recorded</small></>}</td>
-      <td>{milliseconds(r.summary?.latency_p50_ms)}</td>
+      <td>{capsSelected.length>1?'See individual results':cap==='all'?<>{score(r.summary?.overall_quality_score)}<small>{r.summary?.quality_policy_id??'No aggregate'} · {r.summary?.observed_case_count??'—'} cases</small></>:<>{percent(cells[0]?.primary_value)}<small>{cells[0]?.profile} · {cells[0]?.sample_count} cases · latest recorded</small></>}</td>
+      <td>{capsSelected.length?'—':milliseconds(r.summary?.latency_p50_ms)}</td>
       <td><details><summary>{cells.length} result{cells.length===1?'':'s'}</summary>{cells.map((c,i)=><div key={i}><AppLink href={'/runs/'+encodeURIComponent(c.run_id)}>{capabilityLabel(c.capability_id)} · {percent(c.primary_value)}</AppLink><small>{c.profile} · n={c.sample_count} · {c.result_state??c.status??'Recorded'} · {c.benchmark_signature.slice(-12)}</small></div>)}</details></td>
     </tr>})}
     </tbody></table></div>{!rows.length&&<p>No evidence matches these filters.</p>}
