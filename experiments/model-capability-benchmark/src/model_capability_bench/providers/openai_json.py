@@ -17,6 +17,7 @@ from benchmark_core import (
 from benchmark_core.transports import create_openai_compatible_client
 from openai import OpenAI
 
+from model_capability_bench.inference_failures import provider_http_error_metadata
 from model_capability_bench.providers.parsing import parse_chat_response_content
 from model_capability_bench.reasoning import requested_reasoning
 
@@ -195,7 +196,7 @@ class OpenAICompatibleJsonProvider:
                 valid=False,
                 error=error,
                 estimated_cost_usd=_local_api_cost(self.resolved),
-                metadata={"protocol": "chat-completions"},
+                metadata={"protocol": "chat-completions", **provider_http_error_metadata(exc)},
             )
 
     def _parse_chat_result(
@@ -243,8 +244,6 @@ class OpenAICompatibleJsonProvider:
                 content, response_schema=response_schema, output_format=output_format,
             ) if error is None else None
         except (ValueError, TypeError) as exc:
-            if comparison_mode is None and not reasoning_requested:
-                raise
             parsed = None
             error = InferenceError(kind="invalid_response", message=str(exc))
         return InferenceResult(
@@ -358,7 +357,7 @@ class OpenAIResponsesJsonProvider:
                 valid=False,
                 error=error,
                 estimated_cost_usd=None,
-                metadata={"protocol": "responses"},
+                metadata={"protocol": "responses", **provider_http_error_metadata(exc)},
             )
 
     def _parse_responses_result(
@@ -366,7 +365,12 @@ class OpenAIResponsesJsonProvider:
     ) -> InferenceResult:
         latency_ms = (time.perf_counter() - started) * 1000
         output_text = getattr(response, "output_text", "") or ""
-        parsed = json.loads(output_text)
+        try:
+            parsed = json.loads(output_text)
+            error = None
+        except (ValueError, TypeError) as exc:
+            parsed = None
+            error = InferenceError(kind="invalid_response", message=str(exc))
         usage = getattr(response, "usage", None)
         input_details = getattr(usage, "input_tokens_details", None)
         return InferenceResult(
@@ -381,5 +385,7 @@ class OpenAIResponsesJsonProvider:
                 output_tokens=getattr(usage, "output_tokens", None),
             ),
             estimated_cost_usd=None,
+            valid=error is None,
+            error=error,
             metadata={"protocol": "responses"},
         )
