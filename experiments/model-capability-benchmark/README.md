@@ -355,3 +355,13 @@ See [Qwen4 Native vs Qwen3.8 Korgis](QWEN_THINKING_COMPARISON.md) for the guarde
 ### Provider failures in new runs
 
 A confirmed HTTP 4xx/5xx or typed transport, authentication, timeout or configuration failure is recorded as a technical failed case; raw evidence remains available and the case is not evaluated or scored. Successful completions that cannot be parsed remain invalid model output. Unclassified legacy provider errors without status or typed transport evidence are not silently reclassified. Sweeps accept `--max-consecutive-failures N` (default 10, 0 disables) just like the run command. Existing historical run artifacts are not rewritten; previously misclassified HTTP-error runs must be excluded from comparisons or rerun.
+
+### One-case Qwen HTTP isolation (not a benchmark)
+
+With the Qwen reasoning-controls Korgis diagnostic branch running on loopback with admin enabled, the reviewed artifact and cache disabled, and no other inference/model resident, run from this directory:
+
+```bash
+uv run --frozen python scripts/diagnose_qwen_budget_http.py
+```
+
+The probe reconstructs case `adv-struct-57` from the actual advanced smoke task and captures the real OpenAI SDK request without sending it. It then activates/reloads the exact Qwen alias with the benchmark settings and verifies the artifact, captures the Korgis request translation offline using its separate uv environment, and makes serial bounded loopback calls to Korgis and llama-server. The live `force_json` setting is not reported by health; the reconstruction assumes false unless `--force-json` is explicitly supplied and tests the alternate if needed. The historical successful native settings are a diagnostic control only; the probe restores one field at a time and retests the previous passing payload on rejection. No benchmark or request/output files are written; native error text is bounded and shown on the local console, so review before sharing. A timeout ends probing; the Qwen model is left resident for follow-up. Unit tests are offline and do not claim real inference validation.
