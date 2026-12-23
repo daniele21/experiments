@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { archiveModels, archiveRuns, matchesArchive, sameRecordedCohort, capabilityScope } from './evidenceArchive.ts';
-import type { CapabilityCell, ComparisonScope, DashboardModel, OverviewPayload, ModelPayload, RunPayload } from './types';
+import type { CapabilityCell, ComparisonScope, DashboardModel, DashboardBundle, OverviewPayload, ModelPayload, RunPayload } from './types';
 const model=(id:string)=>({model_signature:id,model_key:id,runtime_key:'local',model_id:id,effective_model_id:id,provider_key:'local',deployment:'local'}) as DashboardModel;
 const cell=(id:string,run:string,signature='v3')=>({model_signature:id,model_key:id,run_id:run,benchmark_signature:signature,execution_signature:'exec',capability_id:'qa',task_id:'qa',profile:'core',sample_count:60,primary_metric:'accuracy',primary_value:0.5,failure_count:0,completed_at_utc:'2026-01-01'}) as CapabilityCell;
 const base={models:[model('A')],runs:[{run_id:'latest'}],cells:[cell('A','latest')]} as OverviewPayload;
@@ -32,4 +33,20 @@ test('capability eligibility does not relax overall scope or permit different si
   assert.equal(capabilityScope(legacy,raw,'all'),legacy);
   assert.deepEqual(capabilityScope(legacy,raw,'qa').decision.model_summaries.map(m=>m.model_signature),['B']);
   assert.equal(capabilityScope(scope,raw,'qa'),scope);
+});
+
+test('current published snapshot: every model and run identity stays browsable',()=>{
+  const data=JSON.parse(readFileSync(new URL('../../results/published/dashboard-data.json',import.meta.url),'utf8')) as DashboardBundle;
+  const catalogue=archiveModels(data.overview,data.models,data.runs);
+  const archived=archiveRuns(data.overview,data.runs);
+  const modelIds=new Set(catalogue.map(row=>row.model.model_signature));
+  const runIds=new Set(archived.map(row=>row.run_id));
+  for(const id of Object.keys(data.models)) assert.ok(modelIds.has(id), 'Missing model '+id);
+  for(const run of Object.values(data.runs)){
+    assert.ok(runIds.has(run.run.run_id),'Missing run '+run.run.run_id);
+    for(const m of run.models) assert.ok(modelIds.has(m.model_signature),'Missing run model '+m.model_signature);
+    for(const cell of run.cells) assert.ok(catalogue.find(r=>r.model.model_signature===cell.model_signature)?.cells.some(c=>c.run_id===cell.run_id&&c.capability_id===cell.capability_id&&c.benchmark_signature===cell.benchmark_signature&&c.execution_signature===cell.execution_signature&&c.task_id===cell.task_id),'Missing result '+cell.run_id+' '+cell.model_signature+' '+cell.capability_id);
+  }
+  assert.equal(archived.length,runIds.size);
+  assert.equal(catalogue.length,modelIds.size);
 });
