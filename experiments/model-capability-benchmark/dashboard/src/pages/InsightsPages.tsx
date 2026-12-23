@@ -1,6 +1,9 @@
 import { useMemo, useRef, useState, type ReactNode } from 'react';
 import { ArrowDownToLine, ArrowUpRight, CheckCircle2, ChevronDown, Filter, Info, Search } from 'lucide-react';
 import { useInsightScope } from '../InsightScope';
+import { ArchiveComparison, EvidenceArchive } from '../components/EvidenceArchive';
+import { capabilityScope } from '../evidenceArchive';
+import { rawOverview } from '../data';
 import { AppLink } from '../components/Shell';
 import { familyPresentation, modelPresentation, placeFrontierLabels } from '../modelPresentation';
 import { paired, reasoningAudit } from '../comparisonScopes';
@@ -69,9 +72,10 @@ function ParetoPlot({points,axis,selected,onSelect,log,svgRef}:{points:Point[];a
     {coords.map(p=>{const loc=labels.get(p.id);return loc?<text key={p.id} x={loc.x} y={loc.y} textAnchor={loc.anchor} fill="#354758" fontWeight={p.id===selected?700:500} fontSize="11" pointerEvents="none">{p.label}</text>:null;})}
   </svg>;
 }
-function Landscape({scope}:{scope:ComparisonScope}){
+function Landscape({scope:baseScope}:{scope:ComparisonScope}){
+  const [cap,setCap]=useState('all'),[axis,setAxis]=useState<Axis>('p50'),[family,setFamily]=useState('all'),[device,setDevice]=useState('all'),[deployment,setDeployment]=useState('all');
+  const scope=useMemo(()=>capabilityScope(baseScope,rawOverview,cap),[baseScope,cap]);
   const models=useModels(scope);
-  const [cap,setCap]=useState('all'),[axis,setAxis]=useState<Axis>('p50'),[family,setFamily]=useState('all'),[device,setDevice]=useState('all'),[deployment,setDeployment]=useState('local');
   const [minQuality,setMinQuality]=useState(''),[maxMemory,setMaxMemory]=useState(''),[maxLatency,setMaxLatency]=useState(''),[log,setLog]=useState(false),[selected,setSelected]=useState<string|null>(null),[search,setSearch]=useState('');
   const [frontOnly,setFrontOnly]=useState(false);
   const svgRef=useRef<SVGSVGElement>(null);
@@ -92,18 +96,18 @@ function Landscape({scope}:{scope:ComparisonScope}){
     <div className="ins-filters"><CapSelect scope={scope} cap={cap} setCap={setCap}/><Select name="Deployment" value={deployment} onChange={setDeployment} options={['local','api','all'].map(value=>({value,label:value==='all'?'Local + API':value==='local'?'Local':'API'}))}/><Select name="Family" value={family} onChange={setFamily} options={[{value:'all',label:'All families'},...Array.from(new Set(models.map(m=>m.family).filter((f):f is string=>!!f))).sort().map(value=>({value,label:familyPresentation(value,value).name}))]}/><Select name="Recorded hardware" value={device} onChange={setDevice} options={[{value:'all',label:'All environments'},...Array.from(new Set(models.map(hardware))).sort().map(value=>({value,label:value}))]}/>
       <details className="ins-constraints"><summary><Filter size={15}/> Constraints <ChevronDown size={14}/></summary><div className="ins-constraint-body"><label>Minimum quality<input type="number" min="0" max="100" placeholder="Any" value={minQuality} onChange={e=>setMinQuality(e.target.value)}/></label><label>Max P95 (s)<input type="number" min="0" placeholder="Any" value={maxLatency} onChange={e=>setMaxLatency(e.target.value)}/></label><label>Max peak RSS (GiB)<input type="number" min="0" placeholder="Any" value={maxMemory} onChange={e=>setMaxMemory(e.target.value)}/></label><button className="ins-btn" onClick={()=>{setMinQuality('');setMaxLatency('');setMaxMemory('')}}>Reset</button></div></details>
     </div>
-    <Panel title="Pareto Frontier" description={`${points.length} measured configurations · ${points.filter(p=>p.isFrontier).length} non-dominated · ${filtered.length-points.length} excluded from plot (missing measure / log scale)`} actions={<div className="ins-actions"><button className="ins-btn" disabled={!points.length} onClick={()=>{if(svgRef.current)download(`mcb-${scope.scope}-${axis}.svg`,new XMLSerializer().serializeToString(svgRef.current),'image/svg+xml')}}><ArrowDownToLine size={15}/> SVG</button><AppLink href={'/frontier?scope='+scope.scope} className="ins-btn">Presentation <ArrowUpRight size={14}/></AppLink></div>}>
+    <Panel title="Pareto Frontier · aligned cohort" description={`${points.length} measured configurations · ${points.filter(p=>p.isFrontier).length} non-dominated · ${filtered.length-points.length} excluded from plot (missing measure / log scale)`} actions={<div className="ins-actions"><button className="ins-btn" disabled={!points.length} onClick={()=>{if(svgRef.current)download(`mcb-${scope.scope}-${axis}.svg`,new XMLSerializer().serializeToString(svgRef.current),'image/svg+xml')}}><ArrowDownToLine size={15}/> SVG</button><AppLink href={'/frontier?scope='+scope.scope} className="ins-btn">Presentation <ArrowUpRight size={14}/></AppLink></div>}>
       <div className="ins-plot-controls"><div className="ins-segment" role="group" aria-label="Pareto axis">{(Object.keys(AXES) as Axis[]).map(a=><button key={a} aria-pressed={axis===a} onClick={()=>setAxis(a)}>{a==='p50'?'P50 latency':a==='p95'?'P95 latency':a==='weights'?'Weights':a==='memory'?'Memory':'API cost'}</button>)}</div><label className="ins-check"><input type="checkbox" checked={log} onChange={e=>setLog(e.target.checked)}/> Log scale</label><label className="ins-check"><input type="checkbox" checked={frontOnly} onChange={e=>setFrontOnly(e.target.checked)}/> Frontier only</label></div>
       <div className="ins-plot-viewport"><ParetoPlot points={displayed} axis={axis} selected={active?.model.model_signature??null} onSelect={setSelected} log={log} svgRef={svgRef}/></div>
       <div className="ins-legend">{Array.from(new Set(displayed.map(p=>p.model.family??'unknown'))).map(f=><span key={f}><i style={{background:familyPresentation(f,f).color}}/>{familyPresentation(f,f).name}</span>)}<span><i className="ins-dash"/> Non-dominated</span></div>
       <div className="ins-three">{best&&<div><small>Highest observed quality</small><strong>{format(best.quality,2)}</strong><span>{label(best.model)}</span></div>}{lowest&&<div><small>Lowest {AXES[axis].label.toLowerCase()}</small><strong>{valueWith(lowest.x,AXES[axis].unit,axis==='cost'?2:1)}</strong><span>{label(lowest.model)}</span></div>}{active&&<div className="ins-focus"><small>Selected configuration</small><strong>{active.isFrontier?'Non-dominated':'Dominated'}</strong><span>{label(active.model)}{better?' · '+shortLabel(better.model)+' is no worse on both axes':''}</span><AppLink href={'/models/'+encodeURIComponent(active.model.model_signature)}>Model evidence →</AppLink></div>}</div>
-      <p className="ins-footnote">Frontier is recomputed for the current selection. Quality is the suite’s official score; hardware describes recorded execution, not a normalization; legacy summaries show their latest environment only. Peak RSS is process memory, not total unified memory. API cost requires complete pricing.</p>
+      <p className="ins-footnote">Frontier is recomputed for the current selection. Overall quality requires complete aligned coverage; a selected capability only requires aligned evidence for that capability; hardware describes recorded execution, not a normalization; legacy summaries show their latest environment only. Peak RSS is process memory, not total unified memory. API cost requires complete pricing.</p>
     </Panel>
-    <Panel title="Configuration results" description={`Ordered by quality · ${displayed.length} plotted`} actions={<label className="ins-search"><Search size={15}/><input aria-label="Filter models" placeholder="Search models" value={search} onChange={e=>setSearch(e.target.value)}/></label>}>
+    <Panel title="Comparable configuration results" description={`Ordered by quality · ${displayed.length} plotted`} actions={<label className="ins-search"><Search size={15}/><input aria-label="Filter models" placeholder="Search models" value={search} onChange={e=>setSearch(e.target.value)}/></label>}>
       <div className="ins-table-scroll"><table className="ins-table"><thead><tr><th>Configuration</th><th>Quality</th><th>P50</th><th>P95</th><th>Weights</th><th>Peak RSS</th><th>Frontier</th></tr></thead><tbody>{[...displayed].sort((a,b)=>b.quality-a.quality||a.x-b.x).map(p=>{const v=measures(scope,p.model,cap);return <tr key={p.model.model_signature} className={p===active?'selected':''}><td><button className="ins-model-link" onClick={()=>setSelected(p.model.model_signature)}><i style={{background:color(p.model)}}/>{label(p.model)}</button><small>{hardware(p.model)} · {p.model.runtime_key}</small></td><td>{format(v.quality,2)}</td><td>{valueWith(v.p50,'s')}</td><td>{valueWith(v.p95,'s')}</td><td>{valueWith(v.weights,'GiB')}</td><td>{valueWith(v.memory,'GiB')}</td><td>{p.isFrontier?<span className="ins-positive"><CheckCircle2 size={14}/> Yes</span>:'—'}</td></tr>;})}</tbody></table></div>
       {!displayed.length&&<Empty>No measured configuration matches the current constraints. Try changing the axis or filters.</Empty>}
     </Panel>
-    <details className="ins-evidence"><summary>{scope.coverage.filter(c=>!c.eligible).length} configurations excluded from aligned ranking</summary><p>Incomplete, different benchmark signatures or unverified case identities remain in the archive.</p><AppLink href="/benchmarks">View coverage audit →</AppLink></details>
+    <EvidenceArchive scope={baseScope}/><AppLink href="/benchmarks">View coverage audit →</AppLink>
   </>;
 }
 
@@ -237,5 +241,5 @@ function BenchmarkIntelligence({scope}:{scope:ComparisonScope}){
 export function InsightsPage({view}:{view:'landscape'|'comparison'|'reliability'|'intelligence'}){
   const {scope}=useInsightScope();
   // Reset local selection when switching suites; never compare Core with Advanced.
-  return <div className="ins-page" key={scope.scope}>{view==='landscape'?<Landscape scope={scope}/>:view==='comparison'?<Comparison scope={scope}/>:view==='reliability'?<Reliability scope={scope}/>:<BenchmarkIntelligence scope={scope}/>}</div>;
+  return <div className="ins-page" key={scope.scope}>{view==='landscape'?<Landscape scope={scope}/>:view==='comparison'?<><Comparison scope={scope}/><ArchiveComparison/></>:view==='reliability'?<Reliability scope={scope}/>:<BenchmarkIntelligence scope={scope}/>}</div>;
 }

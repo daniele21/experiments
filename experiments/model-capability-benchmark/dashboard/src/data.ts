@@ -42,3 +42,8 @@ export const capabilityPayloads: Record<string, CapabilityPayload> =
 
 export const modelPayloads = window.__MCB_DASHBOARD_DATA__?.models ?? window.__MCB_MODELS__ ?? {};
 export const runPayloads = window.__MCB_DASHBOARD_DATA__?.runs ?? window.__MCB_RUNS__ ?? {};
+
+// Full immutable evidence catalogue; never derive it from a comparison cohort.
+import { archiveModels, archiveRuns } from './evidenceArchive';
+export const archiveConfigurations = archiveModels(rawOverview, modelPayloads, runPayloads);
+export const archivedRuns = archiveRuns(rawOverview, runPayloads);

@@ -1,6 +1,4 @@
 import { modelDisplayLabel } from '../modelPresentation';
-import { matchesThinking, type ThinkingFilter as ThinkingMode } from '../modelPresentation';
-import { ThinkingFilter } from '../components/ThinkingFilter';
 import { CompareDecision } from '../components/CompareDecision';
 import { DatasetContextPanel } from '../components/DatasetGuide';
 import {
@@ -19,7 +17,12 @@ import {
   rawOverview,
   comparisonScopes,
   runPayloads,
+  archiveConfigurations,
+  archivedRuns,
 } from '../data';
+import { EvidenceArchive } from '../components/EvidenceArchive';
+import { useInsightScope } from '../InsightScope';
+import { capabilityScope } from '../evidenceArchive';
 import type {
   CapabilityPayload,
   Disagreement,
@@ -79,83 +82,8 @@ function SectionTitle({
 }
 
 export function ModelsPage() {
-  const [thinking, setThinking] = useState<ThinkingMode>('all');
-  const models = decisionModels.filter(model => matchesThinking(model.model_key, thinking)).sort(
-    (a, b) => a.model_key.localeCompare(b.model_key) || a.model_signature.localeCompare(b.model_signature),
-  );
-  return (
-    <>
-      <PageHeader
-        eyebrow="Current model signatures"
-        title="Models"
-        description="Browse model evidence across benchmark versions. Use Benchmarks or Frontier for comparable rankings."
-      />
-      <section className="analysis-card">
-        <SectionTitle
-          aside={<ThinkingFilter value={thinking} onChange={setThinking} />}
-          title="Model evidence catalogue"
-          description="Historical scores may have different coverage and lineages. Use Benchmarks or Frontier for aligned rankings."
-        />
-        <div className="premium-table model-table">
-          <div className="premium-table-row head">
-            <span>Model</span>
-            <span>Params</span>
-            <span>Quant</span>
-            <span>Quality</span>
-            <span>Coverage</span>
-            <span>P50</span>
-            <span>P95</span>
-            <span>Cost / 1k</span>
-            <span>Environment</span>
-          </div>
-          {models.length ? models.map((model) => (
-            <AppLink
-              href={'/models/' + encodeURIComponent(model.model_signature)}
-              className="premium-table-row"
-              key={model.model_signature}
-            >
-              <span className="table-model">
-                <strong>{modelDisplayLabel(model.model_key)}</strong>
-                <DeploymentBadge deployment={model.deployment} />
-              </span>
-              <span>
-                <ModelParamBadge parameters_b={model.parameters_b} deployment={model.deployment} />
-              </span>
-              <span>
-                <ModelQuantBadge quantization={model.quantization} deployment={model.deployment} />
-              </span>
-              <strong>{score(model.overall_quality_score)}</strong>
-              <span>
-                {model.quality_coverage_capabilities}/{model.quality_total_capabilities}
-                {!model.quality_coverage_complete ? ' · partial' : ''}
-              </span>
-              <span>{milliseconds(model.latency_p50_ms)}</span>
-              <span>{milliseconds(model.latency_p95_ms)}</span>
-              <span>
-                {providerCostValue(
-                  model.provider_cost_status,
-                  model.provider_cost_per_1k_cases_usd,
-                )}
-                {model.provider_cost_known ? ' / 1k' : ''}
-                <small className="table-cost-coverage">
-                  {providerCostCoverage(
-                    model.provider_cost_status,
-                    model.provider_cost_priced_cases,
-                    model.provider_cost_total_cases,
-                    model.provider_cost_coverage_rate,
-                  )}
-                </small>
-              </span>
-              <span>{model.execution_environment?.cpu_model ?? model.runtime_key}</span>
-            </AppLink>
-          )) : (
-            <div className="empty-visual">No CURRENT models match this filter. Check Runs for incomplete evidence.</div>
-          )}
-        </div>
-      </section>
-      <MethodologyAccordion policyLabel={overview.decision?.quality_policy.label} />
-    </>
-  );
+  const {scope}=useInsightScope();
+  return <><PageHeader eyebrow="Published evidence" title="Models" description="Browse every published configuration, including incomplete and historical results."/><EvidenceArchive scope={scope}/></>;
 }
 
 export function ModelPage({ signature }: { signature: string }) {
@@ -167,11 +95,13 @@ export function ModelPage({ signature }: { signature: string }) {
     decisionModels.find((item) => item.model_signature === signature) ??
     null;
   const model = payload?.model ??
+    archiveConfigurations.find(r=>r.model.model_signature===signature)?.model ??
     overview.models.find((item) => item.model_signature === signature) ??
     null;
   const currentCells = payload?.current_cells ??
+    archiveConfigurations.find(r=>r.model.model_signature===signature)?.cells ??
     overview.cells.filter((item) => item.model_signature === signature);
-  const history = payload?.history ?? [];
+  const history = archiveConfigurations.find(r=>r.model.model_signature===signature)?.cells ?? payload?.history ?? [];
 
   return (
     <>
@@ -184,7 +114,7 @@ export function ModelPage({ signature }: { signature: string }) {
             <ModelParamBadge parameters_b={summary?.parameters_b ?? model?.parameters_b} deployment={summary?.deployment ?? model?.deployment} />
             <ModelQuantBadge quantization={summary?.quantization ?? model?.quantization} deployment={summary?.deployment ?? model?.deployment} />
             <DeploymentBadge deployment={model?.deployment ?? summary?.deployment ?? 'unknown'} />
-            <span className="header-chip current">CURRENT</span>
+            <span className="header-chip">{summary?'Recorded aggregate':'Run evidence only'}</span>
           </>
         }
       />
@@ -295,18 +225,18 @@ export function ModelPage({ signature }: { signature: string }) {
       <section className="two-panel-grid">
         <div className="analysis-card">
           <SectionTitle
-            title="Comparable history"
-            description="History remains separated when benchmark lineage changes."
+            title="Recorded result history"
+            description="All published results, including historical or incomplete evidence. Benchmark signatures remain separate."
           />
           {history.length ? (
             <div className="history-list">
-              {history.map((row) => (
-                <div key={row.run_id + row.capability_id}>
+              {history.map((row, index) => (
+                <div key={row.run_id + row.capability_id + index}>
                   <span>{compactDate(row.completed_at_utc)}</span>
-                  <strong>{capabilityLabel(row.capability_id)}</strong>
+                  <strong><AppLink href={'/runs/'+encodeURIComponent(row.run_id)}>{capabilityLabel(row.capability_id)}</AppLink><small>{row.profile} · n={row.sample_count} · {row.benchmark_signature.slice(-12)}</small></strong>
                   <b>{percent(row.primary_value)}</b>
-                  <em className={'history-state ' + row.result_state.toLowerCase()}>
-                    {row.result_state}
+                  <em className={'history-state ' + (row.result_state??row.status??'recorded').toLowerCase()}>
+                    {row.result_state??row.status??'Recorded'}
                   </em>
                 </div>
               ))}
@@ -361,7 +291,8 @@ export function ModelPage({ signature }: { signature: string }) {
 }
 
 export function CapabilityPage({ payload: rawPayload }: { payload: CapabilityPayload }) {
-  const scope = [comparisonScopes.core, comparisonScopes.advanced].find(item=>rawPayload.capability_id in item.expected_cases);
+  const baseScope = [comparisonScopes.core, comparisonScopes.advanced].find(item=>rawPayload.capability_id in item.expected_cases);
+  const scope = baseScope ? capabilityScope(baseScope,rawOverview,rawPayload.capability_id) : undefined;
   const preferred = scope?.benchmark_signatures[rawPayload.capability_id];
   const signatures = rawPayload.benchmark_signatures;
   const [signature, setSignature] = useState(preferred && signatures.includes(preferred) ? preferred : signatures[0] ?? '');
@@ -429,7 +360,7 @@ export function CapabilityPage({ payload: rawPayload }: { payload: CapabilityPay
           {signatures.map(sig=><option key={sig} value={sig}>{sig.slice(0,30)}…{sig.slice(-10)}</option>)}
         </select></label>
         <p>{summaries.length} scored configurations · {expected??"unverified"} expected cases per configuration</p>
-        {lineageCells.filter(cell=>!scored.has(cell.model_signature)).length>0&&<details><summary>Other evidence for this lineage</summary>
+        {lineageCells.filter(cell=>!scored.has(cell.model_signature)).length>0&&<details open><summary>Other evidence for this lineage</summary>
           {lineageCells.filter(cell=>!scored.has(cell.model_signature)).map(cell=><p key={cell.run_id+cell.model_signature}>{cell.model_key} · {cell.sample_count} cases · {percent(cell.primary_value)} (not included in trade-offs)</p>)}
         </details>}
       </section>
@@ -698,17 +629,20 @@ export function DisagreementsPage({ payload }: { payload: CapabilityPayload }) {
 }
 
 export function RunsPage() {
+  const [query,setQuery]=useState('');
+  const [status,setStatus]=useState('all');
+  const rows=archivedRuns.filter(run=> (status==='all'||String(run.status??'UNKNOWN')===status)&&[run.run_id,run.run_group,run.profile,run.suite_id].join(' ').toLowerCase().includes(query.toLowerCase()));
   return (
     <>
       <PageHeader
         eyebrow="Operational observability"
         title="Runs"
-        description="Audit completed, historical and partial executions without changing CURRENT decision results."
+        description={`Audit all ${archivedRuns.length} published executions without changing CURRENT decision results.`}
       />
       <section className="analysis-card">
-        <div className="premium-table runs-table">
+        <div className="ins-filters"><label className="ins-search"><input aria-label="Search runs" placeholder="Search runs or groups" value={query} onChange={e=>setQuery(e.target.value)}/></label><label className="ins-select"><span>Status</span><select value={status} onChange={e=>setStatus(e.target.value)}><option value="all">All statuses</option>{[...new Set(archivedRuns.map(r=>String(r.status??'UNKNOWN')))].sort().map(v=><option key={v}>{v}</option>)}</select></label></div><p>{rows.length} of {archivedRuns.length} runs</p><div className="premium-table runs-table">
           <div className="premium-table-row head"><span>Run</span><span>Status</span><span>Profile</span><span>Completed</span><span>Commit</span></div>
-          {overview.runs.map((run) => {
+          {rows.map((run) => {
             const runId = String(run.run_id ?? '');
             return (
               <AppLink key={runId} href={'/runs/' + encodeURIComponent(runId)} className="premium-table-row">
@@ -728,7 +662,7 @@ export function RunsPage() {
 
 export function RunPage({ runId }: { runId: string }) {
   const payload = runPayloads[runId] as RunPayload | undefined;
-  const summary = payload?.run ?? overview.runs.find((run) => String(run.run_id) === runId);
+  const summary = payload?.run ?? archivedRuns.find((run) => String(run.run_id) === runId);
   const failures = payload?.failure_summary.reduce((total, item) => total + item.count, 0) ?? 0;
   return (
     <>
@@ -744,6 +678,7 @@ export function RunPage({ runId }: { runId: string }) {
         <div className="mini-kpi"><span>Failures</span><strong>{failures}</strong><small>typed lifecycle errors</small></div>
         <div className="mini-kpi"><span>Profile</span><strong>{String(summary?.profile ?? '—')}</strong><small>benchmark tier</small></div>
       </section>
+      <section className="analysis-card"><SectionTitle title="Recorded results" description="Immutable per-capability scores for this run; not an overall ranking."/><div className="ins-table-scroll"><table className="ins-table"><thead><tr><th>Model</th><th>Capability</th><th>Score</th><th>Cases</th><th>Lineage</th></tr></thead><tbody>{payload?.cells.map((c,i)=><tr key={i}><td><AppLink href={'/models/'+encodeURIComponent(c.model_signature)}>{modelDisplayLabel(c.model_key)}</AppLink></td><td>{capabilityLabel(c.capability_id)}</td><td>{percent(c.primary_value)}</td><td>{c.sample_count}</td><td>{c.benchmark_signature.slice(-12)}</td></tr>)}</tbody></table></div></section>
       <section className="two-panel-grid">
         <div className="analysis-card">
           <SectionTitle title="Failures" description="Grouped before raw lifecycle events." />
