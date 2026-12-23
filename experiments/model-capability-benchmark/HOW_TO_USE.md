@@ -1376,6 +1376,28 @@ commit it as a full historical snapshot. Before publishing, run the coverage
 check against the previous main snapshot (see script help) and manually review
 for private content. Do not commit raw runs, archives or generated DuckDB files.
 
+### Publish dashboard results with one command
+
+From the benchmark directory, after finishing your runs:
+
+```bash
+uv run --frozen model-bench publish --push
+```
+
+The command fetches main, projects local run evidence in a temporary database,
+and searches for missing published run manifests under `~/Personal` (override
+with one or more `--search-root PATH`). Recovered manifests must match the
+published hashes. It validates historical run/model coverage and sample counts,
+then commits only the sanitized public bundle in a temporary Git worktree
+and pushes normally to main. It never switches your branch or touches the
+local raw runs, database, or dashboard file. No model is invoked.
+Without `--push`, it performs a preview. Add `--require-model MODEL_KEY`
+(repeatable) to explicitly require a newly benchmarked model.
+If historical evidence is missing or conflicting, publication stops; restore
+the original run directories from backup and retry. A concurrent main update
+or Git authentication failure also stops publication; no force push is used.
+Review any new public data before pushing.
+
 ### Reasoning effort and reasoning-token budgets (Korgis)
 
 Muse Glimmer 1.5 LM Studio Q4_K historical baseline

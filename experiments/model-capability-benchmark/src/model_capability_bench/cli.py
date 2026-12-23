@@ -91,6 +91,12 @@ def build_parser() -> argparse.ArgumentParser:
     monitor = sub.add_parser("watch", help="Watch live benchmark progress and quality (read-only).")
     add_watch_arguments(monitor)
 
+    publication = sub.add_parser("publish", help="Validate and publish dashboard results.")
+    publication.add_argument("--push", action="store_true", help="Commit the snapshot to origin/main.")
+    publication.add_argument("--require-model", action="append", default=[])
+    publication.add_argument("--search-root", type=Path, action="append",
+                             help="Search missing historical evidence (default: ~/Personal).")
+
     run = sub.add_parser("run", help="Execute a model × capability benchmark matrix.")
     run.add_argument("--models", default="all")
     run.add_argument("--capabilities", default="all")
@@ -306,6 +312,12 @@ def _catalog_payload(bundle, command: str) -> Any:
 def main() -> int:
     args = build_parser().parse_args()
     root = args.root.resolve()
+
+    if args.command == "publish":
+        from model_capability_bench.analytics.publication import publish
+
+        return publish(root, push=args.push, required_models=args.require_model,
+                       search_roots=args.search_root)
 
     if args.command == "watch":
         return watch(args, root)
