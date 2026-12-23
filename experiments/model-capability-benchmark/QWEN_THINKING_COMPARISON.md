@@ -104,6 +104,10 @@ kept under scratch, not as a canonical benchmark result.
 ```bash
 cd "$HOME/Personal/experiments/experiments/model-capability-benchmark"
 export KORGIS_BASE_URL=http://127.0.0.1:1235/v1
+export QWEN38_VERIFIED_GGUF="$HOME/.lmstudio/models/unsloth/Qwen3.8-27B-GGUF/Qwen3.8-27B-UD-Q4_K_M.gguf"
+export KORGIS_CONTROL_TIMEOUT_SECONDS=660
+export BENCHMARK_TIMEOUT_SECONDS=600
+export BENCHMARK_MAX_RETRIES=0
 CAMPAIGN="qwen38-reasoning-budget-$(date +%Y%m%d-%H%M%S)"
 python3 scripts/qualify_qwen_reasoning_budget.py \
   --budgets 64,128,256,512 \
