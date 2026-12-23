@@ -14,3 +14,8 @@ python3 -m compileall -q \
   python3 -m unittest discover -s tests -v
   python3 native/llama-cpp/scripts/native/run_expert_reader_smoke.py
 )
+
+# Focused Qwen reasoning-budget qualification: deterministic, no model/network.
+python3 -m unittest discover \
+  -s experiments/model-capability-benchmark/tests \
+  -p 'test_qwen_reasoning_budget_qualification.py' -v
