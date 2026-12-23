@@ -24,3 +24,8 @@ python3 -m unittest discover \
 python3 -m unittest discover \
   -s experiments/model-capability-benchmark/tests \
   -p 'test_qualification_monitor.py' -v
+
+# Publisher sampling policy, provenance, fail-closed alias mapping and qualifier parity.
+python3 -m unittest discover \
+  -s experiments/model-capability-benchmark/tests \
+  -p 'test_model_card_sampling.py' -v
