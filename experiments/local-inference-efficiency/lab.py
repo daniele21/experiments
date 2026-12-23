@@ -148,7 +148,7 @@ def main():
             loader.add_argument("--profile",choices=tuple(PROFILES),default="serial-1g")
             loader.add_argument("--memory-policy",choices=("strict","reclaim-aware","reclaim-sweep"),default="strict",help="Reclaim-sweep: explicit bounded capacity campaign only")
         if command=="guarded-prefill":
-            loader.add_argument("--prompt-tokens",type=int,choices=(1,4,8,32),default=1)
+            loader.add_argument("--prompt-tokens",type=int,choices=(1,4,8,32,64),default=1)
             loader.add_argument("--prefill-strategy",choices=("native","chunked","boundary-outputs"),default="native")
         if command=="guarded-infer":
             loader.add_argument("--capture-public-trace", action="store_true", help="Opt-in fixed public smoke trace; aggregate only")

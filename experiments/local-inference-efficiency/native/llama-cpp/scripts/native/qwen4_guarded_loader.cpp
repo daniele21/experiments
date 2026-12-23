@@ -80,7 +80,11 @@ static void infer(llama_model * model, llama_context * ctx, int probe_tokens, bo
     const char * prompt = "Explain what local AI is.\nAnswer:";
     const char * probe_prompt = "Explain what local AI is, how a model running on a personal computer processes text, and how local inference differs from a remote cloud service. Discuss privacy, hardware resources, memory usage, latency, throughput, energy, model quality and practical limitations. Give concrete examples.\nAnswer:";
     const auto * vocab = llama_model_get_vocab(model);
-    if (probe_tokens) prompt=probe_prompt;
+    std::string extended_prompt;
+    if (probe_tokens==64) {
+        extended_prompt=std::string(probe_prompt)+" Explain also the role of storage, memory bandwidth, expert routing, batching, caching, quantization and repeated inference requests in an offline system.";
+        prompt=extended_prompt.c_str();
+    } else if (probe_tokens) prompt=probe_prompt;
     std::vector<llama_token> tokens;
     if (document) {
         tokens = document_tokens(model);
@@ -208,8 +212,8 @@ static void load(const char * path, bool generate, int probe_tokens, bool chunke
     guard::checkpoint("model_loaded", model_bytes, 0, 0);
     auto c = llama_context_default_params();
     c.n_ctx = document ? 4096 : 1024;
-    c.n_batch = 32;
-    c.n_ubatch = adaptive ? 32 : 8;
+    c.n_batch = probe_tokens==64 ? 64 : 32;
+    c.n_ubatch = adaptive ? (probe_tokens==64 ? 64 : 32) : 8;
     c.n_seq_max = 1;
     c.n_rs_seq = 0;
     c.ctx_type = LLAMA_CONTEXT_TYPE_DEFAULT;
@@ -245,6 +249,7 @@ int main(int argc, char ** argv) {
         if (!std::strcmp(argv[2],"--prefill-4")) probe_tokens=4;
         if (!std::strcmp(argv[2],"--prefill-8")) probe_tokens=8;
         if (!std::strcmp(argv[2],"--prefill-32")) probe_tokens=32;
+        if (!std::strcmp(argv[2],"--prefill-64")) probe_tokens=64;
         if (!std::strcmp(argv[2],"--prefill-32-chunked")) { probe_tokens=32; chunked=true; }
         if (!std::strcmp(argv[2],"--prefill-32-boundary-outputs")) { probe_tokens=32; boundary_outputs=true; }
         if (!std::strcmp(argv[2],"--infer-64-chunked")) chunked=true;
@@ -299,7 +304,7 @@ int main(int argc, char ** argv) {
         if (argv[1][0] != '/') return 2;
         for (const char * name : {"KORGIS_QWEN_FILE_ONLY", "KORGIS_QWEN_PLE_PREAD", "KORGIS_QWEN_PLE_FILE_ONLY",
                 "KORGIS_QWEN_COMPACT_PREFILL", "KORGIS_QWEN_WAVE_LOOKAHEAD", "KORGIS_QWEN_ADAPTIVE_PREFILL",
-                "KORGIS_QWEN_IO_PIPELINE", "KORGIS_QWEN_IO_WORKERS", "KORGIS_QWEN_BATCHED_UPLOAD", "KORGIS_QWEN_COMPACT_WAVES"}) {
+                "KORGIS_QWEN_IO_PIPELINE", "KORGIS_QWEN_IO_WORKERS", "KORGIS_QWEN_BATCHED_UPLOAD", "KORGIS_QWEN_COMPACT_WAVES", "KORGIS_QWEN_PREFILL_LIMIT"}) {
             if (std::getenv(name)) return 2;
         }
         const char * profile = std::getenv("LAB_QWEN_PROFILE");
@@ -335,12 +340,20 @@ int main(int argc, char ** argv) {
             adaptive=compact=true; workers="2";
             if (setenv("KORGIS_QWEN_COMPACT_WAVES","3",1)) return 2;
         }
+        else if (!std::strcmp(profile,"prefill-baseline-64")) { workers="2"; }
+        else if (!std::strcmp(profile,"prefill-compact-3w-64")) {
+            adaptive=compact=true; workers="2";
+            if (setenv("KORGIS_QWEN_COMPACT_WAVES","3",1) ||
+                setenv("KORGIS_QWEN_PREFILL_LIMIT","64",1)) return 2;
+        }
         else if (!std::strcmp(profile,"prefill-lookahead")) { adaptive=compact=lookahead=true; workers="2"; }
         else if (std::strcmp(profile,"serial-1g")) return 2;
         if (!generate && std::strcmp(profile,"serial-1g")) return 2;
         if (workers && (setenv("KORGIS_QWEN_IO_PIPELINE","1",1) ||
                         setenv("KORGIS_QWEN_IO_WORKERS",workers,1))) return 2;
-        if (adaptive && (probe_tokens!=32 || chunked || boundary_outputs)) return 2;
+        const bool extended = !std::strcmp(profile,"prefill-baseline-64") || !std::strcmp(profile,"prefill-compact-3w-64");
+        if (extended != (probe_tokens==64)) return 2;
+        if (adaptive && (probe_tokens!=(extended?64:32) || chunked || boundary_outputs)) return 2;
         if ((adaptive && setenv("KORGIS_QWEN_ADAPTIVE_PREFILL","1",1)) ||
             (compact && setenv("KORGIS_QWEN_COMPACT_PREFILL","1",1)) ||
             (lookahead && setenv("KORGIS_QWEN_WAVE_LOOKAHEAD","1",1))) return 2;
