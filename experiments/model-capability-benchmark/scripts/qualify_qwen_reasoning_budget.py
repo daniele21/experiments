@@ -11,6 +11,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import os
 from pathlib import Path
 import re
 import sys
@@ -124,6 +125,17 @@ def probe(port: int, budget: int | None) -> dict[str, Any]:
     return summarize(http_json(port, "/v1/chat/completions", payload), budget)
 
 
+
+def publish_progress(output: Path, state: dict[str, Any]) -> None:
+    """Atomic sidecar: readers never see half-written JSON or private responses."""
+    path = output.with_suffix(".progress.json")
+    temporary = path.with_name(f".{path.name}.{os.getpid()}.tmp")
+    try:
+        temporary.write_text(json.dumps(state) + "\n", encoding="utf-8")
+        temporary.replace(path)
+    finally:
+        temporary.unlink(missing_ok=True)
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--port", type=int, default=1235)
@@ -145,27 +157,50 @@ def main() -> int:
         "prompt_sha256": hashlib.sha256(PROMPT.encode()).hexdigest(),
         "points": [], "status": "not_run",
     }
+    started_at = time.time()
+
+    def progress(phase: str, budget: int | None = None, step_started_at: float | None = None) -> None:
+        publish_progress(args.output, {
+            "schema_version": 1, "campaign": args.output.parent.name,
+            "model_key": MODEL, "suite": "advanced", "profile": "smoke",
+            "port": args.port, "pid": os.getpid(), "budgets": budgets,
+            "started_at": started_at, "updated_at": time.time(),
+            "phase": phase, "current_budget": budget, "step_started_at": step_started_at,
+            "baseline": evidence.get("baseline"), "points": evidence["points"],
+            "status": evidence["status"], "error_type": evidence.get("error_type"),
+        })
+
     # Exclusive creation protects earlier evidence and prevents accidental overwrite.
     with args.output.open("x", encoding="utf-8") as file:
         try:
+            progress("validating", step_started_at=time.time())
             print("Validating active model, cache, artifact and capabilities", flush=True)
             evidence["artifact_sha256"] = validate_health(http_json(args.port, "/health"))
             print("Running uncapped control", flush=True)
+            progress("baseline", step_started_at=time.time())
+            started = time.monotonic()
             baseline = probe(args.port, None)
+            baseline["elapsed_seconds"] = round(time.monotonic() - started, 3)
             evidence["baseline"] = baseline
+            progress("between_probes")
             print(json.dumps(baseline), flush=True)
             for budget in budgets:
                 print(f"Probing {budget} reasoning tokens", flush=True)
+                progress("budget", budget, time.time())
                 started = time.monotonic()
                 point = probe(args.port, budget)
                 status, reason = classify(baseline, point)
                 point.update(status=status, reason=reason, elapsed_seconds=round(time.monotonic() - started, 3))
                 evidence["points"].append(point)
+                progress("between_probes")
                 print(json.dumps(point), flush=True)
             statuses = [point["status"] for point in evidence["points"]]
             evidence["status"] = ("pass_measured" if all(s == "pass_measured" for s in statuses)
                                   else "pass_behavioral" if all(s.startswith("pass_") for s in statuses)
                                   else "fail_or_inconclusive")
+        except KeyboardInterrupt:
+            evidence["status"] = "interrupted"
+            print("Qualification interrupted", file=sys.stderr)
         except Exception as exc:
             evidence["status"] = "error"
             # Keep diagnostics on the local console; avoid persisting private paths.
@@ -174,6 +209,7 @@ def main() -> int:
         finally:
             json.dump(evidence, file, indent=2)
             file.write("\n")
+    progress("finished")
     print(f"Qualification: {evidence['status']}; evidence: {args.output}", flush=True)
     return 0 if evidence["status"].startswith("pass_") else 2
 
