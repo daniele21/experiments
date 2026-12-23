@@ -22,13 +22,24 @@ class DiagnosticTests(unittest.TestCase):
 
     def test_historical_control_keeps_prompt_budget_seed_and_limit(self):
         wire = {"messages": [{"content": "sample"}], "seed": 42, "max_tokens": 2048,
-                "reasoning_budget_tokens": 64, "temperature": 1., "min_p": 0., "repeat_penalty": 1.,
+                "reasoning_budget_tokens": 64, "temperature": 1., "top_p": 0.95, "min_p": 0., "repeat_penalty": 1.,
                 "presence_penalty": 0., "frequency_penalty": 0.}
         control = module.historical_control(wire)
-        self.assertEqual(module.differences(wire, control), ["frequency_penalty", "min_p", "presence_penalty", "repeat_penalty", "temperature"])
+        self.assertEqual(module.differences(wire, control), ["frequency_penalty", "min_p", "presence_penalty", "repeat_penalty", "temperature", "top_p"])
+        self.assertEqual(control["top_p"], 0.8)
         self.assertEqual(control["messages"], wire["messages"])
         self.assertEqual(control["max_tokens"], 2048)
         self.assertEqual(control["reasoning_budget_tokens"], 64)
+
+    def test_capture_only_never_contacts_korgis(self):
+        wire = {"model": module.ALIAS, "reasoning_budget": 64}
+        with patch.object(module, "capture_mcb_wire", return_value=(wire, {})), \
+                patch.object(module.sys, "argv", ["diagnose", "--capture-only"]), \
+                patch.object(module, "must_http") as request, \
+                patch.object(module, "emit") as emit:
+            self.assertEqual(module.main(), 0)
+        request.assert_not_called()
+        self.assertEqual(emit.call_args.args[0]["stage"], "mcb_wire")
 
     def test_http_reads_native_error_body_and_caps_it(self):
         err = HTTPError("http://127.0.0.1:8092", 500, "Internal Server Error", None,
