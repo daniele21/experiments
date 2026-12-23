@@ -29,3 +29,8 @@ python3 -m unittest discover \
 python3 -m unittest discover \
   -s experiments/model-capability-benchmark/tests \
   -p 'test_model_card_sampling.py' -v
+
+# Backend HTTP failures are excluded from model-output quality metrics.
+python3 -m unittest discover \
+  -s experiments/model-capability-benchmark/tests \
+  -p 'test_inference_failures.py' -v
