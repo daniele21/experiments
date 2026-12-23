@@ -1,3 +1,4 @@
+import { modelDisplayLabel } from '../modelPresentation';
 import { modelShortLabel } from '../modelVisuals';
 import { matchesThinking, type ThinkingFilter as ThinkingMode } from '../modelPresentation';
 import { ThinkingFilter } from './ThinkingFilter';
@@ -317,10 +318,10 @@ export function CompareDecision() {
             <button type="button" className={!c ? 'active' : ''} aria-pressed={!c} onClick={() => setMode(false)}>2 models</button>
             <button type="button" className={c ? 'active' : ''} aria-pressed={Boolean(c)} disabled={models.length < 3} onClick={() => setMode(true)}>3 models</button>
           </div>
-          <label><span>Model A</span><select aria-label="Model A" value={a?.model_key ?? ''} onChange={(event) => changeA(event.target.value)}>{models.map((model) => <option key={model.model_key} value={model.model_key}>{model.model_key.includes("-compare-") && model.model_key.startsWith("qwen3.5-") ? modelShortLabel(model.model_key) : model.model_key}</option>)}</select></label>
+          <label><span>Model A</span><select aria-label="Model A" value={a?.model_key ?? ''} onChange={(event) => changeA(event.target.value)}>{models.map((model) => <option key={model.model_key} value={model.model_key}>{model.model_key.includes("-compare-") && model.model_key.startsWith("qwen3.5-") ? modelShortLabel(model.model_key) : modelDisplayLabel(model.model_key)}</option>)}</select></label>
           <span>vs</span>
-          <label><span>Model B</span><select aria-label="Model B" value={b?.model_key ?? ''} onChange={(event) => changeB(event.target.value)}>{models.filter((model) => model.model_key !== a?.model_key).map((model) => <option key={model.model_key} value={model.model_key}>{model.model_key.includes("-compare-") && model.model_key.startsWith("qwen3.5-") ? modelShortLabel(model.model_key) : model.model_key}</option>)}</select></label>
-          {c && <><span>vs</span><label><span>Model C</span><select aria-label="Model C" value={c.model_key} onChange={(event) => changeC(event.target.value)}>{models.filter(model => model.model_key !== a?.model_key && model.model_key !== b?.model_key).map(model => <option key={model.model_key} value={model.model_key}>{model.model_key.includes("-compare-") && model.model_key.startsWith("qwen3.5-") ? modelShortLabel(model.model_key) : model.model_key}</option>)}</select></label>
+          <label><span>Model B</span><select aria-label="Model B" value={b?.model_key ?? ''} onChange={(event) => changeB(event.target.value)}>{models.filter((model) => model.model_key !== a?.model_key).map((model) => <option key={model.model_key} value={model.model_key}>{model.model_key.includes("-compare-") && model.model_key.startsWith("qwen3.5-") ? modelShortLabel(model.model_key) : modelDisplayLabel(model.model_key)}</option>)}</select></label>
+          {c && <><span>vs</span><label><span>Model C</span><select aria-label="Model C" value={c.model_key} onChange={(event) => changeC(event.target.value)}>{models.filter(model => model.model_key !== a?.model_key && model.model_key !== b?.model_key).map(model => <option key={model.model_key} value={model.model_key}>{model.model_key.includes("-compare-") && model.model_key.startsWith("qwen3.5-") ? modelShortLabel(model.model_key) : modelDisplayLabel(model.model_key)}</option>)}</select></label>
             <button type="button" className="cmp-remove-third" aria-label="Remove third model" onClick={() => setMode(false)}>Remove C ×</button></>}
         </div>}
       />

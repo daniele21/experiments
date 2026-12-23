@@ -1,3 +1,4 @@
+import { modelDisplayLabel } from '../modelPresentation';
 import { modelShortLabel } from '../modelVisuals';
 import { ArrowUpRight, Check, ChevronRight, Copy, Info, Layers3, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
@@ -103,7 +104,7 @@ function MetricsTable({ selected, metric }: { selected: CockpitModels; metric: C
   return <div className="dc-modal-table-wrap"><table className="dc-modal-table">
     <thead><tr><th>Model</th><th>Value</th><th>Evidence</th></tr></thead>
     <tbody>{selected.map((m,i)=><tr key={m.model_key}>
-      <td><span className={'dc-letter dc-letter-'+LETTERS[i].toLowerCase()}>{LETTERS[i]}</span> {m.model_key}</td>
+      <td><span className={'dc-letter dc-letter-'+LETTERS[i].toLowerCase()}>{LETTERS[i]}</span> {modelDisplayLabel(m.model_key)}</td>
       <td className={leader===i?'dc-winning':''}>{displayMetric(metric,cockpitMetricValue(m,metric))}</td>
       <td>{metric === 'memory' ? (m.resource_summary?.sample_count == null?'Not sampled':m.resource_summary.sample_count+' samples') : m.observed_case_count+' cases'}</td>
     </tr>)}</tbody>
@@ -211,7 +212,7 @@ export function CompareCockpit({ selected, field, datasetRows, onModeChange, onM
         <span className="dc-model-caption"><i className={'dc-swatch dc-swatch-'+LETTERS[i].toLowerCase()}/>{LETTERS[i]} · Model</span>
         <select value={m.model_key} aria-label={'Model '+LETTERS[i]} onChange={event=>onModelChange(i,event.target.value)}>
           {field.filter(item=>item.model_key===m.model_key || !selected.some(other=>other.model_key===item.model_key))
-            .map(item=><option value={item.model_key} key={item.model_key}>{item.model_key.includes("-compare-") && item.model_key.startsWith("qwen3.5-") ? modelShortLabel(item.model_key) : item.model_key}</option>)}
+            .map(item=><option value={item.model_key} key={item.model_key}>{item.model_key.includes("-compare-") && item.model_key.startsWith("qwen3.5-") ? modelShortLabel(item.model_key) : modelDisplayLabel(item.model_key)}</option>)}
         </select>
       </label>)}
     </div>
@@ -324,7 +325,7 @@ export function CompareCockpit({ selected, field, datasetRows, onModeChange, onM
         {(detail==='latency-plot'||detail==='memory-plot')&&<><div className="dc-expanded-chart"><InteractiveScatter key={detail} selected={selected} field={field} metric={detail==='latency-plot'?'speed':'memory'}/></div>
           <p className="dc-detail-note">{detail==='latency-plot'?'Observed P50 latency depends on the execution environment.':'RSS is sampled resident memory of the measured process, not total unified/Metal memory.'} Missing measurements are not plotted.</p></>}
         {detail==='hardware'&&<><MetricsTable selected={selected} metric="memory"/><div className="dc-host-detail">
-          {selected.map((m,i)=>{const item=peakAttribution(m);return <div key={m.model_key}><strong>{LETTERS[i]} · {m.model_key}</strong>
+          {selected.map((m,i)=>{const item=peakAttribution(m);return <div key={m.model_key}><strong>{LETTERS[i]} · {modelDisplayLabel(m.model_key)}</strong>
             <p>Host: {item.environment?.cpu_model||'Not recorded'} · {item.environment?.machine||'—'} · {item.environment?.total_memory_bytes?bytes(item.environment.total_memory_bytes):'RAM unknown'}</p>
             <p>Peak run: {item.peakRunId||'Unverified'} · {item.provenance} · scope: {m.resource_summary?.scope||'unavailable'}</p>
             <p>Mean RSS: {bytes(m.resource_summary?.process_rss_bytes_avg)} · accelerator peak: {bytes(m.resource_summary?.accelerator_memory_bytes_peak)}</p>

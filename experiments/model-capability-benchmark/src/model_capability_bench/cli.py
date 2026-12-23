@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import argparse
+from dataclasses import replace
 import json
 import os
 from pathlib import Path
@@ -20,6 +21,7 @@ from benchmark_core import (
 from model_capability_bench.analytics.dashboard_build import build_dashboard
 from model_capability_bench.analytics.dashboard_export import export_dashboard_data
 from model_capability_bench.analytics.projector import project_results
+from model_capability_bench.live_monitor import add_arguments as add_watch_arguments, watch
 from model_capability_bench.reporting import (
     load_benchmark_report,
     load_reporting_config,
@@ -86,6 +88,15 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--root", type=Path, default=ROOT)
     sub = parser.add_subparsers(dest="command", required=True)
 
+    monitor = sub.add_parser("watch", help="Watch live benchmark progress and quality (read-only).")
+    add_watch_arguments(monitor)
+
+    publication = sub.add_parser("publish", help="Validate and publish dashboard results.")
+    publication.add_argument("--push", action="store_true", help="Commit the snapshot to origin/main.")
+    publication.add_argument("--require-model", action="append", default=[])
+    publication.add_argument("--search-root", type=Path, action="append",
+                             help="Search missing historical evidence (default: ~/Personal).")
+
     run = sub.add_parser("run", help="Execute a model × capability benchmark matrix.")
     run.add_argument("--models", default="all")
     run.add_argument("--capabilities", default="all")
@@ -141,6 +152,10 @@ def build_parser() -> argparse.ArgumentParser:
     )
     sweep.add_argument("--model", required=True)
     sweep.add_argument("--sweep", default="generation-sensitivity")
+    reasoning_group = sweep.add_mutually_exclusive_group()
+    reasoning_group.add_argument("--reasoning-efforts", help="Comma-separated supported levels; first is baseline.")
+    reasoning_group.add_argument("--reasoning-strengths", help="Comma-separated numeric conditioning values; first is baseline.")
+    reasoning_group.add_argument("--reasoning-budgets", help="Comma-separated token budgets; first is baseline.")
     sweep.add_argument("--capabilities", default="all")
     sweep.add_argument("--profile")
     sweep.add_argument("--seed", type=int)
@@ -297,6 +312,15 @@ def _catalog_payload(bundle, command: str) -> Any:
 def main() -> int:
     args = build_parser().parse_args()
     root = args.root.resolve()
+
+    if args.command == "publish":
+        from model_capability_bench.analytics.publication import publish
+
+        return publish(root, push=args.push, required_models=args.require_model,
+                       search_roots=args.search_root)
+
+    if args.command == "watch":
+        return watch(args, root)
 
     if args.command == "consolidate":
         output = args.output_dir or root / "results" / "runs" / args.run_id
@@ -501,7 +525,27 @@ def main() -> int:
             if args.cache_dir is not None
             else defaults.cache_dir
         )
-        sweep_spec = load_sweep(root, args.sweep)
+        custom = args.reasoning_efforts or args.reasoning_budgets or args.reasoning_strengths
+        if custom:
+            dimension = ("reasoning_effort" if args.reasoning_efforts else
+                         "reasoning_strength" if args.reasoning_strengths else "reasoning_budget")
+            sweep_id = dimension.replace("_", "-")
+            if args.sweep not in ("generation-sensitivity", sweep_id):
+                raise ValueError("Reasoning values conflict with the selected sweep")
+            args.sweep = sweep_id
+            values = [value.strip() for value in custom.split(",") if value.strip()]
+            if not values:
+                raise ValueError("Provide at least one reasoning value")
+            if dimension in {"reasoning_budget", "reasoning_strength"}:
+                values = [int(value) for value in values]
+            sweep_spec = load_sweep(root, sweep_id)
+            sweep_spec = replace(
+                sweep_spec,
+                baseline_inference={**sweep_spec.baseline_inference, dimension: values[0]},
+                dimensions={f"inference.{dimension}": tuple(values)},
+            )
+        else:
+            sweep_spec = load_sweep(root, args.sweep)
         points = expand_sweep(sweep_spec)
         if args.plan_only:
             _json(

@@ -18,6 +18,7 @@ from benchmark_core.transports import create_openai_compatible_client
 from openai import OpenAI
 
 from model_capability_bench.providers.parsing import parse_chat_response_content
+from model_capability_bench.reasoning import requested_reasoning
 
 
 def _input_payload(request: InferenceRequest) -> str:
@@ -62,6 +63,8 @@ class OpenAICompatibleJsonProvider:
 
     def generate(self, request: InferenceRequest) -> InferenceResult:
         started = time.perf_counter()
+        kwargs: dict[str, Any] = {}
+        reasoning = requested_reasoning(self.resolved.model.metadata, request.generation.extra or {})
         try:
             messages: list[dict[str, Any]] = []
             canonical_sys = self.resolved.model.metadata.get("system_prompt")
@@ -146,7 +149,7 @@ class OpenAICompatibleJsonProvider:
                 if not isinstance(controls, Mapping):
                     raise ValueError("chat_controls must be a mapping")
                 allowed = {"think", "reasoning_effort", "presence_penalty",
-                           "enable_thinking", "show_thinking"}
+                           "enable_thinking", "show_thinking", "reasoning_budget", "reasoning_strength"}
                 if set(controls) - allowed:
                     raise ValueError("Unsupported comparison chat control")
                 extra = dict(kwargs.get("extra_body", {}))
@@ -158,7 +161,7 @@ class OpenAICompatibleJsonProvider:
             return self._parse_chat_result(response, started, request=request)
         except Exception as exc:  # noqa: BLE001 - provider boundary normalizes evidence
             err_msg = str(exc).lower()
-            strict = self.resolved.model.metadata.get("comparison_thinking") is not None
+            strict = bool(reasoning) or self.resolved.model.metadata.get("comparison_thinking") is not None
             needs_retry = False
             if not strict and "temperature" in err_msg and "temperature" in kwargs:
                 kwargs.pop("temperature", None)
@@ -210,7 +213,8 @@ class OpenAICompatibleJsonProvider:
         metadata: dict[str, Any] = {"protocol": "chat-completions"}
         comparison_mode = self.resolved.model.metadata.get("comparison_thinking")
         error = None
-        if comparison_mode is not None:
+        reasoning_requested = requested_reasoning(self.resolved.model.metadata, (request.generation.extra or {}) if request else {})
+        if comparison_mode is not None or reasoning_requested:
             details = getattr(usage, "completion_tokens_details", None)
             reasoning_tokens = getattr(details, "reasoning_tokens", None)
             completion_tokens = getattr(usage, "completion_tokens", None)
@@ -225,7 +229,8 @@ class OpenAICompatibleJsonProvider:
                 "reasoning_content_present": bool(reasoning) if reasoning is not None else None,
                 "finish_reason": getattr(choice, "finish_reason", None),
                 "total_completion_cap": request.generation.max_output_tokens if request else None,
-                "reasoning_budget_enforced": False,
+                "reasoning_budget_enforced": None if "reasoning_budget" in reasoning_requested else False,
+                **{f"{key}_requested": value for key, value in reasoning_requested.items()},
             })
             if comparison_mode == "off" and reasoning:
                 error = InferenceError(kind="invalid_response", message="Thinking-off returned reasoning")
@@ -238,7 +243,7 @@ class OpenAICompatibleJsonProvider:
                 content, response_schema=response_schema, output_format=output_format,
             ) if error is None else None
         except (ValueError, TypeError) as exc:
-            if comparison_mode is None:
+            if comparison_mode is None and not reasoning_requested:
                 raise
             parsed = None
             error = InferenceError(kind="invalid_response", message=str(exc))

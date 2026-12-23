@@ -855,17 +855,17 @@ export function SensitivityPage() {
   const [capability, setCapability] = useState(initialCapability);
   const [dimension, setDimension] = useState(initialDimension);
 
-  const selected = useMemo(
-    () =>
-      (payload?.points ?? []).filter(
-        (point) =>
-          point.model_key === model &&
-          point.sweep_id === sweep &&
-          point.capability_id === capability &&
-          (point.is_baseline || point.changed_dimension === dimension),
-      ),
-    [payload, model, sweep, capability, dimension],
+  const scoped = useMemo(
+    () => (payload?.points ?? []).filter(
+      (point) => point.model_key === model && point.sweep_id === sweep &&
+        point.capability_id === capability,
+    ), [payload, model, sweep, capability],
   );
+  const campaigns = [...new Set(scoped.map(point => point.campaign ?? 'Legacy'))].sort();
+  const [campaign, setCampaign] = useState('');
+  const activeCampaign = campaigns.includes(campaign) ? campaign : campaigns[0] ?? '';
+  const selected = scoped.filter(point => (point.campaign ?? 'Legacy') === activeCampaign &&
+    (point.is_baseline || point.changed_dimension === dimension));
 
   const ordered = [...selected].sort((a, b) => {
     if (a.is_baseline) return -1;
@@ -909,6 +909,12 @@ export function SensitivityPage() {
             {(payload?.sweeps ?? []).map((value) => (
               <option key={value} value={value}>{value}</option>
             ))}
+          </select>
+        </label>
+        <label>
+          Campaign
+          <select value={activeCampaign} onChange={(event) => setCampaign(event.target.value)}>
+            {campaigns.map(value => <option key={value} value={value}>{value}</option>)}
           </select>
         </label>
         <label>
@@ -987,13 +993,14 @@ export function SensitivityPage() {
                 <th>Δ quality</th>
                 <th>P50 latency</th>
                 <th>Δ latency</th>
+                <th>Mean output tokens</th>
                 <th>Peak RAM</th>
                 <th>Δ RAM</th>
               </tr>
             </thead>
             <tbody>
               {ordered.map((point) => (
-                <tr key={point.configuration_id}>
+                <tr key={point.run_id + point.configuration_id}>
                   <td>
                     <strong>{point.is_baseline ? 'Baseline' : point.label}</strong>
                   </td>
@@ -1006,6 +1013,7 @@ export function SensitivityPage() {
                   <td>{points(point.quality_delta_vs_baseline)}</td>
                   <td>{milliseconds(point.latency_p50_ms)}</td>
                   <td>{deltaPercent(point.latency_delta_pct_vs_baseline)}</td>
+                  <td>{point.output_tokens_avg == null ? "—" : point.output_tokens_avg.toFixed(1)}</td>
                   <td>{bytes(point.process_rss_bytes_peak)}</td>
                   <td>{deltaPercent(point.rss_delta_pct_vs_baseline)}</td>
                 </tr>

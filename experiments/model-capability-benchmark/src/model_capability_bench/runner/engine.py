@@ -27,6 +27,7 @@ from model_capability_bench.observability import (
     model_signature,
 )
 from model_capability_bench.runner.aggregation import aggregate_capability
+from model_capability_bench.reasoning import requested_reasoning
 from model_capability_bench.runner.capability_data import (
     CapabilityDatasetLoadError,
     load_capability_datasets,
@@ -41,7 +42,7 @@ from model_capability_bench.runner.pricing import enrich_inference_cost
 from model_capability_bench.suite import CapabilitySuiteBundle
 
 _DIRECT_GENERATION_KEYS = {"temperature", "max_output_tokens", "seed", "stop"}
-_EXTRA_GENERATION_KEYS = {"top_p", "top_k", "min_p", "repeat_penalty"}
+_EXTRA_GENERATION_KEYS = {"top_p", "top_k", "min_p", "repeat_penalty", "reasoning_effort", "reasoning_budget", "reasoning_strength"}
 
 
 def _configured_generation(base: Any, config: RunnerConfig) -> Any:
@@ -210,6 +211,12 @@ class CapabilityRunner:
                             "runtime configuration overrides"
                         )
                     runtime_configurer(config.runtime_config)
+                reasoning = requested_reasoning(model.model.metadata, config.inference_config)
+                configure_reasoning = getattr(runtime, "configure_reasoning", None)
+                if reasoning and not callable(configure_reasoning):
+                    raise ValueError("Runtime does not support verified reasoning controls")
+                if callable(configure_reasoning):
+                    configure_reasoning(reasoning)
                 provider = runtime.prepare(model)
                 if not isinstance(provider, InferenceProvider):
                     raise TypeError(

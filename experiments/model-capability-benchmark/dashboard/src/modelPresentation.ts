@@ -18,6 +18,17 @@ export function familyPresentation(family:string|null|undefined,key:string):{nam
 
 // Explicit registry keys: do not infer thinking or quantization from arbitrary suffixes.
 export function modelPresentation(key: string, family?: string | null): ModelPresentation {
+  // The original LM Studio artifact pins the native XHigh template default.
+  const muse = key.match(/^muse-glimmer-1\.5-30b-q4k-lmstudio(?:-thinking-(low-32|medium-64|low|medium|high))?$/);
+  if (muse) {
+    const preset: Record<string,[string,string]> = {
+      "low-32": ["Low","Thinking Low (32)"], "medium-64": ["Medium","Thinking Medium (64)"],
+      low: ["Low","Native Low (8)"], medium: ["Medium","Native Medium (32)"],
+      high: ["High","Thinking High (256)"], xhigh: ["XHigh","Thinking XHigh (512, default)"],
+    };
+    const [mode, label] = preset[muse[1] ?? "xhigh"];
+    return {name:"Muse Glimmer 1.5 30B", mode, label:"Muse Glimmer 1.5 30B · "+label, group:"Muse Glimmer 1.5 30B",color:"#7c3aed",runtime:"Korgis · Q4_K",historical:false};
+  }
   const paired35 = key.match(/^qwen3\.5-(0\.8|2|4|9)b-q4km-compare-(off|on)$/);
   if (paired35) {
     const mode = paired35[2] === 'on' ? 'On' : 'Off';
@@ -34,6 +45,11 @@ export function modelPresentation(key: string, family?: string | null): ModelPre
   const size=key.match(/^qwen3\.5-(\d+(?:\.\d+)?)b-(?:q4km|q8|bf16|ud-q2kxl)$/);
   if(size)return {name:'Qwen 3.5',mode:null,label:'Qwen 3.5 · '+size[1]+'B',group:'Qwen 3.5',color:'#64748b',runtime:null,historical:false};
   return {name:key,mode:null,label:key,group:familyInfo.name,color:familyInfo.color,runtime:null,historical:false};
+}
+
+/** Display-only alias for the pinned Muse artifact; keep persistent keys intact. */
+export function modelDisplayLabel(key: string): string {
+  return key.startsWith('muse-glimmer-1.5-30b-q4k-lmstudio') ? modelPresentation(key).label : key;
 }
 
 export type ThinkingFilter = 'all' | 'on' | 'off' | 'unknown';
@@ -59,7 +75,7 @@ export function hideOlderQwen(points: FrontierPoint[], metric: 'parameters_b'|'a
 
 export function modelOrder(a: FrontierPoint,b: FrontierPoint): number {
   const pa=modelPresentation(a.model_key,a.family), pb=modelPresentation(b.model_key,b.family);
-  const modes=['Off','On','Low','Medium','High'];
+  const modes=['Off','On','Low','Medium','High','XHigh'];
   return pa.group.localeCompare(pb.group) || Number(pa.historical)-Number(pb.historical) ||
     modes.indexOf(pa.mode??'')-modes.indexOf(pb.mode??'') || pa.label.localeCompare(pb.label) ||
     a.model_signature.localeCompare(b.model_signature);

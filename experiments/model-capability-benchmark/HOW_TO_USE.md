@@ -422,6 +422,72 @@ versions and generation budgets; native reasoning and runtime build differences
 remain relevant when comparing efficiency. Results are not assumed to exist before
 actual inference finishes.
 
+## 4f. Meta Muse Glimmer 1.5 30B (official INT4 Q4_K)
+
+[Model card](https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B) ·
+[Exact GGUF](https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-GGUF/blob/main/Muse-Glimmer-1.5-30B-INT4-Q4_K.gguf).
+The official language-model artifact is 15,686,273,440 bytes. Model card total
+parameters are 29.6B including the perception encoder; MCB runs text only.
+No mmproj or DFlash drafter is loaded for the canonical baseline. A subsequent
+speculative-decoding comparison needs a distinct execution lineage.
+Use an upstream llama-server b13501 or newer (conservative floor after
+[1.5 support](https://github.com/ggml-org/llama.cpp/pull/35153)).
+This profile retains native template reasoning, not a purported thinking-off mode.
+Meta documents xhigh as the template default; confirm actual behavior at smoke.
+The benchmark keeps the existing deterministic sampling and output budgets.
+
+Download only the exact text artifact if absent (requires sufficient free disk):
+```bash
+MODEL_DIR="$HOME/.lmstudio/models/meta-models/Muse-Glimmer-1.5-30B-GGUF"
+mkdir -p "$MODEL_DIR"
+hf download meta-models/Muse-Glimmer-1.5-30B-GGUF Muse-Glimmer-1.5-30B-INT4-Q4_K.gguf --local-dir "$MODEL_DIR"
+shasum -a 256 "$MODEL_DIR/Muse-Glimmer-1.5-30B-INT4-Q4_K.gguf"
+# Expected: ded20b3bb3e98b9872a53e6e4c59b4b2e4c77d793c9559ac5c534d415addeb91
+```
+
+With other inference servers stopped, from the experiments repository root:
+```bash
+export LOCAL_LLM_REGISTRY_PATHS="$PWD/experiments/model-capability-benchmark/korgis-muse-glimmer.yaml"
+export KORGIS_CONTROL_TIMEOUT_SECONDS=660
+cd korgis
+uv run --frozen local-llm serve --model muse-glimmer-1.5-30b-q4k --enable-admin-api --no-download --port 1235
+```
+
+From another terminal, under experiments/model-capability-benchmark:
+```bash
+uv sync --extra dev
+CAMPAIGN=muse-glimmer15-v1 PROFILE=smoke bash scripts/run_muse_glimmer_benchmark.sh
+# Inspect all five scratch reports before proceeding.
+CAMPAIGN=muse-glimmer15-v1 PROFILE=core bash scripts/run_muse_glimmer_benchmark.sh
+```
+
+If native reasoning truncates an answer, record it; do not silently change the
+canonical token budgets. Reuse an explicit campaign identifier when resuming.
+Review core reports, then rebuild the dashboard only from complete historical run
+evidence and run the existing dashboard publication coverage gate against origin/main
+requiring muse-glimmer-1.5-30b-q4k. No automatic push to main.
+
+### LM Studio Community variant (separate benchmark identity)
+
+The [LM Studio Community GGUF](https://huggingface.co/lmstudio-community/Muse-Glimmer-1.5-30B-GGUF/blob/main/Muse-Glimmer-1.5-30B-INT4-Q4_K.gguf) has the same filename but a distinct published hash and byte size. Do not relabel or symlink it as the official Meta artifact. Its separate model key is `muse-glimmer-1.5-30b-q4k-lmstudio`. The existing file in the LM Studio cache is used directly, with no redownload.
+
+Stop the current Korgis server. From the repository root, with the compatible llama-server and registry overlay configured as above:
+
+```bash
+cd korgis
+uv run --frozen local-llm serve --model muse-glimmer-1.5-30b-q4k-lmstudio --enable-admin-api --no-download --port 1235
+```
+
+From another terminal, under experiments/model-capability-benchmark:
+
+```bash
+MODEL=muse-glimmer-1.5-30b-q4k-lmstudio CAMPAIGN=muse-glimmer15-lmstudio-v1 PROFILE=smoke bash scripts/run_muse_glimmer_benchmark.sh
+# Review the smoke reports before running core.
+MODEL=muse-glimmer-1.5-30b-q4k-lmstudio CAMPAIGN=muse-glimmer15-lmstudio-v1 PROFILE=core bash scripts/run_muse_glimmer_benchmark.sh
+```
+
+The launcher validates the publisher-specific SHA-256. Keep distinct campaign/model keys for different artifacts. The exact relationship between their tensor data and chat-template metadata has not been verified.
+
 ## 5. API models
 
 OpenAI:
@@ -825,6 +891,46 @@ done
 
 The break is deliberate: if one vertical fails, inspect it before continuing the model
 campaign.
+
+### Live benchmark monitor (any MCB model)
+
+From the MCB directory, in a separate terminal:
+
+```bash
+uv run --frozen model-bench watch
+```
+
+By default, the monitor selects the most recently updated campaign and profile,
+then follows that campaign's newly announced runs. It reads events, state and
+evaluation evidence only; it does not invoke models, modify runs, build the
+dashboard, or stop inference. Ctrl+C exits the monitor alone.
+
+For a specific sequential five-capability campaign (including future, not yet
+announced runs), use:
+
+```bash
+uv run --frozen model-bench watch --campaign muse-glimmer15-lmstudio-v1 --full-suite
+```
+
+Use `--profile smoke`, `--profile core`, `--expect-capabilities cap1,cap2`,
+`--run-dir /path/to/custom/run` (repeatable), `--results-root /path/to/results`,
+`--interval 5`, or `--once` when needed. The default refresh is three seconds.
+Non-interactive output prints one snapshot. The standard five-capability
+expectation is opt-in; arbitrary single-capability or multi-model runs are not
+silently treated as full-suite campaigns.
+
+Rows are separated by model, capability and run ID. Progress uses latest case
+states (completed plus technical failures) and exact planned counts when
+announced, otherwise explicitly provisional suite counts. Scores use the
+capability's primary metric on the latest completed evaluation per case; missing
+metrics and unsupported reducers are unavailable, not zero. OOS detection uses
+the canonical evaluation reducer. Invalid evaluations are tracked separately;
+technical failures without evaluation are not accuracy observations. Last-10
+scores are computed on the most recent evaluated cases and are not comparable
+to a full benchmark. ETA is capability-specific after at least three measured
+completions. A partial or interrupted run does not become a completed benchmark
+or publication approval. Historical runs from a different suite version do
+not use the current suite's quality metric definitions.
 
 ## 13. Project after a completed core vertical
 
@@ -1269,3 +1375,108 @@ for publication. A partial rebuild replaces the local public bundle, so do not
 commit it as a full historical snapshot. Before publishing, run the coverage
 check against the previous main snapshot (see script help) and manually review
 for private content. Do not commit raw runs, archives or generated DuckDB files.
+
+### Publish dashboard results with one command
+
+From the benchmark directory, after finishing your runs:
+
+```bash
+uv run --frozen model-bench publish --push
+```
+
+The command fetches main, projects local run evidence in a temporary database,
+and searches for missing published run manifests under `~/Personal` (override
+with one or more `--search-root PATH`). Recovered manifests must match the
+published hashes. It validates historical run/model coverage and sample counts,
+then commits only the sanitized public bundle in a temporary Git worktree
+and pushes normally to main. It never switches your branch or touches the
+local raw runs, database, or dashboard file. No model is invoked.
+Without `--push`, it performs a preview. Add `--require-model MODEL_KEY`
+(repeatable) to explicitly require a newly benchmarked model.
+If historical evidence is missing or conflicting, publication stops; restore
+the original run directories from backup and retry. A concurrent main update
+or Git authentication failure also stops publication; no force push is used.
+Review any new public data before pushing.
+
+### Reasoning effort and reasoning-token budgets (Korgis)
+
+Muse Glimmer 1.5 LM Studio Q4_K historical baseline
+`muse-glimmer-1.5-30b-q4k-lmstudio` is displayed as **Thinking XHigh (native default)**.
+Its run IDs, model key and signatures remain unchanged. Evidence: the publisher's
+GGUF revision `85c133da355876bc4d488681b11aa1666b9fee02` advertises SHA-256
+`84af091514b304c0ca3aee7ab4dbb69e1ea83cc52e805ccb82e4a1b3c66b127c`,
+the same artifact the benchmark launcher checks. Its embedded
+`tokenizer.chat_template` (SHA-256 `ea996e9c9830d740c1527fbd51a3dd88ef2633bbfce9a6e969b2d617af5f5be3`)
+defaults to `reasoning_effort=xhigh`, rendering strength 512; low/medium/high
+render 8/32/256. This is artifact/template evidence, not a contemporaneous
+capture of the historical rendered prompt. The b13501 runtime is referenced at
+`76559a2ae2a098a09386e04b0a36d6bce6d0f2d7`. The built-in Muse template shipped
+in llama.cpp is different; do not infer the GGUF default from that file.
+
+Use the same running Korgis instance and the same GGUF. The registry extension
+declares which request controls the exact model supports. Plan a generic effort
+sweep from the benchmark root:
+
+```bash
+export KORGIS_BASE_URL=http://127.0.0.1:1235/v1
+export BENCHMARK_TIMEOUT_SECONDS=240
+uv run --frozen model-bench sweep --model muse-glimmer-1.5-30b-q4k-lmstudio \
+  --sweep reasoning-effort --profile smoke --run-group muse-effort-smoke --plan-only
+```
+
+Remove `--plan-only` to execute. The scope of smoke is the existing smoke
+profile, not 20 globally selected cases. Use `--profile core` and a new
+run group for full-suite measurements. These points go into the existing
+Sensitivity view after projection/publication. No hard reasoning budget is
+implied by effort. A generic `--sweep reasoning-budget` is also available
+for model/parser combinations that advertise budget support, but **not** for
+Muse Glimmer b13501: its specialized parser does not populate the budget
+start/end delimiters.
+
+For separate regular leaderboard models use the three registered arms
+`muse-glimmer-1.5-30b-q4k-lmstudio-thinking-low`,
+`muse-glimmer-1.5-30b-q4k-lmstudio-thinking-medium`,
+`muse-glimmer-1.5-30b-q4k-lmstudio-thinking-high`. For example:
+
+```bash
+MODEL=muse-glimmer-1.5-30b-q4k-lmstudio-thinking-low \
+  PROFILE=core CAMPAIGN=muse-glimmer15-lmstudio-thinking-low-v1 \
+  bash scripts/run_muse_glimmer_benchmark.sh
+```
+
+Reuse the same campaign when resuming an interrupted regular run. All three
+arms share the original runtime model ID and artifact, but have distinct
+comparison model keys. Other models can use the same sweep engine by declaring
+verified reasoning controls in their Korgis registry and using the model's
+supported levels. MCB validates runtime support via the active Korgis health
+response before generating cases. A requested configuration is not proof of
+the measured number of reasoning tokens; absent usage evidence remains unknown.
+
+For a model that supports a different set of levels, use
+`--reasoning-efforts high,medium,low` (first level is baseline) instead of
+`--sweep reasoning-effort`. For supported hard-budget runtimes use
+`--reasoning-budgets 512,256,128`. These options select the corresponding
+sweep automatically.
+
+#### Custom Muse reasoning scale (32 / 64 / 256 / 512)
+
+The experiment-specific labels are Low=32, Medium=64, High=256 and XHigh=512.
+These are numeric conditioning values, not hard reasoning-token limits.
+The embedded LM Studio template recognizes an explicit `Reasoning strength:`
+system instruction and suppresses its default. Rendering the exact pinned
+template for a plain text/JSON-object request confirms that the explicit
+32, 256 and 512 directives produce identical prompts to native medium, high
+and xhigh respectively. 64 is a custom experimental value, not a native preset;
+its effect on generated reasoning length and accuracy is not yet measured.
+
+```bash
+uv run --frozen model-bench sweep --model muse-glimmer-1.5-30b-q4k-lmstudio \
+  --reasoning-strengths 512,32,64,256 --profile smoke \
+  --run-group muse-strength-smoke-v1 --progress
+```
+
+For canonical leaderboard runs use model keys ending in
+`-thinking-low-32`, `-thinking-medium-64`, or the existing `-thinking-high`.
+The original XHigh benchmark and legacy native low=8, native medium=32 keys
+remain intact; their display names distinguish them from the custom scale.
+Restart Korgis after updating the pinned submodule to advertise numeric controls.
