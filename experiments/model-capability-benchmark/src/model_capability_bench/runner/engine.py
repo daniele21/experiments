@@ -26,6 +26,7 @@ from model_capability_bench.observability import (
     execution_signature,
     model_signature,
 )
+from model_capability_bench.inference_failures import record_technical_inference_failure
 from model_capability_bench.runner.aggregation import aggregate_capability
 from model_capability_bench.reasoning import requested_reasoning
 from model_capability_bench.runner.capability_data import (
@@ -622,6 +623,29 @@ class CapabilityRunner:
                                 raw_record,
                                 metadata=case_metadata,
                             )
+                            if record_technical_inference_failure(
+                                inference, self.evidence_store, case_id, attempt,
+                                metadata=case_metadata,
+                            ):
+                                failed_cases += 1
+                                consecutive_failures += 1
+                                if (
+                                    config.max_consecutive_failures is not None
+                                    and consecutive_failures >= config.max_consecutive_failures
+                                ):
+                                    circuit_broken = True
+                                    self.evidence_store.record_stage_event(
+                                        "capability.aborted",
+                                        metadata={
+                                            **capability_metadata,
+                                            "reason": f"Circuit breaker tripped after {consecutive_failures} consecutive failures in provider stage",
+                                            "consecutive_failures": consecutive_failures,
+                                        },
+                                        status="aborted",
+                                    )
+                                    break
+                                continue
+
                             self.evidence_store.record_stage_event(
                                 "inference.completed",
                                 metadata=inference_metadata,
