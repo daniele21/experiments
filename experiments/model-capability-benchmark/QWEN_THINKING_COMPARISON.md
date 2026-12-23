@@ -95,7 +95,10 @@ uv run --frozen local-llm serve \
 ```
 
 In terminal 2, run the qualification and only on a successful exit start the
-Advanced smoke sweep. The synthetic uncapped control and capped probes share a
+Advanced smoke sweep. Use matching `--sampling-policy model-card` flags for
+both stages to test the publisher-sampling configuration; omit both flags
+only when reproducing the historical legacy protocol. The synthetic uncapped
+control and capped probes share a
 prompt, seed and total cap. Qualification verifies the active model, advertised
 controls, disabled response cache and exact local artifact SHA256. Every capped
 response must retain a short numeric final answer after reasoning. Evidence is
@@ -110,9 +113,11 @@ export BENCHMARK_TIMEOUT_SECONDS=600
 export BENCHMARK_MAX_RETRIES=0
 CAMPAIGN="qwen38-reasoning-budget-$(date +%Y%m%d-%H%M%S)"
 python3 scripts/qualify_qwen_reasoning_budget.py \
+  --sampling-policy model-card \
   --budgets 64,128,256,512 \
   --output "results/scratch/$CAMPAIGN/qualification.json" && \
 uv run --frozen model-bench --suite advanced sweep \
+  --sampling-policy model-card \
   --model qwen3.8-27b-ud-q4km-compare-on \
   --reasoning-budgets 64,128,256,512 \
   --profile smoke --run-group "$CAMPAIGN" --progress
