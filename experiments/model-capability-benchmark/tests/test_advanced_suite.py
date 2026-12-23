@@ -121,4 +121,12 @@ def test_advanced_runner_projection_and_scope_end_to_end(tmp_path):
     assert scopes["advanced"]["coverage"][0]["eligible"]
     assert scopes["advanced"]["decision"]["model_summaries"][0]["overall_quality_score"] == 100
     assert len(scopes["advanced"]["binary_evidence"]) == 5
+    diag = scopes["advanced"]["diagnostics"]
+    assert diag["schema_version"] == "1"
+    assert len(diag["cells"]) == 5
+    assert diag["models"][0]["n"] == diag["models"][0]["correct"] == 300
+    assert diag["models"][0]["correct_per_hour"] == 3600000
+    assert diag["models"][0]["sla"]["1"] == 1
+    assert diag["models"][0]["output_tokens_per_correct"] is None
+    assert all("raw_output" not in c for cell in diag["cells"] for c in cell["cases"].values())
     assert len(snapshot["runs"]) == 1 and len(snapshot["models"]) == 1

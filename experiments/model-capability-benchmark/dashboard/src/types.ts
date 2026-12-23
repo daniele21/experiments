@@ -120,6 +120,7 @@ export interface DecisionModelSummary extends DashboardModel {
   failure_rate: number | null;
   execution_count: number;
   execution_environment: ExecutionEnvironment | null;
+  execution_environments_observed?: ExecutionEnvironment[];
   resource_summary: {
     process_cpu_percent_avg: number | null;
     process_rss_bytes_avg?: number | null;
@@ -464,5 +465,37 @@ export interface ComparisonScope {
   decision: DecisionPayload;
   frontier: FrontierPayload;
   binary_evidence: BinaryEvidence[];
+  diagnostics?: DiagnosticsPayload;
   legacy_snapshot?: boolean;
+}
+
+export interface DiagnosticCase {
+  correct: 0 | 1;
+  category: 'correct' | 'wrong_answer' | 'invalid_output' | 'truncated' | 'timeout' | 'technical' | 'unknown_failure';
+  latency_ms: number | null;
+  output_tokens: number | null;
+  reasoning_tokens: number | null;
+  difficulty: string;
+  secondary?: Record<string, number>;
+}
+export interface DiagnosticSummary {
+  n: number; correct: number; error_counts: Record<string, number>;
+  latency_observed: number; output_tokens_observed: number; reasoning_tokens_observed: number;
+  reasoning_tokens_mean_observed: number | null; latency_total_ms: number | null;
+  output_tokens_total: number | null; correct_per_hour: number | null;
+  seconds_per_correct: number | null; output_tokens_per_correct: number | null;
+  sla: Record<string, number>;
+  latency_p90_ms_observed?: number | null;
+  latency_p99_ms_observed?: number | null;
+  secondary_metrics?: Record<string,{n:number;mean:number}>;
+  confidence_observed?: number;
+  risk_coverage?: Array<{threshold:number;accepted:number;coverage:number;risk:number|null}>;
+}
+export interface DiagnosticCell {
+  model_signature: string; capability_id: string; benchmark_signature: string; metric: string;
+  cases: Record<string, DiagnosticCase>; summary: DiagnosticSummary;
+}
+export interface DiagnosticsPayload {
+  schema_version: '1'; policy: string; cells: DiagnosticCell[];
+  models: Array<DiagnosticSummary & {model_signature: string}>;
 }

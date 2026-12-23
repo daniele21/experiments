@@ -1,0 +1,24 @@
+import { createContext, useContext, useState, useEffect, type ReactNode } from 'react';
+import { comparisonScopes } from './data';
+import type { ScopeId } from './insights';
+
+const ScopeContext=createContext<{scopeId:ScopeId;setScopeId:(v:ScopeId)=>void}>({scopeId:'core',setScopeId:()=>{}});
+export function InsightScopeProvider({children}:{children:ReactNode}){
+  const [scopeId,setScopeId]=useState<ScopeId>(()=>{
+    const requested=new URLSearchParams(location.search||location.hash.split('?')[1]||'').get('scope');
+    if(requested==='core'||requested==='advanced')return requested;
+    try{return sessionStorage.getItem('mcb-suite')==='advanced'?'advanced':'core'}catch{return 'core'}
+  });
+  useEffect(()=>{try{sessionStorage.setItem('mcb-suite',scopeId)}catch{/* file/private browsing */}},[scopeId]);
+  return <ScopeContext.Provider value={{scopeId,setScopeId}}>{children}</ScopeContext.Provider>;
+}
+export function useInsightScope(){
+  const {scopeId,setScopeId}=useContext(ScopeContext);
+  return {scopeId,setScopeId,scope:comparisonScopes[scopeId]};
+}
+export function SuiteSelector(){
+  const {scopeId,setScopeId,scope}=useInsightScope();
+  return <div className="ins-suite"><div className="ins-suite-switch" role="group" aria-label="Benchmark suite">
+    {(['core','advanced'] as const).map(s=><button type="button" key={s} aria-pressed={scopeId===s} onClick={()=>setScopeId(s)}>{s==='core'?'Core':'Advanced'} <span>{s==='core'?'v3':'v1'}</span></button>)}
+  </div><span className="ins-suite-meta">{Object.values(scope.expected_cases).reduce((a,b)=>a+b,0)} cases / configuration · {scope.decision.model_summaries.length} comparable</span></div>;
+}

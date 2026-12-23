@@ -280,12 +280,19 @@ def _load_case_evidence(
             input_tokens,
             cached_input_tokens,
             output_tokens,
-            estimated_cost_usd
+            estimated_cost_usd,
+            error_kind
         FROM cases
         WHERE run_id IN ({placeholders})
         """,
         run_ids,
     )
+    if connection.execute("SELECT COUNT(*) FROM information_schema.tables WHERE table_name = 'case_inference_details'").fetchone()[0]:
+        details = _rows(connection, f"SELECT * FROM case_inference_details WHERE run_id IN ({placeholders})", run_ids)
+        detail_map = {(r["run_id"], r["case_id"], r["attempt"]): r for r in details}
+        for case in cases:
+            detail = detail_map.get((case["run_id"], case["case_id"], case["attempt"]), {})
+            case.update(reasoning_tokens=detail.get("reasoning_tokens"), finish_reason=detail.get("finish_reason"))
     metrics = _rows(
         connection,
         f"""
@@ -762,6 +769,14 @@ def build_decision_overview(
                 for row in model_current_cells
             }
         )
+        # Keep distinct hardware environments rather than presenting a mixed run as
+        # a single machine. Null entries mark missing source telemetry explicitly.
+        observed_environments = {}
+        for pair in execution_pairs:
+            env = environments.get(pair)
+            fields = ("system", "release", "machine", "cpu_model", "total_memory_bytes")
+            safe = {key: env.get(key) if env else None for key in fields}
+            observed_environments[tuple(safe.values())] = safe
         latest_cell = max(
             model_current_cells,
             key=lambda row: str(row.get("completed_at_utc") or ""),
@@ -807,6 +822,7 @@ def build_decision_overview(
                 "provider_cost_pricing": pricing,
                 "execution_count": len(execution_pairs),
                 "execution_environment": latest_environment,
+                "execution_environments_observed": list(observed_environments.values()),
                 "execution_profile": run_info.get("profile"),
                 "generation_parameters": run_info.get("generation") or {},
                 "resource_summary": resource_summary,

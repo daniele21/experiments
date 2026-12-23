@@ -1561,3 +1561,64 @@ These are original, deterministic, **template-based pilot** cases, not a
 human-reviewed or empirically calibrated leaderboard corpus. Verify difficulty,
 ambiguity and saturation with Qwen 3.5 4B, Qwen 3.8 Off/On and Muse Low/Medium/XHigh
 before scaling to every configuration. Tool calling is a separate future scope.
+
+## MCB Insights dashboard
+
+The new default dashboard has four analytical views: **Model Landscape** (Pareto
+with selectable P50/P95, weights, process RSS and fully priced API cost),
+**Model Comparison** (capability scores, matched-case confidence intervals,
+overlap and observed configuration scaling), **Reliability & Efficiency**
+(quality under an SLA, goodput and failure breakdown) and **Benchmark
+Intelligence** (family-balanced case difficulty and discrimination).
+The suite selector keeps Core and Advanced independent. Models, runs, datasets,
+and previous detailed presentation routes remain available as evidence.
+
+To preview the published historical data:
+
+```bash
+cd dashboard
+npm ci
+npm run dev
+```
+
+To unlock case-level diagnostics **without inference**, rebuild the derived
+analytics database from all original local run evidence. Run from the MCB root:
+
+```bash
+uv run --frozen model-bench project --rebuild --export-dashboard
+python3 scripts/check_dashboard_publication.py --baseline-ref origin/main
+```
+
+Rebuild is needed to extract optional previously saved provider reasoning-token
+counts and finish reasons; an incremental projection of a pre-existing
+database leaves those fields unavailable until rebuilt. Do not publish a
+rebuild with missing historical evidence. The guarded publication command
+remains `uv run --frozen model-bench publish --push`; it rebuilds in a temporary
+database and checks coverage before changing the published snapshot. Run
+evidence and benchmark scores are not changed by the analytics layer.
+
+### Diagnostic semantics
+
+- Diagnostics v1 contains only aligned binary case outcomes, numeric timing,
+  token counters, difficulty and evaluator metrics, and typed failure categories;
+  no raw responses are added to the public bundle by this feature.
+- Goodput = correct/latest-attempt inference seconds × 3600. It is not
+  end-to-end wall-clock throughput, does not include previous retries, and uses
+  case-weighted correctness rather than the historical macro capability score.
+- SLA = fraction of all aligned cases solved correctly within a specific
+  latency; incomplete timing yields no SLA curve. P90/P99 use reported positive
+  durations. No unrecorded token count, latency, memory or energy is imputed.
+- Diagnostic correctness explicitly excludes invalid/truncated outputs; the
+  historical Core OOS official score stays unchanged. Confidence risk uses
+  top-label accuracy, not the coarser OOS binary outcome.
+- Reported reasoning token counts are optional, not inferred from response length.
+  Older aggregate-only token totals are labelled with unknown coverage.
+- Case discrimination is a family-balanced, leave-one-item-out top-vs-bottom
+  contrast (at least four family buckets with a non-tied split). It is exploratory,
+  not a population-wide statistical guarantee. Single-family results cannot
+  establish cross-family saturation.
+- Hardware filtering uses recorded environments; historical summaries have
+  only the latest environment. Peak process RSS is not total system or GPU
+  memory; time/size comparisons are observational, not causal estimates.
+- The existing `/frontier` presentation/export route and `/sensitivity` sweep
+  archive remain available; the main navigation prioritizes the new views.

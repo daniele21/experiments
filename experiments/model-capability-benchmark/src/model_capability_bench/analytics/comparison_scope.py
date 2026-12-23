@@ -7,6 +7,7 @@ from typing import Any
 
 from .decision_summary import _load_case_evidence, build_decision_overview
 from .pareto import build_frontier_payload
+from .diagnostics import SECONDARY, build_diagnostics, diagnostic_case, summarize_cases
 
 # Frozen against the published 468-case benchmark, not the most recently run profile.
 CORE_COUNTS = {
@@ -88,6 +89,7 @@ def build_comparison_scope(connection: Any, current: list[dict], scope: str) -> 
         by_cell[(case["run_id"], case["model_signature"], case["capability_id"])].append(case)
     index = {row["model_signature"]: row for row in coverage}
     binary_evidence = []
+    diagnostic_cells = []
     exact_rows = []
     for row in aligned:
         cap = row["capability_id"]
@@ -121,6 +123,18 @@ def build_comparison_scope(connection: Any, current: list[dict], scope: str) -> 
             info["issues"].append({"capability_id": cap, "reason": "missing_or_inconsistent_metric_evidence"})
             continue
         exact_rows.append(row)
+        diagnostic_cases = {
+            f'{case["dataset_id"]}:{case["sample_id"]}': diagnostic_case(
+                case, outcomes[f'{case["dataset_id"]}:{case["sample_id"]}'],
+                {metric: metrics.get((case["run_id"], case["case_id"], int(case["attempt"]), metric))
+                 for metric in SECONDARY})
+            for case in evidence
+        }
+        diagnostic_cells.append({
+            "model_signature": row["model_signature"], "capability_id": cap,
+            "benchmark_signature": row["benchmark_signature"], "metric": metric,
+            "cases": diagnostic_cases, "summary": summarize_cases(list(diagnostic_cases.values())),
+        })
         binary_evidence.append({
             "model_signature": row["model_signature"], "model_key": row["model_key"],
             "capability_id": cap, "benchmark_signature": row["benchmark_signature"],
@@ -155,4 +169,5 @@ def build_comparison_scope(connection: Any, current: list[dict], scope: str) -> 
     return {"scope": scope, "profile": scope, "expected_cases": counts,
             "benchmark_signatures": canonical, "coverage": coverage, "decision": decision,
             "frontier": build_frontier_payload(decision["model_summaries"]),
-            "binary_evidence": [r for r in binary_evidence if r["model_signature"] in eligible]}
+            "binary_evidence": [r for r in binary_evidence if r["model_signature"] in eligible],
+            "diagnostics": build_diagnostics([r for r in diagnostic_cells if r["model_signature"] in eligible])}

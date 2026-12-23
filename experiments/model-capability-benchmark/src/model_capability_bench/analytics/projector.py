@@ -341,6 +341,12 @@ def _create_schema(connection: Any) -> None:
             PRIMARY KEY (run_id, case_id, attempt)
         );
 
+        CREATE TABLE IF NOT EXISTS case_inference_details (
+            run_id VARCHAR, case_id VARCHAR, attempt BIGINT,
+            reasoning_tokens BIGINT, finish_reason VARCHAR,
+            PRIMARY KEY (run_id, case_id, attempt)
+        );
+
         CREATE TABLE IF NOT EXISTS case_metrics (
             run_id VARCHAR,
             case_id VARCHAR,
@@ -502,6 +508,7 @@ def _clear_run(connection: Any, run_id: str) -> None:
         "events",
         "resource_summaries",
         "case_metrics",
+        "case_inference_details",
         "cases",
         "aggregates",
         "benchmark_cells",
@@ -826,6 +833,8 @@ def _project_one(connection: Any, run_dir: Path) -> tuple[bool, str]:
 
     case_rows = []
     case_metric_rows = []
+    detail_rows = []
+    from .diagnostics import inference_details
     for raw_item, evaluation_item in _read_case_records(run_dir, run_id):
         raw_record = _mapping(raw_item.get("record"))
         evaluation_record = _mapping(evaluation_item.get("record"))
@@ -859,6 +868,8 @@ def _project_one(connection: Any, run_dir: Path) -> tuple[bool, str]:
         )
         case_id = _text(raw_item.get("case_id"))
         attempt = int(raw_item.get("attempt") or 0)
+        reasoning, finish = inference_details(raw_record)
+        detail_rows.append([run_id, case_id, attempt, reasoning, finish])
         case_rows.append(
             [
                 run_id,
@@ -921,6 +932,8 @@ def _project_one(connection: Any, run_dir: Path) -> tuple[bool, str]:
             """,
             case_rows,
         )
+    if detail_rows:
+        connection.executemany("INSERT INTO case_inference_details VALUES (?, ?, ?, ?, ?)", detail_rows)
     if case_metric_rows:
         connection.executemany(
             "INSERT INTO case_metrics VALUES (?, ?, ?, ?, ?, ?)",

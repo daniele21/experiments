@@ -4,12 +4,12 @@ import { usePathname } from './router';
 import { Shell } from './components/Shell';
 import { DatasetCatalogPage } from './components/DatasetGuide';
 import { MethodologyPage } from './pages/MethodologyPage';
-import { OverviewPage } from './pages/OverviewPage';
+import { InsightScopeProvider } from './InsightScope';
+import { InsightsPage } from './pages/InsightsPages';
 import { FrontierPage, SensitivityPage } from './pages/ExperimentPages';
 import { ExecutivePage, type ExecutiveView } from './pages/ExecutivePages';
 import {
   CapabilityPage,
-  ComparePage,
   DatasetPage,
   DisagreementsPage,
   ModelPage,
@@ -32,8 +32,12 @@ export function App() {
   const executiveMatch = pathname.match(/^\/executive\/(scorecard|quality|speed|size|cost|capabilities|dataset-fit|reliability)$/);
 
   let page: ReactNode;
-  if (pathname === '/' || pathname === '/overview') {
-    page = <OverviewPage />;
+  if (pathname === '/' || pathname === '/overview' || pathname === '/landscape') {
+    page = <InsightsPage view="landscape" />;
+  } else if (pathname === '/reliability') {
+    page = <InsightsPage view="reliability" />;
+  } else if (pathname === '/intelligence') {
+    page = <InsightsPage view="intelligence" />;
   } else if (pathname === '/benchmarks') {
     page = <MethodologyPage />;
   } else if (pathname === '/executive') {
@@ -69,7 +73,7 @@ export function App() {
   } else if (pathname === '/sensitivity') {
     page = <SensitivityPage />;
   } else if (pathname === '/compare') {
-    page = <ComparePage />;
+    page = <InsightsPage view="comparison" />;
   } else if (pathname === '/runs') {
     page = <RunsPage />;
   } else if (runMatch) {
@@ -80,5 +84,5 @@ export function App() {
     page = <PlaceholderPage title="Not found" />;
   }
 
-  return <Shell>{page}</Shell>;
+  return <InsightScopeProvider><Shell>{page}</Shell></InsightScopeProvider>;
 }
