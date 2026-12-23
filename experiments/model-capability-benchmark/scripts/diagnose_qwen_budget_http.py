@@ -19,7 +19,7 @@ import sys
 import time
 from types import SimpleNamespace
 from unittest.mock import patch
-from urllib.error import HTTPError
+from urllib.error import HTTPError, URLError
 from urllib.request import HTTPRedirectHandler, ProxyHandler, Request, build_opener
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -40,6 +40,10 @@ class NoRedirect(HTTPRedirectHandler):
 OPENER = build_opener(ProxyHandler({}), NoRedirect())
 
 
+class LocalConnectionError(RuntimeError):
+    """Stop the diagnostic and identify the exact local endpoint that failed."""
+
+
 def http(port, path, payload=None, *, timeout=10):
     request = Request(f"http://127.0.0.1:{port}{path}",
                       data=json.dumps(payload).encode() if payload is not None else None,
@@ -57,6 +61,13 @@ def http(port, path, payload=None, *, timeout=10):
             status = exc.code
         finally:
             exc.close()
+    except (URLError, TimeoutError, OSError) as exc:
+        # Fixed loopback endpoint only; never log the payload or headers.
+        reason = exc.reason if isinstance(exc, URLError) else exc
+        method = "POST" if payload is not None else "GET"
+        raise LocalConnectionError(
+            f"{method} http://127.0.0.1:{port}{path}: {type(reason).__name__}: {reason}"
+        ) from None
     return status, body, round(time.monotonic() - started, 3)
 
 
@@ -250,25 +261,30 @@ def main():
     emit({"stage": "mcb_wire", "case": CASE, "fingerprint": fingerprint(wire), "settings": safe_settings(wire)})
     if args.capture_only:
         return 0
+    emit({"stage": "preflight", "endpoint": f"http://127.0.0.1:{args.port}/health"})
     health = must_http(args.port, "/health")
     loaded = health.get("loaded_models") or []
     if any(key != ALIAS for key in loaded):
         raise RuntimeError("Another model is resident. Stop other runs and use a dedicated Qwen diagnostic server.")
     # The benchmark reloads with these explicit settings. Do not unload other models.
+    emit({"stage": "preflight", "endpoint": f"http://127.0.0.1:{args.port}/status"})
     status = must_http(args.port, "/status")
     for snapshot in (status.get("models") or {}).values():
         if snapshot.get("phase") not in (None, "idle") or (snapshot.get("active_requests") or 0) > 0:
             raise RuntimeError("A runtime is busy; stop other inference before diagnostics")
+    emit({"stage": "activate", "model": ALIAS})
     activation = must_http(args.port, "/api/v1/models/activate", {"model": ALIAS, "ctx_size": 8192,
         "enable_thinking": True, "show_thinking": True, "max_concurrent_requests": 1}, timeout=660)
     if not activation.get("ok") or activation.get("key") != ALIAS:
         raise RuntimeError("Korgis did not activate the exact Qwen alias")
+    emit({"stage": "verify_active_runtime", "endpoint": f"http://127.0.0.1:{args.port}/health"})
     health = must_http(args.port, "/health")
     from qualify_qwen_reasoning_budget import validate_health
     verified = validate_health(health)
     native_port = health.get("llama_server_port")
     if type(native_port) is not int or not 1 <= native_port <= 65535 or native_port == args.port:
         raise RuntimeError("Missing independent local llama-server port")
+    emit({"stage": "capture_korgis_translation", "native_port": native_port})
     native = capture_native_wire(args.korgis_root, wire, health, force_json=args.force_json)
     emit({"stage": "native_wire_reconstructed", "artifact_sha256": verified,
           "force_json_assumed": args.force_json, "force_json_observed": None,
@@ -331,6 +347,9 @@ if __name__ == "__main__":
     else:
         try:
             raise SystemExit(main())
+        except LocalConnectionError as exc:
+            print(f"Stopped diagnostic: {exc}", file=sys.stderr)
+            raise SystemExit(2)
         except (TimeoutError, OSError) as exc:
             # Never continue after a network timeout: a native slot may still run.
             print(f"Stopped diagnostic: {type(exc).__name__}; check runtime and terminal", file=sys.stderr)
