@@ -69,3 +69,39 @@ jobs:
 
       - name: Unit tests
         run: uv run pytest
+
+  presentation:
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: experiments/redactguard-local-anonymization/ui
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install existing UI and shared renderer
+        run: |
+          npm ci --no-audit --no-fund
+          cd ../../../packages/demo-director
+          npm install --no-audit --no-fund
+          npx playwright install --with-deps chromium
+      - name: Start local preview
+        run: |
+          npm run dev -- --host 127.0.0.1 --port 5173 --strictPort > /tmp/redactguard-ui.log 2>&1 &
+          for attempt in {1..30}; do
+            if curl --fail --silent http://127.0.0.1:5173/presentation.html >/dev/null; then exit 0; fi
+            sleep 1
+          done
+          cat /tmp/redactguard-ui.log
+          exit 1
+      - name: Check minimal research typography across synthetic cases
+        run: node tests/minimal-presentation-browser.mjs
+      - name: Capture video-native scene phases
+        run: npm run demo:presentation -- --output ../results/ci-presentation-review --plan-only
+      - uses: actions/upload-artifact@v4
+        with:
+          name: redactguard-presentation-review
+          path: experiments/redactguard-local-anonymization/results/ci-presentation-review.zip
+          if-no-files-found: error
+          retention-days: 7

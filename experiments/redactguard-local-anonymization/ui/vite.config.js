@@ -6,6 +6,9 @@ import { fileURLToPath } from "node:url";
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
 import { summarizeCapabilitySuite } from "./src/v2/capabilitySummary.js";
+import { evidence as presentationEvidence } from "./src/presentation/evidence.js";
+import { projectMeasuredRun, projectResearchCase } from "./src/presentation/measured-evidence.js";
+import { selectResearchCohorts, verifyResearchRow, CASE_PLAN } from "./src/presentation/research-evidence.js";
 import { resolveBundledDatasetSource, indexBenchmarkTexts, canCompareOverviewDocuments } from "./src/v2/datasetText.js";
 
 const UI_ROOT = path.dirname(fileURLToPath(import.meta.url));
@@ -966,6 +969,78 @@ function resultsApi() {
     try {
       const url = new URL(request.url, "http://localhost");
 
+      if (url.pathname === "/api/research-presentation") {
+        if(request.method!=="GET"){sendJson(response,405,{error:"GET only"});return;}
+        try{
+          const inventory=await readJson(path.join(RESULTS_ROOT,"research-inventory-01.json"));
+          const research=selectResearchCohorts(inventory);
+          const runs=await discoverRuns(), loaded=new Map(), docs=new Map();
+          const fixturePins={
+            healthcare:"11a17c40a5db3b1d0d24b99cb7de61acb0455484",
+            ambiguous:"fb0bc0360df8cb60f4da427b4d30f567364c6ad3",
+            challenge:"245efb6699ffb9e93046d3a625be675ed6250c0b",
+          };
+          for(const group of research.groups){
+            for(const row of group.rows){
+              if(!loaded.has(row.runId)){
+                const run=runs.find(r=>r.runId===row.runId&&r.status==="complete"&&r.kind==="quality");
+                if(!run)throw Error("Restore local run "+row.runId);
+                const directory=path.resolve(RESULTS_ROOT,...run.key.split("/"));
+                const manifest=await readJson(path.join(directory,"manifest.json"));
+                const metrics=await readJson(path.join(directory,"metrics.json"));
+                loaded.set(row.runId,{run,manifest,metrics});
+              }
+              const record=loaded.get(row.runId);
+              verifyResearchRow(row,record.manifest,record.metrics);
+              if(fixturePins[group.family]&&!docs.has(row.runId)){
+                const detail=await loadRunFromSummary(record.run);
+                docs.set(row.runId,detail.docSpans);
+              }
+            }
+          }
+          const fixtures=new Map();
+          for(const [family,pin] of Object.entries(fixturePins)){
+            const bytes=await fs.readFile(path.resolve(UI_ROOT,"../data",family,"cases.jsonl"));
+            const blob=createHash("sha1").update("blob "+bytes.length+"\0").update(bytes).digest("hex");
+            if(blob!==pin)throw Error("Public synthetic fixture revision changed: "+family);
+            fixtures.set(family,bytes.toString("utf8").split("\n").filter(x=>x.trim()).map(JSON.parse));
+          }
+          const cases=[];
+          for(const slot of CASE_PLAN){
+            const group=research.groups.find(g=>g.family===slot.family);
+            const candidates=fixtures.get(slot.family).filter(f=>f.profile===slot.profile&&
+              Boolean(f.entities.length)===(slot.kind==="private")).map(f=>{
+                const records=group.rows.map(r=>({model:r.model,runId:r.runId,doc:docs.get(r.runId)?.[f.id]}));
+                return projectResearchCase(f,records,group.version);
+              }).filter(Boolean).sort((a,b)=>b.score-a.score||a.text.length-b.text.length||a.id.localeCompare(b.id));
+            if(!candidates.length)throw Error("No common verified synthetic case for "+slot.title);
+            cases.push({...candidates[0],family:slot.family,title:slot.title,fixtureBlob:fixturePins[slot.family]});
+          }
+          sendJson(response,200,{version:1,...research,cases});
+        }catch(error){sendJson(response,422,{error:error.message});}
+        return;
+      }
+
+      if (url.pathname === "/api/presentation-evidence") {
+        // Only a fixed public synthetic dataset and the exact reviewed quality run.
+        // Never allow arbitrary run IDs, paths, or raw benchmark output here.
+        if (request.method !== "GET") { sendJson(response, 405, {error:"GET only"}); return; }
+        try {
+          const runs = await discoverRuns();
+          const run = runs.find(r => r.runId === presentationEvidence.runId && r.source === "suite" && r.status === "complete");
+          if (!run) throw Error("Reviewed Hard Cases run missing locally: " + presentationEvidence.runId);
+          const bytes = await fs.readFile(path.resolve(UI_ROOT, "../data/challenge/cases.jsonl"));
+          const blob = createHash("sha1").update("blob "+bytes.length+"\0").update(bytes).digest("hex");
+          if (blob !== "245efb6699ffb9e93046d3a625be675ed6250c0b") throw Error("Synthetic fixture revision does not match the reviewed run");
+          const fixtures = bytes.toString("utf8").split("\n").filter(x=>x.trim()).map(JSON.parse);
+          const detail = await loadRunFromSummary(run);
+          sendJson(response, 200, projectMeasuredRun(detail, fixtures));
+        } catch (error) {
+          sendJson(response, 422, {error:error.message});
+        }
+        return;
+      }
+
       if (url.pathname === "/api/runs") {
         sendJson(response, 200, { runs: await discoverRuns() });
         return;
@@ -1017,4 +1092,5 @@ function resultsApi() {
 
 export default defineConfig({
   plugins: [react(), resultsApi()],
+  build: { rollupOptions: { input: { main: path.resolve(UI_ROOT, 'index.html'), presentation: path.resolve(UI_ROOT, 'presentation.html') } } },
 });

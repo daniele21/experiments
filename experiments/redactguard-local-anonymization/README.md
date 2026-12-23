@@ -633,3 +633,33 @@ The benchmark pins an explicit RedactGuard v2 contract snapshot in
 `config/profiles.yaml`. Updating product detection behavior requires an intentional
 snapshot refresh and a new benchmark run; historical evidence is never silently
 reinterpreted under a newer contract.
+
+
+## Research evidence inventory
+
+Before producing editorial videos or portfolio findings, inventory every available
+local run instead of relying on the historical Hard Cases snapshot:
+
+```bash
+python3 scripts/research_inventory.py \
+  --output results/research-inventory-01.json
+```
+
+The standard-library-only command reads extracted suites, standalone runs and
+ZIP archives under `results/`, including healthcare, ambiguous, realistic,
+challenge, E3C, ASQ-PHI and SPACCC where available. It includes local and cloud
+records, incomplete suites with identifiable metadata, quality and latency
+records, and keeps revised measurements separate while deduplicating identical
+aggregate evidence. It does not launch inference, make network calls, extract
+archives or overwrite existing outputs. Use `--results /path/to/other/results`
+for another archive location.
+
+Share only the resulting inventory JSON after review. It contains selected
+numeric aggregate metrics, model and dataset identifiers, coverage, profile
+summaries, provenance hashes and candidate cohort groups. It does not export
+case IDs, original text, PII values, raw predictions, detailed failures or
+absolute local paths. Nested archives and raw-only partial runs without run
+metadata are not expanded. A candidate cohort is not a certified comparison:
+identical input content/gold counts, evaluation schema and contract snapshot
+do not establish identical annotation offsets or runtime settings. No global
+ranking or publication approval is implied.
