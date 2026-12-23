@@ -34,3 +34,8 @@ python3 -m unittest discover \
 python3 -m unittest discover \
   -s experiments/model-capability-benchmark/tests \
   -p 'test_inference_failures.py' -v
+
+# Diagnostic matrix contract: no network or model in CI.
+python3 -m unittest discover \
+  -s experiments/model-capability-benchmark/tests \
+  -p 'test_diagnose_qwen_budget_http.py' -v
