@@ -12,6 +12,44 @@ For controlled Korgis llama.cpp v0.3/v1 **external endpoint** release regression
 see [Korgis llama v1 comparison protocol](KORGIS_LLAMA_V1_ENDPOINT_REGRESSION.md).
 This protocol is not a completed measurement or a hardware-safety attestation.
 
+## Publisher-recommended sampling (explicit opt-in)
+
+Use `--sampling-policy model-card` with `run` (one reviewed model per run) or
+`sweep`. The checked-in [model-card catalog](model-card-sampling.json) records
+the publisher source, retrieval date, revision when known, task/mode scope,
+explicit settings and exact model aliases. Unreviewed aliases fail closed. No
+settings are inferred from the family name. Omitted sampling settings still
+use the runtime defaults rather than guesses; metadata lists them explicitly.
+
+`legacy` remains the default to preserve historical results. Model-card runs
+retain the suite's dataset, seed, correction/evaluation policy and resource
+limits, while explicit inference settings receive a separate configuration ID
+and are included in run signatures. Do not mix controlled historical scores
+with publisher-sampling performance as if they were unchanged.
+
+For the Qwen reasoning experiment, use the same policy for qualification and
+the sweep; sampling stays constant while reasoning budgets change:
+
+```bash
+CAMPAIGN=qwen38-model-card-budget-v1
+python3 scripts/qualify_qwen_reasoning_budget.py \
+  --sampling-policy model-card --budgets 64,128,256,512 \
+  --output "results/scratch/$CAMPAIGN/qualification.json" && \
+uv run --frozen model-bench --suite advanced sweep \
+  --sampling-policy model-card --model qwen3.8-27b-ud-q4km-compare-on \
+  --reasoning-budgets 64,128,256,512 --profile smoke \
+  --run-group "$CAMPAIGN" --progress
+```
+
+Add `--plan-only` to a sweep to see its requested settings and card
+provenance without inference. The initial coverage is 22 reviewed Korgis
+aliases (explicit Qwen modes, Muse Glimmer and LiquidAI). Qwen4 native and
+other variants require review of backend controls as well as their cards;
+task-specialized alternatives are not silently selected. Parameters such as
+the publisher's suggested large context/output length are documented by the
+source, not substituted for the benchmark's controlled local limits. This
+policy governs MCB requests, not standalone Korgis defaults.
+
 ## Current status
 
 - MCB-0 baseline: complete;

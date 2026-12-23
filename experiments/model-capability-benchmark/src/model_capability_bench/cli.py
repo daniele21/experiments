@@ -21,6 +21,7 @@ from benchmark_core import (
 from model_capability_bench.analytics.dashboard_build import build_dashboard
 from model_capability_bench.analytics.dashboard_export import export_dashboard_data
 from model_capability_bench.analytics.projector import project_results
+from model_capability_bench.model_card_sampling import (card_configuration_id, resolve_card_sampling)
 from model_capability_bench.live_monitor import add_arguments as add_watch_arguments, watch
 from model_capability_bench.reporting import (
     load_benchmark_report,
@@ -101,6 +102,8 @@ def build_parser() -> argparse.ArgumentParser:
 
     run = sub.add_parser("run", help="Execute a model × capability benchmark matrix.")
     run.add_argument("--models", default="all")
+    run.add_argument("--sampling-policy", choices=("legacy", "model-card"), default="legacy",
+                     help="Opt into reviewed publisher sampling settings (one model per run).")
     run.add_argument("--capabilities", default="all")
     run.add_argument("--profile")
     run.add_argument("--seed", type=int)
@@ -153,6 +156,8 @@ def build_parser() -> argparse.ArgumentParser:
         help="Execute a controlled parameter-sensitivity experiment for one model.",
     )
     sweep.add_argument("--model", required=True)
+    sweep.add_argument("--sampling-policy", choices=("legacy", "model-card"), default="legacy",
+                       help="Use reviewed publisher sampling as the fixed sampling baseline.")
     sweep.add_argument("--sweep", default="generation-sensitivity")
     reasoning_group = sweep.add_mutually_exclusive_group()
     reasoning_group.add_argument("--reasoning-efforts", help="Comma-separated supported levels; first is baseline.")
@@ -549,7 +554,15 @@ def main() -> int:
             )
         else:
             sweep_spec = load_sweep(root, args.sweep)
+        sampling_metadata = {}
+        if args.sampling_policy == "model-card":
+            card_settings, sampling_metadata = resolve_card_sampling(root, (args.model,))
+            sweep_spec = replace(sweep_spec, baseline_inference={**sweep_spec.baseline_inference, **card_settings})
         points = expand_sweep(sweep_spec)
+        if sampling_metadata:
+            points = tuple(replace(p, configuration_id=card_configuration_id(
+                p.inference_config, {**sampling_metadata, "runtime": p.runtime_config, "sweep_id": p.sweep_id}
+            )) for p in points)
         if args.plan_only:
             _json(
                 {
@@ -558,6 +571,7 @@ def main() -> int:
                     "model": args.model,
                     "point_count": len(points),
                     "points": points,
+                    **sampling_metadata,
                 }
             )
             return 0
@@ -590,6 +604,7 @@ def main() -> int:
                 runtime_config=point.runtime_config,
                 metadata={
                     "experiment_kind": "sensitivity",
+                    **sampling_metadata,
                     "sweep_id": point.sweep_id,
                     "sweep_label": point.label,
                     "changed_dimension": point.changed_dimension,
@@ -727,6 +742,22 @@ def main() -> int:
         {"max_output_tokens": args.max_output_tokens}
         if args.max_output_tokens is not None else {}
     )
+    sampling_metadata = {}
+    configuration_id = "default"
+    if args.sampling_policy == "model-card":
+        if args.rerun_errors_from:
+            raise ValueError("Do not change sampling policy while recovering an earlier run")
+        card_settings, sampling_metadata = resolve_card_sampling(root, model_keys)
+        inference_config = {**inference_config, **card_settings}
+        configuration_id = card_configuration_id(inference_config, sampling_metadata)
+        if output_dir.exists() and any(output_dir.iterdir()):
+            manifest = output_dir / "run_manifest.json"
+            if not manifest.exists():
+                raise ValueError("Model-card sampling requires a new or matching manifested run")
+            previous = json.loads(manifest.read_text())
+            if (previous["configuration"]["inference"] != inference_config or
+                    previous["run"].get("metadata", {}).get("model_card_profile") != sampling_metadata["model_card_profile"]):
+                raise ValueError("Sampling changed: use a new run ID")
     selected_cases = None
     recovery_metadata = {}
     if args.rerun_errors_from:
@@ -750,7 +781,7 @@ def main() -> int:
             raise ValueError("Recovery requires an empty output directory or a matching recovery manifest")
     if args.plan_only:
         _json({"selected_cases": selected_cases, "selected_case_count": len(selected_cases) if selected_cases else None,
-               "inference": inference_config, "output_dir": str(output_dir), "metadata": recovery_metadata})
+               "inference": inference_config, "output_dir": str(output_dir), "metadata": {**recovery_metadata, **sampling_metadata}})
         return 0
     config = RunnerConfig(
         run_group=args.run_group,
@@ -762,9 +793,10 @@ def main() -> int:
         retry_failures=retry_failures,
         max_consecutive_failures=max_consecutive_failures,
         run_id=resolved_run_id,
+        configuration_id=configuration_id,
         inference_config=inference_config,
         selected_cases=selected_cases,
-        metadata=recovery_metadata,
+        metadata={**recovery_metadata, **sampling_metadata},
     )
     with TerminalProgress(enabled=args.progress) as progress:
         runtime_resolver = RegistryRuntimeResolver(os.environ)

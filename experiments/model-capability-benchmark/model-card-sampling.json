@@ -1,0 +1,233 @@
+{
+  "schema_version": 1,
+  "retrieved_on": "2026-12-23",
+  "profiles": [
+    {
+      "id": "qwen38-thinking",
+      "model_keys": [
+        "qwen3.8-27b-ud-q4km-compare-on",
+        "qwen3.8-27b-ud-q4km-thinking"
+      ],
+      "source": "https://huggingface.co/Qwen/Qwen3.8-27B",
+      "source_revision": null,
+      "scope": "Thinking mode",
+      "settings": {
+        "temperature": 1.0,
+        "top_p": 0.95,
+        "top_k": 20,
+        "min_p": 0.0,
+        "presence_penalty": 0.0,
+        "repeat_penalty": 1.0
+      },
+      "additional_sources": [
+        "https://huggingface.co/unsloth/Qwen3.8-27B-GGUF/blob/65ca473/README.md"
+      ]
+    },
+    {
+      "id": "qwen38-instruct",
+      "model_keys": [
+        "qwen3.8-27b-ud-q4km-compare-off",
+        "qwen3.8-27b-ud-q4km"
+      ],
+      "source": "https://huggingface.co/Qwen/Qwen3.8-27B",
+      "source_revision": null,
+      "scope": "Instruct / non-thinking mode",
+      "settings": {
+        "temperature": 0.7,
+        "top_p": 0.8,
+        "top_k": 20,
+        "min_p": 0.0,
+        "presence_penalty": 1.5,
+        "repeat_penalty": 1.0
+      },
+      "additional_sources": [
+        "https://huggingface.co/unsloth/Qwen3.8-27B-GGUF/blob/65ca473/README.md"
+      ]
+    },
+    {
+      "id": "qwen35-0.8b-thinking",
+      "model_keys": [
+        "qwen3.5-0.8b-q4km-compare-on"
+      ],
+      "source": "https://huggingface.co/Qwen/Qwen3.5-0.8B",
+      "source_revision": null,
+      "scope": "Thinking mode for text/general tasks",
+      "settings": {
+        "temperature": 1.0,
+        "top_p": 0.95,
+        "top_k": 20,
+        "min_p": 0.0,
+        "presence_penalty": 1.5,
+        "repeat_penalty": 1.0
+      }
+    },
+    {
+      "id": "qwen35-0.8b-instruct",
+      "model_keys": [
+        "qwen3.5-0.8b-q4km-compare-off"
+      ],
+      "source": "https://huggingface.co/Qwen/Qwen3.5-0.8B",
+      "source_revision": null,
+      "scope": "Non-thinking mode for general text tasks",
+      "settings": {
+        "temperature": 1.0,
+        "top_p": 1.0,
+        "top_k": 20,
+        "min_p": 0.0,
+        "presence_penalty": 2.0,
+        "repeat_penalty": 1.0
+      }
+    },
+    {
+      "id": "qwen35-2b-thinking",
+      "model_keys": [
+        "qwen3.5-2b-q4km-compare-on"
+      ],
+      "source": "https://huggingface.co/Qwen/Qwen3.5-2B",
+      "source_revision": null,
+      "scope": "Thinking mode for text/general tasks",
+      "settings": {
+        "temperature": 1.0,
+        "top_p": 0.95,
+        "top_k": 20,
+        "min_p": 0.0,
+        "presence_penalty": 1.5,
+        "repeat_penalty": 1.0
+      }
+    },
+    {
+      "id": "qwen35-2b-instruct",
+      "model_keys": [
+        "qwen3.5-2b-q4km-compare-off"
+      ],
+      "source": "https://huggingface.co/Qwen/Qwen3.5-2B",
+      "source_revision": null,
+      "scope": "Non-thinking mode for general text tasks",
+      "settings": {
+        "temperature": 1.0,
+        "top_p": 1.0,
+        "top_k": 20,
+        "min_p": 0.0,
+        "presence_penalty": 2.0,
+        "repeat_penalty": 1.0
+      }
+    },
+    {
+      "id": "qwen35-4b-thinking",
+      "model_keys": [
+        "qwen3.5-4b-q4km-compare-on"
+      ],
+      "source": "https://huggingface.co/Qwen/Qwen3.5-4B",
+      "source_revision": null,
+      "scope": "Thinking mode for text/general tasks",
+      "settings": {
+        "temperature": 1.0,
+        "top_p": 0.95,
+        "top_k": 20,
+        "min_p": 0.0,
+        "presence_penalty": 1.5,
+        "repeat_penalty": 1.0
+      }
+    },
+    {
+      "id": "qwen35-4b-instruct",
+      "model_keys": [
+        "qwen3.5-4b-q4km-compare-off"
+      ],
+      "source": "https://huggingface.co/Qwen/Qwen3.5-4B",
+      "source_revision": null,
+      "scope": "Non-thinking mode for general text tasks",
+      "settings": {
+        "temperature": 0.7,
+        "top_p": 0.8,
+        "top_k": 20,
+        "min_p": 0.0,
+        "presence_penalty": 1.5,
+        "repeat_penalty": 1.0
+      }
+    },
+    {
+      "id": "qwen35-9b-thinking",
+      "model_keys": [
+        "qwen3.5-9b-q4km-compare-on"
+      ],
+      "source": "https://huggingface.co/Qwen/Qwen3.5-9B/blob/ef3d031a90d340a92d71f83ec17d054e100ce713/README.md",
+      "source_revision": "ef3d031a90d340a92d71f83ec17d054e100ce713",
+      "scope": "Thinking mode for text/general tasks",
+      "settings": {
+        "temperature": 1.0,
+        "top_p": 0.95,
+        "top_k": 20,
+        "min_p": 0.0,
+        "presence_penalty": 1.5,
+        "repeat_penalty": 1.0
+      }
+    },
+    {
+      "id": "qwen35-9b-instruct",
+      "model_keys": [
+        "qwen3.5-9b-q4km-compare-off"
+      ],
+      "source": "https://huggingface.co/Qwen/Qwen3.5-9B/blob/ef3d031a90d340a92d71f83ec17d054e100ce713/README.md",
+      "source_revision": "ef3d031a90d340a92d71f83ec17d054e100ce713",
+      "scope": "Non-thinking mode for general text tasks",
+      "settings": {
+        "temperature": 0.7,
+        "top_p": 0.8,
+        "top_k": 20,
+        "min_p": 0.0,
+        "presence_penalty": 1.5,
+        "repeat_penalty": 1.0
+      }
+    },
+    {
+      "id": "muse-glimmer15",
+      "model_keys": [
+        "muse-glimmer-1.5-30b-q4k",
+        "muse-glimmer-1.5-30b-q4k-lmstudio",
+        "muse-glimmer-1.5-30b-q4k-lmstudio-thinking-low",
+        "muse-glimmer-1.5-30b-q4k-lmstudio-thinking-medium",
+        "muse-glimmer-1.5-30b-q4k-lmstudio-thinking-high",
+        "muse-glimmer-1.5-30b-q4k-lmstudio-thinking-low-32",
+        "muse-glimmer-1.5-30b-q4k-lmstudio-thinking-medium-64"
+      ],
+      "source": "https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B",
+      "source_revision": null,
+      "scope": "General sampling; reasoning effort remains the declared arm",
+      "settings": {
+        "temperature": 1.0,
+        "top_p": 0.95,
+        "top_k": 64
+      }
+    },
+    {
+      "id": "lfm25-24b",
+      "model_keys": [
+        "lfm2.5-24b-a2b-ud-q3-k-xl",
+        "lfm2.5-24b-a2b-ud-q4-k-xl"
+      ],
+      "source": "https://huggingface.co/LiquidAI/LFM2.5-24B-A2B/blob/1769516ac588c4c558089c94f27d96b0dc67b183/README.md",
+      "source_revision": "1769516ac588c4c558089c94f27d96b0dc67b183",
+      "scope": "General generation",
+      "settings": {
+        "temperature": 0.1,
+        "top_k": 50,
+        "repeat_penalty": 1.05
+      }
+    },
+    {
+      "id": "lfm3-17b-general",
+      "model_keys": [
+        "lfm3-1.7b-q8"
+      ],
+      "source": "https://huggingface.co/LiquidAI/LFM3-1.7B-GGUF",
+      "source_revision": null,
+      "scope": "General generation (not specialized math/science alternative)",
+      "settings": {
+        "temperature": 0.1,
+        "top_k": 50,
+        "repeat_penalty": 1.1
+      }
+    }
+  ]
+}

@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import importlib.util
 import json
 import os
 from pathlib import Path
@@ -114,12 +115,14 @@ def validate_health(health: dict[str, Any]) -> str:
     return digest.hexdigest()
 
 
-def probe(port: int, budget: int | None) -> dict[str, Any]:
+def probe(port: int, budget: int | None, sampling: dict[str, Any] | None = None) -> dict[str, Any]:
     payload = {
         "model": MODEL, "messages": [{"role": "user", "content": PROMPT}],
         "temperature": 0, "seed": 42, "max_tokens": MAX_TOKENS,
         "enable_thinking": True, "show_thinking": True, "stream": False,
     }
+    if sampling:
+        payload.update(sampling)
     if budget is not None:
         payload["reasoning_budget"] = budget
     return summarize(http_json(port, "/v1/chat/completions", payload), budget)
@@ -136,10 +139,27 @@ def publish_progress(output: Path, state: dict[str, Any]) -> None:
     finally:
         temporary.unlink(missing_ok=True)
 
+
+def qualification_sampling(policy: str) -> tuple[dict, dict]:
+    if policy == "legacy":
+        return {}, {}
+    root = Path(__file__).resolve().parents[1]
+    # The qualifier deliberately remains runnable with the system Python, even
+    # without installed MCB and its dataset/provider dependencies.
+    path = root / "src" / "model_capability_bench" / "model_card_sampling.py"
+    spec = importlib.util.spec_from_file_location("model_card_sampling", path)
+    if spec is None or spec.loader is None:
+        raise RuntimeError("Unable to load model-card sampling catalog")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module.resolve_card_sampling(root, ("qwen3.8-27b-ud-q4km-compare-on",))
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--port", type=int, default=1235)
     parser.add_argument("--budgets", default="32,64,128,256,512")
+    parser.add_argument("--sampling-policy", choices=("legacy", "model-card"), default="legacy")
     parser.add_argument("--output", type=Path, required=True, help="New scratch evidence JSON path")
     args = parser.parse_args()
     try:
@@ -151,7 +171,9 @@ def main() -> int:
     if not 1 <= args.port <= 65535:
         parser.error("invalid port")
     args.output.parent.mkdir(parents=True, exist_ok=True)
+    sampling, sampling_metadata = qualification_sampling(args.sampling_policy)
     evidence: dict[str, Any] = {
+        **sampling_metadata,
         "model_key": MODEL, "max_completion_tokens": MAX_TOKENS,
         "total_allowance": TOTAL_ALLOWANCE, "seed": 42,
         "prompt_sha256": hashlib.sha256(PROMPT.encode()).hexdigest(),
@@ -162,6 +184,7 @@ def main() -> int:
     def progress(phase: str, budget: int | None = None, step_started_at: float | None = None) -> None:
         publish_progress(args.output, {
             "schema_version": 1, "campaign": args.output.parent.name,
+            **sampling_metadata,
             "model_key": MODEL, "suite": "advanced", "profile": "smoke",
             "port": args.port, "pid": os.getpid(), "budgets": budgets,
             "started_at": started_at, "updated_at": time.time(),
@@ -179,7 +202,7 @@ def main() -> int:
             print("Running uncapped control", flush=True)
             progress("baseline", step_started_at=time.time())
             started = time.monotonic()
-            baseline = probe(args.port, None)
+            baseline = probe(args.port, None, sampling) if sampling else probe(args.port, None)
             baseline["elapsed_seconds"] = round(time.monotonic() - started, 3)
             evidence["baseline"] = baseline
             progress("between_probes")
@@ -188,7 +211,7 @@ def main() -> int:
                 print(f"Probing {budget} reasoning tokens", flush=True)
                 progress("budget", budget, time.time())
                 started = time.monotonic()
-                point = probe(args.port, budget)
+                point = probe(args.port, budget, sampling) if sampling else probe(args.port, budget)
                 status, reason = classify(baseline, point)
                 point.update(status=status, reason=reason, elapsed_seconds=round(time.monotonic() - started, 3))
                 evidence["points"].append(point)
