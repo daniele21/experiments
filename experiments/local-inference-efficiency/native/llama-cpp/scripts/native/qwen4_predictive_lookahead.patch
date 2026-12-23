@@ -1,0 +1,111 @@
+diff --git a/src/llama-moe-cache.cpp b/src/llama-moe-cache.cpp
+--- a/src/llama-moe-cache.cpp
++++ b/src/llama-moe-cache.cpp
+@@ -410,3 +410,9 @@
+     uint64_t prefetch_wait_us = 0;
++    bool predictive_lookahead = false;
++    int32_t previous_lookup = -1;
++    int32_t predicted_layer = -1;
++    std::vector<int32_t> next_lookup;
++    std::vector<std::vector<int32_t>> previous_routes;
++    size_t predictive_failures = 0;
+     std::unique_ptr<korgis::ssd::read_pipeline> read_pipeline;
+     int32_t n_expert_used;
+@@ -566,2 +572,14 @@
+         const char * ahead_mode = std::getenv("KORGIS_QWEN_WAVE_LOOKAHEAD");
++        if (const char * predictive = std::getenv("KORGIS_QWEN_PREDICTIVE_LOOKAHEAD")) {
++            if (strcmp(predictive,"1") != 0 || !pread_qwen || !pipelined ||
++                    compact_prefill || batched_upload || ahead_mode || no_alloc) {
++                throw std::runtime_error("predictive lookahead requires actual standard file-only pipeline");
++            }
++            predictive_lookahead = true;
++            lookahead_bytes = std::min<size_t>(16ull*1024*1024,
++                korgis::ssd::read_pipeline::budget-staging_bytes);
++            if (!lookahead_bytes) throw std::runtime_error("predictive lookahead has no staging headroom");
++            next_lookup.assign(layers.size(),-1);
++            previous_routes.resize(layers.size());
++        }
+         if (pread_qwen && ahead_mode && strcmp(ahead_mode, "0") != 0 && strcmp(ahead_mode, "1") != 0) {
+@@ -850,4 +868,12 @@
+     ~impl() {
++        if (predictive_lookahead && lookahead_weight) {
++            bool ok = false;
++            try { ok = read_pipeline->wait_lookahead(); } catch (...) {}
++            if (ok) prefetched_bytes += lookahead_range.count*lookahead_weight->nb[2];
++            else ++predictive_failures;
++            read_pipeline->clear_lookahead();
++            lookahead_weight = nullptr;
++        }
+         log_stats();
+         if (trace != nullptr) {
+             fclose(trace);
+@@ -1082,4 +1100,20 @@
+         const size_t original_routes = ids.size();
+         std::vector<int32_t> next_wave;
+         const auto reused_before = prefetch_reused_bytes.load(std::memory_order_relaxed);
++        if (predictive_lookahead && lookahead_weight) {
++            const auto start = std::chrono::steady_clock::now();
++            bool ok = false;
++            try { ok = read_pipeline->wait_lookahead(); } catch (...) {}
++            prefetch_wait_us += std::chrono::duration_cast<std::chrono::microseconds>(
++                std::chrono::steady_clock::now()-start).count();
++            if (ok) prefetched_bytes += lookahead_range.count*lookahead_weight->nb[2];
++            else ++predictive_failures;
++            // Incorrect prediction or failed speculative read: demand reads
++            // are still authoritative and no cache slot has been modified.
++            if (!ok || predicted_layer != il) {
++                read_pipeline->clear_lookahead();
++                lookahead_weight = nullptr;
++                lookahead_range = {};
++            }
++        }
+         if (is_wave) {
+@@ -1280,4 +1314,39 @@
+         } else {
+             // the next copy synchronizes the backend before it changes the slot map again
+             ggml_backend_tensor_set_async(backend, dst, l.slot_map->data, 0, ggml_nbytes(l.slot_map));
++            if (predictive_lookahead) {
++                if (lookahead_weight) read_pipeline->clear_lookahead();
++                lookahead_weight = nullptr;
++                lookahead_range = {};
++                predicted_layer = -1;
++                // Learn only from actual observations, never a future route.
++                if (previous_lookup >= 0) next_lookup[previous_lookup] = il;
++                previous_lookup = il;
++                auto & history = previous_routes[il];
++                history.assign(ids.begin(),ids.end());
++                std::sort(history.begin(),history.end());
++                history.erase(std::unique(history.begin(),history.end()),history.end());
++                const int32_t target = next_lookup[il];
++                if (target >= 0 && target != il && layers[target].ig >= 0) {
++                    const auto & future = layers[target];
++                    const auto & bank = groups[future.ig];
++                    const auto * map = static_cast<const int32_t *>(future.slot_map->data);
++                    std::vector<int32_t> missing;
++                    for (int32_t e : previous_routes[target]) {
++                        if (map[e] < 0 || map[e] >= bank.n_slots) missing.push_back(e);
++                    }
++                    for (const auto * w : future.experts) {
++                        const auto range = korgis::ssd::first_selected_run(missing,lookahead_bytes/w->nb[2]);
++                        if (!range.count) continue;
++                        lookahead_weight = w;
++                        lookahead_range = range;
++                        predicted_layer = target;
++                        read_pipeline->start_lookahead([this,w,range](void * dst,size_t cap) {
++                            return read_selected(w,range.first,range.count,dst,cap);
++                        });
++                        ++lookahead_jobs;
++                        break;
++                    }
++                }
++            }
+         }
+@@ -1330,5 +1397,8 @@
+             if (lookahead_bytes) {
+                 LLAMA_LOG_INFO("korgis_qwen_wave_lookahead: reserved_bytes = %zu, jobs = %zu, prefetched_bytes = %zu, reused_bytes = %zu, wait_us = %llu\n",
+                     lookahead_bytes, lookahead_jobs, prefetched_bytes, prefetch_reused_bytes.load(std::memory_order_relaxed),
+                     (unsigned long long) prefetch_wait_us);
++                if (predictive_lookahead) {
++                    LLAMA_LOG_INFO("LAB_PREDICTIVE_LOOKAHEAD failures=%zu\n",predictive_failures);
++                }
+             }
