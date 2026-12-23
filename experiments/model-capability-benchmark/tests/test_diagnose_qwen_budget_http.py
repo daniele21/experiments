@@ -4,7 +4,7 @@ import io
 from pathlib import Path
 import unittest
 from unittest.mock import patch
-from urllib.error import HTTPError
+from urllib.error import HTTPError, URLError
 
 path = Path(__file__).resolve().parents[1] / "scripts/diagnose_qwen_budget_http.py"
 spec = importlib.util.spec_from_file_location("diagnose_qwen_budget_http", path)
@@ -50,6 +50,19 @@ class DiagnosticTests(unittest.TestCase):
         self.assertTrue(body["error_body"].startswith("native body"))
         self.assertEqual(len(body["error_body"]), module.MAX_ERROR_BYTES)
         self.assertTrue(body["truncated"])
+
+    def test_connection_error_identifies_url_and_cause_without_payload(self):
+        err = URLError(ConnectionRefusedError(61, "Connection refused"))
+        with patch.object(module.OPENER, "open", side_effect=err):
+            with self.assertRaises(module.LocalConnectionError) as raised:
+                module.http(1235, "/health")
+        self.assertIn("GET http://127.0.0.1:1235/health", str(raised.exception))
+        self.assertIn("ConnectionRefusedError", str(raised.exception))
+        with patch.object(module.OPENER, "open", side_effect=TimeoutError("timed out")):
+            with self.assertRaises(module.LocalConnectionError) as raised:
+                module.http(1235, "/api/v1/models/activate", {"private": "do not log"})
+        self.assertIn("POST http://127.0.0.1:1235/api/v1/models/activate", str(raised.exception))
+        self.assertNotIn("do not log", str(raised.exception))
 
     def test_success_summary_never_prints_reasoning_or_answer(self):
         body = {"choices": [{"finish_reason": "stop", "message": {
