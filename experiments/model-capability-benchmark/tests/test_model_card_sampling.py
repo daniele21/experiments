@@ -1,6 +1,7 @@
 """Model-card policy contract; deterministic source-owned Mac CI."""
 import importlib.util
 import json
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -18,6 +19,8 @@ def load_module(name, path):
 
 cards = load_module("model_card_sampling", ROOT / "src" / "model_capability_bench" / "model_card_sampling.py")
 qualifier = load_module("qualifier", ROOT / "scripts" / "qualify_qwen_reasoning_budget.py")
+with patch.dict(sys.modules, {"qualify_qwen_reasoning_budget": qualifier}):
+    loyal = load_module("loyal_qualifier", ROOT / "scripts" / "qualify_loyal_reasoning_budget.py")
 
 
 class ModelCardSamplingTest(unittest.TestCase):
@@ -41,6 +44,42 @@ class ModelCardSamplingTest(unittest.TestCase):
         settings, provenance = cards.resolve_card_sampling(ROOT, ("muse-glimmer-1.5-30b-q4k-lmstudio-thinking-low-32",))
         self.assertEqual(settings, {"temperature": 1., "top_p": .95, "top_k": 64})
         self.assertIn("presence_penalty", provenance["model_card_profile"]["unspecified_settings"])
+
+    def test_loyal_publisher_settings_and_per_profile_date(self):
+        for key in ("loyal-6gb", "loyal-6gb-thinking"):
+            settings, provenance = cards.resolve_card_sampling(ROOT, (key,))
+            self.assertEqual(settings, {"temperature": 1.0, "top_p": .95,
+                                        "top_k": 20, "min_p": 0.0, "presence_penalty": 1.5})
+            profile = provenance["model_card_profile"]
+            self.assertEqual(profile["source"], "https://huggingface.co/LoyalAI/loyal-6gb")
+            self.assertEqual(profile["retrieved_on"], "2026-12-24")
+            self.assertEqual(profile["unspecified_settings"], ["repeat_penalty"])
+            self.assertNotIn("reasoning_budget", settings)
+        _, qwen = cards.resolve_card_sampling(ROOT, ("qwen3.8-27b-ud-q4km-compare-on",))
+        self.assertEqual(qwen["model_card_profile"]["retrieved_on"], "2026-12-23")
+
+    def test_loyal_native_and_korgis_request_keys_are_distinct(self):
+        settings, provenance = loyal.card_sampling()
+        self.assertEqual((settings, provenance), cards.resolve_card_sampling(ROOT, ("loyal-6gb-thinking",)))
+        native = loyal.payload_for("native", "native-alias", settings, 64)
+        self.assertEqual(native["reasoning_budget_tokens"], 64)
+        self.assertEqual(native["chat_template_kwargs"], {"enable_thinking": True})
+        self.assertNotIn("reasoning_budget", native)
+        self.assertEqual(native["model"], "native-alias")
+        korgis = loyal.payload_for("korgis", "native-alias", settings, 64)
+        self.assertEqual(korgis["reasoning_budget"], 64)
+        self.assertTrue(korgis["show_thinking"])
+        self.assertNotIn("reasoning_budget_tokens", korgis)
+        baseline = loyal.payload_for("native", "native-alias", settings, None)
+        self.assertNotIn("reasoning_budget_tokens", baseline)
+
+    def test_loyal_korgis_requires_advertised_budget(self):
+        health = {"ok": True, "backend": "llama_server", "model_key": loyal.MODEL,
+                  "enable_thinking": True, "inference_cache_max_entries": 0}
+        with self.assertRaisesRegex(ValueError, "does not advertise"):
+            loyal.validate_health(health, "korgis")
+        with self.assertRaisesRegex(ValueError, "Missing native runtime identity"):
+            loyal.validate_health(health, "native")
 
     def test_no_unknown_alias_or_mixed_run_fallback(self):
         with self.assertRaisesRegex(ValueError, "No reviewed"):
