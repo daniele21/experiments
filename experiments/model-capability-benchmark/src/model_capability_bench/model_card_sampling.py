@@ -49,7 +49,7 @@ def load_card_profiles(root: Path) -> dict[str, dict[str, Any]]:
         for key in profile["model_keys"]:
             if key in by_model:
                 raise ValueError(f"Duplicate model-card assignment: {key}")
-            by_model[key] = {**profile, "retrieved_on": raw["retrieved_on"]}
+            by_model[key] = {**profile, "retrieved_on": profile.get("retrieved_on", raw["retrieved_on"])}
     return by_model
 
 

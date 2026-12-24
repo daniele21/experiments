@@ -102,3 +102,65 @@ Run the thinking alias separately only after off mode is reviewed; matched
 budgets and configuration are required for comparison. Record the effective
 hardware/backend and keep CPU/Metal evidence separate. Dashboard publication
 follows review of successful canonical runs, not smoke or failed attempts.
+
+## 5. Advanced v1 with publisher sampling and reasoning-budget qualification
+
+From the current Experiments main with its integrated Korgis submodule, stop
+other inference servers before starting Loyal. The dedicated recipe remains
+mandatory; never swap in stock llama.cpp.
+
+```bash
+cd "$HOME/Personal/experiments"
+git switch main
+git pull --ff-only origin main
+git submodule update --init korgis
+cd korgis
+uv run --frozen local-llm runtime status loyal-6gb-thinking
+uv run --frozen local-llm serve --model loyal-6gb-thinking \
+  --enable-admin-api --no-download --inference-cache-max-entries 0 --port 1235
+```
+
+The reviewed model-card profile applies temperature 1.0, top-p 0.95,
+top-k 20, min-p 0 and presence penalty 1.5 (publisher server defaults,
+recommended for tool-call conversations). The card permits lowering presence
+penalty for exact repetitions; treat that as a separate experiment, not an
+unlogged per-case repair. Repeat penalty is unspecified by the card.
+The Advanced v1 context and completion limits remain unchanged for comparison.
+
+A switchable thinking template is not proof of an enforced token budget.
+First probe the exact native runtime. This does not enable any registry control.
+
+```bash
+cd "$HOME/Personal/experiments/experiments/model-capability-benchmark"
+export KORGIS_BASE_URL=http://127.0.0.1:1235/v1
+python3 scripts/qualify_loyal_reasoning_budget.py --via native \
+  --budgets 64,128,256,512 \
+  --output results/scratch/loyal-advanced-qualification-v1/native.json
+```
+
+Only measured or behavioral pass evidence justifies considering support for
+those budgets; behavioral evidence does not establish exact reasoning counts.
+Korgis must then explicitly advertise the control on the Loyal alias (including
+its existing build compatibility guard), followed by an independent
+`--via korgis` qualification before a budget sweep. Never bypass these
+requirements or interpret max output tokens as a reasoning budget.
+
+For an uncapped-thinking baseline (still limited to the suite's total output
+budget), the full Advanced run is available without a reasoning budget:
+
+```bash
+uv run --frozen model-bench --suite advanced run \
+  --sampling-policy model-card --models loyal-6gb-thinking \
+  --profile advanced --capabilities all \
+  --run-group loyal-model-card-advanced-v1 --max-consecutive-failures 3 --progress
+```
+
+This is 300 cases, not a smoke run. Monitor in a separate terminal:
+
+```bash
+cd "$HOME/Personal/experiments/experiments/model-capability-benchmark"
+uv run --frozen model-bench --suite advanced watch \
+  --campaign loyal-model-card-advanced-v1 --profile advanced
+```
+
+Do not publish incomplete or technically failed runs as comparable scores.
