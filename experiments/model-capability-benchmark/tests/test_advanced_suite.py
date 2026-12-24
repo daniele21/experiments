@@ -98,6 +98,11 @@ def test_advanced_runner_projection_and_scope_end_to_end(tmp_path):
             return InferenceResult(provider_id="fixture",model_id="oracle",raw_output=output,
                                    normalized_output=output,latency_ms=1)
     class Runtime:
+        def configure_reasoning(self, controls):
+            # This deterministic oracle has no real reasoning decoder; implement
+            # the runtime configuration contract to exercise the production runner.
+            if controls:
+                assert controls.get("reasoning_budget") in (64, 128, 256, 512)
         def prepare(self, model): return Oracle()
         def release(self, model): pass
 
@@ -159,7 +164,7 @@ def test_advanced_runner_projection_and_scope_end_to_end(tmp_path):
             evidence_store=EvidenceStore(run_dir), cache_dir=tmp_path,
             environ={"KORGIS_BASE_URL": "http://fake.local/v1"})
         summary = runner.run(config)
-        assert summary.planned_cases == summary.completed_cases == 300
+        assert summary.planned_cases == summary.completed_cases == 300, (run_dir / "events.jsonl").read_text()[-4000:]
         write_run_artifacts(suite=advanced, config=config, summary=summary, output_dir=run_dir)
 
     projection = project_results(results_root=tmp_path)
