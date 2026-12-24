@@ -1,9 +1,9 @@
 from __future__ import annotations
 
 import argparse
-from dataclasses import replace
 import json
 import os
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
@@ -21,8 +21,9 @@ from benchmark_core import (
 from model_capability_bench.analytics.dashboard_build import build_dashboard
 from model_capability_bench.analytics.dashboard_export import export_dashboard_data
 from model_capability_bench.analytics.projector import project_results
-from model_capability_bench.model_card_sampling import (card_configuration_id, resolve_card_sampling)
-from model_capability_bench.live_monitor import add_arguments as add_watch_arguments, watch
+from model_capability_bench.live_monitor import add_arguments as add_watch_arguments
+from model_capability_bench.live_monitor import watch
+from model_capability_bench.model_card_sampling import card_configuration_id, resolve_card_sampling
 from model_capability_bench.reporting import (
     load_benchmark_report,
     load_reporting_config,

@@ -9,8 +9,8 @@ import subprocess
 import tempfile
 from pathlib import Path
 
-from .publication_coverage import compare_coverage
 from .advanced_configurations import campaign_coverage
+from .publication_coverage import compare_coverage
 
 SNAPSHOT = Path("results/published/dashboard-data.json")
 _SKIP_DIRS = {".git", ".venv", "node_modules", "__pycache__", "models", ".cache"}
@@ -61,9 +61,7 @@ def _check_integrity(prior: dict, candidate: dict) -> list[str]:
         if old.get("status") == "COMPLETED" and (
             new.get("status") != "COMPLETED"
             or old.get("manifest_checksum") != new.get("manifest_checksum")
-        ):
-            problems.append(run_id)
-        elif old.get("integrity_state") == "VALID" and new.get("integrity_state") != "VALID":
+        ) or (old.get("integrity_state") == "VALID" and new.get("integrity_state") != "VALID"):
             problems.append(run_id)
         else:
             def counts(payload):
@@ -99,7 +97,7 @@ def _push_snapshot(repo: Path, baseline: str, relative: Path, candidate: Path) -
 def publish(root: Path, *, push: bool, required_models: list[str],
             search_roots: list[Path] | None = None, required_advanced_budget_campaign: str | None = None) -> int:
     from .dashboard_export import export_dashboard_data
-    from .projector import project_results, _run_dirs
+    from .projector import _run_dirs, project_results
 
     repo = Path(_git(root, "rev-parse", "--show-toplevel").strip())
     relative = (root / SNAPSHOT).relative_to(repo)

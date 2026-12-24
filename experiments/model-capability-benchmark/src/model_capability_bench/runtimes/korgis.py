@@ -13,8 +13,8 @@ from benchmark_core import (
     TransportPolicy,
 )
 
-from model_capability_bench.telemetry.resources import ResourceSamplingProvider
 from model_capability_bench.reasoning import validate_runtime_reasoning
+from model_capability_bench.telemetry.resources import ResourceSamplingProvider
 
 ProviderBuilder = Callable[[ResolvedModel, Mapping[str, str]], InferenceProvider]
 

@@ -47,9 +47,9 @@ def read_jsonl(path: Path) -> tuple[list[dict], bool]:
         try:
             row = json.loads(line)
             if not isinstance(row, dict):
-                raise ValueError("not an object")
+                raise TypeError("not an object")
             rows.append(row)
-        except (ValueError, UnicodeError):
+        except (ValueError, UnicodeError, TypeError):
             warning = True
     return rows, warning
 
@@ -69,7 +69,7 @@ def kind(row: dict) -> str:
 
 def timestamp(row: dict) -> float | None:
     try:
-        return datetime.fromisoformat(row["timestamp_utc"].replace("Z", "+00:00")).timestamp()
+        return datetime.fromisoformat(row["timestamp_utc"]).timestamp()
     except (KeyError, ValueError, TypeError, AttributeError):
         return None
 
@@ -313,8 +313,8 @@ def render(cells: list[Cell], campaign: str, profile: str, now: float,
         f"PROGRESS  {bar(done, planned, 32)} {done}/{denominator}{ratio}"
         + ("  [plan provisional]" if estimated else ""),
         f"Correctness per capability | elapsed {duration(now-started if started is not None else None)}",
-        f"Completed cases {sum(c.completed for c in cells)} | technical failures {sum(c.failed for c in cells)}"
-        f" | invalid outputs {sum(c.invalid for c in cells)}",
+        (f"Completed cases {sum(c.completed for c in cells)} | technical failures {sum(c.failed for c in cells)}"
+        f" | invalid outputs {sum(c.invalid for c in cells)}"),
         "",
     ]
     for model in sorted({c.model for c in cells}):

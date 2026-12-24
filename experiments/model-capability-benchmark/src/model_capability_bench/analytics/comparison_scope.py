@@ -6,8 +6,8 @@ from math import sqrt
 from typing import Any
 
 from .decision_summary import _load_case_evidence, build_decision_overview
-from .pareto import build_frontier_payload
 from .diagnostics import SECONDARY, build_diagnostics, diagnostic_case, summarize_cases
+from .pareto import build_frontier_payload
 
 # Frozen against the published 468-case benchmark, not the most recently run profile.
 CORE_COUNTS = {
@@ -165,7 +165,7 @@ def build_comparison_scope(connection: Any, current: list[dict], scope: str) -> 
     for row in exact_rows:
         by_cap[row["capability_id"]].append(row)
     for cap, rows in by_cap.items():
-        def sample_set(row):
+        def sample_set(row, cap=cap):
             return frozenset((c["dataset_id"], c["sample_id"]) for c in
                              by_cell[(row["run_id"], row["model_signature"], cap)])
         if len({sample_set(row) for row in rows}) > 1:

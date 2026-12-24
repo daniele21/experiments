@@ -6,10 +6,10 @@ def coverage(bundle):
     overview = bundle["overview"]
     for key in ("models", "capabilities", "cells", "runs"):
         if not isinstance(overview[key], list):
-            raise ValueError(f"Invalid overview {key}")
+            raise ValueError(f"Invalid overview {key}")  # noqa: TRY004 - invalid snapshot schema
     for key in ("models", "capabilities", "runs"):
         if not isinstance(bundle[key], dict):
-            raise ValueError(f"Invalid {key} map")
+            raise ValueError(f"Invalid {key} map")  # noqa: TRY004 - invalid snapshot schema
     return set(bundle["models"]), set(bundle["runs"])
 
 
@@ -29,5 +29,3 @@ def compare_coverage(prior, candidate, required_models=()):
         "missing_runs": missing_runs,
         "coverage_ok": not (missing_models or missing_required_models or missing_runs),
     }
-
-

@@ -117,9 +117,9 @@ def _signature_catalog(suite: Any, inference_configs: list[dict], canonical: dic
                 suite=suite, capability=cap, profile=suite.profiles["advanced"],
                 profile_id="advanced", cache_dir=Path(tmp), seed=42, cache={},
             )
-            args = dict(suite_id=suite.suite.suite_id, suite_version=suite.suite.version,
-                        capability=cap, task=task, loaded_datasets=ds,
-                        profile_id="advanced", seed=42)
+            args = {"suite_id": suite.suite.suite_id, "suite_version": suite.suite.version,
+                    "capability": cap, "task": task, "loaded_datasets": ds,
+                    "profile_id": "advanced", "seed": 42}
             # Refuse to align a changed dataset, prompt, task or scoring protocol.
             if benchmark_signature(**args, generation=suite.suite.generation) != canonical.get(cid):
                 return {}

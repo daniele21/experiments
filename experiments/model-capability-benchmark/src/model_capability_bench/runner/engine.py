@@ -19,6 +19,7 @@ from benchmark_core import (
     resolve_capability_context,
 )
 
+from model_capability_bench.inference_failures import record_technical_inference_failure
 from model_capability_bench.observability import (
     EvidenceRef,
     benchmark_signature,
@@ -26,9 +27,8 @@ from model_capability_bench.observability import (
     execution_signature,
     model_signature,
 )
-from model_capability_bench.inference_failures import record_technical_inference_failure
-from model_capability_bench.runner.aggregation import aggregate_capability
 from model_capability_bench.reasoning import requested_reasoning
+from model_capability_bench.runner.aggregation import aggregate_capability
 from model_capability_bench.runner.capability_data import (
     CapabilityDatasetLoadError,
     load_capability_datasets,

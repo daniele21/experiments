@@ -133,8 +133,8 @@ def render_qualification(path: Path, state: dict, now: float | None = None, get=
     started_at = state.get("started_at", now)
     total_elapsed = ended_at - started_at if isinstance(ended_at, (int, float)) and isinstance(started_at, (int, float)) else None
     lines = [f"QUALIFICATION | {label}",
-             f"  {'█'*filled}{'░'*(width-filled)} {done}/{total} probes"
-             f" | elapsed {elapsed(total_elapsed)}",
+             (f"  {'█'*filled}{'░'*(width-filled)} {done}/{total} probes"
+             f" | elapsed {elapsed(total_elapsed)}"),
              f"  {'Probe':<15} {'Status':<20} {'Completion':>10} {'Reasoning':>10} {'Elapsed':>10}"]
     for budget in [None, *budgets]:
         result = baseline if budget is None else points.get(budget)
@@ -142,7 +142,7 @@ def render_qualification(path: Path, state: dict, now: float | None = None, get=
                  or (budget is not None and phase == "budget" and state.get("current_budget") == budget))
         name = "Uncapped" if budget is None else f"Budget {budget}"
         if isinstance(result, dict):
-            lines.append(f"  {name:<15} {str(result.get('status') or 'DONE'):<20}"
+            lines.append(f"  {name:<15} {result.get('status') or 'DONE'!s:<20}"
                          f" {counter(result.get('completion_tokens')):>10}"
                          f" {counter(result.get('reasoning_tokens')):>10}"
                          f" {elapsed(result.get('elapsed_seconds')):>10}")

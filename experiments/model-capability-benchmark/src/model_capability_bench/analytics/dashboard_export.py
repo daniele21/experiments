@@ -4,8 +4,11 @@ import json
 from pathlib import Path
 from typing import Any
 
-from model_capability_bench.analytics.comparison_scope import ADVANCED_SIGNATURES, build_comparison_scope
 from model_capability_bench.analytics.advanced_configurations import reviewed_advanced_rows
+from model_capability_bench.analytics.comparison_scope import (
+    ADVANCED_SIGNATURES,
+    build_comparison_scope,
+)
 from model_capability_bench.analytics.decision_summary import (
     _load_models_yaml_config,
     build_decision_overview,
