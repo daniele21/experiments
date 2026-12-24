@@ -97,14 +97,14 @@ export interface ConfigurationEvidence {
   configuration_id?: string;
   run_group?: string;
   sampling_policy?: 'model-card' | 'legacy';
-  reasoning_budget?: number;
+  reasoning_budget?: number | null;
   inference_config?: Record<string, unknown>;
   model_card_profile?: Record<string, unknown>;
 }
 
 export interface DecisionModelSummary extends DashboardModel, ConfigurationEvidence {
   requested_thinking?: string | null;
-  result_policy?: 'standard' | 'consolidated-latest-attempt' | 'reviewed-sensitivity';
+  result_policy?: 'standard' | 'consolidated-latest-attempt' | 'reviewed-sensitivity' | 'reviewed-model-card';
   quality_policy_id: string;
   overall_quality_score: number | null;
   quality_coverage_capabilities: number;

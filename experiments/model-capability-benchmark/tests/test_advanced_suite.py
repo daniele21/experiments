@@ -199,3 +199,57 @@ def test_advanced_runner_projection_and_scope_end_to_end(tmp_path):
         archived = candidate["runs"][m["source_run_id"]]["cells"]
         assert {c["benchmark_signature"] for c in archived} == {c["source_benchmark_signature"] for c in cells}
     assert campaign_coverage(candidate, campaign)["coverage_ok"]
+
+    # Standard model-card runs are distinct from legacy sampling and must be
+    # admitted for any reviewed exact alias, not just Qwen budget sweeps.
+    from model_capability_bench.analytics.advanced_configurations import (
+        missing_historical_configurations, model_card_coverage,
+    )
+
+    publisher_keys = ("loyal-6gb", "loyal-6gb-thinking", "lfm3-1.7b-q8")
+    for model_key in publisher_keys:
+        settings, sampling = resolve_card_sampling(ROOT, (model_key,))
+        config = RunnerConfig(
+            run_group="fixture-general-card", profile="advanced",
+            run_id=f"standard-card-{model_key}", model_keys=(model_key,), seed=42,
+            configuration_id=card_configuration_id(settings, sampling),
+            inference_config=settings, metadata=sampling,
+        )
+        run_dir = tmp_path / "runs" / config.run_id
+        runner = CapabilityRunner(suite=advanced, runtime_resolver=lambda model: Runtime(),
+            evidence_store=EvidenceStore(run_dir), cache_dir=tmp_path,
+            environ={"KORGIS_BASE_URL": "http://fake.local/v1"})
+        summary = runner.run(config)
+        assert summary.planned_cases == summary.completed_cases == 300
+        write_run_artifacts(suite=advanced, config=config, summary=summary, output_dir=run_dir)
+
+    projection = project_results(results_root=tmp_path)
+    assert projection.projected_runs == len(publisher_keys)
+    export = export_dashboard_data(database_path=Path(projection.database_path),
+                                   output_dir=tmp_path / "dashboard")
+    updated = json.loads(Path(export["bundle"]).read_text())
+    assert compare_coverage(candidate, updated)["coverage_ok"]
+    assert _check_integrity(candidate, updated) == []
+    assert missing_historical_configurations(candidate, updated) == []
+    assert campaign_coverage(updated, campaign)["coverage_ok"]
+    assert model_card_coverage(updated, list(publisher_keys))["coverage_ok"]
+    assert updated["overview"]["comparison_scopes"]["core"] == scopes["core"]
+    aligned = updated["overview"]["comparison_scopes"]["advanced"]
+    publisher = [m for m in aligned["decision"]["model_summaries"] if m["model_key"] in publisher_keys]
+    assert len(publisher) == len(publisher_keys)
+    frontier = {p["model_signature"]: p for p in aligned["frontier"]["points"]}
+    for m in publisher:
+        assert m["result_policy"] == "reviewed-model-card"
+        assert m["reasoning_budget"] is None
+        assert m["overall_quality_score"] == 100
+        assert m["observed_case_count"] == 300
+        assert m["source_model_signature"] in updated["models"]
+        assert m["model_signature"] not in updated["models"]
+        assert m["source_run_id"] in updated["runs"]
+        assert frontier[m["model_signature"]]["source_run_id"] == m["source_run_id"]
+        cells = [c for c in aligned["binary_evidence"] if c["model_signature"] == m["model_signature"]]
+        assert len(cells) == 5
+        assert {c["source_benchmark_signature"] for c in cells} == {
+            c["benchmark_signature"] for c in updated["runs"][m["source_run_id"]]["cells"]
+        }
+    assert len(aligned["binary_evidence"]) == 40
