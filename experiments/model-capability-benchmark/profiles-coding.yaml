@@ -1,0 +1,9 @@
+profiles:
+  smoke:
+    max_cases: 12
+    datasets:
+      advanced-coding-v1: 12
+  advanced:
+    max_cases: 60
+    datasets:
+      advanced-coding-v1: 60

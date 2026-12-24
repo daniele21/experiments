@@ -1694,3 +1694,10 @@ code and the newly published snapshot together; select **Advanced** in
 Insights, Benchmark suites, or Pareto Frontier. Keep the frontier on **All
 configurations** to include dominated points. Choose the latency axis to
 compare different budgets of the same model.
+
+## Coding companion v1 (opt-in)
+
+See [CODING_COMPANION_V1.md](CODING_COMPANION_V1.md) for the frozen selection, Docker
+preflight, reference validation, paid judge configuration, run/watch/project and
+ex-post review commands. `--suite coding` is separate from `--suite advanced`; it never
+changes the 300-case Advanced v1 comparison cohort.

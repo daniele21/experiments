@@ -32,4 +32,7 @@ def build_task_registry(catalog_path: str | Path) -> TaskRegistry:
     if Path(catalog_path).name == "tasks-advanced.yaml":
         from model_capability_bench.tasks.grounded_qa import GroundedQaTask
         plugins.register("grounded-qa", GroundedQaTask)
+    if Path(catalog_path).name == "tasks-coding.yaml":
+        from model_capability_bench.tasks.coding import CodingTask
+        plugins.register("coding", CodingTask)
     return TaskRegistry.from_specs(specs, plugins)

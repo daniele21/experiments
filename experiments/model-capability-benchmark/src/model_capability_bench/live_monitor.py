@@ -363,10 +363,12 @@ def add_arguments(parser: argparse.ArgumentParser) -> None:
 def watch(args: argparse.Namespace, root: Path) -> int:
     if not 1 <= args.interval <= 300:
         raise SystemExit("--interval must be between 1 and 300 seconds")
-    advanced = getattr(args, "suite", "core") == "advanced"
-    suite = yaml.safe_load((root / ("suite-advanced.yaml" if advanced else "suite.yaml")).read_text())["suite"]
+    suite_name = getattr(args, "suite", "core")
+    advanced = suite_name == "advanced"
+    suffix = "" if suite_name == "core" else f"-{suite_name}"
+    suite = yaml.safe_load((root / f"suite{suffix}.yaml").read_text())["suite"]
     specs = suite["capabilities"]
-    expected = list(specs if advanced else CORE_CAPS) if args.full_suite else []
+    expected = list(CORE_CAPS if suite_name == "core" else specs) if args.full_suite else []
     if args.expect_capabilities:
         expected += [c.strip() for c in args.expect_capabilities.split(",") if c.strip()]
     expected = list(dict.fromkeys(expected))

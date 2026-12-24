@@ -1208,3 +1208,13 @@ Il contratto dettagliato è in `MCB_13_PREMIUM_DECISION_DASHBOARD.md`.
 - App.tsx decomposto in pagine/componenti condivisi;
 - visual regression delle viste premium principali.
 
+
+## Coding companion v1 (implemented; pilot validation pending)
+
+See [CODING_COMPANION_V1.md](CODING_COMPANION_V1.md). An independent 60-case Python
+coding capability, pinned source preparation, functional sandbox, static diagnostics,
+blinded judge, exact-lineage analytics and Coding dashboard have been introduced.
+Remaining gates before Advanced v2: real reference/sandbox validation, representative
+candidate and judge smoke/coverage, human calibration and inter-judge agreement,
+difficulty and generation budget assessment, and an explicit new cohort version.
+Never mix incomplete or historical Advanced v1 evidence into a six-capability score.

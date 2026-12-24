@@ -365,3 +365,11 @@ uv run --frozen python scripts/diagnose_qwen_budget_http.py
 ```
 
 The probe reconstructs case `adv-struct-57` from the actual advanced smoke task and captures the real OpenAI SDK request without sending it. It then activates/reloads the exact Qwen alias with the benchmark settings and verifies the artifact, captures the Korgis request translation offline using its separate uv environment, and makes serial bounded loopback calls to Korgis and llama-server. The live `force_json` setting is not reported by health; the reconstruction assumes false unless `--force-json` is explicitly supplied and tests the alternate if needed. The historical successful native settings are a diagnostic control only; the probe restores one field at a time and retests the previous passing payload on rejection. No benchmark or request/output files are written; native error text is bounded and shown on the local console, so review before sharing. A timeout ends probing; the Qwen model is left resident for follow-up. Unit tests are offline and do not claim real inference validation.
+
+### Coding capability companion (pilot)
+
+The independent `--suite coding` benchmark measures Python code generation, algorithmic
+reasoning, bug fixing and practical programming with pinned public datasets, isolated
+execution, static diagnostics and a blinded independent LLM code review. See
+[MCB Coding Companion v1](CODING_COMPANION_V1.md) for setup, cost/coverage semantics,
+reference validation, and the dashboard. Core and Advanced v1 remain unchanged.

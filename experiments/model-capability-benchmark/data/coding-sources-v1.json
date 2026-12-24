@@ -1,0 +1,208 @@
+{
+  "version": "1",
+  "selection_policy": "mcb-pilot-v1: EvalPlus base + deterministic 32 plus inputs; LCB public + up to 8 size-stratified private (incl largest); BCB native unittest; not official benchmark scores",
+  "sources": [
+    {
+      "file": "HumanEvalPlus.jsonl.gz",
+      "url": "https://github.com/evalplus/humanevalplus_release/releases/download/v0.1.10/HumanEvalPlus.jsonl.gz",
+      "sha256": "272720b90ac375502c8ed23cd791c2a93dfb22a911641a494da74a426c09f101",
+      "revision": "v0.1.10",
+      "license": "EvalPlus Apache-2.0; upstream HumanEval MIT",
+      "provider": "HumanEval+",
+      "selection": [
+        {
+          "id": "HumanEval/1",
+          "difficulty": "medium"
+        },
+        {
+          "id": "HumanEval/6",
+          "difficulty": "medium"
+        },
+        {
+          "id": "HumanEval/9",
+          "difficulty": "medium"
+        },
+        {
+          "id": "HumanEval/13",
+          "difficulty": "medium"
+        },
+        {
+          "id": "HumanEval/17",
+          "difficulty": "medium"
+        },
+        {
+          "id": "HumanEval/61",
+          "difficulty": "medium"
+        },
+        {
+          "id": "HumanEval/25",
+          "difficulty": "hard"
+        },
+        {
+          "id": "HumanEval/44",
+          "difficulty": "hard"
+        },
+        {
+          "id": "HumanEval/65",
+          "difficulty": "hard"
+        },
+        {
+          "id": "HumanEval/68",
+          "difficulty": "hard"
+        },
+        {
+          "id": "HumanEval/93",
+          "difficulty": "hard"
+        },
+        {
+          "id": "HumanEval/114",
+          "difficulty": "challenge"
+        },
+        {
+          "id": "HumanEval/125",
+          "difficulty": "challenge"
+        },
+        {
+          "id": "HumanEval/143",
+          "difficulty": "challenge"
+        }
+      ]
+    },
+    {
+      "file": "MbppPlus.jsonl.gz",
+      "url": "https://github.com/evalplus/mbppplus_release/releases/download/v0.2.0/MbppPlus.jsonl.gz",
+      "sha256": "af43697e8791c4c149bdfd6b489d8b5412507551ac20e28a439f650b8225db63",
+      "revision": "v0.2.0",
+      "license": "EvalPlus Apache-2.0; upstream MBPP Apache-2.0",
+      "provider": "MBPP+",
+      "selection": [
+        {
+          "id": "Mbpp/12",
+          "difficulty": "medium"
+        },
+        {
+          "id": "Mbpp/18",
+          "difficulty": "medium"
+        },
+        {
+          "id": "Mbpp/9",
+          "difficulty": "hard"
+        },
+        {
+          "id": "Mbpp/69",
+          "difficulty": "hard"
+        },
+        {
+          "id": "Mbpp/61",
+          "difficulty": "challenge"
+        },
+        {
+          "id": "Mbpp/74",
+          "difficulty": "challenge"
+        }
+      ]
+    },
+    {
+      "file": "lcb-test6.jsonl",
+      "url": "https://huggingface.co/datasets/livecodebench/code_generation_lite/resolve/0fe84c3912ea0c4d4a78037083943e8f0c4dd505/test6.jsonl",
+      "sha256": "bb4c364f71921c4495a6ad15abe1a927350b720009f4933e2e71f8af0f6fd1f5",
+      "revision": "0fe84c3912ea0c4d4a78037083943e8f0c4dd505/test6",
+      "license": "Upstream dataset card: cc (unspecified subtype); fetch locally, no redistribution",
+      "provider": "LiveCodeBench",
+      "selection": [
+        {
+          "id": "abc390_b",
+          "difficulty": "medium"
+        },
+        {
+          "id": "abc391_b",
+          "difficulty": "medium"
+        },
+        {
+          "id": "abc399_b",
+          "difficulty": "medium"
+        },
+        {
+          "id": "abc388_c",
+          "difficulty": "hard"
+        },
+        {
+          "id": "abc389_d",
+          "difficulty": "hard"
+        },
+        {
+          "id": "abc394_d",
+          "difficulty": "hard"
+        },
+        {
+          "id": "abc395_c",
+          "difficulty": "hard"
+        },
+        {
+          "id": "abc399_c",
+          "difficulty": "hard"
+        },
+        {
+          "id": "abc388_e",
+          "difficulty": "challenge"
+        },
+        {
+          "id": "abc389_e",
+          "difficulty": "challenge"
+        },
+        {
+          "id": "abc390_e",
+          "difficulty": "challenge"
+        },
+        {
+          "id": "abc391_e",
+          "difficulty": "challenge"
+        },
+        {
+          "id": "abc392_f",
+          "difficulty": "challenge"
+        },
+        {
+          "id": "abc393_f",
+          "difficulty": "challenge"
+        },
+        {
+          "id": "abc395_e",
+          "difficulty": "challenge"
+        }
+      ]
+    },
+    {
+      "file": "bcb.parquet",
+      "url": "https://huggingface.co/datasets/bigcode/bigcodebench/resolve/b74c0d0bf70d2c0bc459be537895cca163007f1a/data/v0.1.4-00000-of-00001.parquet",
+      "sha256": "d9a4965821c9507ebdfb551c288656b2d5fe553234f5183044333ca8a4018267",
+      "revision": "b74c0d0bf70d2c0bc459be537895cca163007f1a/v0.1.4",
+      "license": "Apache-2.0",
+      "provider": "BigCodeBench",
+      "selection": [
+        {
+          "id": "BigCodeBench/172",
+          "difficulty": "medium"
+        },
+        {
+          "id": "BigCodeBench/957",
+          "difficulty": "medium"
+        },
+        {
+          "id": "BigCodeBench/1098",
+          "difficulty": "hard"
+        },
+        {
+          "id": "BigCodeBench/1126",
+          "difficulty": "hard"
+        },
+        {
+          "id": "BigCodeBench/254",
+          "difficulty": "challenge"
+        }
+      ]
+    }
+  ],
+  "original_sha256": "b5ed8eb074d881b5a75b528f9defb2b7ac176c2134f13fe9ae2e511963f74725",
+  "materialized_sha256": "0a3eae56ebe00df806907163b1f7813462341f6ba0c7560c9e41d96640711691"
+}

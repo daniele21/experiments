@@ -297,6 +297,26 @@ export interface SensitivityPayload {
   dimensions: string[];
 }
 
+export interface CodingRow {
+  model_key: string; model_signature: string; run_id: string; benchmark_signature: string;
+  execution_signature: string; profile: string; family: string | null; quantization: string | null;
+  eligible: boolean; planned: number | null; evaluated: number; technical_failures: number;
+  functional_score: number | null; ci95: [number, number] | null;
+  engineering_score: number | null; qualified_rate: number | null; qualified_known: number;
+  reviewed: number; judge_eligible: number; test_pass_rate: number | null;
+  syntax_valid_rate: number | null; runtime_error_rate: number | null; timeout_rate: number | null;
+  complexity: number | null; static_risk_count: number | null;
+  latency_p50_ms: number | null; peak_rss_bytes: number | null; artifact_size_bytes: number | null;
+  advanced_math_score: number | null;
+  families: Record<string, {n:number; score:number|null}>;
+  difficulties: Record<string, {n:number; score:number|null}>;
+  dimensions: Record<string, number|null>;
+}
+export interface CodingPayload {
+  schema_version: string; cohort: string; canonical_signatures: Record<string,string>;
+  judge_model: string; rubric: string; qualified_threshold: number; rows: CodingRow[];
+}
+
 export interface OverviewPayload {
   schema_version: string;
   result_view?: 'latest' | 'standard';
@@ -315,6 +335,7 @@ export interface OverviewPayload {
   frontier?: FrontierPayload;
   comparison_scopes?: Record<"core" | "advanced", ComparisonScope>;
   sensitivity?: SensitivityPayload;
+  coding?: CodingPayload;
 }
 
 export interface DashboardBundle {

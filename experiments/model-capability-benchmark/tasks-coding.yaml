@@ -1,0 +1,49 @@
+tasks:
+  coding:
+    version: '1'
+    plugin: coding
+    evaluator: isolated-functional-and-blind-code-review
+    evaluator_version: '1'
+    compatible_datasets:
+    - advanced-coding-v1
+    required_capabilities:
+      text_input: true
+    prompt:
+      id: coding-json-code-v1
+      version: '1'
+    metrics:
+    - name: pass_at_1
+      primary: true
+    - name: test_pass_rate
+    - name: syntax_valid
+    - name: runtime_error
+    - name: timeout
+    - name: judge_available
+    - name: judge_eligible
+    - name: engineering_score
+    - name: qualified_solution
+    - name: qualified_known
+    - name: cyclomatic_complexity
+    - name: code_lines
+    - name: judge_latency_ms
+    - name: judge_input_tokens
+    - name: judge_output_tokens
+    - name: static_risk_count
+    - name: judge_design
+    - name: judge_maintainability
+    - name: judge_robustness
+    - name: judge_requirements
+    - name: judge_readability
+    - name: judge_simplicity
+    options:
+      instruction: Solve the programming task in Python 3.12 using only the standard
+        library. Return exactly one JSON object with the string field code containing
+        the complete, executable source (no prose, no Markdown). Follow the required
+        function signature or stdin/stdout contract. Do not write tests or access
+        the network.
+      sandbox_image: python@sha256:2199a62885a12290dc9c5be3ca0681d367576ab7bf037da120e564723292a2f0
+      sandbox_timeout_seconds: 60
+      judge_model: gpt-4.1-2025-04-14
+      judge_rubric: coding-review-v1
+      qualified_threshold: 0.75
+      judge_prompt_sha256: 42a3c551ebe73e348e8a522a6a19e64f523a127c31a58efd63b86e39ee385ae5

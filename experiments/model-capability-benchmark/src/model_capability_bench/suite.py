@@ -106,9 +106,9 @@ class CapabilitySuiteBundle:
 
 def load_capability_suite(root: str | Path, *, suite_name: str = "core") -> CapabilitySuiteBundle:
     root_path = Path(root)
-    if suite_name not in {"core", "advanced"}:
+    if suite_name not in {"core", "advanced", "coding"}:
         raise ValueError(f"Unknown suite: {suite_name}")
-    suffix = "" if suite_name == "core" else "-advanced"
+    suffix = "" if suite_name == "core" else f"-{suite_name}"
     models = load_registry(root_path / "models.yaml")
     tasks = build_task_registry(root_path / f"tasks{suffix}.yaml")
     datasets = build_dataset_registry(root_path / f"datasets{suffix}.yaml")
@@ -120,6 +120,14 @@ def load_capability_suite(root: str | Path, *, suite_name: str = "core") -> Capa
         datasets=datasets,
         profiles=profiles,
     )
+    if suite_name == "coding":
+        from model_capability_bench.coding.judge import PROMPT_SHA256, RUBRIC_VERSION
+
+        options = dict(tasks.get("coding").spec.options)
+        contract = dict(resolved[0].spec.options.get("coding_contract", {}))
+        if (options != contract or options.get("judge_prompt_sha256") != PROMPT_SHA256
+                or options.get("judge_rubric") != RUBRIC_VERSION):
+            raise ValueError("Coding evaluation contract changed; version the suite and evaluator")
     return CapabilitySuiteBundle(
         root=root_path,
         suite=suite,

@@ -1,0 +1,232 @@
+suite:
+  id: capability-advanced-coding
+  version: '1'
+  description: Independent provisional coding companion; does not change Advanced
+    v1 quality.
+  default_profile: advanced
+  generation:
+    temperature: 0.0
+    max_output_tokens: 4096
+    seed: 42
+  capabilities:
+    advanced-coding:
+      task: coding
+      datasets:
+      - advanced-coding-v1
+      description: 'Python coding: isolated functional execution, static diagnostics
+        and blinded LLM review'
+      tags:
+      - coding
+      - advanced
+      - companion
+      benchmark:
+        smoke:
+          datasets:
+            advanced-coding-v1: 12
+          selection:
+            strategy: stratified
+            quotas:
+            - match:
+                family: code-generation
+                difficulty: medium
+              count: 1
+            - match:
+                family: code-generation
+                difficulty: hard
+              count: 1
+            - match:
+                family: code-generation
+                difficulty: challenge
+              count: 1
+            - match:
+                family: algorithmic-reasoning
+                difficulty: medium
+              count: 1
+            - match:
+                family: algorithmic-reasoning
+                difficulty: hard
+              count: 1
+            - match:
+                family: algorithmic-reasoning
+                difficulty: challenge
+              count: 1
+            - match:
+                family: bug-fixing
+                difficulty: medium
+              count: 1
+            - match:
+                family: bug-fixing
+                difficulty: hard
+              count: 1
+            - match:
+                family: bug-fixing
+                difficulty: challenge
+              count: 1
+            - match:
+                family: practical-programming
+                difficulty: medium
+              count: 1
+            - match:
+                family: practical-programming
+                difficulty: hard
+              count: 1
+            - match:
+                family: practical-programming
+                difficulty: challenge
+              count: 1
+        advanced:
+          datasets:
+            advanced-coding-v1: 60
+          selection:
+            strategy: stratified
+            quotas:
+            - match:
+                family: code-generation
+                difficulty: medium
+              count: 8
+            - match:
+                family: code-generation
+                difficulty: hard
+              count: 7
+            - match:
+                family: code-generation
+                difficulty: challenge
+              count: 5
+            - match:
+                family: algorithmic-reasoning
+                difficulty: medium
+              count: 3
+            - match:
+                family: algorithmic-reasoning
+                difficulty: hard
+              count: 5
+            - match:
+                family: algorithmic-reasoning
+                difficulty: challenge
+              count: 7
+            - match:
+                family: bug-fixing
+                difficulty: medium
+              count: 5
+            - match:
+                family: bug-fixing
+                difficulty: hard
+              count: 5
+            - match:
+                family: bug-fixing
+                difficulty: challenge
+              count: 5
+            - match:
+                family: practical-programming
+                difficulty: medium
+              count: 4
+            - match:
+                family: practical-programming
+                difficulty: hard
+              count: 3
+            - match:
+                family: practical-programming
+                difficulty: challenge
+              count: 3
+      comparison:
+        metric: pass_at_1
+        practical_delta: 0.05
+      metrics:
+      - name: pass_at_1
+        source: task_metric
+        reducer: mean
+        primary: true
+      - name: test_pass_rate
+        source: task_metric
+        reducer: mean
+      - name: syntax_valid
+        source: task_metric
+        reducer: mean
+      - name: runtime_error
+        source: task_metric
+        reducer: mean
+      - name: timeout
+        source: task_metric
+        reducer: mean
+      - name: judge_available
+        source: task_metric
+        reducer: mean
+      - name: judge_eligible
+        source: task_metric
+        reducer: mean
+      - name: engineering_score
+        source: task_metric
+        reducer: mean
+      - name: qualified_solution
+        source: task_metric
+        reducer: mean
+        options:
+          require_complete: true
+      - name: qualified_known
+        source: task_metric
+        reducer: mean
+      - name: cyclomatic_complexity
+        source: task_metric
+        reducer: mean
+      - name: code_lines
+        source: task_metric
+        reducer: mean
+      - name: judge_latency_ms
+        source: task_metric
+        reducer: mean
+      - name: judge_input_tokens
+        source: task_metric
+        reducer: mean
+      - name: judge_output_tokens
+        source: task_metric
+        reducer: mean
+      - name: static_risk_count
+        source: task_metric
+        reducer: mean
+      - name: judge_design
+        source: task_metric
+        reducer: mean
+      - name: judge_maintainability
+        source: task_metric
+        reducer: mean
+      - name: judge_robustness
+        source: task_metric
+        reducer: mean
+      - name: judge_requirements
+        source: task_metric
+        reducer: mean
+      - name: judge_readability
+        source: task_metric
+        reducer: mean
+      - name: judge_simplicity
+        source: task_metric
+        reducer: mean
+      - name: latency_p50_ms
+        source: inference
+        reducer: p50
+        field: latency_ms
+      - name: latency_p95_ms
+        source: inference
+        reducer: p95
+        field: latency_ms
+      - name: output_tokens_mean
+        source: inference
+        reducer: mean
+        field: usage.output_tokens
+      - name: estimated_cost_usd
+        source: inference
+        reducer: sum
+        field: estimated_cost_usd
+      options:
+        coding_contract:
+          instruction: Solve the programming task in Python 3.12 using only the standard
+            library. Return exactly one JSON object with the string field code containing
+            the complete, executable source (no prose, no Markdown). Follow the required
+            function signature or stdin/stdout contract. Do not write tests or access
+            the network.
+          sandbox_image: python@sha256:2199a62885a12290dc9c5be3ca0681d367576ab7bf037da120e564723292a2f0
+          sandbox_timeout_seconds: 60
+          judge_model: gpt-4.1-2025-04-14
+          judge_rubric: coding-review-v1
+          qualified_threshold: 0.75
+          judge_prompt_sha256: 42a3c551ebe73e348e8a522a6a19e64f523a127c31a58efd63b86e39ee385ae5

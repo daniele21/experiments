@@ -88,7 +88,7 @@ def build_parser() -> argparse.ArgumentParser:
         description="Unified model capability benchmark runner.",
     )
     parser.add_argument("--root", type=Path, default=ROOT)
-    parser.add_argument("--suite", choices=("core", "advanced"), default="core",
+    parser.add_argument("--suite", choices=("core", "advanced", "coding"), default="core",
                         help="Independent suite; default keeps historical Core behavior.")
     sub = parser.add_subparsers(dest="command", required=True)
 
@@ -551,6 +551,21 @@ def main() -> int:
             )
         )
         return 0
+
+    if args.suite == "coding" and args.command in {"run", "estimate", "sweep", "validate-config"} and not getattr(args, "plan_only", False):
+        from model_capability_bench.coding.judge import enforce_config
+        from model_capability_bench.coding.sandbox import preflight
+        from model_capability_bench.runner.capability_data import load_capability_datasets
+
+        # Fail before paying for candidate inference if prerequisites are missing.
+        if getattr(args, "models", None) == "all" and args.command in {"run", "estimate"}:
+            raise ValueError("Coding uses a paid independent judge: select explicit --models")
+        enforce_config()
+        preflight(bundle.tasks.get("coding").spec.options["sandbox_image"])
+        selected_profile = getattr(args, "profile", None) or default_profile
+        load_capability_datasets(suite=bundle, capability=bundle.resolved_capabilities[0],
+            profile=bundle.profiles[selected_profile], profile_id=selected_profile,
+            cache_dir=defaults.cache_dir, seed=getattr(args, "seed", None) or defaults.default_seed, cache={})
 
     available_models = list(bundle.models.models)
 
