@@ -1,4 +1,4 @@
-import { Activity, BarChart3, Boxes, BookOpen, GitCompareArrows, Layers3, TrendingUp, ScanSearch, FileBarChart2, Bug, Database } from 'lucide-react';
+import { Activity, BarChart3, Boxes, BookOpen, GitCompareArrows, Layers3, TrendingUp, ScanSearch, FileBarChart2, Bug, Database, ShieldAlert, BrainCircuit } from 'lucide-react';
 import { SuiteSelector } from '../InsightScope';
 import type { CSSProperties, ReactNode } from 'react';
 import { overview } from '../data';
@@ -72,6 +72,8 @@ export function Shell({ children }: { children: ReactNode }) {
     ['/compare', GitCompareArrows, 'Model Comparison'],
     ['/by-dataset', Database, 'Results by Dataset'],
     ['/errors', Bug, 'Error Analysis'],
+    ['/failures', ShieldAlert, 'Failure Modes'],
+    ['/budget', BrainCircuit, 'Reasoning Budget'],
     ['/reliability', Activity, 'Reliability & Efficiency'],
     ['/intelligence', ScanSearch, 'Benchmark Intelligence'],
   ] as const;
@@ -82,7 +84,7 @@ export function Shell({ children }: { children: ReactNode }) {
     ['/runs', Activity, 'Runs'],
     ['/benchmarks', FileBarChart2, 'Methodology'],
   ] as const;
-  const analytical = ['/', '/overview', '/landscape', '/compare', '/reliability', '/intelligence', '/errors', '/by-dataset'].includes(pathname);
+  const analytical = ['/', '/overview', '/landscape', '/compare', '/reliability', '/intelligence', '/errors', '/by-dataset', '/failures', '/budget'].includes(pathname);
   const links = (items: typeof navigation | typeof archive) => items.map(([href,Icon,label]) => {
     const active = pathname===href || (href==='/overview'&&['/','/landscape'].includes(pathname)) ||
       (href.includes('capabilities')&&pathname.startsWith('/capabilities/')) ||

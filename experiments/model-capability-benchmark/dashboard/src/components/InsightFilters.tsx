@@ -55,16 +55,28 @@ export function InsightFilterBar({base,candidate,filters,setFilters,result}:{bas
   const n=Object.values(result.scope.expected_cases).reduce((a,b)=>a+b,0);
   const count=Object.values(filters).reduce((a,v)=>a+v.length,0);
   const [open,setOpen]=useState(false);
-  return <section className={'ins-global-filter'+(open?' open':'')} aria-label="Shared analysis filters">
+  const ref=useRef<HTMLElement>(null);
+  // The panel floats over the page: close it on outside click or Escape so the chart stays usable.
+  useEffect(()=>{
+    if(!open)return;
+    const onDown=(e:MouseEvent)=>{if(ref.current&&!ref.current.contains(e.target as Node))setOpen(false);};
+    const onKey=(e:KeyboardEvent)=>{if(e.key==='Escape')setOpen(false);};
+    document.addEventListener('mousedown',onDown);document.addEventListener('keydown',onKey);
+    return ()=>{document.removeEventListener('mousedown',onDown);document.removeEventListener('keydown',onKey);};
+  },[open]);
+  return <section ref={ref} className={'ins-global-filter'+(open?' open':'')} aria-label="Shared analysis filters">
     <div className="ins-global-filter-head">
       <button className={'ins-filter-toggle'+(count?' active':'')} aria-expanded={open} onClick={()=>setOpen(!open)}><SlidersHorizontal size={14}/> Filters{count?` · ${count}`:''}<ChevronDown size={14} className={open?'flip':''}/></button>
       <div className="ins-filter-status"><strong>{result.scope.decision.model_summaries.length} configuration{result.scope.decision.model_summaries.length===1?'':'s'} · {n} cases each</strong><span>{result.caseSlice?'Diagnostic accuracy on matched selected cases (not the official suite score).':filters.capabilities.length?'Equal-weight score of the selected capabilities.':'Aligned suite scores (recorded sampling policies).'}{result.excluded?' '+result.excluded+' configurations lack complete matching evidence.':''}</span></div>
       {count>0&&<button className="ins-btn" onClick={()=>setFilters(emptyFilters())}>Reset</button>}
     </div>
     {count>0&&<div className="ins-filter-chips">{fields.flatMap(f=>filters[f.key].map(v=><button key={f.key+v} onClick={()=>change(f.key,filters[f.key].filter(x=>x!==v))} aria-label={'Remove '+(f.options.find(o=>o.value===v)?.label??v)}><span>{f.name}:</span> {f.options.find(o=>o.value===v)?.label??v}<X size={12}/></button>))}</div>}
-    {open&&<div className="ins-global-grid">{fields.map(f=><MultiSelect key={f.key} name={f.name} options={f.options} values={filters[f.key]} onChange={v=>change(f.key,v)} unavailable={f.unavailable}/>)}</div>}
     {result.issue&&<p className="ins-filter-warning" role="status">{result.issue}</p>}
-    {open&&!options.difficulties.length&&<p className="ins-filter-warning">Difficulty and dataset filters require case-level evidence. Reproject saved runs to unlock them; historical results remain in the archive.</p>}
-    {open&&!!options.difficulties.length&&!options.caseTypes.length&&<p className="ins-filter-warning">Case types require updated metadata projection. Difficulty and dataset filtering are available.</p>}
+    {open&&<div className="ins-filter-panel">
+      <div className="ins-global-grid">{fields.map(f=><MultiSelect key={f.key} name={f.name} options={f.options} values={filters[f.key]} onChange={v=>change(f.key,v)} unavailable={f.unavailable}/>)}</div>
+      {!options.difficulties.length&&<p className="ins-filter-warning">Difficulty and dataset filters require case-level evidence. Reproject saved runs to unlock them; historical results remain in the archive.</p>}
+      {!!options.difficulties.length&&!options.caseTypes.length&&<p className="ins-filter-warning">Case types require updated metadata projection. Difficulty and dataset filtering are available.</p>}
+      <div className="ins-filter-panel-foot"><span>Results update live behind this panel.</span><button className="ins-btn" onClick={()=>setOpen(false)}>Done</button></div>
+    </div>}
   </section>;
 }

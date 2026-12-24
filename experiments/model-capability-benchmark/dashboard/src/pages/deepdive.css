@@ -191,3 +191,67 @@
 
 @media(max-width:1100px){.dd-controls{grid-template-columns:1fr 1fr}.dd-tiles{grid-template-columns:repeat(3,minmax(0,1fr))}.dd-catbar{grid-column:1/-1}.dd-split{grid-template-columns:1fr}.dd-list{position:static;max-height:420px}.dr-about{grid-template-columns:1fr}.dr-about dl{grid-column:1;grid-row:auto}}
 @media(max-width:760px){.dd-controls{grid-template-columns:1fr}.dd-tiles{grid-template-columns:1fr}.dd-versus{grid-template-columns:1fr}.mi-row{grid-template-columns:1fr}.dr-axis,.dr-dot-row{grid-template-columns:minmax(110px,140px) minmax(0,1fr) 40px;gap:8px}.dr-bar{grid-template-columns:90px minmax(0,1fr) 44px}}
+
+/* ── Diagnose: reasoning budget & failure modes ── */
+.dg-page .dd-controls{grid-template-columns:minmax(240px,1.4fr) minmax(220px,1fr)}
+.dg-model{display:grid;gap:3px;border:1px solid #e3e9ec;border-radius:9px;padding:8px 12px;background:#fff}
+.dg-model small{font-size:11px;color:#6b7c88;font-weight:600}
+.dg-model strong{display:flex;align-items:center;gap:7px;font-size:14px}
+.dg-model strong i{width:10px;height:10px;border-radius:50%}
+.dg-model span{font-size:11.5px;color:#5f717c}
+.dg-tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px}
+.dg-tiles>div{display:grid;gap:4px;align-content:start;border:1px solid #e3e9ec;border-radius:9px;padding:12px 14px;background:#fff}
+.dg-tiles small{font-size:11px;color:#6b7c88;font-weight:600}
+.dg-tiles strong{font-size:22px;letter-spacing:-.03em;font-weight:720}
+.dg-tiles span{font-size:11.5px;color:#5f717c;line-height:1.35}
+.dg-findings{display:flex;gap:10px;align-items:flex-start;background:#fbf7ec;border:1px solid #efe2bd;border-radius:10px;padding:12px 16px;color:#4f4a36}
+.dg-findings svg{flex:none;color:#b8892c;margin-top:2px}
+.dg-findings ul{margin:0;padding-left:16px;display:grid;gap:5px;font-size:12.8px;line-height:1.45}
+.dg-chart{width:100%;height:auto;display:block;overflow:visible}
+.dg-chart.big{min-width:520px}
+.dg-grid{stroke:#e8edef}
+.dg-tick{font-size:10.5px;fill:#73848f}
+.dg-chart.big .dg-tick{font-size:11.5px}
+.dg-band{opacity:.13}
+.dg-ref{stroke:#8494a0;stroke-dasharray:5 4;stroke-width:1.4}
+.dg-ref-label{font-size:11px;fill:#5d6f7a}
+.dg-value{font-size:12px;font-weight:700;fill:#24404c}
+.dg-point{cursor:pointer}
+.dg-point:hover circle:last-of-type{stroke-width:3.5}
+.dg-enough{fill:none;stroke:#d7a24a;stroke-width:2.5}
+.dg-multiples{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px}
+.dg-multiple{border:1px solid #e3e9ec;border-radius:10px;padding:10px 12px;display:grid;gap:6px;background:#fff}
+.dg-multiple.sensitive{border-color:#e5c98f}
+.dg-multiple-head{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:12.5px;font-weight:650}
+.dg-multiple-head a{color:#24404c;text-decoration:none}
+.dg-multiple-head a:hover{text-decoration:underline}
+.dg-tag{font-size:10.5px;font-weight:650;border-radius:999px;padding:2px 8px;background:#eef3f2;color:#4d6670;white-space:nowrap}
+.dg-tag.hot{background:#fbefd7;color:#8a5f13}
+.dg-multiple-foot{display:flex;flex-wrap:wrap;gap:4px 10px;font-size:11px;color:#6b7c88}
+.dg-multiple-foot b{color:#24404c;font-variant-numeric:tabular-nums}
+.dg-table td small{display:block;font-size:11px;color:#7a8b96}
+.dg-enough-tag{display:inline-block!important;margin-left:6px;font-size:10px!important;font-weight:650;color:#8a5f13!important;background:#fbefd7;border-radius:999px;padding:1px 7px}
+.dg-fail-cell{display:grid;gap:4px;min-width:170px}
+.dg-fail-bar{height:7px}
+.dg-links{white-space:nowrap}
+.dg-links a{margin-right:10px;font-size:12px}
+.dg-overview{display:grid;gap:10px;background:#fff;border:1px solid #e3e9ec;border-radius:11px;padding:14px 16px}
+.dg-overview-bar{display:grid;gap:6px}
+.dg-overview-bar small{font-size:11px;color:#6b7c88;font-weight:600}
+.dg-focus button{font-size:12px}
+.dg-matrix th small{display:block;font-weight:500;font-size:10.5px;color:#7a8b96}
+.dg-matrix td:first-child small{display:block;font-size:11px;color:#7a8b96}
+.dg-matrix th:not(:first-child),.dg-matrix td:not(:first-child){text-align:center}
+.dg-cell{padding:0!important;min-width:86px}
+.dg-cell a{display:grid;justify-items:center;gap:3px;padding:8px 10px;color:#24404c;text-decoration:none;font-variant-numeric:tabular-nums}
+.dg-cell a:hover{outline:2px solid #3e887b;outline-offset:-2px;border-radius:4px}
+.dg-cell b{font-size:13px}
+.dg-cell small{font-size:10.5px;color:#6b7c88;margin-top:-2px}
+.dg-cell .dg-fail-bar{width:56px;height:5px}
+@media(max-width:760px){.dg-page .dd-controls{grid-template-columns:1fr}.dg-multiples{grid-template-columns:1fr}}
+.dg-cell.dg-zero span{display:grid;justify-items:center;gap:3px;padding:8px 10px;color:#9aa8b1;font-variant-numeric:tabular-nums}
+.dg-point:focus-visible{outline:none}
+.dg-point:focus-visible circle:last-of-type{stroke-width:4}
+.dg-table td:nth-child(4),.dg-table th:nth-child(4){text-align:left}
+.dg-fail-cell{justify-items:start}
+.dg-chart.big{max-width:1100px;margin:0 auto}
