@@ -2,6 +2,7 @@ from collections import Counter
 from pathlib import Path
 
 from benchmark_core import InferenceResult, TaskExecutionContext
+
 from model_capability_bench.analytics.comparison_scope import ADVANCED_SIGNATURES
 from model_capability_bench.observability import benchmark_signature
 from model_capability_bench.runner.capability_data import load_capability_datasets
@@ -69,10 +70,11 @@ def test_advanced_frozen_catalog_and_oracle(tmp_path):
 
 def test_advanced_runner_projection_and_scope_end_to_end(tmp_path):
     import json
+
+    from model_capability_bench.analytics.dashboard_export import export_dashboard_data
+    from model_capability_bench.analytics.projector import project_results
     from model_capability_bench.runner import CapabilityRunner, EvidenceStore, RunnerConfig
     from model_capability_bench.runner.manifest import write_run_artifacts
-    from model_capability_bench.analytics.projector import project_results
-    from model_capability_bench.analytics.dashboard_export import export_dashboard_data
 
     advanced = load_capability_suite(ROOT, suite_name="advanced")
     outputs = {}
@@ -138,10 +140,16 @@ def test_advanced_runner_projection_and_scope_end_to_end(tmp_path):
 
     # Project four experimental configurations of the SAME model; historical evidence
     # and canonical standard-run identity must survive the incremental export.
-    from model_capability_bench.analytics.advanced_configurations import QWEN_MODEL, campaign_coverage
+    from model_capability_bench.analytics.advanced_configurations import (
+        QWEN_MODEL,
+        campaign_coverage,
+    )
     from model_capability_bench.analytics.publication import _check_integrity
     from model_capability_bench.analytics.publication_coverage import compare_coverage
-    from model_capability_bench.model_card_sampling import resolve_card_sampling, card_configuration_id
+    from model_capability_bench.model_card_sampling import (
+        card_configuration_id,
+        resolve_card_sampling,
+    )
 
     settings, sampling = resolve_card_sampling(ROOT, (QWEN_MODEL,))
     campaign = "fixture-budget-advanced"
