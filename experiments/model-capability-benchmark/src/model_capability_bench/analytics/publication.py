@@ -10,6 +10,7 @@ import tempfile
 from pathlib import Path
 
 from .publication_coverage import compare_coverage
+from .advanced_configurations import campaign_coverage
 
 SNAPSHOT = Path("results/published/dashboard-data.json")
 _SKIP_DIRS = {".git", ".venv", "node_modules", "__pycache__", "models", ".cache"}
@@ -96,7 +97,7 @@ def _push_snapshot(repo: Path, baseline: str, relative: Path, candidate: Path) -
 
 
 def publish(root: Path, *, push: bool, required_models: list[str],
-            search_roots: list[Path] | None = None) -> int:
+            search_roots: list[Path] | None = None, required_advanced_budget_campaign: str | None = None) -> int:
     from .dashboard_export import export_dashboard_data
     from .projector import project_results, _run_dirs
 
@@ -143,6 +144,10 @@ def publish(root: Path, *, push: bool, required_models: list[str],
         report = compare_coverage(prior, candidate, required_models)
         report["historical_integrity_conflicts"] = _check_integrity(prior, candidate)
         report["coverage_ok"] &= not report["historical_integrity_conflicts"]
+        if required_advanced_budget_campaign:
+            campaign_report = campaign_coverage(candidate, required_advanced_budget_campaign)
+            report["advanced_budget_campaign"] = campaign_report
+            report["coverage_ok"] &= campaign_report["coverage_ok"]
         print(json.dumps(report, indent=2), flush=True)
         if not report["coverage_ok"]:
             print("Publication blocked; existing dashboard and main are unchanged.")

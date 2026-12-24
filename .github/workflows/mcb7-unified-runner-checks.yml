@@ -61,6 +61,9 @@ jobs:
           tests/test_runner_manifest.py
           tests/test_dashboard_publication.py
           tests/test_live_monitor.py
+          tests/test_advanced_suite.py
+          tests/test_comparison_scope.py
+          tests/test_advanced_configuration_admission.py
 
       - name: CLI catalog smoke
         env:

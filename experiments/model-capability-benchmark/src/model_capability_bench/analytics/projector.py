@@ -262,6 +262,11 @@ def _create_schema(connection: Any) -> None:
             runtime_json VARCHAR
         );
 
+        CREATE TABLE IF NOT EXISTS run_sampling_metadata (
+            run_id VARCHAR PRIMARY KEY,
+            sampling_json VARCHAR
+        );
+
         CREATE TABLE IF NOT EXISTS execution_environments (
             run_id VARCHAR,
             execution_signature VARCHAR,
@@ -514,11 +519,20 @@ def _clear_run(connection: Any, run_id: str) -> None:
         "benchmark_cells",
         "run_pricing",
         "run_configurations",
+        "run_sampling_metadata",
         "execution_environments",
         "models",
         "runs",
     ):
         connection.execute(f"DELETE FROM {table} WHERE run_id = ?", [run_id])
+
+
+def _store_sampling_metadata(connection: Any, run_id: str, manifest: Mapping[str, Any]) -> None:
+    metadata = _mapping(_mapping(manifest.get("run")).get("metadata"))
+    sampling = {key: metadata[key] for key in ("sampling_policy", "model_card_profile")
+                if key in metadata}
+    connection.execute("INSERT OR REPLACE INTO run_sampling_metadata VALUES (?, ?)",
+                       [run_id, json.dumps(sampling, sort_keys=True)])
 
 
 def _project_one(connection: Any, run_dir: Path) -> tuple[bool, str]:
@@ -567,6 +581,7 @@ def _project_one(connection: Any, run_dir: Path) -> tuple[bool, str]:
     }
 
     _clear_run(connection, run_id)
+    _store_sampling_metadata(connection, run_id, manifest)
     environment_path = run_dir / "environment.json"
     environment_payload = (
         json.loads(environment_path.read_text(encoding="utf-8"))
@@ -1073,6 +1088,8 @@ def project_results(
                     and existing is not None
                     and existing[0] == manifest_checksum
                 ):
+                    # Backfill provenance for an unchanged historical manifest.
+                    _store_sampling_metadata(connection, run_id, manifest)
                     skipped += 1
                     continue
                 connection.execute("BEGIN TRANSACTION")

@@ -39,3 +39,13 @@ python3 -m unittest discover \
 python3 -m unittest discover \
   -s experiments/model-capability-benchmark/tests \
   -p 'test_diagnose_qwen_budget_http.py' -v
+
+
+# Reviewed configurations preserve archive identities and require full campaign coverage.
+python3 -m unittest discover \
+  -s experiments/model-capability-benchmark/tests \
+  -p 'test_advanced_configuration_admission.py' -v
+(
+  cd experiments/model-capability-benchmark/dashboard
+  node --experimental-strip-types --test src/advancedConfigurations.test.ts
+)

@@ -1645,3 +1645,34 @@ Older aggregate-only bundles retain all historical scores but cannot provide
 difficulty or case-type analytics. Rebuild the projection from original run
 records as described above; no model inference is necessary. The extra case
 metadata fields are optional for backwards compatibility.
+
+
+### Reviewed Qwen reasoning budgets in Advanced and Pareto
+
+The four Qwen3.8 27B model-card reasoning budgets are distinct **analysis
+configurations**, not new registry models. Admission requires a complete
+Advanced v1 run (seed 42, five capabilities with 60 identical cases each),
+the recorded model-card sampling profile, exact generation-specific signatures
+recomputed against the pinned task and dataset lineage, and no technical
+failures. Source run, model, benchmark and configuration identifiers remain
+unchanged in archive evidence. The dashboard compares the same workloads;
+cross-policy comparisons against historical models are observational, not
+controlled sampling experiments. Budget is the requested cap, not measured
+reasoning token usage.
+
+From the benchmark directory, preview publication without modifying the
+existing public JSON or running inference:
+
+```bash
+uv run --frozen model-bench publish \
+  --require-model qwen3.8-27b-ud-q4km-compare-on \
+  --require-advanced-budget-campaign qwen38-model-card-budget-advanced-v1
+```
+
+Only publish with the same arguments plus `--push` after the report confirms
+historical coverage, no integrity conflicts and all four budgets / 1200 cases.
+This publishes data to main, not the dashboard code. Use the updated dashboard
+code and the newly published snapshot together; select **Advanced** in
+Insights, Benchmark suites, or Pareto Frontier. Keep the frontier on **All
+configurations** to include dominated points. Choose the latency axis to
+compare different budgets of the same model.

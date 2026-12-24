@@ -90,9 +90,21 @@ export interface QualityPolicy {
   normalization: string;
 }
 
-export interface DecisionModelSummary extends DashboardModel {
+/** Derived analysis identity only; archive model and run identities stay intact. */
+export interface ConfigurationEvidence {
+  source_model_signature?: string;
+  source_run_id?: string;
+  configuration_id?: string;
+  run_group?: string;
+  sampling_policy?: 'model-card' | 'legacy';
+  reasoning_budget?: number;
+  inference_config?: Record<string, unknown>;
+  model_card_profile?: Record<string, unknown>;
+}
+
+export interface DecisionModelSummary extends DashboardModel, ConfigurationEvidence {
   requested_thinking?: string | null;
-  result_policy?: 'standard' | 'consolidated-latest-attempt';
+  result_policy?: 'standard' | 'consolidated-latest-attempt' | 'reviewed-sensitivity';
   quality_policy_id: string;
   overall_quality_score: number | null;
   quality_coverage_capabilities: number;
@@ -150,6 +162,7 @@ export interface DecisionCapabilitySummary {
   model_signature: string;
   capability_id: string;
   benchmark_signature: string;
+  source_benchmark_signature?: string;
   execution_signature: string;
   primary_metric: string;
   primary_value: number | null;
@@ -221,7 +234,7 @@ export interface DecisionPayload {
   dataset_summaries: DecisionDatasetSummary[];
 }
 
-export interface FrontierPoint {
+export interface FrontierPoint extends ConfigurationEvidence {
   requested_thinking?: string | null;
   model_key: string;
   model_signature: string;
@@ -435,7 +448,7 @@ export interface RunPayload {
   }>;
 }
 
-export interface ComparisonCoverage {
+export interface ComparisonCoverage extends ConfigurationEvidence {
   model_signature: string;
   model_key: string;
   eligible: boolean;
@@ -449,6 +462,7 @@ export interface BinaryEvidence {
   model_key: string;
   capability_id: string;
   benchmark_signature: string;
+  source_benchmark_signature?: string;
   metric: string;
   metric_matches_primary: boolean;
   outcomes: Record<string, number>;

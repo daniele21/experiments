@@ -1,7 +1,7 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Check, ChevronDown, Search } from 'lucide-react';
 import type { FrontierPoint } from '../types';
-import { modelOrder, modelPresentation } from '../modelPresentation';
+import { modelOrder, configurationPresentation } from '../modelPresentation';
 
 interface FrontierModelPickerProps {
   models: FrontierPoint[];
@@ -50,7 +50,7 @@ export function FrontierModelPicker({
   );
   const selectedCount = distinctModels.filter((model) => selectedSet.has(model.model_signature)).length;
   const filtered = distinctModels.filter((model) => [
-    model.model_key, modelPresentation(model.model_key,model.family).label, model.family, model.quantization, model.parameters_b,
+    model.model_key, configurationPresentation(model).label, model.family, model.quantization, model.parameters_b,
   ].some((value) => String(value ?? '').toLowerCase().includes(query.trim().toLowerCase())));
 
   const toggle = (signature: string) => {
@@ -98,8 +98,8 @@ export function FrontierModelPicker({
           </label>
           <div className="frontier-model-options" role="group" aria-label="Available models">
             {filtered.map((model,index) => {
-              const display=modelPresentation(model.model_key,model.family);
-              const previous=index?modelPresentation(filtered[index-1].model_key,filtered[index-1].family):null;
+              const display=configurationPresentation(model);
+              const previous=index?configurationPresentation(filtered[index-1]):null;
               return <div key={model.model_signature}>
               {previous?.group!==display.group&&<div className="frontier-picker-group" style={{color:display.color??undefined}}>{display.group}</div>}
               <label key={model.model_signature} className="frontier-model-option">

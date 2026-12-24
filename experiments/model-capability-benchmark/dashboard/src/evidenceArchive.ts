@@ -50,7 +50,7 @@ export function archiveRuns(overview: OverviewPayload, runs: Record<string, RunP
 }
 export function archiveStatus(row: ArchiveModel, scope: ComparisonScope) {
   const coverage = scope.coverage.find(c => c.model_signature === row.model.model_signature);
-  const comparable = scope.decision.model_summaries.some(m => m.model_signature === row.model.model_signature);
+  const comparable = scope.decision.model_summaries.some(m => (m.source_model_signature??m.model_signature) === row.model.model_signature);
   const hasScope = row.cells.some(c => c.profile === scope.profile);
   const partial = !comparable && hasScope && (!!coverage?.issues.some(i=>i.reason==='incomplete_cases') || row.cells.some(c=>c.profile===scope.profile && (c.status==='PARTIAL'||c.status==='FAILED')) || Object.keys(scope.expected_cases).some(cap=>!row.cells.some(c=>c.profile===scope.profile&&c.capability_id===cap)));
   return { comparable, hasScope, partial, coverage };

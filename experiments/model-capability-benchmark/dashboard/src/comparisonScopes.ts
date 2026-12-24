@@ -1,4 +1,5 @@
 import type { BinaryEvidence, ComparisonCoverage, ComparisonScope, DecisionPayload, OverviewPayload } from './types';
+import { configurationPresentation } from './modelPresentation.ts';
 import { recalculateFrontier } from './components/frontierSelection.ts';
 
 export const CORE_COUNTS: Record<string, number> = {
@@ -89,7 +90,7 @@ export function paired(a: BinaryEvidence,b: BinaryEvidence){
 
 /** Flag, rather than infer, whether two requested thinking levels actually differ. */
 export function reasoningAudit(scope:ComparisonScope) {
-  const warnings:Array<{a:string;b:string;cases:number}>=[];
+  const warnings:Array<{a:string;b:string;aLabel:string;bLabel:string;cases:number}>=[];
   const models=scope.decision.model_summaries;
   for(let i=0;i<models.length;i++)for(let j=i+1;j<models.length;j++){
     const a=models[i],b=models[j];
@@ -100,7 +101,7 @@ export function reasoningAudit(scope:ComparisonScope) {
     if(ac.length!==Object.keys(scope.expected_cases).length||bc.length!==ac.length)continue;
     if(ac.every(x=>bc.some(y=>x.capability_id===y.capability_id&&x.primary_value===y.primary_value&&
         x.output_tokens_total!=null&&x.output_tokens_total===y.output_tokens_total))){
-      warnings.push({a:a.model_key,b:b.model_key,cases:a.observed_case_count});
+      warnings.push({a:a.model_key,b:b.model_key,aLabel:configurationPresentation(a).label,bLabel:configurationPresentation(b).label,cases:a.observed_case_count});
     }
   }
   return warnings;

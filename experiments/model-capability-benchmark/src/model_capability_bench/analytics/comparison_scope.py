@@ -75,6 +75,9 @@ def select_scope(current: list[dict], scope: str) -> tuple[dict, list[dict], lis
             selected.append(row)
         aligned.extend(selected)
         coverage.append({"model_signature": model_signature, "model_key": rows[0]["model_key"],
+                         **({key: rows[0][key] for key in ("source_model_signature", "source_run_id", "configuration_id",
+                                                           "sampling_policy", "reasoning_budget")}
+                            if rows[0].get("source_model_signature") else {}),
                          "eligible": not issues, "matched_capabilities": len(selected),
                          "expected_capabilities": len(counts), "issues": issues})
     return canonical, aligned, coverage
@@ -103,6 +106,16 @@ def build_comparison_scope(connection: Any, current: list[dict], scope: str) -> 
             info["eligible"] = False
             info["issues"].append({"capability_id": cap, "reason": "incomplete_or_duplicate_evidence",
                                    "observed": len(identities), "expected": counts[cap]})
+            continue
+        if row.get("source_model_signature") and (
+            identities != row["expected_sample_ids"] or any(
+                case.get("error_kind") not in (None, "", "invalid_response")
+                for case in evidence
+            )
+        ):
+            info = index[row["model_signature"]]
+            info["eligible"] = False
+            info["issues"].append({"capability_id": cap, "reason": "unverified_configuration_evidence"})
             continue
         metric = row.get("comparison_metric") or row["primary_metric"]
         outcomes = {}
@@ -133,11 +146,15 @@ def build_comparison_scope(connection: Any, current: list[dict], scope: str) -> 
         diagnostic_cells.append({
             "model_signature": row["model_signature"], "capability_id": cap,
             "benchmark_signature": row["benchmark_signature"], "metric": metric,
+            **({"source_benchmark_signature": row["source_benchmark_signature"]}
+               if row.get("source_benchmark_signature") else {}),
             "cases": diagnostic_cases, "summary": summarize_cases(list(diagnostic_cases.values())),
         })
         binary_evidence.append({
             "model_signature": row["model_signature"], "model_key": row["model_key"],
             "capability_id": cap, "benchmark_signature": row["benchmark_signature"],
+            **({"source_benchmark_signature": row["source_benchmark_signature"]}
+               if row.get("source_benchmark_signature") else {}),
             "metric": metric, "outcomes": outcomes, "ci95": wilson(sum(outcomes.values()), len(outcomes)),
             "metric_matches_primary": metric == row["primary_metric"],
             "difficulty": [{"difficulty": k, "n": len(v), "score": sum(v) / len(v),
@@ -163,9 +180,16 @@ def build_comparison_scope(connection: Any, current: list[dict], scope: str) -> 
         "label": f"{scope.title()} · aligned complete cohort"}
     for row in decision["model_summaries"]:
         row["quality_policy_id"] = decision["quality_policy"]["quality_policy_id"]
-    decision["cohort_policy"] = {"policy_id": "fixed-profile-exact-lineage-v1",
-        "description": "Complete fixed-profile cells with exact lineage and matching sample identities.",
-        "benchmark_signatures": canonical}
+    reviewed = any(r.get("source_model_signature") for r in aligned)
+    decision["cohort_policy"] = {
+        "policy_id": "advanced-aligned-workload-configurations-v1" if reviewed else "fixed-profile-exact-lineage-v1",
+        "description": (
+            "Identical pinned task, scoring and sample lineage; reviewed publisher configurations "
+            "have distinct recorded sampling policies. Cross-policy trade-offs are observational."
+            if reviewed else "Complete fixed-profile cells with exact lineage and matching sample identities."
+        ),
+        "benchmark_signatures": canonical,
+    }
     return {"scope": scope, "profile": scope, "expected_cases": counts,
             "benchmark_signatures": canonical, "coverage": coverage, "decision": decision,
             "frontier": build_frontier_payload(decision["model_summaries"]),

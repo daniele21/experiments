@@ -1,4 +1,4 @@
-import type { FrontierPoint } from './types';
+import type { ConfigurationEvidence, FrontierPoint } from './types';
 
 type ModelPresentation = { name: string; mode: string | null; label: string; group: string; color: string | null; runtime: string | null; historical: boolean };
 
@@ -47,6 +47,21 @@ export function modelPresentation(key: string, family?: string | null): ModelPre
   return {name:key,mode:null,label:key,group:familyInfo.name,color:familyInfo.color,runtime:null,historical:false};
 }
 
+/** Label a derived configuration without fabricating a registry model key. */
+export function configurationPresentation(model: ConfigurationEvidence & {model_key:string;family?:string|null}): ModelPresentation {
+  const base=modelPresentation(model.model_key,model.family);
+  if(model.source_model_signature&&model.sampling_policy==='model-card'&&Number.isInteger(model.reasoning_budget)){
+    return {...base, mode:'Budget '+model.reasoning_budget,
+      label:base.name+' 27B · Thinking '+model.reasoning_budget+' · model card'};
+  }
+  return base;
+}
+
+export function evidenceHref(model: ConfigurationEvidence & {model_signature:string}):string {
+  return model.source_run_id?'/runs/'+encodeURIComponent(model.source_run_id):
+    '/models/'+encodeURIComponent(model.source_model_signature??model.model_signature);
+}
+
 /** Display-only alias for the pinned Muse artifact; keep persistent keys intact. */
 export function modelDisplayLabel(key: string): string {
   return key.startsWith('muse-glimmer-1.5-30b-q4k-lmstudio') ? modelPresentation(key).label : key;
@@ -67,16 +82,17 @@ const replacements: Record<string,string> = {
 
 export function hideOlderQwen(points: FrontierPoint[], metric: 'parameters_b'|'artifact_size_bytes'|'peak_rss_bytes'|'latency_p50_ms'): FrontierPoint[] {
   return points.filter(p => !replacements[p.model_key] || !points.some(other =>
-    other.model_key === replacements[p.model_key] && other.quantization === p.quantization &&
+    !other.source_model_signature && other.model_key === replacements[p.model_key] && other.quantization === p.quantization &&
     other.parameters_b === p.parameters_b && other.deployment === p.deployment &&
     typeof other.quality === 'number' && Number.isFinite(other.quality) &&
     typeof other[metric] === 'number' && Number.isFinite(other[metric]) && other[metric]! > 0));
 }
 
 export function modelOrder(a: FrontierPoint,b: FrontierPoint): number {
-  const pa=modelPresentation(a.model_key,a.family), pb=modelPresentation(b.model_key,b.family);
+  const pa=configurationPresentation(a), pb=configurationPresentation(b);
   const modes=['Off','On','Low','Medium','High','XHigh'];
   return pa.group.localeCompare(pb.group) || Number(pa.historical)-Number(pb.historical) ||
+    (a.reasoning_budget??-1)-(b.reasoning_budget??-1) ||
     modes.indexOf(pa.mode??'')-modes.indexOf(pb.mode??'') || pa.label.localeCompare(pb.label) ||
     a.model_signature.localeCompare(b.model_signature);
 }

@@ -20,7 +20,7 @@ import { PageHeader } from '../components/Shell';
 import { FrontierModelPicker } from '../components/FrontierModelPicker';
 import { CleanFrontier, cleanFrontierMetric } from '../components/CleanFrontier';
 import { currentQuery, updateQuery } from '../queryState';
-import { modelPresentation, hideOlderQwen, familyPresentation } from '../modelPresentation';
+import { configurationPresentation, hideOlderQwen, familyPresentation } from '../modelPresentation';
 import { familyLayout } from '../components/frontierFamilyLayout';
 import { FamilyCloudLayer, FamilyCloudTitles, FamilyControls, FamilyDetail, familyColor } from '../components/FrontierFamilyVisuals';
 import { filterFrontierSelection, recalculateFrontier } from '../components/frontierSelection';
@@ -175,7 +175,7 @@ function FrontierChart({
   const sortedForLabels=[...pointsWithData].sort((a,b)=>
     Number(paretoFor(a,metric))-Number(paretoFor(b,metric)));
   const detail=pointsWithData.find(point=>point.model_signature===highlightedSignature);
-  const detailName=detail ? modelPresentation(detail.model_key,detail.family) : null;
+  const detailName=detail ? configurationPresentation(detail) : null;
 
   return (
     <div className="frontier-chart-shell">
@@ -226,7 +226,7 @@ function FrontierChart({
           const cy = y(point);
           const label=layout.labels.get(point.model_signature);
           const inFamily=focusedFamily===null||familyPresentation(point.family,point.model_key).id===focusedFamily;
-          const presentation=modelPresentation(point.model_key,point.family);
+          const presentation=configurationPresentation(point);
           const coincident=pointsWithData.filter(other=>x(other)===cx&&y(other)===cy).length;
 
           return (
@@ -296,9 +296,16 @@ function FrontierChart({
 function downloadFrontierCsv(points: FrontierPoint[], metric: FrontierMetric) {
   const escape = (value: unknown) => `"${String(value ?? '').replaceAll('"', '""')}"`;
   const rows = [
-    ['model', 'family', 'parameters_b', 'quantization', 'quality', metric, 'state'],
+    ['model', 'configuration', 'comparison_signature', 'source_model_signature', 'source_run_id', 'configuration_id', 'sampling_policy', 'reasoning_budget', 'family', 'parameters_b', 'quantization', 'quality', metric, 'state'],
     ...points.map((point) => [
       point.model_key,
+      configurationPresentation(point).label,
+      point.model_signature,
+      point.source_model_signature ?? point.model_signature,
+      point.source_run_id,
+      point.configuration_id,
+      point.sampling_policy,
+      point.reasoning_budget,
       point.family,
       point.parameters_b,
       point.quantization,
@@ -398,7 +405,7 @@ function FrontierContent({scope}:{scope:'core'|'advanced'}) {
       if (!normalized) return true;
       return [
         point.model_key,
-        modelPresentation(point.model_key,point.family).label,
+        configurationPresentation(point).label,
         point.family,
         point.quantization,
         paretoFor(point, metric) ? 'pareto' : 'dominated',
@@ -409,7 +416,7 @@ function FrontierContent({scope}:{scope:'core'|'advanced'}) {
     .sort((a, b) => {
       if (sort === 'quality') return Number(b.quality) - Number(a.quality);
       if (sort === 'metric') return Number(a[metric]) - Number(b[metric]);
-      if (sort === 'model') return modelPresentation(a.model_key,a.family).label.localeCompare(modelPresentation(b.model_key,b.family).label);
+      if (sort === 'model') return configurationPresentation(a).label.localeCompare(configurationPresentation(b).label);
       return Number(a.parameters_b ?? Infinity) - Number(b.parameters_b ?? Infinity);
     });
 
@@ -456,6 +463,7 @@ function FrontierContent({scope}:{scope:'core'|'advanced'}) {
         }
       />
 
+      {scope==='advanced'&&familyPoints.some(p=>p.source_model_signature)&&<p className="cohort-note">Publisher-sampled budget configurations use identical Advanced tasks and samples. Comparisons across sampling policies are observational; latency is measured, not estimated from the budget.</p>}
       <section className="frontier-filter-bar">
       <ThinkingFilter value={thinking} onChange={mode=>{setThinking(mode);setSelectedModelSignatures(null);setHoveredSignature(null);setSelectedSignature(null)}}/>
         <label>
@@ -549,7 +557,7 @@ function FrontierContent({scope}:{scope:'core'|'advanced'}) {
             <span className="frontier-insight-icon"><Star size={16} /></span>
             <div>
               <small>Highest measured quality</small>
-              <strong>{bestOverall?modelPresentation(bestOverall.model_key,bestOverall.family).label:'No measured model'}</strong>
+              <strong>{bestOverall?configurationPresentation(bestOverall).label:'No measured model'}</strong>
               <p>
                 {bestOverall
                   ? `Highest measured quality (${qualityText(bestOverall.quality)}) in ${selectedFamilyLabel}.`
@@ -565,7 +573,7 @@ function FrontierContent({scope}:{scope:'core'|'advanced'}) {
               <strong>{largestGain ? `+${largestGain.delta.toFixed(2)}` : '—'}</strong>
               <p>
                 {largestGain
-                  ? `${modelPresentation(largestGain.from.model_key,largestGain.from.family).label} → ${modelPresentation(largestGain.to.model_key,largestGain.to.family).label}`
+                  ? `${configurationPresentation(largestGain.from).label} → ${configurationPresentation(largestGain.to).label}`
                   : 'At least two measured frontier points are needed.'}
               </p>
             </div>
@@ -577,7 +585,7 @@ function FrontierContent({scope}:{scope:'core'|'advanced'}) {
               <small>
                 {metric === 'parameters_b' ? 'Most efficient small model' : `Lowest ${FRONTIER_METRICS[metric].compactLabel.toLowerCase()}`}
               </small>
-              <strong>{efficientSmall?modelPresentation(efficientSmall.model_key,efficientSmall.family).label:'—'}</strong>
+              <strong>{efficientSmall?configurationPresentation(efficientSmall).label:'—'}</strong>
               <p>
                 {efficientSmall
                   ? `Pareto-efficient at ${FRONTIER_METRICS[metric].format(frontierMetricValue(efficientSmall, metric))}.`
@@ -672,7 +680,7 @@ function FrontierContent({scope}:{scope:'core'|'advanced'}) {
                       setSelectedSignature(current=>current===point.model_signature?null:point.model_signature);
                     }}
                   >
-                    <td><strong title={point.model_key}>{modelPresentation(point.model_key,point.family).label}</strong>{modelPresentation(point.model_key,point.family).runtime&&<small className="frontier-table-runtime">{modelPresentation(point.model_key,point.family).runtime}</small>}</td>
+                    <td><strong title={point.model_key}>{configurationPresentation(point).label}</strong>{configurationPresentation(point).runtime&&<small className="frontier-table-runtime">{configurationPresentation(point).runtime}</small>}</td>
                     <td>{point.family ?? '—'}</td>
                     <td>{point.parameters_b == null ? '—' : `${point.parameters_b}B`}</td>
                     <td><span className="frontier-quant-pill">{point.quantization ?? '—'}</span></td>

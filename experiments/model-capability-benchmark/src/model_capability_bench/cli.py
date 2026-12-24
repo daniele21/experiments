@@ -97,6 +97,8 @@ def build_parser() -> argparse.ArgumentParser:
     publication = sub.add_parser("publish", help="Validate and publish dashboard results.")
     publication.add_argument("--push", action="store_true", help="Commit the snapshot to origin/main.")
     publication.add_argument("--require-model", action="append", default=[])
+    publication.add_argument("--require-advanced-budget-campaign",
+        help="Require all four aligned Qwen model-card budgets (64/128/256/512), 300 cases each.")
     publication.add_argument("--search-root", type=Path, action="append",
                              help="Search missing historical evidence (default: ~/Personal).")
 
@@ -328,7 +330,8 @@ def main() -> int:
         from model_capability_bench.analytics.publication import publish
 
         return publish(root, push=args.push, required_models=args.require_model,
-                       search_roots=args.search_root)
+                       search_roots=args.search_root,
+                       required_advanced_budget_campaign=args.require_advanced_budget_campaign)
 
     if args.command == "watch":
         return watch(args, root)

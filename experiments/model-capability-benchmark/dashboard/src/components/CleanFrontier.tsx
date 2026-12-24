@@ -1,13 +1,13 @@
 import { useState } from 'react';
 import type { FrontierPoint } from '../types';
 import { recalculateFrontier } from './frontierSelection';
-import { modelPresentation, familyPresentation } from '../modelPresentation';
+import { configurationPresentation, familyPresentation } from '../modelPresentation';
 import { familyLayout } from './frontierFamilyLayout';
 import { FamilyCloudLayer, FamilyCloudTitles, familyColor } from './FrontierFamilyVisuals';
 import { milliseconds, score } from '../utils';
 import './presentation.css';
 
-const chartLabel=(point:FrontierPoint)=>modelPresentation(point.model_key,point.family).label;
+const chartLabel=(point:FrontierPoint)=>configurationPresentation(point).label;
 
 export type CleanFrontierMetric='parameters_b'|'artifact_size_bytes'|'peak_rss_bytes'|'latency_p50_ms';
 const metricLabels:Record<CleanFrontierMetric,string>={parameters_b:'Parameters',artifact_size_bytes:'Artifact size',peak_rss_bytes:'Peak process RSS',latency_p50_ms:'Response time (P50)'};
@@ -60,7 +60,7 @@ export function CleanFrontier({points,metric,fixture,cohort,headline,showClouds=
           <div className="mp-clean-model-title" title={active.model_key}><i style={{background:'#f6b85f'}}/><strong>{chartLabel(active)}</strong></div>
           <div className="mp-clean-kpis"><div><span>Quality</span><b>{quality(active.quality!)}</b></div><div><span>{metricLabels[metric]}</span><b>{unit(active[metric]!)}</b></div></div>
           <div className="mp-clean-delta"><strong>{active[flags[metric]]?'Efficient':'Dominated'}</strong><span>Observed Pareto state within the selected cohort</span></div>
-          <div className="mp-clean-meta"><span>{[active.quantization??'Quantization unknown',modelPresentation(active.model_key,active.family).runtime].filter(Boolean).join(' · ')}</span><span>{active.parameters_b==null?'Parameters unknown':active.parameters_b+'B parameters'}</span></div>
+          <div className="mp-clean-meta"><span>{[active.quantization??'Quantization unknown',configurationPresentation(active).runtime].filter(Boolean).join(' · ')}</span><span>{active.parameters_b==null?'Parameters unknown':active.parameters_b+'B parameters'}</span></div>
         </div>:<div className="mp-clean-single">
           <div className="mp-clean-model-title"><strong>Observed deployment trade-offs</strong></div>
           <div className="mp-clean-kpis"><div><span>Pareto-efficient</span><b>{efficient.length}</b></div><div><span>Measured configs</span><b>{valid.length}</b></div></div>

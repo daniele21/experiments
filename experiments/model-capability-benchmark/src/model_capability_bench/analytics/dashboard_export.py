@@ -4,7 +4,8 @@ import json
 from pathlib import Path
 from typing import Any
 
-from model_capability_bench.analytics.comparison_scope import build_comparison_scope
+from model_capability_bench.analytics.comparison_scope import ADVANCED_SIGNATURES, build_comparison_scope
+from model_capability_bench.analytics.advanced_configurations import reviewed_advanced_rows
 from model_capability_bench.analytics.decision_summary import (
     _load_models_yaml_config,
     build_decision_overview,
@@ -133,9 +134,12 @@ def export_dashboard_data(
 
         models_config = _load_models_yaml_config()
         capabilities = sorted({row["capability_id"] for row in current})
+        # Register only original identities in the evidence archive, including a
+        # model that has measured sensitivity evidence but no standard result.
+        reviewed = reviewed_advanced_rows(connection, ADVANCED_SIGNATURES)
         models = {}
-        for row in current:
-            sig = row["model_signature"]
+        for row in current + reviewed:
+            sig = row.get("source_model_signature") or row["model_signature"]
             if sig not in models:
                 m_key = str(row["model_key"])
                 cfg = (
@@ -170,12 +174,14 @@ def export_dashboard_data(
         advanced_cells = [r for r in current if r["capability_id"].startswith("advanced-")]
         decision = build_decision_overview(connection, core_cells)
         advanced_decision = build_decision_overview(connection, advanced_cells)
-        comparison_scopes = {scope: build_comparison_scope(connection, current, scope)
-                             for scope in ("core", "advanced")}
+        comparison_scopes = {
+            "core": build_comparison_scope(connection, current, "core"),
+            "advanced": build_comparison_scope(connection, current + reviewed, "advanced"),
+        }
         for summary in (decision["model_summaries"] + advanced_decision["model_summaries"]
                         + [r for scope in comparison_scopes.values()
                            for r in scope["decision"]["model_summaries"]]):
-            metadata = models.get(summary["model_signature"], {})
+            metadata = models.get(summary.get("source_model_signature") or summary["model_signature"], {})
             for key in (
                 "family",
                 "parameters_b",
@@ -184,7 +190,11 @@ def export_dashboard_data(
                 "artifact_size_bytes",
                 "requested_thinking",
             ):
-                summary[key] = metadata.get(key)
+                if summary.get("source_model_signature"):
+                    if key != "requested_thinking" and summary.get(key) is None:
+                        summary[key] = metadata.get(key)
+                else:
+                    summary[key] = metadata.get(key)
         frontier = build_frontier_payload(decision["model_summaries"])
         for scope in comparison_scopes.values():
             scope["frontier"] = build_frontier_payload(scope["decision"]["model_summaries"])

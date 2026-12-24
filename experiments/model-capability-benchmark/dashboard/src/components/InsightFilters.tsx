@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ChevronDown, Search, X } from 'lucide-react';
 import type { ComparisonScope } from '../types';
 import { caseOptions, emptyFilters, matches, type FilterResult, type InsightFilters } from '../insightFilters';
-import { familyPresentation, modelPresentation } from '../modelPresentation';
+import { familyPresentation, configurationPresentation } from '../modelPresentation';
 import { capabilityLabel } from '../utils';
 
 export type Option={value:string;label:string};
@@ -35,7 +35,7 @@ export function MultiSelect({name,options,values,onChange,unavailable}:{name:str
 export function InsightFilterBar({base,candidate,filters,setFilters,result}:{base:ComparisonScope;candidate:ComparisonScope;filters:InsightFilters;setFilters:(f:InsightFilters)=>void;result:FilterResult}){
   const models=candidate.decision.model_summaries;
   const families=[...new Set(models.map(m=>m.family??'unknown'))].sort().map(value=>({value,label:familyPresentation(value,value).name}));
-  const modelOptions=models.filter(m=>matches(filters.families,m.family??'unknown')).map(m=>({value:m.model_signature,label:modelPresentation(m.model_key,m.family).label+' · '+m.runtime_key+' · '+m.model_signature.slice(-8)})).sort((a,b)=>a.label.localeCompare(b.label));
+  const modelOptions=models.filter(m=>matches(filters.families,m.family??'unknown')).map(m=>({value:m.model_signature,label:configurationPresentation(m).label+' · '+m.runtime_key+' · '+m.model_signature.slice(-8)})).sort((a,b)=>a.label.localeCompare(b.label));
   const options=caseOptions(candidate,filters);
   const fields:Array<{key:keyof InsightFilters;name:string;options:Option[];unavailable?:string}>=[
     {key:'families',name:'Families',options:families},
@@ -57,7 +57,7 @@ export function InsightFilterBar({base,candidate,filters,setFilters,result}:{bas
     <div className="ins-global-filter-head"><div><strong>Analysis filters</strong><small> Applies to all insight views in this suite</small></div><button className="ins-btn" disabled={!active} onClick={()=>setFilters(emptyFilters())}>Reset all</button></div>
     <div className="ins-global-grid">{fields.map(f=><MultiSelect key={f.key} name={f.name} options={f.options} values={filters[f.key]} onChange={v=>change(f.key,v)} unavailable={f.unavailable}/>)}</div>
     {active&&<div className="ins-filter-chips">{fields.flatMap(f=>filters[f.key].map(v=><button key={f.key+v} onClick={()=>change(f.key,filters[f.key].filter(x=>x!==v))} aria-label={'Remove '+(f.options.find(o=>o.value===v)?.label??v)}>{f.options.find(o=>o.value===v)?.label??v}<X size={12}/></button>))}</div>}
-    <div className="ins-filter-status"><strong>{result.scope.decision.model_summaries.length} configurations · {n} cases/configuration</strong><span>{result.caseSlice?'Diagnostic accuracy on matched selected cases (not official suite score).':filters.capabilities.length?'Equal-weight selected capability scores.':'Official aligned suite scores.'}{result.excluded?' '+result.excluded+' configurations lack complete matching evidence.':''}</span></div>
+    <div className="ins-filter-status"><strong>{result.scope.decision.model_summaries.length} configurations · {n} cases/configuration</strong><span>{result.caseSlice?'Diagnostic accuracy on matched selected cases (not official suite score).':filters.capabilities.length?'Equal-weight selected capability scores.':'Aligned suite scores (recorded sampling policies).'}{result.excluded?' '+result.excluded+' configurations lack complete matching evidence.':''}</span></div>
     {result.issue&&<p className="ins-filter-warning" role="status">{result.issue}</p>}
     {!options.difficulties.length&&<p className="ins-filter-warning">Difficulty and dataset filters require case-level evidence. Reproject saved runs to unlock them; historical results remain in the archive.</p>}
     {!!options.difficulties.length&&!options.caseTypes.length&&<p className="ins-filter-warning">Case types require updated metadata projection. Difficulty and dataset filtering are available.</p>}

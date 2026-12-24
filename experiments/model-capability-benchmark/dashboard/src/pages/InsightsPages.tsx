@@ -7,15 +7,15 @@ import { ArchiveComparison, EvidenceArchive } from '../components/EvidenceArchiv
 import { capabilityScope } from '../evidenceArchive';
 import { rawOverview } from '../data';
 import { AppLink } from '../components/Shell';
-import { familyPresentation, modelPresentation, placeFrontierLabels } from '../modelPresentation';
+import { familyPresentation, configurationPresentation, evidenceHref, placeFrontierLabels } from '../modelPresentation';
 import { paired, reasoningAudit } from '../comparisonScopes';
 import type { ComparisonScope, DecisionModelSummary } from '../types';
 import { AXES, CATEGORIES, SLA_SECONDS, capSummary, diagnosticSummary, finite, format, frontier, hardware, health, measures, modelPair, percent, type Axis, type Point } from '../insights';
 import { capabilityLabel } from '../utils';
 import './insights.css';
 
-const label=(m:DecisionModelSummary)=>modelPresentation(m.model_key,m.family).label;
-const shortLabel=(m:DecisionModelSummary)=>{const p=modelPresentation(m.model_key,m.family);return p.name==='Qwen 3.5'?p.label:p.mode?p.name.replace('Muse Glimmer 1.5 30B','Muse')+' '+p.mode+(p.historical?' (legacy)':''):p.label;};
+const label=(m:DecisionModelSummary)=>configurationPresentation(m).label;
+const shortLabel=(m:DecisionModelSummary)=>{if(m.reasoning_budget!=null)return 'Qwen 3.8 · '+m.reasoning_budget+' (card)';const p=configurationPresentation(m);return p.name==='Qwen 3.5'?p.label:p.mode?p.name.replace('Muse Glimmer 1.5 30B','Muse')+' '+p.mode+(p.historical?' (legacy)':''):p.label;};
 const color=(m:DecisionModelSummary)=>familyPresentation(m.family,m.model_key).color;
 const capLabel=(c:string)=>c.startsWith('advanced-')?({'advanced-qa-abstention':'Grounded QA & Abstention','advanced-structured-output':'Structured Output','advanced-mathematical-reasoning':'Math & Logic','advanced-intent-classification':'Fine-grained Intent','advanced-oos-calibration':'Near-domain OOS'}[c]??capabilityLabel(c)):capabilityLabel(c);
 const valueWith=(n:unknown,unit:string,digits=1)=>finite(n)?format(n,digits)+' '+unit:'—';
@@ -42,7 +42,8 @@ function useModels(scope:ComparisonScope){
   return useMemo(()=>[...scope.decision.model_summaries].sort((a,b)=>(b.overall_quality_score??-1)-(a.overall_quality_score??-1)),[scope]);
 }
 function EvidenceStatus({scope}:{scope:ComparisonScope}){
-  return scope.legacy_snapshot?<Note>Aggregate snapshot · case-level diagnostics unlock after reprojecting the original runs. Historical scores are unchanged.</Note>:null;
+  return scope.legacy_snapshot?<Note>Aggregate snapshot · case-level diagnostics unlock after reprojecting the original runs. Historical scores are unchanged.</Note>:
+    scope.decision.model_summaries.some(m=>m.source_model_signature)?<Note>Matched Advanced tasks and cases. Model-card budget configurations are distinct measured settings; comparisons with legacy sampling are observational, not controlled changes in budget alone.</Note>:null;
 }
 function ParetoPlot({points,axis,selected,onSelect,log,svgRef}:{points:Point[];axis:Axis;selected:string|null;onSelect:(s:string)=>void;log:boolean;svgRef:React.RefObject<SVGSVGElement|null>}){
   if(!points.length)return <Empty>No models with measured quality and {AXES[axis].label.toLowerCase()} match the filters.</Empty>;
@@ -91,7 +92,7 @@ function Landscape({scope,archiveScope,filters,caseSlice}:{scope:ComparisonScope
   const better=active?points.filter(p=>p.model.model_signature!==active.model.model_signature&&p.x<=active.x&&p.quality>=active.quality&&(p.x<active.x||p.quality>active.quality)).sort((a,b)=>a.x-b.x)[0]:undefined;
   const best=[...points].sort((a,b)=>b.quality-a.quality||a.x-b.x)[0];
   const lowest=[...points].sort((a,b)=>a.x-b.x||b.quality-a.quality)[0];
-  const exportRows=()=>download(`mcb-${scope.scope}-${axis}.csv`,csv([['suite','capabilities','difficulty','datasets','case types','quality policy','cases','model','signature','quality','axis',AXES[axis].unit,'pareto','recorded hardware','runtime'],...displayed.map(p=>[scope.scope,Object.keys(scope.expected_cases).join(';'),filters.difficulties.join(';'),filters.datasets.join(';'),filters.caseTypes.join(';'),caseSlice?'diagnostic case accuracy':p.model.quality_policy_id,p.model.observed_case_count,label(p.model),p.model.model_signature,p.quality,axis,p.x,p.isFrontier,hardware(p.model),p.model.runtime_key])]),'text/csv');
+  const exportRows=()=>download(`mcb-${scope.scope}-${axis}.csv`,csv([['suite','capabilities','difficulty','datasets','case types','quality policy','cases','model','analysis identity','source model signature','configuration id','sampling policy','requested reasoning budget','quality','axis',AXES[axis].unit,'pareto','recorded hardware','runtime'],...displayed.map(p=>[scope.scope,Object.keys(scope.expected_cases).join(';'),filters.difficulties.join(';'),filters.datasets.join(';'),filters.caseTypes.join(';'),caseSlice?'diagnostic case accuracy':p.model.quality_policy_id,p.model.observed_case_count,label(p.model),p.model.model_signature,p.model.source_model_signature??p.model.model_signature,p.model.configuration_id,p.model.sampling_policy??'legacy / recorded',p.model.reasoning_budget,p.quality,axis,p.x,p.isFrontier,hardware(p.model),p.model.runtime_key])]),'text/csv');
   return <>
     <Head title="Model Landscape" description="Find the best observed trade-off for your workload and deployment constraints." actions={<button className="ins-btn" onClick={exportRows} disabled={!displayed.length}><ArrowDownToLine size={16}/> Export CSV</button>}/>
     <EvidenceStatus scope={scope}/>
@@ -102,7 +103,7 @@ function Landscape({scope,archiveScope,filters,caseSlice}:{scope:ComparisonScope
       <div className="ins-plot-controls"><div className="ins-segment" role="group" aria-label="Pareto axis">{(Object.keys(AXES) as Axis[]).map(a=><button key={a} aria-pressed={axis===a} onClick={()=>setAxis(a)}>{a==='p50'?'P50 latency':a==='p95'?'P95 latency':a==='weights'?'Weights':a==='memory'?'Memory':'API cost'}</button>)}</div><label className="ins-check"><input type="checkbox" checked={log} onChange={e=>setLog(e.target.checked)}/> Log scale</label><label className="ins-check"><input type="checkbox" checked={frontOnly} onChange={e=>setFrontOnly(e.target.checked)}/> Frontier only</label></div>
       <div className="ins-plot-viewport"><ParetoPlot points={displayed} axis={axis} selected={active?.model.model_signature??null} onSelect={setSelected} log={log} svgRef={svgRef}/></div>
       <div className="ins-legend">{Array.from(new Set(displayed.map(p=>p.model.family??'unknown'))).map(f=><span key={f}><i style={{background:familyPresentation(f,f).color}}/>{familyPresentation(f,f).name}</span>)}<span><i className="ins-dash"/> Non-dominated</span></div>
-      <div className="ins-three">{best&&<div><small>Highest observed quality</small><strong>{format(best.quality,2)}</strong><span>{label(best.model)}</span></div>}{lowest&&<div><small>Lowest {AXES[axis].label.toLowerCase()}</small><strong>{valueWith(lowest.x,AXES[axis].unit,axis==='cost'?2:1)}</strong><span>{label(lowest.model)}</span></div>}{active&&<div className="ins-focus"><small>Selected configuration</small><strong>{active.isFrontier?'Non-dominated':'Dominated'}</strong><span>{label(active.model)}{better?' · '+shortLabel(better.model)+' is no worse on both axes':''}</span><AppLink href={'/models/'+encodeURIComponent(active.model.model_signature)}>Model evidence →</AppLink></div>}</div>
+      <div className="ins-three">{best&&<div><small>Highest observed quality</small><strong>{format(best.quality,2)}</strong><span>{label(best.model)}</span></div>}{lowest&&<div><small>Lowest {AXES[axis].label.toLowerCase()}</small><strong>{valueWith(lowest.x,AXES[axis].unit,axis==='cost'?2:1)}</strong><span>{label(lowest.model)}</span></div>}{active&&<div className="ins-focus"><small>Selected configuration</small><strong>{active.isFrontier?'Non-dominated':'Dominated'}</strong><span>{label(active.model)}{better?' · '+shortLabel(better.model)+' is no worse on both axes':''}</span><AppLink href={evidenceHref(active.model)}>Model evidence →</AppLink></div>}</div>
       <p className="ins-footnote">Frontier is recomputed for the current selection. Quality requires complete aligned coverage of the selected benchmarks; pooled latency requires case evidence for multi-capability subsets; hardware describes recorded execution, not a normalization; legacy summaries show their latest environment only. Peak RSS is process memory, not total unified memory. API cost requires complete pricing.</p>
     </Panel>
     <Panel title="Comparable configuration results" description={`Ordered by quality · ${displayed.length} plotted · ${filtered.length} matching`} actions={<label className="ins-search"><Search size={15}/><input aria-label="Filter models" placeholder="Search models" value={search} onChange={e=>setSearch(e.target.value)}/></label>}>
@@ -180,7 +181,7 @@ function Comparison({scope,caseSlice}:{scope:ComparisonScope;caseSlice:boolean})
         <text x="430" y="233" textAnchor="middle" fontSize="11" fill="#526578">{scaleAxis==='tokens'?'Recorded output tokens / case':scaleAxis==='latency'?'Response time P50 (s)':'Model weights (GiB)'}</text>
       </svg></div></>}
       <div className="ins-table-scroll"><table className="ins-table"><thead><tr><th>Variant</th><th>Quantization</th><th>Quality</th><th>P50</th><th>P95</th><th>Output tokens / case</th></tr></thead><tbody>{variants.map(m=>{const v=measures(scope,m,cap);return <tr key={m.model_signature}><td><button className="ins-model-link" onClick={()=>setB(m.model_signature)}>{label(m)}</button></td><td>{m.quantization??'—'}</td><td>{format(v.quality,2)}</td><td>{valueWith(v.p50,'s')}</td><td>{valueWith(v.p95,'s')}</td><td>{avgTokens(v,diagnosticSummary(scope,m.model_signature,cap))}</td></tr>})}</tbody></table></div>
-      {audit.length>0&&<Note>{audit.map(w=>w.a+' and '+w.b+' have identical token totals and scores across the benchmark.').join(' ')} Check effective reasoning controls before drawing conclusions.</Note>}
+      {audit.length>0&&<Note>{audit.map(w=>w.aLabel+' and '+w.bLabel+' have identical token totals and scores across the benchmark.').join(' ')} Check effective reasoning controls before drawing conclusions.</Note>}
     </Panel>
   </>;
 }
@@ -208,7 +209,7 @@ function Reliability({scope}:{scope:ComparisonScope}){
       </svg></div><div className="ins-legend">{curves.map((r,i)=><span key={r.m.model_signature}><i style={{background:colors[i]}}/>{shortLabel(r.m)} · {percent(r.d!.sla[limit])} @ {limit}s</span>)}</div></>:<Empty>Case-level latency and correctness are required. Select configurations with complete latency evidence after reprojection.</Empty>}
     </Panel>
     <Panel title="Useful work and tail latency" description="Goodput is correct tasks divided by summed latest-attempt inference latency; missing timing or token counters produce no rate.">
-      <div className="ins-table-scroll"><table className="ins-table"><thead><tr><th>Configuration</th><th>Correct / hour</th><th>Correct ≤ {limit}s</th><th>Seconds / correct</th><th>Tokens / correct</th><th>P50</th><th>P95</th><th>P99*</th><th>Invalid</th></tr></thead><tbody>{[...rows].sort((a,b)=>(b.d?.correct_per_hour??-1)-(a.d?.correct_per_hour??-1)|| (b.v.quality??-1)-(a.v.quality??-1)).map(r=><tr key={r.m.model_signature}><td><AppLink href={'/models/'+encodeURIComponent(r.m.model_signature)}>{label(r.m)}</AppLink><small>{hardware(r.m)}</small></td><td>{format(r.d?.correct_per_hour)}</td><td>{percent(r.d?.sla[limit])}</td><td>{format(r.d?.seconds_per_correct)}</td><td>{format(r.d?.output_tokens_per_correct,0)}</td><td>{valueWith(r.v.p50,'s')}</td><td>{valueWith(r.v.p95,'s')}</td><td>{valueWith(r.d?.latency_p99_ms_observed==null?null:r.d.latency_p99_ms_observed/1000,'s')}</td><td>{r.v.invalid??'—'} / {r.v.n}</td></tr>)}</tbody></table></div>
+      <div className="ins-table-scroll"><table className="ins-table"><thead><tr><th>Configuration</th><th>Correct / hour</th><th>Correct ≤ {limit}s</th><th>Seconds / correct</th><th>Tokens / correct</th><th>P50</th><th>P95</th><th>P99*</th><th>Invalid</th></tr></thead><tbody>{[...rows].sort((a,b)=>(b.d?.correct_per_hour??-1)-(a.d?.correct_per_hour??-1)|| (b.v.quality??-1)-(a.v.quality??-1)).map(r=><tr key={r.m.model_signature}><td><AppLink href={evidenceHref(r.m)}>{label(r.m)}</AppLink><small>{hardware(r.m)}</small></td><td>{format(r.d?.correct_per_hour)}</td><td>{percent(r.d?.sla[limit])}</td><td>{format(r.d?.seconds_per_correct)}</td><td>{format(r.d?.output_tokens_per_correct,0)}</td><td>{valueWith(r.v.p50,'s')}</td><td>{valueWith(r.v.p95,'s')}</td><td>{valueWith(r.d?.latency_p99_ms_observed==null?null:r.d.latency_p99_ms_observed/1000,'s')}</td><td>{r.v.invalid??'—'} / {r.v.n}</td></tr>)}</tbody></table></div>
       {!rows.length&&<Empty>No configurations match this suite and family.</Empty>}<p className="ins-footnote">* P99 over reported positive inference durations; missing timings are not imputed.</p>
     </Panel>
     <Panel title="Failure composition" description="Mutually exclusive correctness and failure categories, based on recorded evaluation validity and typed inference errors.">
@@ -245,7 +246,7 @@ function BenchmarkIntelligence({scope}:{scope:ComparisonScope}){
       {current?<div className="ins-table-scroll"><table className="ins-table"><thead><tr><th>Case ID</th><th>Difficulty</th><th>Success</th><th>Discrimination Δ</th></tr></thead><tbody>{current.items.filter(i=>i.sample.toLowerCase().includes(query.toLowerCase())&&(filter==='all'||filter==='mixed'&&i.success>0&&i.success<1||filter==='failed'&&i.success===0||filter==='solved'&&i.success===1)).sort((a,b)=>(b.gap??-2)-(a.gap??-2)||a.success-b.success).map(i=><tr key={i.sample}><td>{i.sample}</td><td>{i.difficulty}</td><td>{percent(i.success)}</td><td>{i.gap==null?'—':format(i.gap*100,1)+' pp'}</td></tr>)}</tbody></table></div>:<Empty>No sample-level evidence.</Empty>}
       <AppLink href={'/capabilities/'+selected}>Capability and dataset evidence →</AppLink>
     </Panel>
-    <details className="ins-evidence"><summary>Coverage audit: {excluded.length} excluded configurations</summary>{excluded.map(c=><p key={c.model_signature}><strong>{c.model_key}</strong> · {c.matched_capabilities}/{c.expected_capabilities} aligned capabilities · {c.issues.map(i=>i.reason.replaceAll('_',' ')).join(', ')}</p>)}</details>
+    <details className="ins-evidence"><summary>Coverage audit: {excluded.length} excluded configurations</summary>{excluded.map(c=><p key={c.model_signature}><strong>{configurationPresentation(c).label}</strong> · {c.matched_capabilities}/{c.expected_capabilities} aligned capabilities · {c.issues.map(i=>i.reason.replaceAll('_',' ')).join(', ')}</p>)}</details>
   </>;
 }
 

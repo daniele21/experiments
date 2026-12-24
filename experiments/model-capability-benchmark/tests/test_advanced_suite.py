@@ -130,3 +130,59 @@ def test_advanced_runner_projection_and_scope_end_to_end(tmp_path):
     assert diag["models"][0]["output_tokens_per_correct"] is None
     assert all("raw_output" not in c for cell in diag["cells"] for c in cell["cases"].values())
     assert len(snapshot["runs"]) == 1 and len(snapshot["models"]) == 1
+
+    # Project four experimental configurations of the SAME model; historical evidence
+    # and canonical standard-run identity must survive the incremental export.
+    from model_capability_bench.analytics.advanced_configurations import QWEN_MODEL, campaign_coverage
+    from model_capability_bench.analytics.publication import _check_integrity
+    from model_capability_bench.analytics.publication_coverage import compare_coverage
+    from model_capability_bench.model_card_sampling import resolve_card_sampling, card_configuration_id
+
+    settings, sampling = resolve_card_sampling(ROOT, (QWEN_MODEL,))
+    campaign = "fixture-budget-advanced"
+    for budget in (64, 128, 256, 512):
+        inference = {**settings, "max_output_tokens": 2048, "reasoning_budget": budget}
+        configuration_id = card_configuration_id(
+            inference, {**sampling, "runtime": {}, "sweep_id": "reasoning-budget"}
+        )
+        config = RunnerConfig(
+            run_group=campaign, profile="advanced", run_id=f"budget-{budget}",
+            model_keys=(QWEN_MODEL,), seed=42, configuration_id=configuration_id,
+            inference_config=inference, metadata={
+                **sampling, "experiment_kind": "sensitivity", "sweep_id": "reasoning-budget",
+                "sweep_label": f"reasoning_budget={budget}", "is_baseline": budget == 64,
+                "changed_dimension": None if budget == 64 else "inference.reasoning_budget",
+            },
+        )
+        run_dir = tmp_path / "runs" / config.run_id
+        runner = CapabilityRunner(suite=advanced, runtime_resolver=lambda model: Runtime(),
+            evidence_store=EvidenceStore(run_dir), cache_dir=tmp_path,
+            environ={"KORGIS_BASE_URL": "http://fake.local/v1"})
+        summary = runner.run(config)
+        assert summary.planned_cases == summary.completed_cases == 300
+        write_run_artifacts(suite=advanced, config=config, summary=summary, output_dir=run_dir)
+
+    projection = project_results(results_root=tmp_path)
+    assert projection.projected_runs == 4
+    export = export_dashboard_data(database_path=Path(projection.database_path),
+                                   output_dir=tmp_path / "dashboard")
+    candidate = json.loads(Path(export["bundle"]).read_text())
+    assert compare_coverage(snapshot, candidate)["coverage_ok"]
+    assert _check_integrity(snapshot, candidate) == []
+    assert candidate["overview"]["comparison_scopes"]["core"] == scopes["core"]
+    aligned = candidate["overview"]["comparison_scopes"]["advanced"]
+    configs = [m for m in aligned["decision"]["model_summaries"] if m.get("source_model_signature")]
+    assert sorted(m["reasoning_budget"] for m in configs) == [64, 128, 256, 512]
+    assert len({m["model_signature"] for m in configs}) == 4
+    assert len({m["source_model_signature"] for m in configs}) == 1
+    assert all(m["observed_case_count"] == 300 and m["overall_quality_score"] == 100 for m in configs)
+    assert len(aligned["binary_evidence"]) == 25
+    for m in configs:
+        assert m["source_model_signature"] in candidate["models"]
+        assert m["model_signature"] not in candidate["models"]
+        cells = [c for c in aligned["binary_evidence"] if c["model_signature"] == m["model_signature"]]
+        assert len(cells) == 5
+        assert all(c["source_benchmark_signature"] != c["benchmark_signature"] for c in cells)
+        archived = candidate["runs"][m["source_run_id"]]["cells"]
+        assert {c["benchmark_signature"] for c in archived} == {c["source_benchmark_signature"] for c in cells}
+    assert campaign_coverage(candidate, campaign)["coverage_ok"]

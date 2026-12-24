@@ -267,6 +267,7 @@ def _load_case_evidence(
             attempt,
             model_key,
             model_signature,
+            benchmark_signature,
             execution_signature,
             capability_id,
             dataset_id,
@@ -312,24 +313,25 @@ def _load_case_evidence(
         for row in metrics
         if _number(row.get("value")) is not None
     }
-    cell_keys = {
-        (
-            str(row["run_id"]),
-            str(row["model_key"]),
-            str(row["capability_id"]),
-        )
+    # Comparison-only identities are attached after selecting real evidence by
+    # run/model/capability. Never alter archive or persisted signatures.
+    cell_by_key = {
+        (str(row["run_id"]), str(row["model_key"]), str(row["capability_id"])): row
         for row in cells
     }
-    cases = [
-        row
-        for row in cases
-        if (
-            str(row["run_id"]),
-            str(row["model_key"]),
-            str(row["capability_id"]),
-        )
-        in cell_keys
-    ]
+    selected = []
+    for case in cases:
+        row = cell_by_key.get((str(case["run_id"]), str(case["model_key"]),
+                               str(case["capability_id"])))
+        if row is None:
+            continue
+        if row.get("source_model_signature"):
+            if (case["model_signature"] != row["source_model_signature"]
+                    or case["benchmark_signature"] != row["source_benchmark_signature"]):
+                continue
+            case = {**case, "model_signature": row["model_signature"]}
+        selected.append(case)
+    cases = selected
     # The runner aggregates latest completed attempts. Keep every attempt in DuckDB,
     # but do not inflate decision telemetry or uncertainty with repeated attempts.
     latest: dict[tuple[str, str], dict[str, Any]] = {}
@@ -727,6 +729,15 @@ def build_decision_overview(
                     if cell.get("experiment_kind") == "consolidated" else "standard"
                 ),
             }
+            if cell.get("source_model_signature"):
+                model_meta[model_key].update({
+                    key: cell[key] for key in ("source_model_signature", "source_run_id", "run_group",
+                                              "configuration_id", "sampling_policy", "model_card_profile",
+                                              "reasoning_budget", "inference_config", "requested_thinking")
+                })
+                model_meta[model_key]["result_policy"] = "reviewed-sensitivity"
+                if cell.get("artifact_size_bytes") is not None:
+                    model_meta[model_key]["artifact_size_bytes"] = cell["artifact_size_bytes"]
 
         if cell.get("experiment_kind") == "consolidated":
             model_meta[model_key]["result_policy"] = "consolidated-latest-attempt"
@@ -824,7 +835,7 @@ def build_decision_overview(
                 "execution_environment": latest_environment,
                 "execution_environments_observed": list(observed_environments.values()),
                 "execution_profile": run_info.get("profile"),
-                "generation_parameters": run_info.get("generation") or {},
+                "generation_parameters": (meta.get("inference_config") or run_info.get("generation") or {}),
                 "resource_summary": resource_summary,
                 "latest_completed_at_utc": latest_cell.get("completed_at_utc"),
                 "current_run_ids": sorted(
@@ -874,6 +885,8 @@ def build_decision_overview(
                 "model_signature": cell["model_signature"],
                 "capability_id": capability_id,
                 "benchmark_signature": cell["benchmark_signature"],
+                **({"source_benchmark_signature": cell["source_benchmark_signature"]}
+                   if cell.get("source_benchmark_signature") else {}),
                 "execution_signature": cell["execution_signature"],
                 "primary_metric": cell["primary_metric"],
                 "primary_value": cell["primary_value"],
