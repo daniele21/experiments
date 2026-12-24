@@ -114,7 +114,7 @@ export function FrontierModelPicker({
                 <span className="frontier-model-option-text">
                   <strong title={model.model_key}>{display.label}</strong>
                   <small>
-                    {[model.parameters_b==null?null:model.parameters_b+'B', model.quantization, display.runtime].filter(Boolean).join(' · ')}
+                    {[model.parameters_b==null?null:model.parameters_b+'B', model.quantization, display.runtime, model.sampling_policy==='model-card'?'Model card sampling':null].filter(Boolean).join(' · ')}
                   </small>
                 </span>
               </label></div>;

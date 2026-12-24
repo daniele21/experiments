@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { configurationPresentation, evidenceHref, modelOrder, hideOlderQwen } from './modelPresentation.ts';
+import { configurationPresentation, configurationShortLabel, configurationOptionLabel, sensitivityConfigurationLabel, sensitivityDimensionLabel, sensitivityCampaignLabel, qwenBudgetRunIndex, recordedBudgetLabel, evidenceHref, modelOrder, hideOlderQwen } from './modelPresentation.ts';
+import { shortFamilyLabel, familyLayout } from './components/frontierFamilyLayout.ts';
 import { recalculateFrontier, filterFrontierSelection } from './components/frontierSelection.ts';
 import type { FrontierPoint } from './types';
 
@@ -32,4 +33,35 @@ test('both dominated and non-dominated budget points stay visible after recalcul
   assert.deepEqual(measured.map(p=>p.pareto_latency),[true,true,false,true]);
   assert.deepEqual(recalculateFrontier(filterFrontierSelection(points,['config-256','config-512']))
     .map(p=>p.pareto_latency),[true,true]);
+});
+
+test('Qwen budget nomenclature is consistent, human-readable, and distinct in plots and selectors', () => {
+  for(const p of points){
+    const budget=p.reasoning_budget;
+    assert.equal(configurationPresentation(p).label,'Qwen 3.8 27B · Budget '+budget+' tokens');
+    assert.equal(configurationShortLabel(p),'Qwen 3.8 · Budget '+budget);
+    assert.equal(configurationOptionLabel(p,points),configurationPresentation(p).label);
+    assert.equal(shortFamilyLabel(p,points),'Budget '+budget);
+  }
+  const layout=familyLayout(points.map((point,i)=>({point,x:100+i*140,y:100+i*10})),
+    {left:20,right:800,top:10,bottom:400},false,null,null,()=>false);
+  assert.deepEqual([...layout.names.values()],points.map(p=>'Qwen 3.8 · Budget '+p.reasoning_budget));
+  const history={...points[0],source_model_signature:undefined,reasoning_budget:undefined};
+  assert.equal(configurationPresentation(history).label,'Qwen 3.8 27B · Thinking on');
+  const unrelated={...points[0],model_key:'unrelated'};
+  assert.equal(configurationPresentation(unrelated).label,'unrelated');
+});
+
+test('sensitivity and audit labels track actual recorded budgets instead of run IDs or campaign strings', () => {
+  const records=points.map(p=>({run_id:p.source_run_id!,model_key:p.model_key,sweep_id:'reasoning-budget',
+    inference_config:{reasoning_budget:p.reasoning_budget},label:'inference.reasoning_budget='+p.reasoning_budget,is_baseline:p.reasoning_budget===64}));
+  const index=qwenBudgetRunIndex(records,points);
+  assert.equal(sensitivityConfigurationLabel(records[0]),'Qwen 3.8 27B · Budget 64 tokens · Baseline');
+  assert.equal(sensitivityConfigurationLabel(records[1]),'Qwen 3.8 27B · Budget 128 tokens');
+  assert.equal(sensitivityDimensionLabel('inference.reasoning_budget'),'Thinking budget (tokens)');
+  assert.equal(sensitivityCampaignLabel('qwen38-model-card-budget-advanced-v1 · advanced · seed 42 · suite 1'),'Qwen 3.8 · Model card budget sweep (v1) · advanced · seed 42 · suite 1');
+  for(const p of points)assert.equal(recordedBudgetLabel(index,p.source_run_id!,p.model_key),configurationPresentation(p).label);
+  assert.equal(recordedBudgetLabel(index,'missing',points[0].model_key),null);
+  const conflict=qwenBudgetRunIndex([...records,{...records[0],inference_config:{reasoning_budget:512}}]);
+  assert.equal(recordedBudgetLabel(conflict,records[0].run_id,records[0].model_key),null);
 });

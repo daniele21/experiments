@@ -15,12 +15,12 @@ import type {
   FrontierPoint,
   SensitivityPoint,
 } from '../types';
-import { bytes, milliseconds, points, score } from '../utils';
+import { bytes, capabilityLabel, milliseconds, points, score } from '../utils';
 import { PageHeader } from '../components/Shell';
 import { FrontierModelPicker } from '../components/FrontierModelPicker';
 import { CleanFrontier, cleanFrontierMetric } from '../components/CleanFrontier';
 import { currentQuery, updateQuery } from '../queryState';
-import { configurationPresentation, hideOlderQwen, familyPresentation } from '../modelPresentation';
+import { configurationPresentation, hideOlderQwen, familyPresentation, modelDisplayLabel, sensitivityConfigurationLabel, sensitivityDimensionLabel, sensitivityCampaignLabel } from '../modelPresentation';
 import { familyLayout } from '../components/frontierFamilyLayout';
 import { FamilyCloudLayer, FamilyCloudTitles, FamilyControls, FamilyDetail, familyColor } from '../components/FrontierFamilyVisuals';
 import { filterFrontierSelection, recalculateFrontier } from '../components/frontierSelection';
@@ -416,7 +416,7 @@ function FrontierContent({scope}:{scope:'core'|'advanced'}) {
     .sort((a, b) => {
       if (sort === 'quality') return Number(b.quality) - Number(a.quality);
       if (sort === 'metric') return Number(a[metric]) - Number(b[metric]);
-      if (sort === 'model') return configurationPresentation(a).label.localeCompare(configurationPresentation(b).label);
+      if (sort === 'model') return configurationPresentation(a).label.localeCompare(configurationPresentation(b).label,undefined,{numeric:true});
       return Number(a.parameters_b ?? Infinity) - Number(b.parameters_b ?? Infinity);
     });
 
@@ -817,7 +817,7 @@ function SensitivityChart({
           );
         })}
         <text x="450" y="346" textAnchor="middle" className="chart-caption">
-          {dimension}
+          {sensitivityDimensionLabel(dimension)}
         </text>
       </svg>
 
@@ -833,7 +833,7 @@ function SensitivityChart({
             <span
               className={`dot-tooltip-badge ${tooltip.point.is_baseline ? 'baseline' : 'sensitivity'}`}
             />
-            <strong className="dot-tooltip-title">{tooltip.point.label}</strong>
+            <strong className="dot-tooltip-title">{sensitivityConfigurationLabel(tooltip.point)}</strong>
           </div>
           <div className="dot-tooltip-body">
             <div className="dot-tooltip-row">
@@ -841,7 +841,7 @@ function SensitivityChart({
               <span className="dot-tooltip-val highlight">{(tooltip.valY * 100).toFixed(1)}%</span>
             </div>
             <div className="dot-tooltip-row">
-              <span className="dot-tooltip-label">{dimension}</span>
+              <span className="dot-tooltip-label">{sensitivityDimensionLabel(dimension)}</span>
               <span className="dot-tooltip-val">{String(tooltip.valX)}</span>
             </div>
             {tooltip.point.is_baseline ? (
@@ -914,7 +914,7 @@ export function SensitivityPage() {
           Model
           <select value={model} onChange={(event) => setModel(event.target.value)}>
             {(payload?.models ?? []).map((value) => (
-              <option key={value} value={value}>{value}</option>
+              <option key={value} value={value}>{modelDisplayLabel(value)}</option>
             ))}
           </select>
         </label>
@@ -922,21 +922,21 @@ export function SensitivityPage() {
           Sweep
           <select value={sweep} onChange={(event) => setSweep(event.target.value)}>
             {(payload?.sweeps ?? []).map((value) => (
-              <option key={value} value={value}>{value}</option>
+              <option key={value} value={value}>{sensitivityDimensionLabel(value)}</option>
             ))}
           </select>
         </label>
         <label>
           Campaign
           <select value={activeCampaign} onChange={(event) => setCampaign(event.target.value)}>
-            {campaigns.map(value => <option key={value} value={value}>{value}</option>)}
+            {campaigns.map(value => <option key={value} value={value} title={value}>{sensitivityCampaignLabel(value)}</option>)}
           </select>
         </label>
         <label>
           Capability
           <select value={capability} onChange={(event) => setCapability(event.target.value)}>
             {(payload?.capabilities ?? []).map((value) => (
-              <option key={value} value={value}>{value}</option>
+              <option key={value} value={value}>{capabilityLabel(value)}</option>
             ))}
           </select>
         </label>
@@ -946,7 +946,7 @@ export function SensitivityPage() {
             {(payload?.dimensions ?? [])
               .filter((value) => value !== 'factorial')
               .map((value) => (
-                <option key={value} value={value}>{value}</option>
+                <option key={value} value={value}>{sensitivityDimensionLabel(value)}</option>
               ))}
           </select>
         </label>
@@ -960,7 +960,7 @@ export function SensitivityPage() {
               ? '—'
               : `${(baseline.primary_value * 100).toFixed(1)}%`}
           </strong>
-          <small>{baseline?.label ?? 'No baseline projected'}</small>
+          <small>{baseline?sensitivityConfigurationLabel(baseline):'No baseline projected'}</small>
         </div>
         <div className="experiment-kpi">
           <span>Best measured quality</span>
@@ -969,7 +969,7 @@ export function SensitivityPage() {
               ? '—'
               : `${(best.primary_value * 100).toFixed(1)}%`}
           </strong>
-          <small>{best?.label ?? 'No completed point'}</small>
+          <small>{best?sensitivityConfigurationLabel(best):'No completed point'}</small>
         </div>
         <div className="experiment-kpi">
           <span>Best quality delta</span>
@@ -981,7 +981,7 @@ export function SensitivityPage() {
       <section className="experiment-panel">
         <div className="experiment-panel-heading">
           <div>
-            <h2>{dimension || 'Sensitivity curve'}</h2>
+            <h2>{dimension?sensitivityDimensionLabel(dimension):'Sensitivity curve'}</h2>
             <p>
               Quality is the capability primary metric. Runtime deltas are derived
               from the same configuration run evidence.
@@ -1003,7 +1003,7 @@ export function SensitivityPage() {
             <thead>
               <tr>
                 <th>Configuration</th>
-                <th>{dimension || 'Value'}</th>
+                <th>{dimension?sensitivityDimensionLabel(dimension):'Value'}</th>
                 <th>Quality</th>
                 <th>Δ quality</th>
                 <th>P50 latency</th>
@@ -1017,7 +1017,7 @@ export function SensitivityPage() {
               {ordered.map((point) => (
                 <tr key={point.run_id + point.configuration_id}>
                   <td>
-                    <strong>{point.is_baseline ? 'Baseline' : point.label}</strong>
+                    <strong title={point.label}>{sensitivityConfigurationLabel(point)}</strong>
                   </td>
                   <td>{String(dimensionValue(point, dimension) ?? '—')}</td>
                   <td>

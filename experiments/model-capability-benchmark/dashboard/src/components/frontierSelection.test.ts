@@ -64,7 +64,7 @@ import { modelPresentation, hideOlderQwen, placeFrontierLabels } from '../modelP
 describe('Frontier presentation',()=>{
   it('distinguishes known thinking and historical keys without modifying identity',()=>{
     assert.equal(modelPresentation('qwen4-35b-a3b-native-static2-medium').label,'Qwen 4 · Medium');
-    assert.equal(modelPresentation('qwen3.8-27b-ud-q4km-compare-on').label,'Qwen 3.8 · On');
+    assert.equal(modelPresentation('qwen3.8-27b-ud-q4km-compare-on').label,'Qwen 3.8 27B · Thinking on');
     assert.equal(modelPresentation('qwen3.8-27b-ud-q4km-thinking').historical,true);
     assert.equal(modelPresentation('unknown-q4').label,'unknown-q4');
   });

@@ -1,4 +1,5 @@
 import { legacyScopes } from './comparisonScopes';
+import { modelDisplayLabel, qwenBudgetRunIndex, recordedBudgetLabel } from './modelPresentation';
 import overviewFixture from './data/overview.fixture.json';
 import capabilityFixture from './data/structured-output.fixture.json';
 import type {
@@ -42,6 +43,15 @@ export const capabilityPayloads: Record<string, CapabilityPayload> =
 
 export const modelPayloads = window.__MCB_DASHBOARD_DATA__?.models ?? window.__MCB_MODELS__ ?? {};
 export const runPayloads = window.__MCB_DASHBOARD_DATA__?.runs ?? window.__MCB_RUNS__ ?? {};
+
+// Read recorded sweep parameters, not UUIDs or inferred name suffixes. The
+// underlying archive retains its original model and execution identities.
+const budgetRuns=qwenBudgetRunIndex(rawOverview.sensitivity?.points??[],comparisonScopes.advanced.decision.model_summaries);
+export const runModelLabel=(runId:string,modelKey:string)=>recordedBudgetLabel(budgetRuns,runId,modelKey)??modelDisplayLabel(modelKey);
+export function runBudgetLabel(runId:string):string|null {
+  const models=runPayloads[runId]?.models;
+  return models?.length===1?recordedBudgetLabel(budgetRuns,runId,models[0].model_key):null;
+}
 
 // Full immutable evidence catalogue; never derive it from a comparison cohort.
 import { archiveModels, archiveRuns } from './evidenceArchive';

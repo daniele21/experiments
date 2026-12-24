@@ -1,5 +1,5 @@
 import type { FrontierPoint } from '../types';
-import { familyPresentation, modelPresentation, modelOrder, placeFrontierLabels, type LabelCandidate, type Rect } from '../modelPresentation.ts';
+import { familyPresentation, modelPresentation, configurationPresentation, modelOrder, placeFrontierLabels, type LabelCandidate, type Rect } from '../modelPresentation.ts';
 
 export type ProjectedPoint={point:FrontierPoint;x:number;y:number};
 type XY={x:number;y:number};
@@ -48,18 +48,18 @@ export function familyClouds(projected:ProjectedPoint[],width:number){
   });
 }
 export function shortFamilyLabel(p:FrontierPoint,peers:FrontierPoint[]):string{
-  const display=modelPresentation(p.model_key,p.family);
+  const display=configurationPresentation(p);
   if (/^qwen3\.5-(0\.8|2|4|9)b-q4km-compare-(off|on)$/.test(p.model_key) && display.mode) return p.parameters_b+'B · Q4 · '+display.mode.toUpperCase();
   let name=display.mode ? display.mode+(display.historical?' (legacy)':'') :
     /^qwen3\.5-\d+(?:\.\d+)?b-/.test(p.model_key)&&p.parameters_b!=null ? p.parameters_b+'B' : display.label;
   const same=peers.filter(other=>{
-    const d=modelPresentation(other.model_key,other.family);
+    const d=configurationPresentation(other);
     const label=d.mode?d.mode+(d.historical?' (legacy)':''):
       /^qwen3\.5-\d+(?:\.\d+)?b-/.test(other.model_key)&&other.parameters_b!=null?other.parameters_b+'B':d.label;
     return label===name;
   });
   if(same.some(other=>other.quantization!==p.quantization))name+=' · '+(p.quantization??'quant. unknown');
-  if(same.filter(other=>other.quantization===p.quantization).length>1)name=p.model_key;
+  if(same.filter(other=>other.quantization===p.quantization).length>1)name=p.source_model_signature ? name+' · '+p.model_signature.slice(-6) : p.model_key;
   return name;
 }
 export function familyLayout(projected:ProjectedPoint[],bounds:Rect,showClouds:boolean,focus:string|null,active:string|null,efficient:(p:FrontierPoint)=>boolean){
@@ -73,7 +73,7 @@ export function familyLayout(projected:ProjectedPoint[],bounds:Rect,showClouds:b
     const f=familyPresentation(p.point.family,p.point.model_key);
     const cloud=clouds.find(c=>c.members.some(m=>m.point.model_signature===p.point.model_signature)&&titles.has(c.id));
     const peers=projected.filter(other=>familyPresentation(other.point.family,other.point.model_key).id===f.id).map(other=>other.point);
-    const display=modelPresentation(p.point.model_key,p.point.family);
+    const display=configurationPresentation(p.point);
     const short=shortFamilyLabel(p.point,peers);
     const name=cloud?short:short===p.point.model_key?short:
       (display.mode||/^qwen3\.5-\d+(?:\.\d+)?b-/.test(p.point.model_key))?display.group+' · '+short:display.label;

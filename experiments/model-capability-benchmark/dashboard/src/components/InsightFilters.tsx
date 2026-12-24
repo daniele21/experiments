@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ChevronDown, Search, X } from 'lucide-react';
 import type { ComparisonScope } from '../types';
 import { caseOptions, emptyFilters, matches, type FilterResult, type InsightFilters } from '../insightFilters';
-import { familyPresentation, configurationPresentation } from '../modelPresentation';
+import { familyPresentation, configurationOptionLabel } from '../modelPresentation';
 import { capabilityLabel } from '../utils';
 
 export type Option={value:string;label:string};
@@ -35,7 +35,8 @@ export function MultiSelect({name,options,values,onChange,unavailable}:{name:str
 export function InsightFilterBar({base,candidate,filters,setFilters,result}:{base:ComparisonScope;candidate:ComparisonScope;filters:InsightFilters;setFilters:(f:InsightFilters)=>void;result:FilterResult}){
   const models=candidate.decision.model_summaries;
   const families=[...new Set(models.map(m=>m.family??'unknown'))].sort().map(value=>({value,label:familyPresentation(value,value).name}));
-  const modelOptions=models.filter(m=>matches(filters.families,m.family??'unknown')).map(m=>({value:m.model_signature,label:configurationPresentation(m).label+' · '+m.runtime_key+' · '+m.model_signature.slice(-8)})).sort((a,b)=>a.label.localeCompare(b.label));
+  const availableModels=models.filter(m=>matches(filters.families,m.family??'unknown'));
+  const modelOptions=availableModels.map(m=>({value:m.model_signature,label:configurationOptionLabel(m,availableModels)})).sort((a,b)=>a.label.localeCompare(b.label,undefined,{numeric:true}));
   const options=caseOptions(candidate,filters);
   const fields:Array<{key:keyof InsightFilters;name:string;options:Option[];unavailable?:string}>=[
     {key:'families',name:'Families',options:families},

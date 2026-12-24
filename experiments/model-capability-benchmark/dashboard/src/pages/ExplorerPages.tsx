@@ -19,6 +19,8 @@ import {
   runPayloads,
   archiveConfigurations,
   archivedRuns,
+  runBudgetLabel,
+  runModelLabel,
 } from '../data';
 import { EvidenceArchive } from '../components/EvidenceArchive';
 import { useInsightScope } from '../InsightScope';
@@ -107,7 +109,7 @@ export function ModelPage({ signature }: { signature: string }) {
     <>
       <PageHeader
         eyebrow="Model profile"
-        title={model?.model_key ?? summary?.model_key ?? 'Model'}
+        title={modelDisplayLabel(model?.model_key ?? summary?.model_key ?? 'Model')}
         description={model?.model_id ?? 'CURRENT benchmark evidence and execution context.'}
         actions={
           <>
@@ -233,7 +235,7 @@ export function ModelPage({ signature }: { signature: string }) {
               {history.map((row, index) => (
                 <div key={row.run_id + row.capability_id + index}>
                   <span>{compactDate(row.completed_at_utc)}</span>
-                  <strong><AppLink href={'/runs/'+encodeURIComponent(row.run_id)}>{capabilityLabel(row.capability_id)}</AppLink><small>{row.profile} · n={row.sample_count} · {row.benchmark_signature.slice(-12)}</small></strong>
+                  <strong><AppLink href={'/runs/'+encodeURIComponent(row.run_id)}>{runModelLabel(row.run_id,row.model_key)!==modelDisplayLabel(row.model_key)?runModelLabel(row.run_id,row.model_key)+' · ':''}{capabilityLabel(row.capability_id)}</AppLink><small>{row.profile} · n={row.sample_count} · {row.benchmark_signature.slice(-12)}</small></strong>
                   <b>{percent(row.primary_value)}</b>
                   <em className={'history-state ' + (row.result_state??row.status??'recorded').toLowerCase()}>
                     {row.result_state??row.status??'Recorded'}
@@ -631,7 +633,7 @@ export function DisagreementsPage({ payload }: { payload: CapabilityPayload }) {
 export function RunsPage() {
   const [query,setQuery]=useState('');
   const [status,setStatus]=useState('all');
-  const rows=archivedRuns.filter(run=> (status==='all'||String(run.status??'UNKNOWN')===status)&&[run.run_id,run.run_group,run.profile,run.suite_id].join(' ').toLowerCase().includes(query.toLowerCase()));
+  const rows=archivedRuns.filter(run=> (status==='all'||String(run.status??'UNKNOWN')===status)&&[runBudgetLabel(String(run.run_id??'')),run.run_id,run.run_group,run.profile,run.suite_id].join(' ').toLowerCase().includes(query.toLowerCase()));
   return (
     <>
       <PageHeader
@@ -646,7 +648,7 @@ export function RunsPage() {
             const runId = String(run.run_id ?? '');
             return (
               <AppLink key={runId} href={'/runs/' + encodeURIComponent(runId)} className="premium-table-row">
-                <strong>{runId}</strong>
+                <strong title={runId}>{runBudgetLabel(runId)??runId}</strong>
                 <span className={'run-status ' + String(run.status ?? '').toLowerCase()}>{String(run.status ?? 'UNKNOWN')}</span>
                 <span>{String(run.profile ?? '—')}</span>
                 <span>{String(run.completed_at_utc ?? '—')}</span>
@@ -668,8 +670,8 @@ export function RunPage({ runId }: { runId: string }) {
     <>
       <PageHeader
         eyebrow="Run audit"
-        title={runId}
-        description="Operational lifecycle, failures and resource evidence for one immutable execution."
+        title={runBudgetLabel(runId)??runId}
+        description={runBudgetLabel(runId)?'Run ID: '+runId:'Operational lifecycle, failures and resource evidence for one immutable execution.'}
         actions={<span className="header-chip">{String(summary?.status ?? 'UNKNOWN')}</span>}
       />
       <section className="run-kpi-grid">
@@ -678,7 +680,7 @@ export function RunPage({ runId }: { runId: string }) {
         <div className="mini-kpi"><span>Failures</span><strong>{failures}</strong><small>typed lifecycle errors</small></div>
         <div className="mini-kpi"><span>Profile</span><strong>{String(summary?.profile ?? '—')}</strong><small>benchmark tier</small></div>
       </section>
-      <section className="analysis-card"><SectionTitle title="Recorded results" description="Immutable per-capability scores for this run; not an overall ranking."/><div className="ins-table-scroll"><table className="ins-table"><thead><tr><th>Model</th><th>Capability</th><th>Score</th><th>Cases</th><th>Lineage</th></tr></thead><tbody>{payload?.cells.map((c,i)=><tr key={i}><td><AppLink href={'/models/'+encodeURIComponent(c.model_signature)}>{modelDisplayLabel(c.model_key)}</AppLink></td><td>{capabilityLabel(c.capability_id)}</td><td>{percent(c.primary_value)}</td><td>{c.sample_count}</td><td>{c.benchmark_signature.slice(-12)}</td></tr>)}</tbody></table></div></section>
+      <section className="analysis-card"><SectionTitle title="Recorded results" description="Immutable per-capability scores for this run; not an overall ranking."/><div className="ins-table-scroll"><table className="ins-table"><thead><tr><th>Model</th><th>Capability</th><th>Score</th><th>Cases</th><th>Lineage</th></tr></thead><tbody>{payload?.cells.map((c,i)=><tr key={i}><td><AppLink href={'/models/'+encodeURIComponent(c.model_signature)}>{runModelLabel(runId,c.model_key)}</AppLink></td><td>{capabilityLabel(c.capability_id)}</td><td>{percent(c.primary_value)}</td><td>{c.sample_count}</td><td>{c.benchmark_signature.slice(-12)}</td></tr>)}</tbody></table></div></section>
       <section className="two-panel-grid">
         <div className="analysis-card">
           <SectionTitle title="Failures" description="Grouped before raw lifecycle events." />
@@ -697,7 +699,7 @@ export function RunPage({ runId }: { runId: string }) {
           <div className="resource-list">
             {payload?.resources.map((resource) => (
               <div key={resource.model_key + resource.capability_id}>
-                <span><strong>{resource.model_key}</strong><small>{capabilityLabel(resource.capability_id)}</small></span>
+                <span><strong>{runModelLabel(runId,resource.model_key)}</strong><small>{capabilityLabel(resource.capability_id)}</small></span>
                 <b>{cpu(resource.process_cpu_percent_avg)}</b>
                 <b>{bytes(resource.process_rss_bytes_peak)}</b>
                 <em>n={resource.sample_count}</em>

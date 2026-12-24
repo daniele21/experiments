@@ -7,7 +7,7 @@ import { ArchiveComparison, EvidenceArchive } from '../components/EvidenceArchiv
 import { capabilityScope } from '../evidenceArchive';
 import { rawOverview } from '../data';
 import { AppLink } from '../components/Shell';
-import { familyPresentation, configurationPresentation, evidenceHref, placeFrontierLabels } from '../modelPresentation';
+import { familyPresentation, configurationPresentation, configurationShortLabel, evidenceHref, placeFrontierLabels } from '../modelPresentation';
 import { paired, reasoningAudit } from '../comparisonScopes';
 import type { ComparisonScope, DecisionModelSummary } from '../types';
 import { AXES, CATEGORIES, SLA_SECONDS, capSummary, diagnosticSummary, finite, format, frontier, hardware, health, measures, modelPair, percent, type Axis, type Point } from '../insights';
@@ -15,7 +15,7 @@ import { capabilityLabel } from '../utils';
 import './insights.css';
 
 const label=(m:DecisionModelSummary)=>configurationPresentation(m).label;
-const shortLabel=(m:DecisionModelSummary)=>{if(m.reasoning_budget!=null)return 'Qwen 3.8 · '+m.reasoning_budget+' (card)';const p=configurationPresentation(m);return p.name==='Qwen 3.5'?p.label:p.mode?p.name.replace('Muse Glimmer 1.5 30B','Muse')+' '+p.mode+(p.historical?' (legacy)':''):p.label;};
+const shortLabel=configurationShortLabel;
 const color=(m:DecisionModelSummary)=>familyPresentation(m.family,m.model_key).color;
 const capLabel=(c:string)=>c.startsWith('advanced-')?({'advanced-qa-abstention':'Grounded QA & Abstention','advanced-structured-output':'Structured Output','advanced-mathematical-reasoning':'Math & Logic','advanced-intent-classification':'Fine-grained Intent','advanced-oos-calibration':'Near-domain OOS'}[c]??capabilityLabel(c)):capabilityLabel(c);
 const valueWith=(n:unknown,unit:string,digits=1)=>finite(n)?format(n,digits)+' '+unit:'—';
