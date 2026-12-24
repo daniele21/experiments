@@ -50,11 +50,13 @@ export function alignedDiffs(a: BinaryEvidence | undefined, b: BinaryEvidence | 
   return diffs;
 }
 
-export function overallPaired(scope: ComparisonScope, a: string, b: string, cap = 'all'): OverallPaired | null {
+/** `weights` (capability → weight ≥ 0) turns the equal-weight mean into a weighted one; zero-weight capabilities are ignored. */
+export function overallPaired(scope: ComparisonScope, a: string, b: string, cap = 'all', weights?: Record<string, number>): OverallPaired | null {
   if (a === b) return null;
-  const caps = cap === 'all' ? Object.keys(scope.expected_cases) : [cap];
+  const caps = (cap === 'all' ? Object.keys(scope.expected_cases) : [cap]).filter(c => !weights || (weights[c] ?? 0) > 0);
   if (!caps.length) return null;
   const strata: number[][] = [];
+  const w: number[] = [];
   let diagnostic = false;
   for (const c of caps) {
     const l = evidence(scope, a, c), r = evidence(scope, b, c);
@@ -62,19 +64,22 @@ export function overallPaired(scope: ComparisonScope, a: string, b: string, cap 
     if (!diffs) return null;
     if (!l!.metric_matches_primary || !r!.metric_matches_primary) diagnostic = true;
     strata.push(diffs);
+    w.push(weights ? weights[c] : 1);
   }
   const mean = (xs: number[]) => xs.reduce((s, x) => s + x, 0) / xs.length;
-  const delta = mean(strata.map(mean)) * 100;
+  const W = w.reduce((s, x) => s + x, 0);
+  const delta = strata.reduce((s, d, i) => s + w[i] * mean(d), 0) / W * 100;
   const random = rng();
   const samples = new Float64Array(BOOTSTRAP);
   for (let i = 0; i < BOOTSTRAP; i++) {
     let total = 0;
-    for (const diffs of strata) {
+    for (let j = 0; j < strata.length; j++) {
+      const diffs = strata[j];
       let sum = 0;
       for (let k = 0; k < diffs.length; k++) sum += diffs[Math.floor(random() * diffs.length)];
-      total += sum / diffs.length;
+      total += w[j] * sum / diffs.length;
     }
-    samples[i] = (total / strata.length) * 100;
+    samples[i] = (total / W) * 100;
   }
   samples.sort();
   const low = samples[Math.floor(BOOTSTRAP * 0.025)], high = samples[Math.ceil(BOOTSTRAP * 0.975) - 1];

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { budgetGroups, budgetSeries, failureMatrix, failureTotals } from './diagnoseAnalysis.ts';
+import { budgetGroups, budgetSeries, failureMatrix, failureTotals, lengthSignal } from './diagnoseAnalysis.ts';
 import type { BinaryEvidence, ComparisonScope, DecisionModelSummary, DiagnosticCell } from './types';
 
 const N = 40;
@@ -59,4 +59,18 @@ test('failure matrix separates format failures from wrong answers', () => {
   assert.equal(b64.formatShare, 5 / 30);
   assert.equal(rows.find(r => r.model.model_signature === 'b128')!.formatShare, 0);
   assert.deepEqual(failureTotals(rows).map(t => [t.key, t.count]), [['wrong_answer', 29], ['truncated', 5], ['invalid_output', 3]]);
+});
+
+test('length signal compares median tokens of wrong and correct answers', () => {
+  const cases = Object.fromEntries([
+    ...Array.from({ length: 6 }, (_, i) => ['ok' + i, { correct: 1, category: 'correct', output_tokens: 100 + i }]),
+    ...Array.from({ length: 6 }, (_, i) => ['ko' + i, { correct: 0, category: 'wrong_answer', output_tokens: 300 + i }]),
+    ['bad', { correct: 0, category: 'invalid_output', output_tokens: 5000 }],
+  ]);
+  const s = { ...scope, diagnostics: { schema_version: '1', policy: '', models: [], cells: [{ ...cell('b64', 'x', {}), cases }] } } as unknown as ComparisonScope;
+  const [row] = lengthSignal(s, models);
+  assert.equal(row.cells[0].medianCorrect, 102.5);
+  assert.equal(row.cells[0].medianWrong, 302.5);
+  assert.ok(Math.abs(row.ratio! - 302.5 / 102.5) < 1e-9);
+  assert.equal(lengthSignal(s, models, 7).length, 0);
 });

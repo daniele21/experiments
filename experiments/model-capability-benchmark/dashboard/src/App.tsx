@@ -9,6 +9,7 @@ import { InsightsPage } from './pages/InsightsPages';
 import { ErrorAnalysisPage } from './pages/ErrorAnalysis';
 import { DatasetResultsPage } from './pages/DatasetResults';
 import { BudgetPage, FailureModesPage } from './pages/DiagnosePages';
+import { AdvisorPage } from './pages/AdvisorPage';
 import { ModelInfoProvider } from './components/ModelInfo';
 import { FrontierPage, SensitivityPage } from './pages/ExperimentPages';
 import { ExecutivePage, type ExecutiveView } from './pages/ExecutivePages';
@@ -45,6 +46,8 @@ export function App() {
     page = <ErrorAnalysisPage key={'errors'+routeQuery()} />;
   } else if (pathname === '/by-dataset') {
     page = <DatasetResultsPage key={'by-dataset'+routeQuery()} />;
+  } else if (pathname === '/advisor') {
+    page = <AdvisorPage />;
   } else if (pathname === '/failures') {
     page = <FailureModesPage />;
   } else if (pathname === '/budget') {

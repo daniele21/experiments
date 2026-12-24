@@ -5,7 +5,7 @@ import { comparisonScopes } from '../data';
 import { CATEGORIES, format, percent } from '../insights';
 import { overallPaired, signed } from '../insightStats';
 import { configurationPresentation, configurationShortLabel, familyPresentation } from '../modelPresentation';
-import { budgetGroups, budgetSeries, failureMatrix, failureTotals, FORMAT_KEYS, INFRA_KEYS, type BudgetPoint, type BudgetSeries } from '../diagnoseAnalysis';
+import { budgetGroups, budgetSeries, failureMatrix, failureTotals, lengthSignal, FORMAT_KEYS, INFRA_KEYS, type BudgetPoint, type BudgetSeries } from '../diagnoseAnalysis';
 import { capabilityLabel } from '../utils';
 import { AppLink } from '../components/Shell';
 import { navigate } from '../router';
@@ -158,6 +158,7 @@ export function FailureModesPage() {
 function FailureModesView({ scope }: { scope: ComparisonScope }) {
   const models = useMemo(() => [...scope.decision.model_summaries].sort((a, b) => (b.overall_quality_score ?? -1) - (a.overall_quality_score ?? -1)), [scope]);
   const rows = useMemo(() => failureMatrix(scope, models), [scope, models]);
+  const lengths = useMemo(() => lengthSignal(scope, models), [scope, models]);
   const totals = useMemo(() => failureTotals(rows), [rows]);
   const [focus, setFocus] = useState<string>('all');
   const caps = Object.keys(scope.expected_cases);
@@ -206,5 +207,26 @@ function FailureModesView({ scope }: { scope: ComparisonScope }) {
       <div className="ins-legend">{CATEGORIES.filter(([k]) => k !== 'correct').map(([k, n, c]) => <span key={k}><i style={{ background: c }} />{n}</span>)}</div>
       <p className="ins-footnote">Categories are mutually exclusive and come from recorded evaluation validity and typed inference errors. <AlertTriangle size={11} /> Diagnostic accuracy counts every invalid response as a failure; it is not the official score. <AppLink href="/reliability">Reliability & Efficiency <ArrowUpRight size={11} /></AppLink></p>
     </Panel>
+    {lengths.length > 0 && <LengthPanel scope={scope} rows={lengths} />}
   </div>;
+}
+
+function LengthPanel({ scope, rows }: { scope: ComparisonScope; rows: ReturnType<typeof lengthSignal> }) {
+  const caps = Object.keys(scope.expected_cases).filter(c => rows.some(r => r.cells.some(x => x.cap === c)));
+  const cells = rows.flatMap(r => r.cells.map(c => ({ r, c })));
+  const longer = cells.filter(x => x.c.ratio >= 1.3), shorter = cells.filter(x => x.c.ratio <= 1 / 1.3);
+  const worst = [...cells].sort((a, b) => b.c.ratio - a.c.ratio)[0];
+  const tone = (ratio: number) => ratio >= 1.3 ? `rgba(192,96,58,${Math.min(0.55, 0.12 + (ratio - 1.3) * 0.15)})` : ratio <= 1 / 1.3 ? `rgba(55,118,160,${Math.min(0.5, 0.12 + (1 / ratio - 1.3) * 0.15)})` : undefined;
+  return <Panel title="Do wrong answers run longer?" description="Median output tokens of wrong answers ÷ correct answers, per capability (≥ 5 of each). Above 1 (warm): wrong answers are longer — overthinking or looping, so output length is a warning signal. Below 1 (cool): wrong answers are shorter — the model stops thinking too early.">
+    <section className="dg-findings"><Lightbulb size={16} /><ul>
+      <li>In <b>{longer.length}</b> of {cells.length} configuration × capability pairs wrong answers are at least 1.3× longer than correct ones{shorter.length ? <>; in <b>{shorter.length}</b> they are clearly shorter</> : ''}.</li>
+      {worst && worst.c.ratio >= 1.3 && <li>Strongest signal: <AppLink href={errorsHref(worst.r.model, worst.c.cap, 'wrong_answer')}><b>{configurationShortLabel(worst.r.model)}</b> on {capLabel(worst.c.cap)}</AppLink> — wrong answers use a median of {format(worst.c.medianWrong, 0)} tokens vs {format(worst.c.medianCorrect, 0)} when correct ({format(worst.c.ratio, 1)}×). A length cap or early stop could save time without losing correct answers.</li>}
+    </ul></section>
+    <div className="ins-table-scroll"><table className="ins-table dg-matrix"><thead><tr><th>Configuration</th>{caps.map(c => <th key={c}>{capLabel(c)}</th>)}<th>Overall</th></tr></thead><tbody>
+      {rows.map(r => <tr key={r.model.model_signature}><td><ModelName m={r.model} short={configurationShortLabel(r.model)} /></td>
+        {caps.map(c => { const x = r.cells.find(y => y.cap === c); return x ? <td key={c} className="dg-cell" style={{ background: tone(x.ratio) }}><AppLink href={errorsHref(r.model, c, 'wrong_answer')} title={`Wrong: median ${format(x.medianWrong, 0)} tokens (${x.wrong}) · correct: ${format(x.medianCorrect, 0)} tokens (${x.correct})`}><b>{format(x.ratio, 2)}×</b><small>{format(x.medianWrong, 0)} vs {format(x.medianCorrect, 0)}</small></AppLink></td> : <td key={c} className="ins-muted">—</td>; })}
+        <td className="dg-cell" style={{ background: r.ratio != null ? tone(r.ratio) : undefined }}><span className="dg-plain"><b>{format(r.ratio, 2)}×</b></span></td></tr>)}
+    </tbody></table></div>
+    <p className="ins-footnote">— = fewer than 5 wrong or correct answers with a recorded token count. Overall = geometric mean across capabilities. Token counts include any thinking trace; tokenizers differ across families, so compare ratios, not raw counts.</p>
+  </Panel>;
 }
