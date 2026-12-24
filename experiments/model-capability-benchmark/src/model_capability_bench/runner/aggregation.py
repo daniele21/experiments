@@ -228,6 +228,8 @@ def reduce_metric(
         )
 
     values = _numeric(raw_values)
+    if metric.options.get("require_complete") and len(values) != len(evidence):
+        return None
     if reducer == "mean" or reducer == "brier":
         return None if not values else sum(values) / len(values)
     if reducer == "sum":

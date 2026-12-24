@@ -1,0 +1,32 @@
+name: MCB coding companion validation
+on:
+  pull_request:
+    paths:
+      - "experiments/model-capability-benchmark/**"
+      - "packages/benchmark-core/**"
+      - ".github/workflows/mcb-coding-companion.yml"
+  workflow_dispatch:
+jobs:
+  coding-companion:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: experiments/model-capability-benchmark
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install uv and dependencies
+        run: |
+          python -m pip install uv
+          uv sync --frozen --extra dev
+      - name: Prepare checksum-verified public corpus
+        run: uv run --frozen python -m model_capability_bench.coding.prepare
+      - name: Offline coding and Advanced regression tests
+        run: uv run --frozen pytest tests/test_coding_companion.py tests/test_advanced_suite.py tests/test_comparison_scope.py
+      - name: Pull pinned sandbox image
+        run: docker pull python@sha256:2199a62885a12290dc9c5be3ca0681d367576ab7bf037da120e564723292a2f0
+      - name: Validate reference solutions in isolated containers (no inference or judge)
+        run: uv run --frozen python -m model_capability_bench.coding.validate

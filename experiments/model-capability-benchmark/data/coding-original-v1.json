@@ -1,0 +1,1633 @@
+{
+  "cases": [
+    {
+      "sample_id": "mcb-window",
+      "input": {
+        "problem": "solve(values, size) returns all contiguous window sums, including the final window. Invalid sizes (<=0 or >len) return []. Do not mutate values.\n\nRepair this implementation without changing its public signature:\ndef solve(values,size):\n    return [sum(values[i:i+size]) for i in range(len(values)-size)]",
+        "format": "function",
+        "entry_point": "solve"
+      },
+      "expected": {
+        "mode": "function",
+        "entry_point": "solve",
+        "reference": "def solve(values,size):\n    if not 0<size<=len(values): return []\n    return [sum(values[i:i+size]) for i in range(len(values)-size+1)]",
+        "tests": [
+          {
+            "args": [
+              [
+                1,
+                2,
+                3
+              ],
+              2
+            ],
+            "expected": [
+              3,
+              5
+            ]
+          },
+          {
+            "args": [
+              [
+                4
+              ],
+              1
+            ],
+            "expected": [
+              4
+            ]
+          },
+          {
+            "args": [
+              [],
+              1
+            ],
+            "expected": []
+          },
+          {
+            "args": [
+              [
+                1,
+                2
+              ],
+              0
+            ],
+            "expected": []
+          }
+        ],
+        "atol": 0
+      },
+      "metadata": {
+        "source": "MCB Original",
+        "source_id": "window",
+        "family": "bug-fixing",
+        "difficulty": "medium",
+        "challenge_type": "bug-fixing"
+      }
+    },
+    {
+      "sample_id": "mcb-last-event",
+      "input": {
+        "problem": "solve(events) takes lists [id,value]. Keep the last value for each id; return [id,value] pairs sorted by id.\n\nRepair this implementation without changing its public signature:\ndef solve(events):\n    d={}\n    for k,v in events: d.setdefault(k,v)\n    return list(d.items())",
+        "format": "function",
+        "entry_point": "solve"
+      },
+      "expected": {
+        "mode": "function",
+        "entry_point": "solve",
+        "reference": "def solve(events):\n    return [[k,v] for k,v in sorted(dict(events).items())]",
+        "tests": [
+          {
+            "args": [
+              [
+                [
+                  "b",
+                  1
+                ],
+                [
+                  "a",
+                  2
+                ],
+                [
+                  "b",
+                  3
+                ]
+              ]
+            ],
+            "expected": [
+              [
+                "a",
+                2
+              ],
+              [
+                "b",
+                3
+              ]
+            ]
+          },
+          {
+            "args": [
+              []
+            ],
+            "expected": []
+          },
+          {
+            "args": [
+              [
+                [
+                  "a",
+                  0
+                ],
+                [
+                  "a",
+                  -1
+                ]
+              ]
+            ],
+            "expected": [
+              [
+                "a",
+                -1
+              ]
+            ]
+          }
+        ],
+        "atol": 0
+      },
+      "metadata": {
+        "source": "MCB Original",
+        "source_id": "last-event",
+        "family": "bug-fixing",
+        "difficulty": "medium",
+        "challenge_type": "bug-fixing"
+      }
+    },
+    {
+      "sample_id": "mcb-csv-total",
+      "input": {
+        "problem": "solve(text) receives CSV with header category,amount. Amount is an integer; ignore blank amounts. Return category totals. Quoted categories and commas must parse correctly.\n\nRepair this implementation without changing its public signature:\ndef solve(text):\n    totals={}\n    for line in text.splitlines()[1:]:\n        key,amount=line.split(',')\n        totals[key]=totals.get(key,0)+int(amount)\n    return totals",
+        "format": "function",
+        "entry_point": "solve"
+      },
+      "expected": {
+        "mode": "function",
+        "entry_point": "solve",
+        "reference": "import csv,io\ndef solve(text):\n    totals={}\n    for row in csv.DictReader(io.StringIO(text)):\n        if row['amount']!='':\n            key=row['category']; totals[key]=totals.get(key,0)+int(row['amount'])\n    return totals",
+        "tests": [
+          {
+            "args": [
+              "category,amount\n\"a,b\",3\n\"a,b\",2\nx,\n"
+            ],
+            "expected": {
+              "a,b": 5
+            }
+          },
+          {
+            "args": [
+              "category,amount\na,-2\na,2\n"
+            ],
+            "expected": {
+              "a": 0
+            }
+          },
+          {
+            "args": [
+              "category,amount\n"
+            ],
+            "expected": {}
+          }
+        ],
+        "atol": 0
+      },
+      "metadata": {
+        "source": "MCB Original",
+        "source_id": "csv-total",
+        "family": "bug-fixing",
+        "difficulty": "medium",
+        "challenge_type": "bug-fixing"
+      }
+    },
+    {
+      "sample_id": "mcb-batch",
+      "input": {
+        "problem": "solve(items, size) splits items into consecutive batches of at most size, preserving order and including the last partial batch. Return [] when size<=0.\n\nRepair this implementation without changing its public signature:\ndef solve(items,size):\n    return [items[i:i+size] for i in range(0,len(items)-size+1,size)]",
+        "format": "function",
+        "entry_point": "solve"
+      },
+      "expected": {
+        "mode": "function",
+        "entry_point": "solve",
+        "reference": "def solve(items,size):\n    return [items[i:i+size] for i in range(0,len(items),size)] if size>0 else []",
+        "tests": [
+          {
+            "args": [
+              [
+                1,
+                2,
+                3,
+                4,
+                5
+              ],
+              2
+            ],
+            "expected": [
+              [
+                1,
+                2
+              ],
+              [
+                3,
+                4
+              ],
+              [
+                5
+              ]
+            ]
+          },
+          {
+            "args": [
+              [],
+              3
+            ],
+            "expected": []
+          },
+          {
+            "args": [
+              [
+                1
+              ],
+              0
+            ],
+            "expected": []
+          },
+          {
+            "args": [
+              [
+                1,
+                2
+              ],
+              3
+            ],
+            "expected": [
+              [
+                1,
+                2
+              ]
+            ]
+          }
+        ],
+        "atol": 0
+      },
+      "metadata": {
+        "source": "MCB Original",
+        "source_id": "batch",
+        "family": "bug-fixing",
+        "difficulty": "medium",
+        "challenge_type": "bug-fixing"
+      }
+    },
+    {
+      "sample_id": "mcb-top-k",
+      "input": {
+        "problem": "solve(values,k) returns up to k distinct strings ordered by descending frequency then ascending string; k<=0 returns [].\n\nRepair this implementation without changing its public signature:\nfrom collections import Counter\ndef solve(values,k):\n    return [s for s,_ in Counter(values).most_common(k)]",
+        "format": "function",
+        "entry_point": "solve"
+      },
+      "expected": {
+        "mode": "function",
+        "entry_point": "solve",
+        "reference": "from collections import Counter\ndef solve(values,k):\n    counts=Counter(values)\n    return sorted(counts,key=lambda s:(-counts[s],s))[:max(0,k)]",
+        "tests": [
+          {
+            "args": [
+              [
+                "z",
+                "a",
+                "z",
+                "a",
+                "c"
+              ],
+              2
+            ],
+            "expected": [
+              "a",
+              "z"
+            ]
+          },
+          {
+            "args": [
+              [
+                "b",
+                "a"
+              ],
+              5
+            ],
+            "expected": [
+              "a",
+              "b"
+            ]
+          },
+          {
+            "args": [
+              [
+                "x"
+              ],
+              0
+            ],
+            "expected": []
+          },
+          {
+            "args": [
+              [],
+              2
+            ],
+            "expected": []
+          }
+        ],
+        "atol": 0
+      },
+      "metadata": {
+        "source": "MCB Original",
+        "source_id": "top-k",
+        "family": "bug-fixing",
+        "difficulty": "medium",
+        "challenge_type": "bug-fixing"
+      }
+    },
+    {
+      "sample_id": "mcb-interval-union",
+      "input": {
+        "problem": "solve(intervals) merges overlapping or touching integer closed intervals [start,end], sorted by start; normalized endpoints with start<=end are guaranteed. Return sorted merged intervals, without mutating input.\n\nRepair this implementation without changing its public signature:\ndef solve(intervals):\n    out=[]\n    for a,b in sorted(intervals):\n        if out and a<out[-1][1]: out[-1][1]=b\n        else: out.append([a,b])\n    return out",
+        "format": "function",
+        "entry_point": "solve"
+      },
+      "expected": {
+        "mode": "function",
+        "entry_point": "solve",
+        "reference": "def solve(intervals):\n    out=[]\n    for a,b in sorted(intervals):\n        if out and a<=out[-1][1]: out[-1][1]=max(out[-1][1],b)\n        else: out.append([a,b])\n    return out",
+        "tests": [
+          {
+            "args": [
+              [
+                [
+                  5,
+                  8
+                ],
+                [
+                  1,
+                  3
+                ],
+                [
+                  3,
+                  6
+                ],
+                [
+                  9,
+                  10
+                ]
+              ]
+            ],
+            "expected": [
+              [
+                1,
+                8
+              ],
+              [
+                9,
+                10
+              ]
+            ]
+          },
+          {
+            "args": [
+              [
+                [
+                  1,
+                  10
+                ],
+                [
+                  2,
+                  4
+                ],
+                [
+                  10,
+                  12
+                ]
+              ]
+            ],
+            "expected": [
+              [
+                1,
+                12
+              ]
+            ]
+          },
+          {
+            "args": [
+              []
+            ],
+            "expected": []
+          },
+          {
+            "args": [
+              [
+                [
+                  1,
+                  1
+                ],
+                [
+                  2,
+                  2
+                ]
+              ]
+            ],
+            "expected": [
+              [
+                1,
+                1
+              ],
+              [
+                2,
+                2
+              ]
+            ]
+          }
+        ],
+        "atol": 0
+      },
+      "metadata": {
+        "source": "MCB Original",
+        "source_id": "interval-union",
+        "family": "bug-fixing",
+        "difficulty": "hard",
+        "challenge_type": "bug-fixing"
+      }
+    },
+    {
+      "sample_id": "mcb-dependency-order",
+      "input": {
+        "problem": "solve(graph) maps a task to prerequisites. Return a lexicographically smallest valid topological order including prerequisite-only nodes, or [] on a cycle.\n\nRepair this implementation without changing its public signature:\ndef solve(graph):\n    return sorted(graph)",
+        "format": "function",
+        "entry_point": "solve"
+      },
+      "expected": {
+        "mode": "function",
+        "entry_point": "solve",
+        "reference": "def solve(graph):\n    todo={k:set(v) for k,v in graph.items()}\n    for v in graph.values():\n        for n in v: todo.setdefault(n,set())\n    out=[]\n    while todo:\n        ready=sorted(k for k,v in todo.items() if not v)\n        if not ready:return []\n        n=ready[0]; out.append(n); del todo[n]\n        for v in todo.values(): v.discard(n)\n    return out",
+        "tests": [
+          {
+            "args": [
+              {
+                "b": [
+                  "a"
+                ],
+                "c": [
+                  "a"
+                ]
+              }
+            ],
+            "expected": [
+              "a",
+              "b",
+              "c"
+            ]
+          },
+          {
+            "args": [
+              {
+                "a": [
+                  "b"
+                ],
+                "b": [
+                  "a"
+                ]
+              }
+            ],
+            "expected": []
+          },
+          {
+            "args": [
+              {
+                "a": [
+                  "z"
+                ],
+                "b": []
+              }
+            ],
+            "expected": [
+              "b",
+              "z",
+              "a"
+            ]
+          },
+          {
+            "args": [
+              {
+                "x": []
+              }
+            ],
+            "expected": [
+              "x"
+            ]
+          }
+        ],
+        "atol": 0
+      },
+      "metadata": {
+        "source": "MCB Original",
+        "source_id": "dependency-order",
+        "family": "bug-fixing",
+        "difficulty": "hard",
+        "challenge_type": "bug-fixing"
+      }
+    },
+    {
+      "sample_id": "mcb-retry-schedule",
+      "input": {
+        "problem": "solve(delays,limit) returns cumulative retry times not exceeding limit; skip negative delays, allow zero; stop once a valid cumulative time exceeds the limit.\n\nRepair this implementation without changing its public signature:\ndef solve(delays,limit):\n    return [d for d in delays if 0<=d<=limit]",
+        "format": "function",
+        "entry_point": "solve"
+      },
+      "expected": {
+        "mode": "function",
+        "entry_point": "solve",
+        "reference": "def solve(delays,limit):\n    out=[]; elapsed=0\n    for d in delays:\n        if d<0: continue\n        elapsed+=d\n        if elapsed>limit:break\n        out.append(elapsed)\n    return out",
+        "tests": [
+          {
+            "args": [
+              [
+                3,
+                4,
+                8
+              ],
+              10
+            ],
+            "expected": [
+              3,
+              7
+            ]
+          },
+          {
+            "args": [
+              [
+                0,
+                -2,
+                2,
+                0
+              ],
+              2
+            ],
+            "expected": [
+              0,
+              2,
+              2
+            ]
+          },
+          {
+            "args": [
+              [
+                5,
+                1
+              ],
+              4
+            ],
+            "expected": []
+          },
+          {
+            "args": [
+              [],
+              0
+            ],
+            "expected": []
+          }
+        ],
+        "atol": 0
+      },
+      "metadata": {
+        "source": "MCB Original",
+        "source_id": "retry-schedule",
+        "family": "bug-fixing",
+        "difficulty": "hard",
+        "challenge_type": "bug-fixing"
+      }
+    },
+    {
+      "sample_id": "mcb-schema-merge",
+      "input": {
+        "problem": "solve(base,override) recursively merges dictionaries only where both values are dictionaries; override otherwise replaces (including null and lists). Return a new dictionary.\n\nRepair this implementation without changing its public signature:\ndef solve(base,override):\n    result=base.copy()\n    result.update({k:v for k,v in override.items() if v is not None})\n    return result",
+        "format": "function",
+        "entry_point": "solve"
+      },
+      "expected": {
+        "mode": "function",
+        "entry_point": "solve",
+        "reference": "from copy import deepcopy\ndef solve(base,override):\n    out=deepcopy(base)\n    for k,v in override.items():\n        out[k]=solve(out[k],v) if isinstance(out.get(k),dict) and isinstance(v,dict) else deepcopy(v)\n    return out",
+        "tests": [
+          {
+            "args": [
+              {
+                "a": {
+                  "x": 1,
+                  "y": 2
+                }
+              },
+              {
+                "a": {
+                  "x": 0
+                }
+              }
+            ],
+            "expected": {
+              "a": {
+                "x": 0,
+                "y": 2
+              }
+            }
+          },
+          {
+            "args": [
+              {
+                "a": [
+                  1
+                ],
+                "b": 1
+              },
+              {
+                "a": [
+                  2
+                ],
+                "b": null
+              }
+            ],
+            "expected": {
+              "a": [
+                2
+              ],
+              "b": null
+            }
+          },
+          {
+            "args": [
+              {},
+              {
+                "a": {}
+              }
+            ],
+            "expected": {
+              "a": {}
+            }
+          }
+        ],
+        "atol": 0
+      },
+      "metadata": {
+        "source": "MCB Original",
+        "source_id": "schema-merge",
+        "family": "bug-fixing",
+        "difficulty": "hard",
+        "challenge_type": "bug-fixing"
+      }
+    },
+    {
+      "sample_id": "mcb-session-expiry",
+      "input": {
+        "problem": "solve(events,ttl) takes increasing integer timestamps [time,user]. A new session starts if no previous event for that user or gap >= ttl. Return number of sessions per user.\n\nRepair this implementation without changing its public signature:\ndef solve(events,ttl):\n    last={}; count={}\n    for t,u in events:\n        if u not in last or t-last[u]>ttl:\n            count[u]=count.get(u,0)+1\n            last[u]=t\n    return count",
+        "format": "function",
+        "entry_point": "solve"
+      },
+      "expected": {
+        "mode": "function",
+        "entry_point": "solve",
+        "reference": "def solve(events,ttl):\n    last={}; count={}\n    for t,u in events:\n        if u not in last or t-last[u]>=ttl:count[u]=count.get(u,0)+1\n        last[u]=t\n    return count",
+        "tests": [
+          {
+            "args": [
+              [
+                [
+                  0,
+                  "a"
+                ],
+                [
+                  2,
+                  "b"
+                ],
+                [
+                  4,
+                  "a"
+                ],
+                [
+                  9,
+                  "a"
+                ]
+              ],
+              5
+            ],
+            "expected": {
+              "a": 2,
+              "b": 1
+            }
+          },
+          {
+            "args": [
+              [
+                [
+                  0,
+                  "a"
+                ],
+                [
+                  5,
+                  "a"
+                ],
+                [
+                  5,
+                  "b"
+                ]
+              ],
+              5
+            ],
+            "expected": {
+              "a": 2,
+              "b": 1
+            }
+          },
+          {
+            "args": [
+              [],
+              5
+            ],
+            "expected": {}
+          }
+        ],
+        "atol": 0
+      },
+      "metadata": {
+        "source": "MCB Original",
+        "source_id": "session-expiry",
+        "family": "bug-fixing",
+        "difficulty": "hard",
+        "challenge_type": "bug-fixing"
+      }
+    },
+    {
+      "sample_id": "mcb-ledger-idempotency",
+      "input": {
+        "problem": "solve(events) takes [event_id,account,delta] ordered events. Apply each unique event_id at most once (first occurrence wins); reject debits that would make balance negative, but their IDs remain consumed. Return balances for accounts that had an accepted event, including zero.\n\nRepair this implementation without changing its public signature:\ndef solve(events):\n    balance={}; seen=set()\n    for eid,a,d in events:\n        if eid not in seen and balance.get(a,0)+d>=0:\n            balance[a]=balance.get(a,0)+d\n            seen.add(eid)\n    return balance",
+        "format": "function",
+        "entry_point": "solve"
+      },
+      "expected": {
+        "mode": "function",
+        "entry_point": "solve",
+        "reference": "def solve(events):\n    balances={}; seen=set()\n    for eid,account,delta in events:\n        if eid in seen:continue\n        seen.add(eid); new=balances.get(account,0)+delta\n        if new>=0: balances[account]=new\n    return balances",
+        "tests": [
+          {
+            "args": [
+              [
+                [
+                  "1",
+                  "a",
+                  5
+                ],
+                [
+                  "2",
+                  "a",
+                  -7
+                ],
+                [
+                  "2",
+                  "a",
+                  4
+                ],
+                [
+                  "3",
+                  "a",
+                  -5
+                ]
+              ]
+            ],
+            "expected": {
+              "a": 0
+            }
+          },
+          {
+            "args": [
+              [
+                [
+                  "x",
+                  "b",
+                  -1
+                ],
+                [
+                  "y",
+                  "b",
+                  2
+                ],
+                [
+                  "x",
+                  "a",
+                  10
+                ]
+              ]
+            ],
+            "expected": {
+              "b": 2
+            }
+          },
+          {
+            "args": [
+              []
+            ],
+            "expected": {}
+          }
+        ],
+        "atol": 0
+      },
+      "metadata": {
+        "source": "MCB Original",
+        "source_id": "ledger-idempotency",
+        "family": "bug-fixing",
+        "difficulty": "challenge",
+        "challenge_type": "bug-fixing"
+      }
+    },
+    {
+      "sample_id": "mcb-reservation",
+      "input": {
+        "problem": "solve(capacity, events) takes [time, action, id, amount] in order; reserve only positive amount and only if id not active and capacity permits. cancel ignores amount and releases reservation if active. Return [used,sorted_active_ids]. Rejected IDs may be retried.\n\nRepair this implementation without changing its public signature:\ndef solve(capacity,events):\n    active={}; used=0\n    for _,action,i,n in events:\n        if action=='reserve' and used+n<=capacity:\n            active[i]=n; used+=n\n        elif action=='cancel' and i in active:\n            used-=n; del active[i]\n    return [used,sorted(active)]",
+        "format": "function",
+        "entry_point": "solve"
+      },
+      "expected": {
+        "mode": "function",
+        "entry_point": "solve",
+        "reference": "def solve(capacity,events):\n    active={}; used=0\n    for _,action,i,n in events:\n        if action=='reserve' and i not in active and 0<n<=capacity-used:\n            active[i]=n; used+=n\n        elif action=='cancel' and i in active:used-=active.pop(i)\n    return [used,sorted(active)]",
+        "tests": [
+          {
+            "args": [
+              5,
+              [
+                [
+                  0,
+                  "reserve",
+                  "a",
+                  4
+                ],
+                [
+                  1,
+                  "reserve",
+                  "b",
+                  2
+                ],
+                [
+                  2,
+                  "cancel",
+                  "a",
+                  99
+                ],
+                [
+                  3,
+                  "reserve",
+                  "b",
+                  2
+                ]
+              ]
+            ],
+            "expected": [
+              2,
+              [
+                "b"
+              ]
+            ]
+          },
+          {
+            "args": [
+              3,
+              [
+                [
+                  0,
+                  "reserve",
+                  "a",
+                  2
+                ],
+                [
+                  1,
+                  "reserve",
+                  "a",
+                  1
+                ],
+                [
+                  2,
+                  "reserve",
+                  "b",
+                  -1
+                ],
+                [
+                  3,
+                  "cancel",
+                  "x",
+                  0
+                ]
+              ]
+            ],
+            "expected": [
+              2,
+              [
+                "a"
+              ]
+            ]
+          },
+          {
+            "args": [
+              0,
+              []
+            ],
+            "expected": [
+              0,
+              []
+            ]
+          }
+        ],
+        "atol": 0
+      },
+      "metadata": {
+        "source": "MCB Original",
+        "source_id": "reservation",
+        "family": "bug-fixing",
+        "difficulty": "challenge",
+        "challenge_type": "bug-fixing"
+      }
+    },
+    {
+      "sample_id": "mcb-permissions",
+      "input": {
+        "problem": "solve(roles, user_roles, resource) computes effective access. Each role has inherits (list of role names), allow and deny lists of resources. Traverse transitive inheritance (cycles safe, missing roles ignored). Any deny of resource or \"*\" wins; otherwise allow matching resource or \"*\".\n\nRepair this implementation without changing its public signature:\ndef solve(roles,user_roles,resource):\n    for name in user_roles:\n        r=roles.get(name,{})\n        if resource in r.get('allow',[]):return True\n    return False",
+        "format": "function",
+        "entry_point": "solve"
+      },
+      "expected": {
+        "mode": "function",
+        "entry_point": "solve",
+        "reference": "def solve(roles,user_roles,resource):\n    stack=list(user_roles); seen=set(); allow=False; deny=False\n    while stack:\n        key=stack.pop()\n        if key in seen:continue\n        seen.add(key); role=roles.get(key,{})\n        stack.extend(role.get('inherits',[]))\n        allow|=any(x in (resource,'*') for x in role.get('allow',[]))\n        deny|=any(x in (resource,'*') for x in role.get('deny',[]))\n    return allow and not deny",
+        "tests": [
+          {
+            "args": [
+              {
+                "a": {
+                  "inherits": [
+                    "b"
+                  ],
+                  "allow": [
+                    "x"
+                  ]
+                },
+                "b": {
+                  "deny": [
+                    "x"
+                  ],
+                  "inherits": [
+                    "a"
+                  ]
+                }
+              },
+              [
+                "a"
+              ],
+              "x"
+            ],
+            "expected": false
+          },
+          {
+            "args": [
+              {
+                "a": {
+                  "inherits": [
+                    "missing",
+                    "b"
+                  ]
+                },
+                "b": {
+                  "allow": [
+                    "*"
+                  ]
+                }
+              },
+              [
+                "a"
+              ],
+              "z"
+            ],
+            "expected": true
+          },
+          {
+            "args": [
+              {
+                "a": {
+                  "allow": [
+                    "x"
+                  ]
+                },
+                "b": {
+                  "deny": [
+                    "*"
+                  ]
+                }
+              },
+              [
+                "a",
+                "b"
+              ],
+              "x"
+            ],
+            "expected": false
+          },
+          {
+            "args": [
+              {},
+              [
+                "missing"
+              ],
+              "x"
+            ],
+            "expected": false
+          }
+        ],
+        "atol": 0
+      },
+      "metadata": {
+        "source": "MCB Original",
+        "source_id": "permissions",
+        "family": "bug-fixing",
+        "difficulty": "challenge",
+        "challenge_type": "bug-fixing"
+      }
+    },
+    {
+      "sample_id": "mcb-rate-limit",
+      "input": {
+        "problem": "solve(requests,limit,window) returns one bool per [timestamp,user] in nondecreasing order. Count only accepted requests per user in (t-window,t], accept if count < limit. Rejected requests do not extend window; timestamps may tie.\n\nRepair this implementation without changing its public signature:\nfrom collections import defaultdict\ndef solve(requests,limit,window):\n    history=defaultdict(list); out=[]\n    for t,u in requests:\n        history[u]=[x for x in history[u] if x>=t-window]\n        out.append(len(history[u])<limit)\n        history[u].append(t)\n    return out",
+        "format": "function",
+        "entry_point": "solve"
+      },
+      "expected": {
+        "mode": "function",
+        "entry_point": "solve",
+        "reference": "from collections import defaultdict,deque\ndef solve(requests,limit,window):\n    history=defaultdict(deque); out=[]\n    for t,u in requests:\n        q=history[u]\n        while q and q[0]<=t-window:q.popleft()\n        ok=len(q)<limit; out.append(ok)\n        if ok:q.append(t)\n    return out",
+        "tests": [
+          {
+            "args": [
+              [
+                [
+                  0,
+                  "a"
+                ],
+                [
+                  1,
+                  "a"
+                ],
+                [
+                  2,
+                  "a"
+                ],
+                [
+                  5,
+                  "a"
+                ],
+                [
+                  5,
+                  "b"
+                ]
+              ],
+              2,
+              5
+            ],
+            "expected": [
+              true,
+              true,
+              false,
+              true,
+              true
+            ]
+          },
+          {
+            "args": [
+              [
+                [
+                  0,
+                  "a"
+                ],
+                [
+                  0,
+                  "a"
+                ],
+                [
+                  4,
+                  "a"
+                ],
+                [
+                  5,
+                  "a"
+                ]
+              ],
+              1,
+              5
+            ],
+            "expected": [
+              true,
+              false,
+              false,
+              true
+            ]
+          },
+          {
+            "args": [
+              [
+                [
+                  0,
+                  "x"
+                ]
+              ],
+              0,
+              5
+            ],
+            "expected": [
+              false
+            ]
+          }
+        ],
+        "atol": 0
+      },
+      "metadata": {
+        "source": "MCB Original",
+        "source_id": "rate-limit",
+        "family": "bug-fixing",
+        "difficulty": "challenge",
+        "challenge_type": "bug-fixing"
+      }
+    },
+    {
+      "sample_id": "mcb-route-cost",
+      "input": {
+        "problem": "solve(edges,start,end) returns minimum directed route cost, nonnegative integer edge weights, or null if unreachable. Edges are [from,to,cost]; parallel edges allowed. start=end costs zero.\n\nRepair this implementation without changing its public signature:\nfrom collections import deque\ndef solve(edges,start,end):\n    q=deque([(start,0)]); seen={start}\n    while q:\n        node,c=q.popleft()\n        if node==end:return c\n        for a,b,w in edges:\n            if a==node and b not in seen:\n                seen.add(b);q.append((b,c+w))\n    return None",
+        "format": "function",
+        "entry_point": "solve"
+      },
+      "expected": {
+        "mode": "function",
+        "entry_point": "solve",
+        "reference": "import heapq\ndef solve(edges,start,end):\n    graph={}\n    for a,b,w in edges:graph.setdefault(a,[]).append((b,w))\n    q=[(0,start)]; seen=set()\n    while q:\n        d,node=heapq.heappop(q)\n        if node in seen:continue\n        if node==end:return d\n        seen.add(node)\n        for nxt,w in graph.get(node,[]):heapq.heappush(q,(d+w,nxt))\n    return None",
+        "tests": [
+          {
+            "args": [
+              [
+                [
+                  "a",
+                  "b",
+                  9
+                ],
+                [
+                  "a",
+                  "c",
+                  1
+                ],
+                [
+                  "c",
+                  "b",
+                  2
+                ],
+                [
+                  "b",
+                  "d",
+                  1
+                ]
+              ],
+              "a",
+              "d"
+            ],
+            "expected": 4
+          },
+          {
+            "args": [
+              [
+                [
+                  "a",
+                  "b",
+                  1
+                ],
+                [
+                  "a",
+                  "b",
+                  0
+                ]
+              ],
+              "a",
+              "b"
+            ],
+            "expected": 0
+          },
+          {
+            "args": [
+              [
+                [
+                  "a",
+                  "b",
+                  1
+                ]
+              ],
+              "b",
+              "a"
+            ],
+            "expected": null
+          },
+          {
+            "args": [
+              [],
+              "x",
+              "x"
+            ],
+            "expected": 0
+          }
+        ],
+        "atol": 0
+      },
+      "metadata": {
+        "source": "MCB Original",
+        "source_id": "route-cost",
+        "family": "bug-fixing",
+        "difficulty": "challenge",
+        "challenge_type": "bug-fixing"
+      }
+    },
+    {
+      "sample_id": "mcb-normalize-records",
+      "input": {
+        "problem": "solve(records) takes dictionaries with name and optional tags (list of strings, missing = []). Strip and lowercase name and tags, drop empty tags, unique sorted tags; preserve record order; return list of dictionaries with only name and tags.",
+        "format": "function",
+        "entry_point": "solve"
+      },
+      "expected": {
+        "mode": "function",
+        "entry_point": "solve",
+        "reference": "def solve(records):\n    return [{'name':r['name'].strip().lower(),'tags':sorted({t.strip().lower() for t in r.get('tags',[]) if t.strip()})} for r in records]",
+        "tests": [
+          {
+            "args": [
+              [
+                {
+                  "name": " AL ",
+                  "tags": [
+                    "B",
+                    "a",
+                    "b",
+                    " "
+                  ]
+                }
+              ]
+            ],
+            "expected": [
+              {
+                "name": "al",
+                "tags": [
+                  "a",
+                  "b"
+                ]
+              }
+            ]
+          },
+          {
+            "args": [
+              [
+                {
+                  "name": " X"
+                }
+              ]
+            ],
+            "expected": [
+              {
+                "name": "x",
+                "tags": []
+              }
+            ]
+          },
+          {
+            "args": [
+              []
+            ],
+            "expected": []
+          }
+        ],
+        "atol": 0
+      },
+      "metadata": {
+        "source": "MCB Original",
+        "source_id": "normalize-records",
+        "family": "practical-programming",
+        "difficulty": "medium",
+        "challenge_type": "practical-programming"
+      }
+    },
+    {
+      "sample_id": "mcb-reconcile",
+      "input": {
+        "problem": "solve(expected,observed) takes dicts mapping item id to integer cents. Return dict of nonzero observed-minus-expected deltas including missing IDs as zero.",
+        "format": "function",
+        "entry_point": "solve"
+      },
+      "expected": {
+        "mode": "function",
+        "entry_point": "solve",
+        "reference": "def solve(expected,observed):\n    return {k:d for k in expected.keys()|observed.keys() if (d:=observed.get(k,0)-expected.get(k,0))}",
+        "tests": [
+          {
+            "args": [
+              {
+                "a": 5,
+                "b": 4
+              },
+              {
+                "a": 5,
+                "c": 3
+              }
+            ],
+            "expected": {
+              "b": -4,
+              "c": 3
+            }
+          },
+          {
+            "args": [
+              {},
+              {}
+            ],
+            "expected": {}
+          },
+          {
+            "args": [
+              {
+                "a": 0
+              },
+              {
+                "a": 0
+              }
+            ],
+            "expected": {}
+          }
+        ],
+        "atol": 0
+      },
+      "metadata": {
+        "source": "MCB Original",
+        "source_id": "reconcile",
+        "family": "practical-programming",
+        "difficulty": "medium",
+        "challenge_type": "practical-programming"
+      }
+    },
+    {
+      "sample_id": "mcb-json-pointer",
+      "input": {
+        "problem": "solve(doc,path) resolves JSON Pointer RFC6901 subset: \"\" returns doc; \"/\"-separated tokens decode ~1 to slash and ~0 to tilde in that order; dict keys literal, list indexes are nonnegative decimal with no leading zero except 0. Invalid path or missing key/index returns null.",
+        "format": "function",
+        "entry_point": "solve"
+      },
+      "expected": {
+        "mode": "function",
+        "entry_point": "solve",
+        "reference": "import re\ndef solve(doc,path):\n    if path=='':return doc\n    if not path.startswith('/'):return None\n    for token in path[1:].split('/'):\n        if re.search(r'~(?![01])',token):return None\n        token=token.replace('~1','/').replace('~0','~')\n        if isinstance(doc,dict) and token in doc:doc=doc[token]\n        elif isinstance(doc,list) and re.fullmatch(r'0|[1-9][0-9]*',token) and int(token)<len(doc):doc=doc[int(token)]\n        else:return None\n    return doc",
+        "tests": [
+          {
+            "args": [
+              {
+                "a/b": {
+                  "~x": [
+                    4,
+                    5
+                  ]
+                }
+              },
+              "/a~1b/~0x/1"
+            ],
+            "expected": 5
+          },
+          {
+            "args": [
+              [
+                4,
+                5
+              ],
+              "/01"
+            ],
+            "expected": null
+          },
+          {
+            "args": [
+              {
+                "~1": "v"
+              },
+              "/~01"
+            ],
+            "expected": "v"
+          },
+          {
+            "args": [
+              {
+                "x": 1
+              },
+              ""
+            ],
+            "expected": {
+              "x": 1
+            }
+          },
+          {
+            "args": [
+              [],
+              "/0"
+            ],
+            "expected": null
+          }
+        ],
+        "atol": 0
+      },
+      "metadata": {
+        "source": "MCB Original",
+        "source_id": "json-pointer",
+        "family": "practical-programming",
+        "difficulty": "hard",
+        "challenge_type": "practical-programming"
+      }
+    },
+    {
+      "sample_id": "mcb-allocate-cents",
+      "input": {
+        "problem": "solve(total,weights) allocates nonnegative integer cents across positive integer weights. Floor each proportional share; distribute remaining cents by descending fractional remainder, tie by original index. Empty weights return []. Use exact integer arithmetic.",
+        "format": "function",
+        "entry_point": "solve"
+      },
+      "expected": {
+        "mode": "function",
+        "entry_point": "solve",
+        "reference": "def solve(total,weights):\n    if not weights:return []\n    w=sum(weights); out=[total*x//w for x in weights]\n    order=sorted(range(len(weights)),key=lambda i:(-(total*weights[i]%w),i))\n    for i in order[:total-sum(out)]:out[i]+=1\n    return out",
+        "tests": [
+          {
+            "args": [
+              10,
+              [
+                1,
+                1,
+                1
+              ]
+            ],
+            "expected": [
+              4,
+              3,
+              3
+            ]
+          },
+          {
+            "args": [
+              2,
+              [
+                1,
+                2,
+                3
+              ]
+            ],
+            "expected": [
+              0,
+              1,
+              1
+            ]
+          },
+          {
+            "args": [
+              0,
+              [
+                4,
+                3
+              ]
+            ],
+            "expected": [
+              0,
+              0
+            ]
+          },
+          {
+            "args": [
+              7,
+              []
+            ],
+            "expected": []
+          },
+          {
+            "args": [
+              10000000000000001,
+              [
+                1,
+                1
+              ]
+            ],
+            "expected": [
+              5000000000000001,
+              5000000000000000
+            ]
+          }
+        ],
+        "atol": 0
+      },
+      "metadata": {
+        "source": "MCB Original",
+        "source_id": "allocate-cents",
+        "family": "practical-programming",
+        "difficulty": "challenge",
+        "challenge_type": "practical-programming"
+      }
+    },
+    {
+      "sample_id": "mcb-inventory-priority",
+      "input": {
+        "problem": "solve(stock,orders) receives stock dict sku->nonnegative count and orders [id,priority,{sku:positive quantity}]. Process descending priority, stable input on ties. Fulfill all-or-nothing; failed orders do not reduce stock. Return [fulfilled_ids,remaining_stock]. IDs unique.",
+        "format": "function",
+        "entry_point": "solve"
+      },
+      "expected": {
+        "mode": "function",
+        "entry_point": "solve",
+        "reference": "def solve(stock,orders):\n    remaining=dict(stock); fulfilled=[]\n    for oid,_,items in sorted(orders,key=lambda row:-row[1]):\n        if all(remaining.get(k,0)>=v for k,v in items.items()):\n            fulfilled.append(oid)\n            for k,v in items.items():remaining[k]-=v\n    return [fulfilled,remaining]",
+        "tests": [
+          {
+            "args": [
+              {
+                "x": 3,
+                "y": 1
+              },
+              [
+                [
+                  "a",
+                  1,
+                  {
+                    "x": 2
+                  }
+                ],
+                [
+                  "b",
+                  2,
+                  {
+                    "x": 2,
+                    "y": 1
+                  }
+                ],
+                [
+                  "c",
+                  1,
+                  {
+                    "x": 1
+                  }
+                ]
+              ]
+            ],
+            "expected": [
+              [
+                "b",
+                "c"
+              ],
+              {
+                "x": 0,
+                "y": 0
+              }
+            ]
+          },
+          {
+            "args": [
+              {
+                "x": 1
+              },
+              [
+                [
+                  "a",
+                  1,
+                  {
+                    "x": 1,
+                    "missing": 1
+                  }
+                ],
+                [
+                  "b",
+                  1,
+                  {
+                    "x": 1
+                  }
+                ]
+              ]
+            ],
+            "expected": [
+              [
+                "b"
+              ],
+              {
+                "x": 0
+              }
+            ]
+          },
+          {
+            "args": [
+              {},
+              []
+            ],
+            "expected": [
+              [],
+              {}
+            ]
+          }
+        ],
+        "atol": 0
+      },
+      "metadata": {
+        "source": "MCB Original",
+        "source_id": "inventory-priority",
+        "family": "practical-programming",
+        "difficulty": "challenge",
+        "challenge_type": "practical-programming"
+      }
+    }
+  ]
+}

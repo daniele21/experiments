@@ -1,0 +1,15 @@
+datasets:
+  advanced-coding-v1:
+    version: '1'
+    adapter: coding-prepared
+    source: EvalPlus + LiveCodeBench + BigCodeBench + repository-authored
+    revision: v1
+    split: frozen-mcb-slice
+    license: mixed; see data/coding-sources-v1.json
+    sample_schema_version: '1'
+    cache_mode: repository
+    options:
+      path: data/cache/advanced-coding-v1.json
+      manifest_path: data/coding-sources-v1.json
+      human_reviewed: false
+      difficulty_labels: authored-provisional

@@ -1,4 +1,4 @@
-import { Activity, BarChart3, Boxes, BookOpen, GitCompareArrows, Layers3, TrendingUp, ScanSearch, FileBarChart2, Bug, Database, ShieldAlert, BrainCircuit, Compass } from 'lucide-react';
+import { Activity, BarChart3, Boxes, BookOpen, GitCompareArrows, Layers3, TrendingUp, ScanSearch, FileBarChart2, Bug, Database, ShieldAlert, BrainCircuit, Compass, Code2 } from 'lucide-react';
 import { SuiteSelector } from '../InsightScope';
 import type { CSSProperties, ReactNode } from 'react';
 import { overview } from '../data';
@@ -71,6 +71,7 @@ export function Shell({ children }: { children: ReactNode }) {
     ['/overview', TrendingUp, 'Model Landscape'],
     ['/advisor', Compass, 'Model Advisor'],
     ['/compare', GitCompareArrows, 'Model Comparison'],
+    ['/coding', Code2, 'Coding Capability'],
     ['/by-dataset', Database, 'Results by Dataset'],
     ['/errors', Bug, 'Error Analysis'],
     ['/failures', ShieldAlert, 'Failure Modes'],

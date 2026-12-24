@@ -30,12 +30,15 @@ CONFIG_FILES = (
 )
 
 
-def _config_checksums(root: Path, *, advanced: bool = False) -> dict[str, str]:
+def _config_checksums(root: Path, *, advanced: bool = False, coding: bool = False) -> dict[str, str]:
     checksums: dict[str, str] = {}
-    files = CONFIG_FILES if not advanced else tuple(
-        name.replace(".yaml", "-advanced.yaml") if name in {"tasks.yaml", "datasets.yaml", "profiles.yaml", "suite.yaml"} else name
+    suffix = "-coding" if coding else "-advanced" if advanced else ""
+    files = CONFIG_FILES if not suffix else tuple(
+        name.replace(".yaml", f"{suffix}.yaml") if name in {"tasks.yaml", "datasets.yaml", "profiles.yaml", "suite.yaml"} else name
         for name in CONFIG_FILES
     )
+    if coding:
+        files += ("data/coding-sources-v1.json", "data/coding-original-v1.json")
     for name in files:
         path = root / name
         if path.is_file():
@@ -205,7 +208,7 @@ def write_run_artifacts(
         },
         "capabilities": selected_capabilities,
         "signatures": signatures,
-        "config_checksums": _config_checksums(suite.root, advanced=suite.suite.suite_id == "capability-advanced"),
+        "config_checksums": _config_checksums(suite.root, advanced=suite.suite.suite_id == "capability-advanced", coding=suite.suite.suite_id == "capability-advanced-coding"),
         "evidence": {
             "state": "state.jsonl",
             "raw": "raw.jsonl",

@@ -3,6 +3,7 @@ import { capabilityPayloads } from './data';
 import { usePathname } from './router';
 import { Shell } from './components/Shell';
 import { DatasetCatalogPage } from './components/DatasetGuide';
+import { CodingPage } from './pages/CodingPage';
 import { MethodologyPage } from './pages/MethodologyPage';
 import { InsightScopeProvider } from './InsightScope';
 import { InsightsPage } from './pages/InsightsPages';
@@ -56,6 +57,8 @@ export function App() {
     page = <InsightsPage view="reliability" />;
   } else if (pathname === '/intelligence') {
     page = <InsightsPage view="intelligence" />;
+  } else if (pathname === '/coding') {
+    page = <CodingPage />;
   } else if (pathname === '/benchmarks') {
     page = <MethodologyPage />;
   } else if (pathname === '/executive') {

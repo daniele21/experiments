@@ -30,4 +30,8 @@ def build_dataset_plugins() -> DatasetPluginRegistry:
 
 def build_dataset_registry(catalog_path: str | Path) -> DatasetRegistry:
     specs = load_dataset_specs(Path(catalog_path))
-    return DatasetRegistry.from_specs(specs, build_dataset_plugins())
+    plugins = build_dataset_plugins()
+    if Path(catalog_path).name == "datasets-coding.yaml":
+        from model_capability_bench.coding.dataset import PreparedCodingDataset
+        plugins.register("coding-prepared", PreparedCodingDataset)
+    return DatasetRegistry.from_specs(specs, plugins)

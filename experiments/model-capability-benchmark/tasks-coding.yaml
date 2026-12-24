@@ -1,0 +1,32 @@
+tasks:
+  coding:
+    version: '1'
+    plugin: coding
+    evaluator: isolated-functional-and-static
+    evaluator_version: '2'
+    compatible_datasets:
+    - advanced-coding-v1
+    required_capabilities:
+      text_input: true
+    prompt:
+      id: coding-json-code-v1
+      version: '1'
+    metrics:
+    - name: pass_at_1
+      primary: true
+    - name: test_pass_rate
+    - name: syntax_valid
+    - name: runtime_error
+    - name: timeout
+    - name: cyclomatic_complexity
+    - name: code_lines
+    - name: static_risk_count
+    options:
+      instruction: Solve the programming task in Python 3.12 using only the standard
+        library. Return exactly one JSON object with the string field code containing
+        the complete, executable source (no prose, no Markdown). Follow the required
+        function signature or stdin/stdout contract. Do not write tests or access
+        the network.
+      sandbox_image: python@sha256:2199a62885a12290dc9c5be3ca0681d367576ab7bf037da120e564723292a2f0
+      sandbox_timeout_seconds: 60
+      review_mode: deferred

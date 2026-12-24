@@ -5,6 +5,8 @@ from pathlib import Path
 from typing import Any
 
 from model_capability_bench.analytics.advanced_configurations import reviewed_advanced_rows
+from model_capability_bench.analytics.coding_insights import CAPABILITY as CODING_CAPABILITY
+from model_capability_bench.analytics.coding_insights import build_coding_insights
 from model_capability_bench.analytics.comparison_scope import (
     ADVANCED_SIGNATURES,
     build_comparison_scope,
@@ -174,7 +176,9 @@ def export_dashboard_data(
                 }
 
         core_cells = [r for r in current if not r["capability_id"].startswith("advanced-")]
-        advanced_cells = [r for r in current if r["capability_id"].startswith("advanced-")]
+        advanced_cells = [r for r in current if r["capability_id"].startswith("advanced-") and r["capability_id"] != CODING_CAPABILITY]
+        coding_cells = [r for r in current if r["capability_id"] == CODING_CAPABILITY]
+        coding_decision = build_decision_overview(connection, coding_cells)
         decision = build_decision_overview(connection, core_cells)
         advanced_decision = build_decision_overview(connection, advanced_cells)
         comparison_scopes = {
@@ -218,6 +222,7 @@ def export_dashboard_data(
             "frontier": frontier,
             "comparison_scopes": comparison_scopes,
             "sensitivity": sensitivity,
+            "coding": build_coding_insights(connection, current, comparison_scopes["advanced"]),
         }
         overview_path = output_dir / "overview.json"
         overview_path.write_text(
@@ -232,7 +237,7 @@ def export_dashboard_data(
             benchmark_signatures = sorted(
                 {row["benchmark_signature"] for row in cells}
             )
-            capability_decision = advanced_decision if capability_id.startswith("advanced-") else decision
+            capability_decision = (coding_decision if capability_id == CODING_CAPABILITY else advanced_decision if capability_id.startswith("advanced-") else decision)
             payload = {
                 "schema_version": "2",
                 "capability_id": capability_id,
