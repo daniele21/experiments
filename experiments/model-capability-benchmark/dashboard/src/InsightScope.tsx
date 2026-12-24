@@ -18,6 +18,19 @@ export function useInsightScope(){
   const {scopeId,setScopeId,filters,setFilters}=useContext(ScopeContext);
   return {scopeId,setScopeId,scope:comparisonScopes[scopeId],filters,setFilters};
 }
+/** Deep links (?model=, ?cap=) may target the other suite: switch to it once, then render. */
+export function useScopeFromQuery():{ready:boolean;scopeId:ScopeId}{
+  const {scopeId,setScopeId}=useInsightScope();
+  const [target]=useState<ScopeId|null>(()=>{
+    const q=new URLSearchParams(location.search||location.hash.split('?')[1]||'');
+    const model=q.get('model'),cap=q.get('cap');
+    const owns=(id:ScopeId)=>{const s=comparisonScopes[id];return (!model||s.decision.model_summaries.some(m=>m.model_signature===model||m.model_key===model))&&(!cap||Object.hasOwn(s.expected_cases,cap));};
+    if(!model&&!cap||owns(scopeId))return null;
+    return (['core','advanced'] as const).find(owns)??null;
+  });
+  useEffect(()=>{if(target&&target!==scopeId)setScopeId(target);},[target,scopeId,setScopeId]);
+  return {ready:!target||target===scopeId,scopeId};
+}
 export function SuiteSelector(){
   const {scopeId,setScopeId,scope}=useInsightScope();
   return <div className="ins-suite"><div className="ins-suite-switch" role="group" aria-label="Benchmark suite">

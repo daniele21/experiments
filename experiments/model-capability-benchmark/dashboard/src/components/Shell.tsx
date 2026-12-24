@@ -1,6 +1,6 @@
-import { Activity, BarChart3, Boxes, BookOpen, GitCompareArrows, Layers3, TrendingUp, ScanSearch, FileBarChart2 } from 'lucide-react';
+import { Activity, BarChart3, Boxes, BookOpen, GitCompareArrows, Layers3, TrendingUp, ScanSearch, FileBarChart2, Bug, Database } from 'lucide-react';
 import { SuiteSelector } from '../InsightScope';
-import type { ReactNode } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 import { overview } from '../data';
 import { navigate, usePathname } from '../router';
 
@@ -38,12 +38,31 @@ export function AppLink({
   href,
   children,
   className,
+  title,
+  style,
 }: {
   href: string;
   children: ReactNode;
   className?: string;
+  title?: string;
+  style?: CSSProperties;
 }) {
-  return <Link href={href} className={className}>{children}</Link>;
+  return (
+    <a
+      href={href}
+      className={className}
+      title={title}
+      style={style}
+      onClick={(event) => {
+        if (event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey) {
+          event.preventDefault();
+          navigate(href);
+        }
+      }}
+    >
+      {children}
+    </a>
+  );
 }
 
 export function Shell({ children }: { children: ReactNode }) {
@@ -51,6 +70,8 @@ export function Shell({ children }: { children: ReactNode }) {
   const navigation = [
     ['/overview', TrendingUp, 'Model Landscape'],
     ['/compare', GitCompareArrows, 'Model Comparison'],
+    ['/by-dataset', Database, 'Results by Dataset'],
+    ['/errors', Bug, 'Error Analysis'],
     ['/reliability', Activity, 'Reliability & Efficiency'],
     ['/intelligence', ScanSearch, 'Benchmark Intelligence'],
   ] as const;
@@ -61,7 +82,7 @@ export function Shell({ children }: { children: ReactNode }) {
     ['/runs', Activity, 'Runs'],
     ['/benchmarks', FileBarChart2, 'Methodology'],
   ] as const;
-  const analytical = ['/', '/overview', '/landscape', '/compare', '/reliability', '/intelligence'].includes(pathname);
+  const analytical = ['/', '/overview', '/landscape', '/compare', '/reliability', '/intelligence', '/errors', '/by-dataset'].includes(pathname);
   const links = (items: typeof navigation | typeof archive) => items.map(([href,Icon,label]) => {
     const active = pathname===href || (href==='/overview'&&['/','/landscape'].includes(pathname)) ||
       (href.includes('capabilities')&&pathname.startsWith('/capabilities/')) ||

@@ -1376,6 +1376,24 @@ commit it as a full historical snapshot. Before publishing, run the coverage
 check against the previous main snapshot (see script help) and manually review
 for private content. Do not commit raw runs, archives or generated DuckDB files.
 
+### Error analysis: inputs, outputs and reasoning per case
+
+The public snapshot contains per-case outcomes but no prompts or model outputs. To inspect
+them in the dashboard (**Error Analysis**, **Results by Dataset** → confusions, and the
+"Compare outputs" view), build the local-only case evidence:
+
+```bash
+uv run --frozen model-bench case-evidence
+cd dashboard && npm run dev
+```
+
+It joins every case of the aligned cohort with the request rebuilt from the pinned dataset
+(system prompt and input) and the recorded response (final content, reasoning, finish
+reason, error) plus the evaluator verdict. Runs missing from `results/runs` are recovered
+from `~/Personal` (override with `--search-root`). The output goes to
+`results/analytics/case-evidence/` (git-ignored) and is served only by the dev server; it is
+never merged into `dashboard-data.json`. Rebuild it after publishing new results.
+
 ### Publish dashboard results with one command
 
 From the benchmark directory, after finishing your runs:

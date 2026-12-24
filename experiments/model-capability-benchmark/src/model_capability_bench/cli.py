@@ -103,6 +103,12 @@ def build_parser() -> argparse.ArgumentParser:
     publication.add_argument("--search-root", type=Path, action="append",
                              help="Search missing historical evidence (default: ~/Personal).")
 
+    evidence = sub.add_parser("case-evidence", help="Build local-only per-case inputs/outputs for dashboard error analysis.")
+    evidence.add_argument("--bundle", type=Path, help="Dashboard bundle (default: results/published/dashboard-data.json).")
+    evidence.add_argument("--output-dir", type=Path, help="Default: results/analytics/case-evidence (git-ignored).")
+    evidence.add_argument("--search-root", type=Path, action="append",
+                          help="Search runs missing from results/runs (default: ~/Personal).")
+
     run = sub.add_parser("run", help="Execute a model × capability benchmark matrix.")
     run.add_argument("--models", default="all")
     run.add_argument("--sampling-policy", choices=("legacy", "model-card"), default="legacy",
@@ -336,6 +342,27 @@ def main() -> int:
 
     if args.command == "watch":
         return watch(args, root)
+
+    if args.command == "case-evidence":
+        from model_capability_bench.analytics.case_evidence import build_case_evidence
+        from model_capability_bench.analytics.projector import _run_dirs
+        from model_capability_bench.analytics.publication import _identity, recover_runs
+
+        bundle_path = (args.bundle or root / "results" / "published" / "dashboard-data.json").resolve()
+        bundle = json.loads(bundle_path.read_text())
+        dirs = _run_dirs(root / "results")
+        local = {identity[0] for path in dirs if (identity := _identity(path / "run_manifest.json"))}
+        missing = sorted(bundle.get("runs", {}).keys() - local)
+        recovered = recover_runs(bundle, missing, args.search_root or [Path.home() / "Personal"]) if missing else {}
+        dirs += list(recovered.values())
+        defaults = load_runner_defaults(root)
+        summary = build_case_evidence(
+            root=root, bundle_path=bundle_path,
+            output_dir=(args.output_dir or root / "results" / "analytics" / "case-evidence").resolve(),
+            run_dirs=dirs, cache_dir=(root / defaults.cache_dir).resolve(), seed=defaults.default_seed)
+        _json({**summary, "runs_local": len(local), "runs_recovered": len(recovered),
+               "runs_unrecovered": sorted(set(missing) - recovered.keys())})
+        return 0
 
     if args.command == "consolidate":
         output = args.output_dir or root / "results" / "runs" / args.run_id

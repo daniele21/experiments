@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ChevronDown, Search, X } from 'lucide-react';
+import { ChevronDown, Search, SlidersHorizontal, X } from 'lucide-react';
 import type { ComparisonScope } from '../types';
 import { caseOptions, emptyFilters, matches, type FilterResult, type InsightFilters } from '../insightFilters';
 import { familyPresentation, configurationOptionLabel } from '../modelPresentation';
@@ -53,14 +53,18 @@ export function InsightFilterBar({base,candidate,filters,setFilters,result}:{bas
     setFilters(f);
   };
   const n=Object.values(result.scope.expected_cases).reduce((a,b)=>a+b,0);
-  const active=Object.values(filters).some(v=>v.length);
-  return <section className="ins-global-filter" aria-label="Shared analysis filters">
-    <div className="ins-global-filter-head"><div><strong>Analysis filters</strong><small> Applies to all insight views in this suite</small></div><button className="ins-btn" disabled={!active} onClick={()=>setFilters(emptyFilters())}>Reset all</button></div>
-    <div className="ins-global-grid">{fields.map(f=><MultiSelect key={f.key} name={f.name} options={f.options} values={filters[f.key]} onChange={v=>change(f.key,v)} unavailable={f.unavailable}/>)}</div>
-    {active&&<div className="ins-filter-chips">{fields.flatMap(f=>filters[f.key].map(v=><button key={f.key+v} onClick={()=>change(f.key,filters[f.key].filter(x=>x!==v))} aria-label={'Remove '+(f.options.find(o=>o.value===v)?.label??v)}>{f.options.find(o=>o.value===v)?.label??v}<X size={12}/></button>))}</div>}
-    <div className="ins-filter-status"><strong>{result.scope.decision.model_summaries.length} configurations · {n} cases/configuration</strong><span>{result.caseSlice?'Diagnostic accuracy on matched selected cases (not official suite score).':filters.capabilities.length?'Equal-weight selected capability scores.':'Aligned suite scores (recorded sampling policies).'}{result.excluded?' '+result.excluded+' configurations lack complete matching evidence.':''}</span></div>
+  const count=Object.values(filters).reduce((a,v)=>a+v.length,0);
+  const [open,setOpen]=useState(false);
+  return <section className={'ins-global-filter'+(open?' open':'')} aria-label="Shared analysis filters">
+    <div className="ins-global-filter-head">
+      <button className={'ins-filter-toggle'+(count?' active':'')} aria-expanded={open} onClick={()=>setOpen(!open)}><SlidersHorizontal size={14}/> Filters{count?` · ${count}`:''}<ChevronDown size={14} className={open?'flip':''}/></button>
+      <div className="ins-filter-status"><strong>{result.scope.decision.model_summaries.length} configuration{result.scope.decision.model_summaries.length===1?'':'s'} · {n} cases each</strong><span>{result.caseSlice?'Diagnostic accuracy on matched selected cases (not the official suite score).':filters.capabilities.length?'Equal-weight score of the selected capabilities.':'Aligned suite scores (recorded sampling policies).'}{result.excluded?' '+result.excluded+' configurations lack complete matching evidence.':''}</span></div>
+      {count>0&&<button className="ins-btn" onClick={()=>setFilters(emptyFilters())}>Reset</button>}
+    </div>
+    {count>0&&<div className="ins-filter-chips">{fields.flatMap(f=>filters[f.key].map(v=><button key={f.key+v} onClick={()=>change(f.key,filters[f.key].filter(x=>x!==v))} aria-label={'Remove '+(f.options.find(o=>o.value===v)?.label??v)}><span>{f.name}:</span> {f.options.find(o=>o.value===v)?.label??v}<X size={12}/></button>))}</div>}
+    {open&&<div className="ins-global-grid">{fields.map(f=><MultiSelect key={f.key} name={f.name} options={f.options} values={filters[f.key]} onChange={v=>change(f.key,v)} unavailable={f.unavailable}/>)}</div>}
     {result.issue&&<p className="ins-filter-warning" role="status">{result.issue}</p>}
-    {!options.difficulties.length&&<p className="ins-filter-warning">Difficulty and dataset filters require case-level evidence. Reproject saved runs to unlock them; historical results remain in the archive.</p>}
-    {!!options.difficulties.length&&!options.caseTypes.length&&<p className="ins-filter-warning">Case types require updated metadata projection. Difficulty and dataset filtering are available.</p>}
+    {open&&!options.difficulties.length&&<p className="ins-filter-warning">Difficulty and dataset filters require case-level evidence. Reproject saved runs to unlock them; historical results remain in the archive.</p>}
+    {open&&!!options.difficulties.length&&!options.caseTypes.length&&<p className="ins-filter-warning">Case types require updated metadata projection. Difficulty and dataset filtering are available.</p>}
   </section>;
 }

@@ -33,8 +33,30 @@ function devAnalyticsPlugin(): Plugin {
   };
 }
 
+function caseEvidencePlugin(): Plugin {
+  // Local-only per-case inputs/outputs (results/analytics is git-ignored). Never bundled.
+  const directory = path.resolve(import.meta.dirname, '../results/analytics/case-evidence');
+  const prefix = '/__mcb_cases/';
+  return {
+    name: 'case-evidence',
+    apply: 'serve',
+    configureServer(server) {
+      server.middlewares.use(prefix, (req, res, next) => {
+        if (req.method !== 'GET') return next();
+        const name = (req.url ?? '').replace(/^\//, '').split('?')[0];
+        if (!/^(index|[0-9a-f]{20})\.json$/.test(name)) { res.statusCode = 400; res.end('Bad request'); return; }
+        const file = path.join(directory, name);
+        if (!fs.existsSync(file)) { res.statusCode = 404; res.end('Case evidence not built'); return; }
+        res.setHeader('Content-Type', 'application/json; charset=utf-8');
+        res.setHeader('Cache-Control', 'no-store');
+        fs.createReadStream(file).pipe(res);
+      });
+    },
+  };
+}
+
 export default defineConfig({
-  plugins: [react(), viteSingleFile(), devAnalyticsPlugin()],
+  plugins: [react(), viteSingleFile(), devAnalyticsPlugin(), caseEvidencePlugin()],
   build: {
     target: 'esnext',
     assetsInlineLimit: 100000000,

@@ -6,6 +6,9 @@ import { DatasetCatalogPage } from './components/DatasetGuide';
 import { MethodologyPage } from './pages/MethodologyPage';
 import { InsightScopeProvider } from './InsightScope';
 import { InsightsPage } from './pages/InsightsPages';
+import { ErrorAnalysisPage } from './pages/ErrorAnalysis';
+import { DatasetResultsPage } from './pages/DatasetResults';
+import { ModelInfoProvider } from './components/ModelInfo';
 import { FrontierPage, SensitivityPage } from './pages/ExperimentPages';
 import { ExecutivePage, type ExecutiveView } from './pages/ExecutivePages';
 import {
@@ -19,6 +22,9 @@ import {
   RunsPage,
   SharePage,
 } from './pages/ExplorerPages';
+
+/** Remount query-driven pages when a link changes their parameters. */
+const routeQuery = () => location.search || (location.hash.split('?')[1] ?? '');
 
 export function App() {
   const pathname = usePathname();
@@ -34,6 +40,10 @@ export function App() {
   let page: ReactNode;
   if (pathname === '/' || pathname === '/overview' || pathname === '/landscape') {
     page = <InsightsPage view="landscape" />;
+  } else if (pathname === '/errors') {
+    page = <ErrorAnalysisPage key={'errors'+routeQuery()} />;
+  } else if (pathname === '/by-dataset') {
+    page = <DatasetResultsPage key={'by-dataset'+routeQuery()} />;
   } else if (pathname === '/reliability') {
     page = <InsightsPage view="reliability" />;
   } else if (pathname === '/intelligence') {
@@ -73,7 +83,7 @@ export function App() {
   } else if (pathname === '/sensitivity') {
     page = <SensitivityPage />;
   } else if (pathname === '/compare') {
-    page = <InsightsPage view="comparison" />;
+    page = <InsightsPage key={"compare"+routeQuery()} view="comparison" />;
   } else if (pathname === '/runs') {
     page = <RunsPage />;
   } else if (runMatch) {
@@ -84,5 +94,5 @@ export function App() {
     page = <PlaceholderPage title="Not found" />;
   }
 
-  return <InsightScopeProvider><Shell>{page}</Shell></InsightScopeProvider>;
+  return <InsightScopeProvider><ModelInfoProvider><Shell>{page}</Shell></ModelInfoProvider></InsightScopeProvider>;
 }
