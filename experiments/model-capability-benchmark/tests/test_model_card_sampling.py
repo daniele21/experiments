@@ -73,6 +73,15 @@ class ModelCardSamplingTest(unittest.TestCase):
         baseline = loyal.payload_for("native", "native-alias", settings, None)
         self.assertNotIn("reasoning_budget_tokens", baseline)
 
+    def test_loyal_stress_prompt_is_identical_at_both_boundaries(self):
+        settings, _ = loyal.card_sampling()
+        for via in ("native", "korgis"):
+            baseline = loyal.payload_for(via, "native-alias", settings, None, prompt=loyal.STRESS_PROMPT)
+            capped = loyal.payload_for(via, "native-alias", settings, 512, prompt=loyal.STRESS_PROMPT)
+            self.assertEqual(baseline["messages"], capped["messages"])
+            self.assertEqual(capped["messages"][0]["content"], loyal.STRESS_PROMPT)
+            self.assertNotEqual(loyal.STRESS_PROMPT, loyal.PROMPT)
+
     def test_loyal_korgis_requires_advertised_budget(self):
         health = {"ok": True, "backend": "llama_server", "model_key": loyal.MODEL,
                   "enable_thinking": True, "inference_cache_max_entries": 0}

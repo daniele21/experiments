@@ -134,16 +134,47 @@ First probe the exact native runtime. This does not enable any registry control.
 cd "$HOME/Personal/experiments/experiments/model-capability-benchmark"
 export KORGIS_BASE_URL=http://127.0.0.1:1235/v1
 python3 scripts/qualify_loyal_reasoning_budget.py --via native \
-  --budgets 64,128,256,512 \
-  --output results/scratch/loyal-advanced-qualification-v1/native.json
+  --budgets 64,128,256 \
+  --output results/scratch/loyal-advanced-qualification-v1/native.json && \
+python3 scripts/qualify_loyal_reasoning_budget.py --via native \
+  --prompt-profile recurrence --budgets 512 \
+  --output results/scratch/loyal-advanced-qualification-v1/native-512-stress.json
 ```
 
-Only measured or behavioral pass evidence justifies considering support for
-those budgets; behavioral evidence does not establish exact reasoning counts.
-Korgis must then explicitly advertise the control on the Loyal alias (including
-its existing build compatibility guard), followed by an independent
-`--via korgis` qualification before a budget sweep. Never bypass these
-requirements or interpret max output tokens as a reasoning budget.
+The standard native calibration demonstrated behavioral sensitivity at 64,
+128 and 256. At 512 the uncapped control stopped early (410 total completion
+tokens); a harder recurrence prompt stressed the larger cap and passed the
+native behavioral qualification. These are not exact reasoning-token counts.
+The pinned Korgis thinking alias now advertises the budget control with its
+managed runtime and build compatibility guard unchanged.
+
+Before a controlled sweep, independently qualify the API on the exact resident
+Loyal model. Separate prompts avoid falsely labeling a short uncapped control
+as evidence against a larger cap. Use a fresh evidence directory each time:
+
+```bash
+CAMPAIGN=loyal-reasoning-budget-v1
+QUAL="results/scratch/$CAMPAIGN"
+python3 scripts/qualify_loyal_reasoning_budget.py --via korgis \
+  --budgets 64,128,256 --output "$QUAL/korgis-standard.json" && \
+python3 scripts/qualify_loyal_reasoning_budget.py --via korgis \
+  --prompt-profile recurrence --budgets 512 --output "$QUAL/korgis-512-stress.json" && \
+uv run --frozen model-bench --suite advanced sweep \
+  --sampling-policy model-card --model loyal-6gb-thinking \
+  --reasoning-budgets 64,128,256,512 --profile advanced \
+  --run-group "$CAMPAIGN" --max-consecutive-failures 3 --progress
+```
+
+This runs 1,200 benchmark cases only if both API qualifications pass. Never
+bypass these requirements or interpret max output tokens as a reasoning budget.
+Monitor the sweep in a separate terminal (the dashboard waits until the
+qualification has completed and the first benchmark run emits evidence):
+
+```bash
+cd "$HOME/Personal/experiments/experiments/model-capability-benchmark"
+uv run --frozen model-bench --suite advanced watch \
+  --campaign loyal-reasoning-budget-v1 --profile advanced
+```
 
 For an uncapped-thinking baseline (still limited to the suite's total output
 budget), the full Advanced run is available without a reasoning budget:
