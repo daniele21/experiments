@@ -1,0 +1,117 @@
+tasks:
+  structured-output:
+    version: '2'
+    plugin: structured-output
+    evaluator: semantic-exact-fields
+    evaluator_version: '2'
+    compatible_datasets:
+    - advanced-structured-v1
+    required_capabilities:
+      text_input: true
+    prompt:
+      id: advanced-structured-v1
+      version: '1'
+    metrics:
+    - name: exact_match
+      primary: true
+    - name: schema_valid_rate
+    - name: field_accuracy
+    - name: hallucinated_fields
+    options:
+      instruction: Extract, reconcile and transform the data following all explicit
+        rules in the input. Return exactly the requested JSON schema; calculate derived
+        values, use integer cents when requested, and never invent missing information.
+      schema_metadata_key: response_schema
+  grounded-qa:
+    version: '1'
+    plugin: grounded-qa
+    evaluator: grounded-answer-and-evidence
+    evaluator_version: '1'
+    compatible_datasets:
+    - advanced-grounded-qa-v1
+    required_capabilities:
+      text_input: true
+    prompt:
+      id: grounded-qa-v1
+      version: '1'
+    metrics:
+    - name: grounded_correct
+      primary: true
+    - name: qa_correct
+    - name: evidence_exact_match
+    - name: answerability_accuracy
+    - name: parse_valid
+    options:
+      instruction: Answer from the named source passages only. Return the exact short
+        answer, abstain=false and the IDs of all and only necessary source passages.
+        If no unique supported answer exists, return an empty answer, abstain=true
+        and an empty evidence_ids array.
+  mathematical-reasoning:
+    version: '1'
+    plugin: mathematical-reasoning
+    evaluator: final-answer
+    evaluator_version: '1'
+    compatible_datasets:
+    - advanced-math-v1
+    required_capabilities:
+      text_input: true
+    prompt:
+      id: mathematical-reasoning-v1
+      version: '1'
+    metrics:
+    - name: final_answer_accuracy
+      primary: true
+    - name: parse_valid
+    options:
+      instruction: Solve the problem and return only the final answer in the requested
+        structured field. Do not include private chain-of-thought or intermediate
+        reasoning.
+      output_field: answer
+  intent-classification:
+    version: '1'
+    plugin: intent-classification
+    evaluator: exact-label
+    evaluator_version: '1'
+    compatible_datasets:
+    - advanced-intent-v1
+    required_capabilities:
+      text_input: true
+    prompt:
+      id: intent-classification-v1
+      version: '1'
+    metrics:
+    - name: accuracy
+      primary: true
+    - name: macro_f1
+    options:
+      instruction: Classify the input into exactly one of the allowed labels and return
+        only the structured response requested by the schema.
+      output_field: label
+      labels_metadata_key: labels
+  calibrated-intent-classification:
+    version: '1'
+    plugin: calibrated-intent-classification
+    evaluator: top-label-calibration
+    evaluator_version: '1'
+    compatible_datasets:
+    - advanced-near-oos-v1
+    required_capabilities:
+      text_input: true
+    prompt:
+      id: calibrated-intent-classification-v1
+      version: '1'
+    metrics:
+    - name: accuracy
+    - name: correct
+    - name: confidence
+    - name: oos_correct
+      primary: true
+    - name: brier_correctness_component
+    options:
+      instruction: Classify the input into exactly one allowed label. If none of the
+        in-scope labels applies, choose the out-of-scope label. Return the selected
+        label and a calibrated confidence between 0 and 1 for that selected label.
+      output_field: label
+      confidence_field: confidence
+      labels_metadata_key: labels
+      oos_label: other

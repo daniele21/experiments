@@ -1,0 +1,17 @@
+profiles:
+  advanced:
+    max_cases: 60
+    datasets:
+      advanced-structured-v1: 60
+      advanced-grounded-qa-v1: 60
+      advanced-math-v1: 60
+      advanced-intent-v1: 60
+      advanced-near-oos-v1: 60
+  smoke:
+    max_cases: 12
+    datasets:
+      advanced-structured-v1: 12
+      advanced-grounded-qa-v1: 12
+      advanced-math-v1: 12
+      advanced-intent-v1: 12
+      advanced-near-oos-v1: 12

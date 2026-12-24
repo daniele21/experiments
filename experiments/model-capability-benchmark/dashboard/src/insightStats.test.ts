@@ -1,0 +1,57 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { alignedDiffs, compareWithLeader, inTopGroup, overallPaired } from './insightStats.ts';
+import type { BinaryEvidence, ComparisonScope, DecisionModelSummary } from './types';
+
+const ev = (model: string, cap: string, outcomes: number[], primary = true): BinaryEvidence => ({
+  model_signature: model, model_key: model, capability_id: cap, benchmark_signature: 'sig-' + cap, metric: 'accuracy',
+  metric_matches_primary: primary, outcomes: Object.fromEntries(outcomes.map((v, i) => ['case-' + i, v])), ci95: null, difficulty: [],
+});
+const scope = (evidence: BinaryEvidence[], caps: Record<string, number>, models: Array<[string, number]> = []) => ({
+  scope: 'core', expected_cases: caps, binary_evidence: evidence,
+  decision: { model_summaries: models.map(([id, q]) => ({ model_signature: id, model_key: id, overall_quality_score: q }) as DecisionModelSummary) },
+}) as unknown as ComparisonScope;
+
+test('aligned differences require identical case ids, benchmark and metric', () => {
+  assert.deepEqual(alignedDiffs(ev('a', 'x', [1, 0, 1]), ev('b', 'x', [1, 1, 0])), [0, 1, -1]);
+  assert.equal(alignedDiffs(ev('a', 'x', [1, 0]), ev('b', 'x', [1, 0, 1])), null);
+  assert.equal(alignedDiffs(ev('a', 'x', [1]), { ...ev('b', 'x', [1]), benchmark_signature: 'other' }), null);
+  assert.equal(alignedDiffs(ev('a', 'x', [1]), undefined), null);
+});
+
+test('overall paired delta is an equal-weight mean across capabilities', () => {
+  // Capability x: B gains 1 of 2 cases (+50pp); capability y: no change on 10 cases.
+  const s = scope([ev('a', 'x', [0, 1]), ev('b', 'x', [1, 1]), ev('a', 'y', Array(10).fill(1)), ev('b', 'y', Array(10).fill(1))], { x: 2, y: 10 });
+  const p = overallPaired(s, 'a', 'b')!;
+  assert.equal(p.delta, 25);
+  assert.equal(p.n, 12);
+  assert.ok(p.low <= p.delta && p.delta <= p.high);
+  assert.equal(overallPaired(s, 'a', 'b', 'y')!.delta, 0);
+  assert.equal(overallPaired(s, 'a', 'a'), null);
+});
+
+test('large consistent gains are significant, identical outcomes are not', () => {
+  const s = scope([ev('a', 'x', Array(100).fill(0)), ev('b', 'x', Array(100).fill(1)), ev('c', 'x', Array(100).fill(0))], { x: 100 });
+  assert.equal(overallPaired(s, 'a', 'b')!.significant, true);
+  const same = overallPaired(s, 'a', 'c')!;
+  assert.equal(same.significant, false);
+  assert.equal(same.low, 0);
+});
+
+test('bootstrap is deterministic and flags diagnostic metrics', () => {
+  const s = scope([ev('a', 'x', [1, 0, 1, 0, 1]), ev('b', 'x', [1, 1, 0, 1, 1], false)], { x: 5 });
+  assert.deepEqual(overallPaired(s, 'a', 'b'), overallPaired(s, 'a', 'b'));
+  assert.equal(overallPaired(s, 'a', 'b')!.diagnostic, true);
+});
+
+test('top group contains the leader and configurations not significantly worse', () => {
+  const s = scope([
+    ev('lead', 'x', Array(100).fill(1)), ev('close', 'x', [...Array(99).fill(1), 0]), ev('far', 'x', Array(100).fill(0)),
+  ], { x: 100 }, [['close', 99], ['lead', 100], ['far', 0]]);
+  const cmp = compareWithLeader(s, s.decision.model_summaries)!;
+  assert.equal(cmp.leader, 'lead');
+  assert.equal(inTopGroup(cmp, 'lead'), true);
+  assert.equal(inTopGroup(cmp, 'close'), true);
+  assert.equal(inTopGroup(cmp, 'far'), false);
+  assert.equal(inTopGroup(null, 'lead'), false);
+});

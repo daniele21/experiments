@@ -12,14 +12,15 @@ conditions; no concurrent model inference. Native static2 is not P0 phase-D.
 | Native | low/medium/high | native-static2-low/medium/high | Reasoner alias, native effort prompt conditioning |
 | Korgis | off/on | compare-off/on | Explicit enable_thinking false/true |
 
-Native effort is **not a hard token cap**. Korgis currently exposes on/off; no
-unsupported effort level is invented. The optional thinking-total-budget sweep
+Native effort is **not a hard token cap**. The ordinary Korgis comparison
+exposes on/off; no unsupported effort level is invented. The optional Qwen3.8
+reasoning-budget candidate below is a separate, explicitly opted-in experiment. The optional thinking-total-budget sweep
 varies **total completion cap** (256/1024/2048/4096), not a reasoning budget.
 A length finish, absent final answer or thinking leakage in an off arm is
 invalid evidence, retained as such. Reasoning-token counts are used only when
 the backend reports them; otherwise unknown. Final answer is scored separately.
 Raw responses and requested modes remain available in the evidence store.
-No token-level reasoning cap or answer reserve is claimed.
+No token-level reasoning cap or answer reserve is claimed for ordinary comparison runs.
 
 ## 1. Native
 
@@ -62,6 +63,103 @@ done
 The launcher hashes the local GGUF before the campaign. Activation must expose
 the matching path and requested config. Inspect each smoke result; a successful
 CLI invocation alone is not proof of quality, mode application or completion.
+
+## 2a. Experimental Qwen3.8 per-request reasoning budget
+
+The MCB-pinned Korgis revision `e2465de938310959b7f0c3051c5acb947271ffcc`
+already forwards `reasoning_budget` to llama-server as
+`reasoning_budget_tokens` independently of `max_tokens`. Its engine requires
+validated llama-server build b13501 or newer for reasoning controls. The normal
+Qwen overlay intentionally does not declare budget support.
+
+Use the additional **candidate layer** only for the pinned UD-Q4_K_M thinking
+alias; it does not change model weights, context size, normal on/off selection,
+the inference defaults, or any other family's parser. The HTTP capability
+declaration is not proof of enforcement. In particular, do not enable budget
+support indiscriminately for Qwen variants, Muse Glimmer or older binaries.
+
+Before running the candidate, stop any previous Korgis/native inference server,
+ensure the experiment checkout's Korgis submodule is clean and pinned to the
+revision above, and use the validated llama-server binary (set
+`LOCAL_LLM_SERVER_BIN` to its absolute path if needed). No concurrent inference.
+Start Korgis in terminal 1:
+
+```bash
+export MCB_ROOT="$HOME/Personal/experiments/experiments/model-capability-benchmark"
+cd "$MCB_ROOT/../../korgis"
+export LOCAL_LLM_REGISTRY_PATHS="$MCB_ROOT/korgis-qwen38.yaml:$MCB_ROOT/korgis-qwen38-reasoning-budget.yaml"
+uv run --frozen local-llm serve \
+  --model qwen3.8-27b-ud-q4km-thinking \
+  --enable-admin-api --no-download --port 1235 \
+  --inference-cache-max-entries 0
+```
+
+In terminal 2, run the qualification and only on a successful exit start the
+Advanced smoke sweep. Use matching `--sampling-policy model-card` flags for
+both stages to test the publisher-sampling configuration; omit both flags
+only when reproducing the historical legacy protocol. The synthetic uncapped
+control and capped probes share a
+prompt, seed and total cap. Qualification verifies the active model, advertised
+controls, disabled response cache and exact local artifact SHA256. Every capped
+response must retain a short numeric final answer after reasoning. Evidence is
+kept under scratch, not as a canonical benchmark result.
+
+```bash
+cd "$HOME/Personal/experiments/experiments/model-capability-benchmark"
+export KORGIS_BASE_URL=http://127.0.0.1:1235/v1
+export QWEN38_VERIFIED_GGUF="$HOME/.lmstudio/models/unsloth/Qwen3.8-27B-GGUF/Qwen3.8-27B-UD-Q4_K_M.gguf"
+export KORGIS_CONTROL_TIMEOUT_SECONDS=660
+export BENCHMARK_TIMEOUT_SECONDS=600
+export BENCHMARK_MAX_RETRIES=0
+CAMPAIGN="qwen38-reasoning-budget-$(date +%Y%m%d-%H%M%S)"
+python3 scripts/qualify_qwen_reasoning_budget.py \
+  --sampling-policy model-card \
+  --budgets 64,128,256,512 \
+  --output "results/scratch/$CAMPAIGN/qualification.json" && \
+uv run --frozen model-bench --suite advanced sweep \
+  --sampling-policy model-card \
+  --model qwen3.8-27b-ud-q4km-compare-on \
+  --reasoning-budgets 64,128,256,512 \
+  --profile smoke --run-group "$CAMPAIGN" --progress
+```
+
+In terminal 3, use the same campaign name printed/selected in terminal 2:
+
+```bash
+cd "$HOME/Personal/experiments/experiments/model-capability-benchmark"
+uv run --frozen model-bench --suite advanced watch \
+  --campaign "$CAMPAIGN" --profile smoke --full-suite --interval 2
+```
+
+Set `CAMPAIGN` explicitly in this independent shell (it is not inherited
+from terminal 2). The monitor discovers the qualification's atomic
+`qualification.progress.json` before any benchmark run exists, shows the
+validation/uncapped/budget stages, completion and reasoning usage after each
+probe, and keeps the qualification summary when MCB starts. The original
+`qualification.json` remains the authoritative pass/fail evidence.
+
+During an active non-streaming probe, the monitor optionally polls local
+Korgis health/status and llama-server's loopback `/slots` endpoint. The native
+`next_token.n_decoded` count is live **combined decoding**, not a reasoning-only
+counter. Korgis output chunks are never interpreted as tokens. This requires
+exclusive inference and an available single active slot; unavailable or
+ambiguous telemetry is displayed as `--` without modifying server settings.
+No inference payloads are read or persisted by the monitor. Old qualifier
+processes do not produce the new progress sidecar; start a fresh campaign to
+use the feature. Closing the monitor never stops qualification or MCB.
+
+A measured pass needs trustworthy provider-reported reasoning token counts and
+an uncapped control that exceeds the budget. If the provider doesn't expose
+reasoning counts, the test can only pass behaviorally: combined completion
+tokens must be bounded by the requested budget plus a 32-token allowance for
+the short answer and delimiters, and the control must exceed that bound.
+This does not establish a token-exact cap; reasoning-token counts in MCB
+remain unavailable rather than being inferred. An inconclusive or failing
+probe returns nonzero and the sweep does not start. If the uncapped control
+does not stress a higher budget, treat the corresponding point as
+inconclusive rather than claiming enforcement. Keep all evidence, including
+failures. A pass proves behavior only for the tested artifact, runtime and prompt,
+not universal cap enforcement across every task.
 
 ## 3. Core and sensitivity
 

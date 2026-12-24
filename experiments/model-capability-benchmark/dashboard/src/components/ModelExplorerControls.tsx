@@ -1,3 +1,4 @@
+import { modelDisplayLabel } from '../modelPresentation';
 import { Check, ChevronDown, Filter, Search, X } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import type { CSSProperties } from 'react';
@@ -275,7 +276,7 @@ export function ModelFilterBar({
                   </span>
                   <ModelMarker signature={model.model_signature} size={10} />
                   <span className="model-picker-name">
-                    <strong>{model.model_key}</strong>
+                    <strong>{modelDisplayLabel(model.model_key)}</strong>
                     <small>{model.deployment} · {model.provider_key}</small>
                   </span>
                 </button>

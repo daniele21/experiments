@@ -262,6 +262,11 @@ def _create_schema(connection: Any) -> None:
             runtime_json VARCHAR
         );
 
+        CREATE TABLE IF NOT EXISTS run_sampling_metadata (
+            run_id VARCHAR PRIMARY KEY,
+            sampling_json VARCHAR
+        );
+
         CREATE TABLE IF NOT EXISTS execution_environments (
             run_id VARCHAR,
             execution_signature VARCHAR,
@@ -338,6 +343,12 @@ def _create_schema(connection: Any) -> None:
             error_kind VARCHAR,
             raw_file VARCHAR,
             evaluation_file VARCHAR,
+            PRIMARY KEY (run_id, case_id, attempt)
+        );
+
+        CREATE TABLE IF NOT EXISTS case_inference_details (
+            run_id VARCHAR, case_id VARCHAR, attempt BIGINT,
+            reasoning_tokens BIGINT, finish_reason VARCHAR,
             PRIMARY KEY (run_id, case_id, attempt)
         );
 
@@ -502,16 +513,26 @@ def _clear_run(connection: Any, run_id: str) -> None:
         "events",
         "resource_summaries",
         "case_metrics",
+        "case_inference_details",
         "cases",
         "aggregates",
         "benchmark_cells",
         "run_pricing",
         "run_configurations",
+        "run_sampling_metadata",
         "execution_environments",
         "models",
         "runs",
     ):
         connection.execute(f"DELETE FROM {table} WHERE run_id = ?", [run_id])
+
+
+def _store_sampling_metadata(connection: Any, run_id: str, manifest: Mapping[str, Any]) -> None:
+    metadata = _mapping(_mapping(manifest.get("run")).get("metadata"))
+    sampling = {key: metadata[key] for key in ("sampling_policy", "model_card_profile")
+                if key in metadata}
+    connection.execute("INSERT OR REPLACE INTO run_sampling_metadata VALUES (?, ?)",
+                       [run_id, json.dumps(sampling, sort_keys=True)])
 
 
 def _project_one(connection: Any, run_dir: Path) -> tuple[bool, str]:
@@ -560,6 +581,7 @@ def _project_one(connection: Any, run_dir: Path) -> tuple[bool, str]:
     }
 
     _clear_run(connection, run_id)
+    _store_sampling_metadata(connection, run_id, manifest)
     environment_path = run_dir / "environment.json"
     environment_payload = (
         json.loads(environment_path.read_text(encoding="utf-8"))
@@ -826,6 +848,8 @@ def _project_one(connection: Any, run_dir: Path) -> tuple[bool, str]:
 
     case_rows = []
     case_metric_rows = []
+    detail_rows = []
+    from .diagnostics import inference_details
     for raw_item, evaluation_item in _read_case_records(run_dir, run_id):
         raw_record = _mapping(raw_item.get("record"))
         evaluation_record = _mapping(evaluation_item.get("record"))
@@ -859,6 +883,8 @@ def _project_one(connection: Any, run_dir: Path) -> tuple[bool, str]:
         )
         case_id = _text(raw_item.get("case_id"))
         attempt = int(raw_item.get("attempt") or 0)
+        reasoning, finish = inference_details(raw_record)
+        detail_rows.append([run_id, case_id, attempt, reasoning, finish])
         case_rows.append(
             [
                 run_id,
@@ -921,6 +947,8 @@ def _project_one(connection: Any, run_dir: Path) -> tuple[bool, str]:
             """,
             case_rows,
         )
+    if detail_rows:
+        connection.executemany("INSERT INTO case_inference_details VALUES (?, ?, ?, ?, ?)", detail_rows)
     if case_metric_rows:
         connection.executemany(
             "INSERT INTO case_metrics VALUES (?, ?, ?, ?, ?, ?)",
@@ -1060,6 +1088,8 @@ def project_results(
                     and existing is not None
                     and existing[0] == manifest_checksum
                 ):
+                    # Backfill provenance for an unchanged historical manifest.
+                    _store_sampling_metadata(connection, run_id, manifest)
                     skipped += 1
                     continue
                 connection.execute("BEGIN TRANSACTION")

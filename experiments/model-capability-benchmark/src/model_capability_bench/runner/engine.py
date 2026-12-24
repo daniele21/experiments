@@ -19,6 +19,7 @@ from benchmark_core import (
     resolve_capability_context,
 )
 
+from model_capability_bench.inference_failures import record_technical_inference_failure
 from model_capability_bench.observability import (
     EvidenceRef,
     benchmark_signature,
@@ -26,6 +27,7 @@ from model_capability_bench.observability import (
     execution_signature,
     model_signature,
 )
+from model_capability_bench.reasoning import requested_reasoning
 from model_capability_bench.runner.aggregation import aggregate_capability
 from model_capability_bench.runner.capability_data import (
     CapabilityDatasetLoadError,
@@ -41,7 +43,7 @@ from model_capability_bench.runner.pricing import enrich_inference_cost
 from model_capability_bench.suite import CapabilitySuiteBundle
 
 _DIRECT_GENERATION_KEYS = {"temperature", "max_output_tokens", "seed", "stop"}
-_EXTRA_GENERATION_KEYS = {"top_p", "top_k", "min_p", "repeat_penalty"}
+_EXTRA_GENERATION_KEYS = {"top_p", "top_k", "min_p", "repeat_penalty", "presence_penalty", "reasoning_effort", "reasoning_budget", "reasoning_strength"}
 
 
 def _configured_generation(base: Any, config: RunnerConfig) -> Any:
@@ -210,6 +212,12 @@ class CapabilityRunner:
                             "runtime configuration overrides"
                         )
                     runtime_configurer(config.runtime_config)
+                reasoning = requested_reasoning(model.model.metadata, config.inference_config)
+                configure_reasoning = getattr(runtime, "configure_reasoning", None)
+                if reasoning and not callable(configure_reasoning):
+                    raise ValueError("Runtime does not support verified reasoning controls")
+                if callable(configure_reasoning):
+                    configure_reasoning(reasoning)
                 provider = runtime.prepare(model)
                 if not isinstance(provider, InferenceProvider):
                     raise TypeError(
@@ -615,6 +623,29 @@ class CapabilityRunner:
                                 raw_record,
                                 metadata=case_metadata,
                             )
+                            if record_technical_inference_failure(
+                                inference, self.evidence_store, case_id, attempt,
+                                metadata=case_metadata,
+                            ):
+                                failed_cases += 1
+                                consecutive_failures += 1
+                                if (
+                                    config.max_consecutive_failures is not None
+                                    and consecutive_failures >= config.max_consecutive_failures
+                                ):
+                                    circuit_broken = True
+                                    self.evidence_store.record_stage_event(
+                                        "capability.aborted",
+                                        metadata={
+                                            **capability_metadata,
+                                            "reason": f"Circuit breaker tripped after {consecutive_failures} consecutive failures in provider stage",
+                                            "consecutive_failures": consecutive_failures,
+                                        },
+                                        status="aborted",
+                                    )
+                                    break
+                                continue
+
                             self.evidence_store.record_stage_event(
                                 "inference.completed",
                                 metadata=inference_metadata,

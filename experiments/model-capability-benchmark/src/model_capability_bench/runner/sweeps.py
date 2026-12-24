@@ -11,7 +11,7 @@ import yaml
 
 _INFERENCE_KEYS = {
     "temperature", "max_output_tokens", "seed", "stop",
-    "top_p", "top_k", "min_p", "repeat_penalty",
+    "top_p", "top_k", "min_p", "repeat_penalty", "presence_penalty", "reasoning_effort", "reasoning_budget", "reasoning_strength",
 }
 _RUNTIME_KEYS = {
     "backend", "ctx_size", "max_kv_size", "n_gpu_layers", "n_threads",
@@ -65,10 +65,27 @@ def _validate_config(namespace: str, config: dict[str, Any]) -> None:
         if not isinstance(value, int) or isinstance(value, bool) or value <= 0:
             raise ValueError(f"{namespace}.{key} must be a positive integer")
 
+    if "reasoning_effort" in config and config["reasoning_effort"] not in ("minimal", "low", "medium", "high", "xhigh"):
+        raise ValueError("inference.reasoning_effort must be minimal, low, medium, high or xhigh")
+    if "reasoning_strength" in config:
+        strength = config["reasoning_strength"]
+        if type(strength) is not int or strength <= 0:
+            raise ValueError("inference.reasoning_strength must be a positive integer")
+        if "reasoning_effort" in config:
+            raise ValueError("Choose reasoning effort or numeric strength, not both")
+    if "reasoning_budget" in config:
+        budget = config["reasoning_budget"]
+        if type(budget) is not int or budget < 0:
+            raise ValueError("inference.reasoning_budget must be a non-negative integer")
+        if "max_output_tokens" in config and budget >= config["max_output_tokens"]:
+            raise ValueError("reasoning_budget must leave room for a final answer")
+
     if "temperature" in config and float(config["temperature"]) < 0:
         raise ValueError("inference.temperature must be >= 0")
     if "repeat_penalty" in config and float(config["repeat_penalty"]) <= 0:
         raise ValueError("inference.repeat_penalty must be > 0")
+    if "presence_penalty" in config and not -2 <= float(config["presence_penalty"]) <= 2:
+        raise ValueError("inference.presence_penalty must be between -2 and 2")
     for key in ("top_p", "min_p"):
         if key in config and not 0 <= float(config[key]) <= 1:
             raise ValueError(f"inference.{key} must be between 0 and 1")
@@ -165,7 +182,7 @@ def expand_sweep(spec: SweepSpec) -> tuple[SweepPoint, ...]:
         spec,
         inference=dict(spec.baseline_inference),
         runtime=dict(spec.baseline_runtime),
-        label="baseline",
+        label="baseline" + "".join(f" · {k}={v}" for k, v in spec.baseline_inference.items() if k in {"reasoning_effort", "reasoning_budget", "reasoning_strength"}),
         changed_dimension=None,
         is_baseline=True,
     )

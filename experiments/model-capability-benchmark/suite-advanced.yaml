@@ -1,0 +1,342 @@
+suite:
+  id: capability-advanced
+  version: '1'
+  description: Independent 300-case provisional advanced suite; never mixed with Core
+    quality.
+  default_profile: advanced
+  generation:
+    temperature: 0.0
+    max_output_tokens: 2048
+    seed: 42
+  capabilities:
+    advanced-structured-output:
+      task: structured-output
+      datasets:
+      - advanced-structured-v1
+      description: Complex reconciliation and typed extraction
+      tags:
+      - advanced
+      - structured-output
+      benchmark:
+        smoke:
+          datasets:
+            advanced-structured-v1: 12
+          selection:
+            strategy: stratified
+            quotas:
+            - match:
+                difficulty: medium
+              count: 4
+            - match:
+                difficulty: hard
+              count: 4
+            - match:
+                difficulty: challenge
+              count: 4
+        advanced:
+          datasets:
+            advanced-structured-v1: 60
+          selection:
+            strategy: stratified
+            quotas:
+            - match:
+                difficulty: medium
+              count: 20
+            - match:
+                difficulty: hard
+              count: 20
+            - match:
+                difficulty: challenge
+              count: 20
+      comparison:
+        metric: exact_match
+        practical_delta: 0.05
+      metrics:
+      - name: exact_match
+        source: task_metric
+        reducer: mean
+        primary: true
+      - name: schema_valid_rate
+        source: task_metric
+        reducer: mean
+      - name: field_accuracy
+        source: task_metric
+        reducer: mean
+      - name: hallucinated_fields
+        source: task_metric
+        reducer: mean
+      - name: invalid_output_rate
+        source: inference
+        reducer: invalid_rate
+        field: valid
+      - name: latency_p95_ms
+        source: inference
+        reducer: p95
+        field: latency_ms
+      - name: estimated_cost_usd
+        source: inference
+        reducer: sum
+        field: estimated_cost_usd
+    advanced-qa-abstention:
+      task: grounded-qa
+      datasets:
+      - advanced-grounded-qa-v1
+      description: Multi-document QA with evidence IDs and strict abstention
+      tags:
+      - advanced
+      - qa-abstention
+      benchmark:
+        smoke:
+          datasets:
+            advanced-grounded-qa-v1: 12
+          selection:
+            strategy: stratified
+            quotas:
+            - match:
+                difficulty: medium
+              count: 4
+            - match:
+                difficulty: hard
+              count: 4
+            - match:
+                difficulty: challenge
+              count: 4
+        advanced:
+          datasets:
+            advanced-grounded-qa-v1: 60
+          selection:
+            strategy: stratified
+            quotas:
+            - match:
+                difficulty: medium
+              count: 20
+            - match:
+                difficulty: hard
+              count: 20
+            - match:
+                difficulty: challenge
+              count: 20
+      comparison:
+        metric: grounded_correct
+        practical_delta: 0.05
+      metrics:
+      - name: grounded_correct
+        source: task_metric
+        reducer: mean
+        primary: true
+      - name: qa_correct
+        source: task_metric
+        reducer: mean
+      - name: evidence_exact_match
+        source: task_metric
+        reducer: mean
+      - name: parse_valid
+        source: task_metric
+        reducer: mean
+    advanced-mathematical-reasoning:
+      task: mathematical-reasoning
+      datasets:
+      - advanced-math-v1
+      description: Constraint solving, optimization and multi-step arithmetic
+      tags:
+      - advanced
+      - mathematical-reasoning
+      benchmark:
+        smoke:
+          datasets:
+            advanced-math-v1: 12
+          selection:
+            strategy: stratified
+            quotas:
+            - match:
+                difficulty: medium
+              count: 4
+            - match:
+                difficulty: hard
+              count: 4
+            - match:
+                difficulty: challenge
+              count: 4
+        advanced:
+          datasets:
+            advanced-math-v1: 60
+          selection:
+            strategy: stratified
+            quotas:
+            - match:
+                difficulty: medium
+              count: 20
+            - match:
+                difficulty: hard
+              count: 20
+            - match:
+                difficulty: challenge
+              count: 20
+      comparison:
+        metric: final_answer_accuracy
+        practical_delta: 0.05
+      metrics:
+      - name: final_answer_accuracy
+        source: task_metric
+        reducer: mean
+        primary: true
+      - name: parse_valid
+        source: task_metric
+        reducer: mean
+      - name: invalid_output_rate
+        source: inference
+        reducer: invalid_rate
+        field: valid
+      - name: latency_p95_ms
+        source: inference
+        reducer: p95
+        field: latency_ms
+      - name: output_tokens_mean
+        source: inference
+        reducer: mean
+        field: usage.output_tokens
+      - name: estimated_cost_usd
+        source: inference
+        reducer: sum
+        field: estimated_cost_usd
+    advanced-intent-classification:
+      task: intent-classification
+      datasets:
+      - advanced-intent-v1
+      description: Fine-grained support intent discrimination
+      tags:
+      - advanced
+      - intent-classification
+      benchmark:
+        smoke:
+          datasets:
+            advanced-intent-v1: 12
+          selection:
+            strategy: stratified
+            quotas:
+            - match:
+                difficulty: medium
+              count: 4
+            - match:
+                difficulty: hard
+              count: 4
+            - match:
+                difficulty: challenge
+              count: 4
+        advanced:
+          datasets:
+            advanced-intent-v1: 60
+          selection:
+            strategy: stratified
+            quotas:
+            - match:
+                difficulty: medium
+              count: 20
+            - match:
+                difficulty: hard
+              count: 20
+            - match:
+                difficulty: challenge
+              count: 20
+      comparison:
+        metric: accuracy
+        practical_delta: 0.05
+      metrics:
+      - name: accuracy
+        source: task_metric
+        reducer: mean
+        primary: true
+      - name: macro_f1
+        source: evaluation
+        reducer: macro_f1
+      - name: invalid_output_rate
+        source: inference
+        reducer: invalid_rate
+        field: valid
+      - name: latency_p50_ms
+        source: inference
+        reducer: p50
+        field: latency_ms
+      - name: latency_p95_ms
+        source: inference
+        reducer: p95
+        field: latency_ms
+      - name: output_tokens_mean
+        source: inference
+        reducer: mean
+        field: usage.output_tokens
+      - name: estimated_cost_usd
+        source: inference
+        reducer: sum
+        field: estimated_cost_usd
+    advanced-oos-calibration:
+      task: calibrated-intent-classification
+      datasets:
+      - advanced-near-oos-v1
+      description: Balanced near-domain OOS detection with invalid output scored incorrect
+      tags:
+      - advanced
+      - oos-calibration
+      benchmark:
+        smoke:
+          datasets:
+            advanced-near-oos-v1: 12
+          selection:
+            strategy: stratified
+            quotas:
+            - match:
+                difficulty: medium
+              count: 4
+            - match:
+                difficulty: hard
+              count: 4
+            - match:
+                difficulty: challenge
+              count: 4
+        advanced:
+          datasets:
+            advanced-near-oos-v1: 60
+          selection:
+            strategy: stratified
+            quotas:
+            - match:
+                difficulty: medium
+              count: 20
+            - match:
+                difficulty: hard
+              count: 20
+            - match:
+                difficulty: challenge
+              count: 20
+      comparison:
+        metric: oos_correct
+        practical_delta: 0.05
+      metrics:
+      - name: oos_correct
+        source: task_metric
+        reducer: mean
+        primary: true
+      - name: in_scope_accuracy
+        source: evaluation
+        reducer: in_scope_accuracy
+        options:
+          oos_label: other
+      - name: ece_top_label
+        source: evaluation
+        reducer: ece
+        options:
+          confidence_metric: confidence
+          correctness_metric: correct
+          bins: 10
+      - name: brier_correctness
+        source: task_metric
+        reducer: mean
+        field: brier_correctness_component
+      - name: invalid_output_rate
+        source: inference
+        reducer: invalid_rate
+        field: valid
+      - name: latency_p95_ms
+        source: inference
+        reducer: p95
+        field: latency_ms

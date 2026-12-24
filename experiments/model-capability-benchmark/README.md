@@ -12,6 +12,44 @@ For controlled Korgis llama.cpp v0.3/v1 **external endpoint** release regression
 see [Korgis llama v1 comparison protocol](KORGIS_LLAMA_V1_ENDPOINT_REGRESSION.md).
 This protocol is not a completed measurement or a hardware-safety attestation.
 
+## Publisher-recommended sampling (explicit opt-in)
+
+Use `--sampling-policy model-card` with `run` (one reviewed model per run) or
+`sweep`. The checked-in [model-card catalog](model-card-sampling.json) records
+the publisher source, retrieval date, revision when known, task/mode scope,
+explicit settings and exact model aliases. Unreviewed aliases fail closed. No
+settings are inferred from the family name. Omitted sampling settings still
+use the runtime defaults rather than guesses; metadata lists them explicitly.
+
+`legacy` remains the default to preserve historical results. Model-card runs
+retain the suite's dataset, seed, correction/evaluation policy and resource
+limits, while explicit inference settings receive a separate configuration ID
+and are included in run signatures. Do not mix controlled historical scores
+with publisher-sampling performance as if they were unchanged.
+
+For the Qwen reasoning experiment, use the same policy for qualification and
+the sweep; sampling stays constant while reasoning budgets change:
+
+```bash
+CAMPAIGN=qwen38-model-card-budget-v1
+python3 scripts/qualify_qwen_reasoning_budget.py \
+  --sampling-policy model-card --budgets 64,128,256,512 \
+  --output "results/scratch/$CAMPAIGN/qualification.json" && \
+uv run --frozen model-bench --suite advanced sweep \
+  --sampling-policy model-card --model qwen3.8-27b-ud-q4km-compare-on \
+  --reasoning-budgets 64,128,256,512 --profile smoke \
+  --run-group "$CAMPAIGN" --progress
+```
+
+Add `--plan-only` to a sweep to see its requested settings and card
+provenance without inference. The initial coverage is 22 reviewed Korgis
+aliases (explicit Qwen modes, Muse Glimmer and LiquidAI). Qwen4 native and
+other variants require review of backend controls as well as their cards;
+task-specialized alternatives are not silently selected. Parameters such as
+the publisher's suggested large context/output length are documented by the
+source, not substituted for the benchmark's controlled local limits. This
+policy governs MCB requests, not standalone Korgis defaults.
+
 ## Current status
 
 - MCB-0 baseline: complete;
@@ -313,3 +351,17 @@ Jev-specific dashboard stay intentionally separate from the generic capability r
 ## Qwen thinking comparison
 
 See [Qwen4 Native vs Qwen3.8 Korgis](QWEN_THINKING_COMPARISON.md) for the guarded, separate-runtime comparison campaign and total-completion-budget sweeps.
+
+### Provider failures in new runs
+
+A confirmed HTTP 4xx/5xx or typed transport, authentication, timeout or configuration failure is recorded as a technical failed case; raw evidence remains available and the case is not evaluated or scored. Successful completions that cannot be parsed remain invalid model output. Unclassified legacy provider errors without status or typed transport evidence are not silently reclassified. Sweeps accept `--max-consecutive-failures N` (default 10, 0 disables) just like the run command. Existing historical run artifacts are not rewritten; previously misclassified HTTP-error runs must be excluded from comparisons or rerun.
+
+### One-case Qwen HTTP isolation (not a benchmark)
+
+With the Qwen reasoning-controls Korgis diagnostic branch running on loopback with admin enabled, the reviewed artifact and cache disabled, and no other inference/model resident, run from this directory:
+
+```bash
+uv run --frozen python scripts/diagnose_qwen_budget_http.py
+```
+
+The probe reconstructs case `adv-struct-57` from the actual advanced smoke task and captures the real OpenAI SDK request without sending it. It then activates/reloads the exact Qwen alias with the benchmark settings and verifies the artifact, captures the Korgis request translation offline using its separate uv environment, and makes serial bounded loopback calls to Korgis and llama-server. The live `force_json` setting is not reported by health; the reconstruction assumes false unless `--force-json` is explicitly supplied and tests the alternate if needed. The historical successful native settings are a diagnostic control only; the probe restores one field at a time and retests the previous passing payload on rejection. No benchmark or request/output files are written; native error text is bounded and shown on the local console, so review before sharing. A timeout ends probing; the Qwen model is left resident for follow-up. Unit tests are offline and do not claim real inference validation.

@@ -60,6 +60,10 @@ jobs:
           tests/test_qwen_comparison.py
           tests/test_runner_manifest.py
           tests/test_dashboard_publication.py
+          tests/test_live_monitor.py
+          tests/test_advanced_suite.py
+          tests/test_comparison_scope.py
+          tests/test_advanced_configuration_admission.py
 
       - name: CLI catalog smoke
         env:
@@ -76,4 +80,5 @@ jobs:
           uv run model-bench tasks
           uv run model-bench datasets
           uv run model-bench capabilities
+          uv run model-bench watch --once
           uv run model-bench validate-config --models all

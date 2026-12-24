@@ -72,6 +72,11 @@ def build_frontier_payload(
                 else None
             ),
         }
+        if summary.get("source_model_signature"):
+            point.update({key: summary.get(key) for key in (
+                "source_model_signature", "source_run_id", "configuration_id",
+                "sampling_policy", "reasoning_budget", "run_group",
+            )})
         points.append(point)
 
     for x_key, flag_key in (

@@ -68,6 +68,7 @@ def build_sensitivity_payload(connection: Any) -> dict[str, Any]:
             b.sample_count,
             b.failure_count,
             r.completed_at_utc,
+            r.run_group, r.profile, r.suite_version, r.seed,
             perf.latency_p50_ms,
             perf.latency_mean_ms,
             perf.output_tokens_avg,
@@ -78,26 +79,28 @@ def build_sensitivity_payload(connection: Any) -> dict[str, Any]:
         LEFT JOIN (
             SELECT
                 run_id,
-                model_key,
+                model_key, capability_id,
                 MEDIAN(latency_ms) AS latency_p50_ms,
                 AVG(latency_ms) AS latency_mean_ms,
                 AVG(output_tokens) AS output_tokens_avg
             FROM cases
             WHERE inference_valid
-            GROUP BY run_id, model_key
+            GROUP BY run_id, model_key, capability_id
         ) perf
           ON perf.run_id = b.run_id
          AND perf.model_key = b.model_key
+         AND perf.capability_id = b.capability_id
         LEFT JOIN (
             SELECT
                 run_id,
-                model_key,
+                model_key, capability_id,
                 MAX(process_rss_bytes_peak) AS process_rss_bytes_peak
             FROM resource_summaries
-            GROUP BY run_id, model_key
+            GROUP BY run_id, model_key, capability_id
         ) res
           ON res.run_id = b.run_id
          AND res.model_key = b.model_key
+         AND res.capability_id = b.capability_id
         WHERE rc.experiment_kind = 'sensitivity'
           AND b.status = 'COMPLETED'
         ORDER BY
@@ -119,27 +122,23 @@ def build_sensitivity_payload(connection: Any) -> dict[str, Any]:
         row["parameter_value"] = _parameter_value(
             row.get("changed_dimension"), inference, runtime
         )
+        row["campaign"] = f'{row["run_group"]} · {row["profile"]} · seed {row["seed"]} · suite {row["suite_version"]}'
         points.append(row)
 
-    baselines: dict[tuple[str, str, str], dict[str, Any]] = {}
+    def cohort(point: Mapping[str, Any]) -> tuple[str, ...]:
+        return tuple(str(point.get(key)) for key in
+                     ("campaign", "sweep_id", "model_signature", "capability_id"))
+
+    baselines: dict[tuple[str, ...], dict[str, Any]] = {}
     for point in points:
         if point.get("is_baseline"):
-            baselines[
-                (
-                    str(point.get("sweep_id")),
-                    str(point.get("model_key")),
-                    str(point.get("capability_id")),
-                )
-            ] = point
+            key = cohort(point)
+            existing = baselines.get(key)
+            if existing is None or str(point.get("completed_at_utc")) >= str(existing.get("completed_at_utc")):
+                baselines[key] = point
 
     for point in points:
-        baseline = baselines.get(
-            (
-                str(point.get("sweep_id")),
-                str(point.get("model_key")),
-                str(point.get("capability_id")),
-            )
-        )
+        baseline = baselines.get(cohort(point))
         if baseline is None:
             point["quality_delta_vs_baseline"] = None
             point["latency_delta_pct_vs_baseline"] = None

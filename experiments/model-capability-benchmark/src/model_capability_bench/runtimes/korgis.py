@@ -13,6 +13,7 @@ from benchmark_core import (
     TransportPolicy,
 )
 
+from model_capability_bench.reasoning import validate_runtime_reasoning
 from model_capability_bench.telemetry.resources import ResourceSamplingProvider
 
 ProviderBuilder = Callable[[ResolvedModel, Mapping[str, str]], InferenceProvider]
@@ -117,7 +118,8 @@ class KorgisManagedRuntime:
         self._control_by_runtime: dict[str, KorgisControlClient] = {}
         self._activation_by_model: dict[str, dict[str, Any]] = {}
         self._runtime_config: dict[str, Any] = {}
-        self._verified_qwen35_by_model: dict[str, str] = {}
+        self._reasoning_config: dict[str, Any] = {}
+        self._verified_artifact_by_model: dict[str, str] = {}
         self._effective_runtime_config_by_model: dict[str, dict[str, Any]] = {}
 
     def _control(self, model: ResolvedModel) -> KorgisControlClient:
@@ -159,6 +161,9 @@ class KorgisManagedRuntime:
             )
         self._runtime_config = config
 
+    def configure_reasoning(self, config: Mapping[str, Any]) -> None:
+        self._reasoning_config = dict(config)
+
     def prepare(self, model: ResolvedModel) -> InferenceProvider:
         control = self._control(model)
         health = control.health()
@@ -188,6 +193,21 @@ class KorgisManagedRuntime:
                 f"Korgis runtime {model.runtime.runtime_key!r} became unhealthy "
                 "after activation"
             )
+        if self._reasoning_config:
+            if effective_health.get("model_key") != model.effective_model_id:
+                raise RuntimeError("Activated Korgis runtime is not the requested model")
+            validate_runtime_reasoning(self._reasoning_config, effective_health)
+            artifact = model.model.artifact
+            expected = artifact.metadata.get("sha256") if artifact else None
+            if expected:
+                path = (activation.get("cfg") or {}).get("model_path") or effective_health.get("model_path")
+                if not path:
+                    raise RuntimeError("Missing path for pinned reasoning experiment artifact")
+                with Path(str(path)).expanduser().open("rb") as source:
+                    actual = hashlib.file_digest(source, "sha256").hexdigest()
+                if actual != expected:
+                    raise RuntimeError("Reasoning experiment artifact hash mismatch")
+                self._verified_artifact_by_model[model.model.model_key] = actual
         effective_runtime_config = {
             key: effective_health.get(key)
             for key in _KORGIS_RUNTIME_OVERRIDE_KEYS
@@ -227,7 +247,7 @@ class KorgisManagedRuntime:
                     actual = hashlib.file_digest(artifact, "sha256").hexdigest()
                 if actual != expected:
                     raise RuntimeError("Activated Qwen3.5 artifact SHA256 differs")
-                self._verified_qwen35_by_model[model.model.model_key] = actual
+                self._verified_artifact_by_model[model.model.model_key] = actual
             else:
                 verified = self.environ.get("QWEN38_VERIFIED_GGUF")
                 if not verified or not cfg.get("model_path"):
@@ -243,6 +263,8 @@ class KorgisManagedRuntime:
                     f"Korgis runtime override {key!r} was not applied: "
                     f"requested={value!r}, actual={actual!r}"
                 )
+        if self._reasoning_config:
+            effective_runtime_config["reasoning_controls"] = effective_health["reasoning_controls"]
         self._activation_by_model[model.model.model_key] = dict(activation)
         self._effective_runtime_config_by_model[model.model.model_key] = (
             effective_runtime_config
@@ -274,7 +296,7 @@ class KorgisManagedRuntime:
     def execution_metadata(self, model: ResolvedModel) -> dict[str, Any]:
         activation = self._activation_by_model.get(model.model.model_key) or {}
         metadata: dict[str, Any] = {"runtime_source": "korgis"}
-        verified_hash = self._verified_qwen35_by_model.get(model.model.model_key)
+        verified_hash = self._verified_artifact_by_model.get(model.model.model_key)
         if verified_hash:
             metadata["verified_artifact_sha256"] = verified_hash
 
@@ -320,6 +342,7 @@ class KorgisManagedRuntime:
                 f"Korgis failed to unload {model.effective_model_id!r}: {unloaded}"
             )
         self._activation_by_model.pop(model.model.model_key, None)
-        self._verified_qwen35_by_model.pop(model.model.model_key, None)
+        self._verified_artifact_by_model.pop(model.model.model_key, None)
         self._effective_runtime_config_by_model.pop(model.model.model_key, None)
         self._runtime_config = {}
+        self._reasoning_config = {}

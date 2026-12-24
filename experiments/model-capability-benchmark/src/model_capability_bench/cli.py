@@ -3,6 +3,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
@@ -20,6 +21,9 @@ from benchmark_core import (
 from model_capability_bench.analytics.dashboard_build import build_dashboard
 from model_capability_bench.analytics.dashboard_export import export_dashboard_data
 from model_capability_bench.analytics.projector import project_results
+from model_capability_bench.live_monitor import add_arguments as add_watch_arguments
+from model_capability_bench.live_monitor import watch
+from model_capability_bench.model_card_sampling import card_configuration_id, resolve_card_sampling
 from model_capability_bench.reporting import (
     load_benchmark_report,
     load_reporting_config,
@@ -73,7 +77,7 @@ def _selection(value: str, available: list[str]) -> tuple[str, ...]:
 
 def _select_capabilities(bundle, raw_value: str) -> tuple[str, ...]:
     canonical = [c.spec.capability_id for c in bundle.resolved_capabilities]
-    available = canonical + list(CAPABILITY_ALIASES.keys())
+    available = canonical + [alias for alias, target in CAPABILITY_ALIASES.items() if target in canonical]
     selected = _selection(raw_value, available)
     return tuple(dict.fromkeys(resolve_capability_id(c) for c in selected))
 
@@ -84,10 +88,31 @@ def build_parser() -> argparse.ArgumentParser:
         description="Unified model capability benchmark runner.",
     )
     parser.add_argument("--root", type=Path, default=ROOT)
+    parser.add_argument("--suite", choices=("core", "advanced"), default="core",
+                        help="Independent suite; default keeps historical Core behavior.")
     sub = parser.add_subparsers(dest="command", required=True)
+
+    monitor = sub.add_parser("watch", help="Watch live benchmark progress and quality (read-only).")
+    add_watch_arguments(monitor)
+
+    publication = sub.add_parser("publish", help="Validate and publish dashboard results.")
+    publication.add_argument("--push", action="store_true", help="Commit the snapshot to origin/main.")
+    publication.add_argument("--require-model", action="append", default=[])
+    publication.add_argument("--require-advanced-budget-campaign",
+        help="Require all four aligned Qwen model-card budgets (64/128/256/512), 300 cases each.")
+    publication.add_argument("--search-root", type=Path, action="append",
+                             help="Search missing historical evidence (default: ~/Personal).")
+
+    evidence = sub.add_parser("case-evidence", help="Build local-only per-case inputs/outputs for dashboard error analysis.")
+    evidence.add_argument("--bundle", type=Path, help="Dashboard bundle (default: results/published/dashboard-data.json).")
+    evidence.add_argument("--output-dir", type=Path, help="Default: results/analytics/case-evidence (git-ignored).")
+    evidence.add_argument("--search-root", type=Path, action="append",
+                          help="Search runs missing from results/runs (default: ~/Personal).")
 
     run = sub.add_parser("run", help="Execute a model × capability benchmark matrix.")
     run.add_argument("--models", default="all")
+    run.add_argument("--sampling-policy", choices=("legacy", "model-card"), default="legacy",
+                     help="Opt into reviewed publisher sampling settings (one model per run).")
     run.add_argument("--capabilities", default="all")
     run.add_argument("--profile")
     run.add_argument("--seed", type=int)
@@ -140,13 +165,23 @@ def build_parser() -> argparse.ArgumentParser:
         help="Execute a controlled parameter-sensitivity experiment for one model.",
     )
     sweep.add_argument("--model", required=True)
+    sweep.add_argument("--sampling-policy", choices=("legacy", "model-card"), default="legacy",
+                       help="Use reviewed publisher sampling as the fixed sampling baseline.")
     sweep.add_argument("--sweep", default="generation-sensitivity")
+    reasoning_group = sweep.add_mutually_exclusive_group()
+    reasoning_group.add_argument("--reasoning-efforts", help="Comma-separated supported levels; first is baseline.")
+    reasoning_group.add_argument("--reasoning-strengths", help="Comma-separated numeric conditioning values; first is baseline.")
+    reasoning_group.add_argument("--reasoning-budgets", help="Comma-separated token budgets; first is baseline.")
     sweep.add_argument("--capabilities", default="all")
     sweep.add_argument("--profile")
     sweep.add_argument("--seed", type=int)
     sweep.add_argument("--run-group", required=True)
     sweep.add_argument("--output-root", type=Path)
     sweep.add_argument("--cache-dir", type=Path)
+    sweep.add_argument(
+        "--max-consecutive-failures", type=int, default=10,
+        help="Abort a capability after N consecutive failures or invalid outputs (0 disables).",
+    )
     sweep.add_argument("--plan-only", action="store_true")
     sweep.add_argument(
         "--progress",
@@ -298,11 +333,42 @@ def main() -> int:
     args = build_parser().parse_args()
     root = args.root.resolve()
 
+    if args.command == "publish":
+        from model_capability_bench.analytics.publication import publish
+
+        return publish(root, push=args.push, required_models=args.require_model,
+                       search_roots=args.search_root,
+                       required_advanced_budget_campaign=args.require_advanced_budget_campaign)
+
+    if args.command == "watch":
+        return watch(args, root)
+
+    if args.command == "case-evidence":
+        from model_capability_bench.analytics.case_evidence import build_case_evidence
+        from model_capability_bench.analytics.projector import _run_dirs
+        from model_capability_bench.analytics.publication import _identity, recover_runs
+
+        bundle_path = (args.bundle or root / "results" / "published" / "dashboard-data.json").resolve()
+        bundle = json.loads(bundle_path.read_text())
+        dirs = _run_dirs(root / "results")
+        local = {identity[0] for path in dirs if (identity := _identity(path / "run_manifest.json"))}
+        missing = sorted(bundle.get("runs", {}).keys() - local)
+        recovered = recover_runs(bundle, missing, args.search_root or [Path.home() / "Personal"]) if missing else {}
+        dirs += list(recovered.values())
+        defaults = load_runner_defaults(root)
+        summary = build_case_evidence(
+            root=root, bundle_path=bundle_path,
+            output_dir=(args.output_dir or root / "results" / "analytics" / "case-evidence").resolve(),
+            run_dirs=dirs, cache_dir=(root / defaults.cache_dir).resolve(), seed=defaults.default_seed)
+        _json({**summary, "runs_local": len(local), "runs_recovered": len(recovered),
+               "runs_unrecovered": sorted(set(missing) - recovered.keys())})
+        return 0
+
     if args.command == "consolidate":
         output = args.output_dir or root / "results" / "runs" / args.run_id
         summary = consolidate_runs(
             sources=args.run_dir, output_dir=output, run_id=args.run_id,
-            run_group=args.run_group, suite=load_capability_suite(root), plan_only=args.plan_only,
+            run_group=args.run_group, suite=load_capability_suite(root, suite_name=args.suite), plan_only=args.plan_only,
         )
         if not args.plan_only:
             reporting_config = load_reporting_config(root)
@@ -466,8 +532,9 @@ def main() -> int:
         )
         return 0
 
-    bundle = load_capability_suite(root)
+    bundle = load_capability_suite(root, suite_name=args.suite)
     defaults = load_runner_defaults(root)
+    default_profile = defaults.default_profile if args.suite == "core" else bundle.suite.default_profile
 
     if args.command in {"models", "tasks", "datasets", "capabilities"}:
         _json(_catalog_payload(bundle, args.command))
@@ -475,7 +542,7 @@ def main() -> int:
 
     if args.command == "plan":
         capability_ids = _select_capabilities(bundle, args.capabilities)
-        profile = args.profile or defaults.default_profile
+        profile = args.profile or default_profile
         _json(
             plan_benchmark(
                 bundle,
@@ -494,15 +561,43 @@ def main() -> int:
                 + ", ".join(sorted(available_models))
             )
         capability_ids = _select_capabilities(bundle, args.capabilities)
-        profile = args.profile or defaults.default_profile
+        profile = args.profile or default_profile
         seed = args.seed if args.seed is not None else defaults.default_seed
         cache_dir = (
             args.cache_dir.resolve()
             if args.cache_dir is not None
             else defaults.cache_dir
         )
-        sweep_spec = load_sweep(root, args.sweep)
+        custom = args.reasoning_efforts or args.reasoning_budgets or args.reasoning_strengths
+        if custom:
+            dimension = ("reasoning_effort" if args.reasoning_efforts else
+                         "reasoning_strength" if args.reasoning_strengths else "reasoning_budget")
+            sweep_id = dimension.replace("_", "-")
+            if args.sweep not in ("generation-sensitivity", sweep_id):
+                raise ValueError("Reasoning values conflict with the selected sweep")
+            args.sweep = sweep_id
+            values = [value.strip() for value in custom.split(",") if value.strip()]
+            if not values:
+                raise ValueError("Provide at least one reasoning value")
+            if dimension in {"reasoning_budget", "reasoning_strength"}:
+                values = [int(value) for value in values]
+            sweep_spec = load_sweep(root, sweep_id)
+            sweep_spec = replace(
+                sweep_spec,
+                baseline_inference={**sweep_spec.baseline_inference, dimension: values[0]},
+                dimensions={f"inference.{dimension}": tuple(values)},
+            )
+        else:
+            sweep_spec = load_sweep(root, args.sweep)
+        sampling_metadata = {}
+        if args.sampling_policy == "model-card":
+            card_settings, sampling_metadata = resolve_card_sampling(root, (args.model,))
+            sweep_spec = replace(sweep_spec, baseline_inference={**sweep_spec.baseline_inference, **card_settings})
         points = expand_sweep(sweep_spec)
+        if sampling_metadata:
+            points = tuple(replace(p, configuration_id=card_configuration_id(
+                p.inference_config, {**sampling_metadata, "runtime": p.runtime_config, "sweep_id": p.sweep_id}
+            )) for p in points)
         if args.plan_only:
             _json(
                 {
@@ -511,6 +606,7 @@ def main() -> int:
                     "model": args.model,
                     "point_count": len(points),
                     "points": points,
+                    **sampling_metadata,
                 }
             )
             return 0
@@ -537,12 +633,14 @@ def main() -> int:
                 seed=seed,
                 resume=defaults.resume,
                 retry_failures=defaults.retry_failures,
+                max_consecutive_failures=args.max_consecutive_failures or None,
                 run_id=identity.run_id,
                 configuration_id=point.configuration_id,
                 inference_config=point.inference_config,
                 runtime_config=point.runtime_config,
                 metadata={
                     "experiment_kind": "sensitivity",
+                    **sampling_metadata,
                     "sweep_id": point.sweep_id,
                     "sweep_label": point.label,
                     "changed_dimension": point.changed_dimension,
@@ -605,7 +703,7 @@ def main() -> int:
 
     if args.command == "estimate":
         capability_ids = _select_capabilities(bundle, args.capabilities)
-        profile = args.profile or defaults.default_profile
+        profile = args.profile or default_profile
         seed = args.seed if args.seed is not None else defaults.default_seed
         cache_dir = (
             args.cache_dir.resolve()
@@ -643,7 +741,7 @@ def main() -> int:
         return 0 if result.ok else 2
 
     capability_ids = _select_capabilities(bundle, args.capabilities)
-    profile = args.profile or defaults.default_profile
+    profile = args.profile or default_profile
     seed = args.seed if args.seed is not None else defaults.default_seed
     resume = defaults.resume if args.resume is None else args.resume
     retry_failures = (
@@ -680,6 +778,22 @@ def main() -> int:
         {"max_output_tokens": args.max_output_tokens}
         if args.max_output_tokens is not None else {}
     )
+    sampling_metadata = {}
+    configuration_id = "default"
+    if args.sampling_policy == "model-card":
+        if args.rerun_errors_from:
+            raise ValueError("Do not change sampling policy while recovering an earlier run")
+        card_settings, sampling_metadata = resolve_card_sampling(root, model_keys)
+        inference_config = {**inference_config, **card_settings}
+        configuration_id = card_configuration_id(inference_config, sampling_metadata)
+        if output_dir.exists() and any(output_dir.iterdir()):
+            manifest = output_dir / "run_manifest.json"
+            if not manifest.exists():
+                raise ValueError("Model-card sampling requires a new or matching manifested run")
+            previous = json.loads(manifest.read_text())
+            if (previous["configuration"]["inference"] != inference_config or
+                    previous["run"].get("metadata", {}).get("model_card_profile") != sampling_metadata["model_card_profile"]):
+                raise ValueError("Sampling changed: use a new run ID")
     selected_cases = None
     recovery_metadata = {}
     if args.rerun_errors_from:
@@ -703,7 +817,7 @@ def main() -> int:
             raise ValueError("Recovery requires an empty output directory or a matching recovery manifest")
     if args.plan_only:
         _json({"selected_cases": selected_cases, "selected_case_count": len(selected_cases) if selected_cases else None,
-               "inference": inference_config, "output_dir": str(output_dir), "metadata": recovery_metadata})
+               "inference": inference_config, "output_dir": str(output_dir), "metadata": {**recovery_metadata, **sampling_metadata}})
         return 0
     config = RunnerConfig(
         run_group=args.run_group,
@@ -715,9 +829,10 @@ def main() -> int:
         retry_failures=retry_failures,
         max_consecutive_failures=max_consecutive_failures,
         run_id=resolved_run_id,
+        configuration_id=configuration_id,
         inference_config=inference_config,
         selected_cases=selected_cases,
-        metadata=recovery_metadata,
+        metadata={**recovery_metadata, **sampling_metadata},
     )
     with TerminalProgress(enabled=args.progress) as progress:
         runtime_resolver = RegistryRuntimeResolver(os.environ)

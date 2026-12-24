@@ -1,0 +1,8 @@
+# Experimental opt-in layered AFTER korgis-qwen38.yaml. Use only on the
+# reasoning-controls Korgis revision with a validated llama-server (b13501+).
+# The declaration enables request forwarding; it is NOT evidence of enforcement.
+# Qualify the live model with scripts/qualify_qwen_reasoning_budget.py first.
+models:
+  qwen3.8-27b-ud-q4km-thinking:
+    reasoning_controls:
+      budget_supported: true

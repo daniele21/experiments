@@ -10,17 +10,17 @@ import {
   Star,
   TrendingUp,
 } from 'lucide-react';
-import { overview } from '../data';
+import { overview, comparisonScopes } from '../data';
 import type {
   FrontierPoint,
   SensitivityPoint,
 } from '../types';
-import { bytes, milliseconds, points, score } from '../utils';
+import { bytes, capabilityLabel, milliseconds, points, score } from '../utils';
 import { PageHeader } from '../components/Shell';
 import { FrontierModelPicker } from '../components/FrontierModelPicker';
 import { CleanFrontier, cleanFrontierMetric } from '../components/CleanFrontier';
 import { currentQuery, updateQuery } from '../queryState';
-import { modelPresentation, hideOlderQwen, familyPresentation } from '../modelPresentation';
+import { configurationPresentation, hideOlderQwen, familyPresentation, modelDisplayLabel, sensitivityConfigurationLabel, sensitivityDimensionLabel, sensitivityCampaignLabel } from '../modelPresentation';
 import { familyLayout } from '../components/frontierFamilyLayout';
 import { FamilyCloudLayer, FamilyCloudTitles, FamilyControls, FamilyDetail, familyColor } from '../components/FrontierFamilyVisuals';
 import { filterFrontierSelection, recalculateFrontier } from '../components/frontierSelection';
@@ -175,7 +175,7 @@ function FrontierChart({
   const sortedForLabels=[...pointsWithData].sort((a,b)=>
     Number(paretoFor(a,metric))-Number(paretoFor(b,metric)));
   const detail=pointsWithData.find(point=>point.model_signature===highlightedSignature);
-  const detailName=detail ? modelPresentation(detail.model_key,detail.family) : null;
+  const detailName=detail ? configurationPresentation(detail) : null;
 
   return (
     <div className="frontier-chart-shell">
@@ -226,7 +226,7 @@ function FrontierChart({
           const cy = y(point);
           const label=layout.labels.get(point.model_signature);
           const inFamily=focusedFamily===null||familyPresentation(point.family,point.model_key).id===focusedFamily;
-          const presentation=modelPresentation(point.model_key,point.family);
+          const presentation=configurationPresentation(point);
           const coincident=pointsWithData.filter(other=>x(other)===cx&&y(other)===cy).length;
 
           return (
@@ -296,9 +296,16 @@ function FrontierChart({
 function downloadFrontierCsv(points: FrontierPoint[], metric: FrontierMetric) {
   const escape = (value: unknown) => `"${String(value ?? '').replaceAll('"', '""')}"`;
   const rows = [
-    ['model', 'family', 'parameters_b', 'quantization', 'quality', metric, 'state'],
+    ['model', 'configuration', 'comparison_signature', 'source_model_signature', 'source_run_id', 'configuration_id', 'sampling_policy', 'reasoning_budget', 'family', 'parameters_b', 'quantization', 'quality', metric, 'state'],
     ...points.map((point) => [
       point.model_key,
+      configurationPresentation(point).label,
+      point.model_signature,
+      point.source_model_signature ?? point.model_signature,
+      point.source_run_id,
+      point.configuration_id,
+      point.sampling_policy,
+      point.reasoning_budget,
       point.family,
       point.parameters_b,
       point.quantization,
@@ -320,7 +327,14 @@ function downloadFrontierCsv(points: FrontierPoint[], metric: FrontierMetric) {
 }
 
 export function FrontierPage() {
-  const payload = overview.frontier;
+  const [scope,setScope]=useState<'core'|'advanced'>(()=>currentQuery().get('scope')==='advanced'?'advanced':'core');
+  return <><div className="frontier-filter-bar"><label>Benchmark suite <select
+    value={scope} onChange={e=>{const next=e.target.value as 'core'|'advanced';setScope(next);updateQuery({scope:next,family:null});}}>
+    <option value="core">Core · 468 cases</option><option value="advanced">Advanced · 300 cases</option></select></label></div>
+    <FrontierContent key={scope} scope={scope}/></>;
+}
+function FrontierContent({scope}:{scope:'core'|'advanced'}) {
+  const payload = scope==='core' ? overview.frontier : comparisonScopes.advanced.frontier;
   const [thinking, setThinking] = useState<ThinkingMode>('all');
   const [clean,setClean]=useState(()=>currentQuery().get('clean')==='1');
   const [headline,setHeadline]=useState(()=>currentQuery().get('headline')??'');
@@ -391,7 +405,7 @@ export function FrontierPage() {
       if (!normalized) return true;
       return [
         point.model_key,
-        modelPresentation(point.model_key,point.family).label,
+        configurationPresentation(point).label,
         point.family,
         point.quantization,
         paretoFor(point, metric) ? 'pareto' : 'dominated',
@@ -402,7 +416,7 @@ export function FrontierPage() {
     .sort((a, b) => {
       if (sort === 'quality') return Number(b.quality) - Number(a.quality);
       if (sort === 'metric') return Number(a[metric]) - Number(b[metric]);
-      if (sort === 'model') return modelPresentation(a.model_key,a.family).label.localeCompare(modelPresentation(b.model_key,b.family).label);
+      if (sort === 'model') return configurationPresentation(a).label.localeCompare(configurationPresentation(b).label,undefined,{numeric:true});
       return Number(a.parameters_b ?? Infinity) - Number(b.parameters_b ?? Infinity);
     });
 
@@ -431,7 +445,7 @@ export function FrontierPage() {
       <PageHeader
         eyebrow="Local deployment frontier"
         title="Pareto Frontier"
-        description="Find the best measured trade-offs between quality and response time. Change the horizontal axis to explore model size or memory."
+        description={scope.toUpperCase()+" · Complete aligned benchmark configurations only. Change the horizontal axis to explore model size or memory."}
         actions={
           <div className="frontier-header-kpis">
             <button type="button" className="frontier-download" onClick={()=>{setClean(true);updateQuery({clean:"1",metric,family:family==="all"?null:family})}}>Clean 4:5</button>
@@ -449,6 +463,7 @@ export function FrontierPage() {
         }
       />
 
+      {scope==='advanced'&&familyPoints.some(p=>p.source_model_signature)&&<p className="cohort-note">Publisher-sampled budget configurations use identical Advanced tasks and samples. Comparisons across sampling policies are observational; latency is measured, not estimated from the budget.</p>}
       <section className="frontier-filter-bar">
       <ThinkingFilter value={thinking} onChange={mode=>{setThinking(mode);setSelectedModelSignatures(null);setHoveredSignature(null);setSelectedSignature(null)}}/>
         <label>
@@ -542,7 +557,7 @@ export function FrontierPage() {
             <span className="frontier-insight-icon"><Star size={16} /></span>
             <div>
               <small>Highest measured quality</small>
-              <strong>{bestOverall?modelPresentation(bestOverall.model_key,bestOverall.family).label:'No measured model'}</strong>
+              <strong>{bestOverall?configurationPresentation(bestOverall).label:'No measured model'}</strong>
               <p>
                 {bestOverall
                   ? `Highest measured quality (${qualityText(bestOverall.quality)}) in ${selectedFamilyLabel}.`
@@ -558,7 +573,7 @@ export function FrontierPage() {
               <strong>{largestGain ? `+${largestGain.delta.toFixed(2)}` : '—'}</strong>
               <p>
                 {largestGain
-                  ? `${modelPresentation(largestGain.from.model_key,largestGain.from.family).label} → ${modelPresentation(largestGain.to.model_key,largestGain.to.family).label}`
+                  ? `${configurationPresentation(largestGain.from).label} → ${configurationPresentation(largestGain.to).label}`
                   : 'At least two measured frontier points are needed.'}
               </p>
             </div>
@@ -570,7 +585,7 @@ export function FrontierPage() {
               <small>
                 {metric === 'parameters_b' ? 'Most efficient small model' : `Lowest ${FRONTIER_METRICS[metric].compactLabel.toLowerCase()}`}
               </small>
-              <strong>{efficientSmall?modelPresentation(efficientSmall.model_key,efficientSmall.family).label:'—'}</strong>
+              <strong>{efficientSmall?configurationPresentation(efficientSmall).label:'—'}</strong>
               <p>
                 {efficientSmall
                   ? `Pareto-efficient at ${FRONTIER_METRICS[metric].format(frontierMetricValue(efficientSmall, metric))}.`
@@ -665,7 +680,7 @@ export function FrontierPage() {
                       setSelectedSignature(current=>current===point.model_signature?null:point.model_signature);
                     }}
                   >
-                    <td><strong title={point.model_key}>{modelPresentation(point.model_key,point.family).label}</strong>{modelPresentation(point.model_key,point.family).runtime&&<small className="frontier-table-runtime">{modelPresentation(point.model_key,point.family).runtime}</small>}</td>
+                    <td><strong title={point.model_key}>{configurationPresentation(point).label}</strong>{configurationPresentation(point).runtime&&<small className="frontier-table-runtime">{configurationPresentation(point).runtime}</small>}</td>
                     <td>{point.family ?? '—'}</td>
                     <td>{point.parameters_b == null ? '—' : `${point.parameters_b}B`}</td>
                     <td><span className="frontier-quant-pill">{point.quantization ?? '—'}</span></td>
@@ -802,7 +817,7 @@ function SensitivityChart({
           );
         })}
         <text x="450" y="346" textAnchor="middle" className="chart-caption">
-          {dimension}
+          {sensitivityDimensionLabel(dimension)}
         </text>
       </svg>
 
@@ -818,7 +833,7 @@ function SensitivityChart({
             <span
               className={`dot-tooltip-badge ${tooltip.point.is_baseline ? 'baseline' : 'sensitivity'}`}
             />
-            <strong className="dot-tooltip-title">{tooltip.point.label}</strong>
+            <strong className="dot-tooltip-title">{sensitivityConfigurationLabel(tooltip.point)}</strong>
           </div>
           <div className="dot-tooltip-body">
             <div className="dot-tooltip-row">
@@ -826,7 +841,7 @@ function SensitivityChart({
               <span className="dot-tooltip-val highlight">{(tooltip.valY * 100).toFixed(1)}%</span>
             </div>
             <div className="dot-tooltip-row">
-              <span className="dot-tooltip-label">{dimension}</span>
+              <span className="dot-tooltip-label">{sensitivityDimensionLabel(dimension)}</span>
               <span className="dot-tooltip-val">{String(tooltip.valX)}</span>
             </div>
             {tooltip.point.is_baseline ? (
@@ -855,17 +870,17 @@ export function SensitivityPage() {
   const [capability, setCapability] = useState(initialCapability);
   const [dimension, setDimension] = useState(initialDimension);
 
-  const selected = useMemo(
-    () =>
-      (payload?.points ?? []).filter(
-        (point) =>
-          point.model_key === model &&
-          point.sweep_id === sweep &&
-          point.capability_id === capability &&
-          (point.is_baseline || point.changed_dimension === dimension),
-      ),
-    [payload, model, sweep, capability, dimension],
+  const scoped = useMemo(
+    () => (payload?.points ?? []).filter(
+      (point) => point.model_key === model && point.sweep_id === sweep &&
+        point.capability_id === capability,
+    ), [payload, model, sweep, capability],
   );
+  const campaigns = [...new Set(scoped.map(point => point.campaign ?? 'Legacy'))].sort();
+  const [campaign, setCampaign] = useState('');
+  const activeCampaign = campaigns.includes(campaign) ? campaign : campaigns[0] ?? '';
+  const selected = scoped.filter(point => (point.campaign ?? 'Legacy') === activeCampaign &&
+    (point.is_baseline || point.changed_dimension === dimension));
 
   const ordered = [...selected].sort((a, b) => {
     if (a.is_baseline) return -1;
@@ -899,7 +914,7 @@ export function SensitivityPage() {
           Model
           <select value={model} onChange={(event) => setModel(event.target.value)}>
             {(payload?.models ?? []).map((value) => (
-              <option key={value} value={value}>{value}</option>
+              <option key={value} value={value}>{modelDisplayLabel(value)}</option>
             ))}
           </select>
         </label>
@@ -907,15 +922,21 @@ export function SensitivityPage() {
           Sweep
           <select value={sweep} onChange={(event) => setSweep(event.target.value)}>
             {(payload?.sweeps ?? []).map((value) => (
-              <option key={value} value={value}>{value}</option>
+              <option key={value} value={value}>{sensitivityDimensionLabel(value)}</option>
             ))}
+          </select>
+        </label>
+        <label>
+          Campaign
+          <select value={activeCampaign} onChange={(event) => setCampaign(event.target.value)}>
+            {campaigns.map(value => <option key={value} value={value} title={value}>{sensitivityCampaignLabel(value)}</option>)}
           </select>
         </label>
         <label>
           Capability
           <select value={capability} onChange={(event) => setCapability(event.target.value)}>
             {(payload?.capabilities ?? []).map((value) => (
-              <option key={value} value={value}>{value}</option>
+              <option key={value} value={value}>{capabilityLabel(value)}</option>
             ))}
           </select>
         </label>
@@ -925,7 +946,7 @@ export function SensitivityPage() {
             {(payload?.dimensions ?? [])
               .filter((value) => value !== 'factorial')
               .map((value) => (
-                <option key={value} value={value}>{value}</option>
+                <option key={value} value={value}>{sensitivityDimensionLabel(value)}</option>
               ))}
           </select>
         </label>
@@ -939,7 +960,7 @@ export function SensitivityPage() {
               ? '—'
               : `${(baseline.primary_value * 100).toFixed(1)}%`}
           </strong>
-          <small>{baseline?.label ?? 'No baseline projected'}</small>
+          <small>{baseline?sensitivityConfigurationLabel(baseline):'No baseline projected'}</small>
         </div>
         <div className="experiment-kpi">
           <span>Best measured quality</span>
@@ -948,7 +969,7 @@ export function SensitivityPage() {
               ? '—'
               : `${(best.primary_value * 100).toFixed(1)}%`}
           </strong>
-          <small>{best?.label ?? 'No completed point'}</small>
+          <small>{best?sensitivityConfigurationLabel(best):'No completed point'}</small>
         </div>
         <div className="experiment-kpi">
           <span>Best quality delta</span>
@@ -960,7 +981,7 @@ export function SensitivityPage() {
       <section className="experiment-panel">
         <div className="experiment-panel-heading">
           <div>
-            <h2>{dimension || 'Sensitivity curve'}</h2>
+            <h2>{dimension?sensitivityDimensionLabel(dimension):'Sensitivity curve'}</h2>
             <p>
               Quality is the capability primary metric. Runtime deltas are derived
               from the same configuration run evidence.
@@ -982,20 +1003,21 @@ export function SensitivityPage() {
             <thead>
               <tr>
                 <th>Configuration</th>
-                <th>{dimension || 'Value'}</th>
+                <th>{dimension?sensitivityDimensionLabel(dimension):'Value'}</th>
                 <th>Quality</th>
                 <th>Δ quality</th>
                 <th>P50 latency</th>
                 <th>Δ latency</th>
+                <th>Mean output tokens</th>
                 <th>Peak RAM</th>
                 <th>Δ RAM</th>
               </tr>
             </thead>
             <tbody>
               {ordered.map((point) => (
-                <tr key={point.configuration_id}>
+                <tr key={point.run_id + point.configuration_id}>
                   <td>
-                    <strong>{point.is_baseline ? 'Baseline' : point.label}</strong>
+                    <strong title={point.label}>{sensitivityConfigurationLabel(point)}</strong>
                   </td>
                   <td>{String(dimensionValue(point, dimension) ?? '—')}</td>
                   <td>
@@ -1006,6 +1028,7 @@ export function SensitivityPage() {
                   <td>{points(point.quality_delta_vs_baseline)}</td>
                   <td>{milliseconds(point.latency_p50_ms)}</td>
                   <td>{deltaPercent(point.latency_delta_pct_vs_baseline)}</td>
+                  <td>{point.output_tokens_avg == null ? "—" : point.output_tokens_avg.toFixed(1)}</td>
                   <td>{bytes(point.process_rss_bytes_peak)}</td>
                   <td>{deltaPercent(point.rss_delta_pct_vs_baseline)}</td>
                 </tr>

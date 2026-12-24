@@ -1,0 +1,110 @@
+import type { BinaryEvidence, ComparisonScope, DecisionModelSummary } from './types';
+
+/**
+ * Paired, equal-weight statistics over the aligned binary case evidence.
+ *
+ * The official overall score is the equal-weight mean of capability scores, so the
+ * paired difference is computed the same way: per-capability mean of (B − A) case
+ * outcomes, averaged across capabilities. The 95% interval comes from a bootstrap
+ * stratified by capability (cases are resampled within each capability), with a
+ * fixed seed so the page is deterministic.
+ */
+export interface OverallPaired {
+  n: number;
+  capabilities: number;
+  /** B − A in percentage points. */
+  delta: number;
+  low: number;
+  high: number;
+  significant: boolean;
+  /** True when at least one capability uses a diagnostic metric instead of the primary one. */
+  diagnostic: boolean;
+}
+
+const BOOTSTRAP = 2000;
+
+function rng(seed = 42) {
+  let state = seed >>> 0;
+  return () => {
+    state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
+    return state / 4294967296;
+  };
+}
+
+function evidence(scope: ComparisonScope, model: string, cap: string): BinaryEvidence | undefined {
+  return scope.binary_evidence.find((e) => e.model_signature === model && e.capability_id === cap);
+}
+
+/** Aligned per-case differences (B − A) for one capability, or null when not exactly comparable. */
+export function alignedDiffs(a: BinaryEvidence | undefined, b: BinaryEvidence | undefined): number[] | null {
+  if (!a || !b) return null;
+  if (a.benchmark_signature !== b.benchmark_signature || a.metric !== b.metric || a.capability_id !== b.capability_id) return null;
+  const ids = Object.keys(a.outcomes).sort();
+  if (!ids.length || ids.length !== Object.keys(b.outcomes).length) return null;
+  const diffs: number[] = [];
+  for (const id of ids) {
+    const l = a.outcomes[id], r = b.outcomes[id];
+    if (!(id in b.outcomes) || (l !== 0 && l !== 1) || (r !== 0 && r !== 1)) return null;
+    diffs.push(r - l);
+  }
+  return diffs;
+}
+
+export function overallPaired(scope: ComparisonScope, a: string, b: string, cap = 'all'): OverallPaired | null {
+  if (a === b) return null;
+  const caps = cap === 'all' ? Object.keys(scope.expected_cases) : [cap];
+  if (!caps.length) return null;
+  const strata: number[][] = [];
+  let diagnostic = false;
+  for (const c of caps) {
+    const l = evidence(scope, a, c), r = evidence(scope, b, c);
+    const diffs = alignedDiffs(l, r);
+    if (!diffs) return null;
+    if (!l!.metric_matches_primary || !r!.metric_matches_primary) diagnostic = true;
+    strata.push(diffs);
+  }
+  const mean = (xs: number[]) => xs.reduce((s, x) => s + x, 0) / xs.length;
+  const delta = mean(strata.map(mean)) * 100;
+  const random = rng();
+  const samples = new Float64Array(BOOTSTRAP);
+  for (let i = 0; i < BOOTSTRAP; i++) {
+    let total = 0;
+    for (const diffs of strata) {
+      let sum = 0;
+      for (let k = 0; k < diffs.length; k++) sum += diffs[Math.floor(random() * diffs.length)];
+      total += sum / diffs.length;
+    }
+    samples[i] = (total / strata.length) * 100;
+  }
+  samples.sort();
+  const low = samples[Math.floor(BOOTSTRAP * 0.025)], high = samples[Math.ceil(BOOTSTRAP * 0.975) - 1];
+  return {
+    n: strata.reduce((s, d) => s + d.length, 0), capabilities: strata.length,
+    delta, low, high, significant: low > 0 || high < 0, diagnostic,
+  };
+}
+
+export interface LeaderComparison { leader: string; vsLeader: Map<string, OverallPaired | null> }
+
+/** Compare every configuration against the highest-scoring one. */
+export function compareWithLeader(scope: ComparisonScope, models: DecisionModelSummary[]): LeaderComparison | null {
+  const ranked = models.filter((m) => typeof m.overall_quality_score === 'number')
+    .sort((x, y) => (y.overall_quality_score ?? 0) - (x.overall_quality_score ?? 0));
+  const leader = ranked[0];
+  if (!leader) return null;
+  const vsLeader = new Map<string, OverallPaired | null>();
+  for (const m of ranked) {
+    if (m.model_signature !== leader.model_signature) vsLeader.set(m.model_signature, overallPaired(scope, leader.model_signature, m.model_signature));
+  }
+  return { leader: leader.model_signature, vsLeader };
+}
+
+/** A configuration is in the top group when it is the leader or not significantly worse than it. */
+export function inTopGroup(cmp: LeaderComparison | null, signature: string): boolean {
+  if (!cmp) return false;
+  if (signature === cmp.leader) return true;
+  const p = cmp.vsLeader.get(signature);
+  return !!p && !p.significant;
+}
+
+export const signed = (n: number, digits = 1) => (n > 0 ? '+' : n < 0 ? '−' : '') + Math.abs(n).toFixed(digits);

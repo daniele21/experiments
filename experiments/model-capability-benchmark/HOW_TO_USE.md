@@ -422,6 +422,72 @@ versions and generation budgets; native reasoning and runtime build differences
 remain relevant when comparing efficiency. Results are not assumed to exist before
 actual inference finishes.
 
+## 4f. Meta Muse Glimmer 1.5 30B (official INT4 Q4_K)
+
+[Model card](https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B) ·
+[Exact GGUF](https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-GGUF/blob/main/Muse-Glimmer-1.5-30B-INT4-Q4_K.gguf).
+The official language-model artifact is 15,686,273,440 bytes. Model card total
+parameters are 29.6B including the perception encoder; MCB runs text only.
+No mmproj or DFlash drafter is loaded for the canonical baseline. A subsequent
+speculative-decoding comparison needs a distinct execution lineage.
+Use an upstream llama-server b13501 or newer (conservative floor after
+[1.5 support](https://github.com/ggml-org/llama.cpp/pull/35153)).
+This profile retains native template reasoning, not a purported thinking-off mode.
+Meta documents xhigh as the template default; confirm actual behavior at smoke.
+The benchmark keeps the existing deterministic sampling and output budgets.
+
+Download only the exact text artifact if absent (requires sufficient free disk):
+```bash
+MODEL_DIR="$HOME/.lmstudio/models/meta-models/Muse-Glimmer-1.5-30B-GGUF"
+mkdir -p "$MODEL_DIR"
+hf download meta-models/Muse-Glimmer-1.5-30B-GGUF Muse-Glimmer-1.5-30B-INT4-Q4_K.gguf --local-dir "$MODEL_DIR"
+shasum -a 256 "$MODEL_DIR/Muse-Glimmer-1.5-30B-INT4-Q4_K.gguf"
+# Expected: ded20b3bb3e98b9872a53e6e4c59b4b2e4c77d793c9559ac5c534d415addeb91
+```
+
+With other inference servers stopped, from the experiments repository root:
+```bash
+export LOCAL_LLM_REGISTRY_PATHS="$PWD/experiments/model-capability-benchmark/korgis-muse-glimmer.yaml"
+export KORGIS_CONTROL_TIMEOUT_SECONDS=660
+cd korgis
+uv run --frozen local-llm serve --model muse-glimmer-1.5-30b-q4k --enable-admin-api --no-download --port 1235
+```
+
+From another terminal, under experiments/model-capability-benchmark:
+```bash
+uv sync --extra dev
+CAMPAIGN=muse-glimmer15-v1 PROFILE=smoke bash scripts/run_muse_glimmer_benchmark.sh
+# Inspect all five scratch reports before proceeding.
+CAMPAIGN=muse-glimmer15-v1 PROFILE=core bash scripts/run_muse_glimmer_benchmark.sh
+```
+
+If native reasoning truncates an answer, record it; do not silently change the
+canonical token budgets. Reuse an explicit campaign identifier when resuming.
+Review core reports, then rebuild the dashboard only from complete historical run
+evidence and run the existing dashboard publication coverage gate against origin/main
+requiring muse-glimmer-1.5-30b-q4k. No automatic push to main.
+
+### LM Studio Community variant (separate benchmark identity)
+
+The [LM Studio Community GGUF](https://huggingface.co/lmstudio-community/Muse-Glimmer-1.5-30B-GGUF/blob/main/Muse-Glimmer-1.5-30B-INT4-Q4_K.gguf) has the same filename but a distinct published hash and byte size. Do not relabel or symlink it as the official Meta artifact. Its separate model key is `muse-glimmer-1.5-30b-q4k-lmstudio`. The existing file in the LM Studio cache is used directly, with no redownload.
+
+Stop the current Korgis server. From the repository root, with the compatible llama-server and registry overlay configured as above:
+
+```bash
+cd korgis
+uv run --frozen local-llm serve --model muse-glimmer-1.5-30b-q4k-lmstudio --enable-admin-api --no-download --port 1235
+```
+
+From another terminal, under experiments/model-capability-benchmark:
+
+```bash
+MODEL=muse-glimmer-1.5-30b-q4k-lmstudio CAMPAIGN=muse-glimmer15-lmstudio-v1 PROFILE=smoke bash scripts/run_muse_glimmer_benchmark.sh
+# Review the smoke reports before running core.
+MODEL=muse-glimmer-1.5-30b-q4k-lmstudio CAMPAIGN=muse-glimmer15-lmstudio-v1 PROFILE=core bash scripts/run_muse_glimmer_benchmark.sh
+```
+
+The launcher validates the publisher-specific SHA-256. Keep distinct campaign/model keys for different artifacts. The exact relationship between their tensor data and chat-template metadata has not been verified.
+
 ## 5. API models
 
 OpenAI:
@@ -825,6 +891,46 @@ done
 
 The break is deliberate: if one vertical fails, inspect it before continuing the model
 campaign.
+
+### Live benchmark monitor (any MCB model)
+
+From the MCB directory, in a separate terminal:
+
+```bash
+uv run --frozen model-bench watch
+```
+
+By default, the monitor selects the most recently updated campaign and profile,
+then follows that campaign's newly announced runs. It reads events, state and
+evaluation evidence only; it does not invoke models, modify runs, build the
+dashboard, or stop inference. Ctrl+C exits the monitor alone.
+
+For a specific sequential five-capability campaign (including future, not yet
+announced runs), use:
+
+```bash
+uv run --frozen model-bench watch --campaign muse-glimmer15-lmstudio-v1 --full-suite
+```
+
+Use `--profile smoke`, `--profile core`, `--expect-capabilities cap1,cap2`,
+`--run-dir /path/to/custom/run` (repeatable), `--results-root /path/to/results`,
+`--interval 5`, or `--once` when needed. The default refresh is three seconds.
+Non-interactive output prints one snapshot. The standard five-capability
+expectation is opt-in; arbitrary single-capability or multi-model runs are not
+silently treated as full-suite campaigns.
+
+Rows are separated by model, capability and run ID. Progress uses latest case
+states (completed plus technical failures) and exact planned counts when
+announced, otherwise explicitly provisional suite counts. Scores use the
+capability's primary metric on the latest completed evaluation per case; missing
+metrics and unsupported reducers are unavailable, not zero. OOS detection uses
+the canonical evaluation reducer. Invalid evaluations are tracked separately;
+technical failures without evaluation are not accuracy observations. Last-10
+scores are computed on the most recent evaluated cases and are not comparable
+to a full benchmark. ETA is capability-specific after at least three measured
+completions. A partial or interrupted run does not become a completed benchmark
+or publication approval. Historical runs from a different suite version do
+not use the current suite's quality metric definitions.
 
 ## 13. Project after a completed core vertical
 
@@ -1269,3 +1375,322 @@ for publication. A partial rebuild replaces the local public bundle, so do not
 commit it as a full historical snapshot. Before publishing, run the coverage
 check against the previous main snapshot (see script help) and manually review
 for private content. Do not commit raw runs, archives or generated DuckDB files.
+
+### Error analysis: inputs, outputs and reasoning per case
+
+The public snapshot contains per-case outcomes but no prompts or model outputs. To inspect
+them in the dashboard (**Error Analysis**, **Results by Dataset** → confusions, and the
+"Compare outputs" view), build the local-only case evidence:
+
+```bash
+uv run --frozen model-bench case-evidence
+cd dashboard && npm run dev
+```
+
+It joins every case of the aligned cohort with the request rebuilt from the pinned dataset
+(system prompt and input) and the recorded response (final content, reasoning, finish
+reason, error) plus the evaluator verdict. Runs missing from `results/runs` are recovered
+from `~/Personal` (override with `--search-root`). The output goes to
+`results/analytics/case-evidence/` (git-ignored) and is served only by the dev server; it is
+never merged into `dashboard-data.json`. Rebuild it after publishing new results.
+
+### Publish dashboard results with one command
+
+From the benchmark directory, after finishing your runs:
+
+```bash
+uv run --frozen model-bench publish --push
+```
+
+The command fetches main, projects local run evidence in a temporary database,
+and searches for missing published run manifests under `~/Personal` (override
+with one or more `--search-root PATH`). Recovered manifests must match the
+published hashes. It validates historical run/model coverage and sample counts,
+then commits only the sanitized public bundle in a temporary Git worktree
+and pushes normally to main. It never switches your branch or touches the
+local raw runs, database, or dashboard file. No model is invoked.
+Without `--push`, it performs a preview. Add `--require-model MODEL_KEY`
+(repeatable) to explicitly require a newly benchmarked model.
+If historical evidence is missing or conflicting, publication stops; restore
+the original run directories from backup and retry. A concurrent main update
+or Git authentication failure also stops publication; no force push is used.
+Review any new public data before pushing.
+
+### Reasoning effort and reasoning-token budgets (Korgis)
+
+Muse Glimmer 1.5 LM Studio Q4_K historical baseline
+`muse-glimmer-1.5-30b-q4k-lmstudio` is displayed as **Thinking XHigh (native default)**.
+Its run IDs, model key and signatures remain unchanged. Evidence: the publisher's
+GGUF revision `85c133da355876bc4d488681b11aa1666b9fee02` advertises SHA-256
+`84af091514b304c0ca3aee7ab4dbb69e1ea83cc52e805ccb82e4a1b3c66b127c`,
+the same artifact the benchmark launcher checks. Its embedded
+`tokenizer.chat_template` (SHA-256 `ea996e9c9830d740c1527fbd51a3dd88ef2633bbfce9a6e969b2d617af5f5be3`)
+defaults to `reasoning_effort=xhigh`, rendering strength 512; low/medium/high
+render 8/32/256. This is artifact/template evidence, not a contemporaneous
+capture of the historical rendered prompt. The b13501 runtime is referenced at
+`76559a2ae2a098a09386e04b0a36d6bce6d0f2d7`. The built-in Muse template shipped
+in llama.cpp is different; do not infer the GGUF default from that file.
+
+Use the same running Korgis instance and the same GGUF. The registry extension
+declares which request controls the exact model supports. Plan a generic effort
+sweep from the benchmark root:
+
+```bash
+export KORGIS_BASE_URL=http://127.0.0.1:1235/v1
+export BENCHMARK_TIMEOUT_SECONDS=240
+uv run --frozen model-bench sweep --model muse-glimmer-1.5-30b-q4k-lmstudio \
+  --sweep reasoning-effort --profile smoke --run-group muse-effort-smoke --plan-only
+```
+
+Remove `--plan-only` to execute. The scope of smoke is the existing smoke
+profile, not 20 globally selected cases. Use `--profile core` and a new
+run group for full-suite measurements. These points go into the existing
+Sensitivity view after projection/publication. No hard reasoning budget is
+implied by effort. A generic `--sweep reasoning-budget` is also available
+for model/parser combinations that advertise budget support, but **not** for
+Muse Glimmer b13501: its specialized parser does not populate the budget
+start/end delimiters.
+
+For separate regular leaderboard models use the three registered arms
+`muse-glimmer-1.5-30b-q4k-lmstudio-thinking-low`,
+`muse-glimmer-1.5-30b-q4k-lmstudio-thinking-medium`,
+`muse-glimmer-1.5-30b-q4k-lmstudio-thinking-high`. For example:
+
+```bash
+MODEL=muse-glimmer-1.5-30b-q4k-lmstudio-thinking-low \
+  PROFILE=core CAMPAIGN=muse-glimmer15-lmstudio-thinking-low-v1 \
+  bash scripts/run_muse_glimmer_benchmark.sh
+```
+
+Reuse the same campaign when resuming an interrupted regular run. All three
+arms share the original runtime model ID and artifact, but have distinct
+comparison model keys. Other models can use the same sweep engine by declaring
+verified reasoning controls in their Korgis registry and using the model's
+supported levels. MCB validates runtime support via the active Korgis health
+response before generating cases. A requested configuration is not proof of
+the measured number of reasoning tokens; absent usage evidence remains unknown.
+
+For a model that supports a different set of levels, use
+`--reasoning-efforts high,medium,low` (first level is baseline) instead of
+`--sweep reasoning-effort`. For supported hard-budget runtimes use
+`--reasoning-budgets 512,256,128`. These options select the corresponding
+sweep automatically.
+
+#### Custom Muse reasoning scale (32 / 64 / 256 / 512)
+
+The experiment-specific labels are Low=32, Medium=64, High=256 and XHigh=512.
+These are numeric conditioning values, not hard reasoning-token limits.
+The embedded LM Studio template recognizes an explicit `Reasoning strength:`
+system instruction and suppresses its default. Rendering the exact pinned
+template for a plain text/JSON-object request confirms that the explicit
+32, 256 and 512 directives produce identical prompts to native medium, high
+and xhigh respectively. 64 is a custom experimental value, not a native preset;
+its effect on generated reasoning length and accuracy is not yet measured.
+
+```bash
+uv run --frozen model-bench sweep --model muse-glimmer-1.5-30b-q4k-lmstudio \
+  --reasoning-strengths 512,32,64,256 --profile smoke \
+  --run-group muse-strength-smoke-v1 --progress
+```
+
+For canonical leaderboard runs use model keys ending in
+`-thinking-low-32`, `-thinking-medium-64`, or the existing `-thinking-high`.
+The original XHigh benchmark and legacy native low=8, native medium=32 keys
+remain intact; their display names distinguish them from the custom scale.
+Restart Korgis after updating the pinned submodule to advertise numeric controls.
+
+## MCB Advanced v1 (independent suite, calibration pilot)
+
+Core configuration files, case data, metric names, and signatures are unchanged.
+The dashboard's **Benchmarks** view and **Frontier** selector separate the frozen
+468-case Core v3 cohort from the new 300-case Advanced v1 cohort. Historical
+versions, runs and incomplete configurations remain in Models, Capabilities and
+Runs, but do not enter the aligned ranking. The older Core math v2 is still
+accessible and is not mixed with math v3 in an aligned score.
+
+Advanced is deliberately opt-in. The global `--suite advanced` option comes
+**before** the subcommand. From this benchmark directory:
+
+```bash
+uv run --frozen model-bench --suite advanced plan
+uv run --frozen model-bench --suite advanced run \
+  --models muse-glimmer-1.5-30b-q4k-lmstudio-thinking-medium-64 \
+  --profile smoke --run-group mcb-advanced-smoke \
+  --run-id muse-medium-advanced-smoke-v1
+```
+
+The smoke profile executes 12 cases per capability (60 total). After starting
+the matching Korgis runtime and checking the smoke result:
+
+```bash
+uv run --frozen model-bench --suite advanced run \
+  --models muse-glimmer-1.5-30b-q4k-lmstudio-thinking-medium-64 \
+  --profile advanced --run-group mcb-advanced-v1 \
+  --run-id muse-medium-advanced-v1
+```
+
+To resume, use the same command and run ID. In a separate terminal:
+
+```bash
+uv run --frozen model-bench --suite advanced watch \
+  --campaign mcb-advanced-v1 --profile advanced --full-suite
+```
+
+To refresh the local dashboard without inference, use
+`uv run --frozen model-bench project --export-dashboard` (incremental projection)
+and to publish use `uv run --frozen model-bench publish --push`; the latter
+builds the publication in a temporary database and enforces historical coverage.
+The public JSON includes both suites; no inference is invoked during projection
+or publication. Previously published bundles lack complete case evidence, so
+the compatibility view checks available aggregates and flags reprojecting for
+paired comparisons. Use the original local evidence to obtain all statistics.
+
+### Comparison policy
+
+- Core: exact five published v3 lineages, 60/60/40/154/154 cases, profile core.
+- Advanced: five pinned v1 lineages, 60 cases per capability, profile advanced,
+  seed 42, normal 2048 output cap. Smoke, other seeds and changed generation
+  policies are retained as evidence but cannot enter the fixed frontier.
+- Distinct artifact signatures cannot be grouped by registry model key. Missing,
+  mismatched, partial or mixed-budget cells never enter an aligned leaderboard.
+- Decision telemetry uses the latest completed evidence rather than counting
+  repeated attempts. Require full binary case metrics, exact shared sample IDs,
+  and consistency with the primary aggregate where the metric is identical.
+- The previous Core OOS reducer is unchanged for historical compatibility. Its
+  legacy aggregate may credit invalid in-domain predictions; the paired OOS
+  diagnostic and Advanced primary metric use `oos_correct` (invalid = incorrect).
+- Wilson 95% intervals are per binary metric, and the Benchmarks page provides
+  paired delta, 2,000-draw bootstrap CI, exact McNemar p-value and A-only/tie/B-only
+  counts. These are exploratory conditional on the fixed authored sample; related
+  templates and uncorrected multiple comparisons limit statistical interpretation.
+- Identical per-capability scores and token totals for two requested thinking
+  levels are surfaced as a runtime-control audit cue, not proof of a backend bug.
+
+### Advanced v1 content and calibration
+
+Five independent suites of 60 cases: complex structured output and
+reconciliation; multi-source grounded QA with exact evidence IDs and strict
+abstention; math/constraint optimization; fine-grained support intents; and
+balanced near-domain OOS (30 supported + 30 adjacent unsupported requests).
+Each has 20 medium, 20 hard and 20 challenge labels authored before inference.
+The checked-in JSON files can be reproduced by `scripts/generate_advanced_v1.py`.
+Do not overwrite a released revision: changes require a new version and cohort.
+These are original, deterministic, **template-based pilot** cases, not a
+human-reviewed or empirically calibrated leaderboard corpus. Verify difficulty,
+ambiguity and saturation with Qwen 3.5 4B, Qwen 3.8 Off/On and Muse Low/Medium/XHigh
+before scaling to every configuration. Tool calling is a separate future scope.
+
+## MCB Insights dashboard
+
+The new default dashboard has four analytical views: **Model Landscape** (Pareto
+with selectable P50/P95, weights, process RSS and fully priced API cost),
+**Model Comparison** (capability scores, matched-case confidence intervals,
+overlap and observed configuration scaling), **Reliability & Efficiency**
+(quality under an SLA, goodput and failure breakdown) and **Benchmark
+Intelligence** (family-balanced case difficulty and discrimination).
+The suite selector keeps Core and Advanced independent. Models, runs, datasets,
+and previous detailed presentation routes remain available as evidence.
+
+To preview the published historical data:
+
+```bash
+cd dashboard
+npm ci
+npm run dev
+```
+
+To unlock case-level diagnostics **without inference**, rebuild the derived
+analytics database from all original local run evidence. Run from the MCB root:
+
+```bash
+uv run --frozen model-bench project --rebuild --export-dashboard
+python3 scripts/check_dashboard_publication.py --baseline-ref origin/main
+```
+
+Rebuild is needed to extract optional previously saved provider reasoning-token
+counts and finish reasons; an incremental projection of a pre-existing
+database leaves those fields unavailable until rebuilt. Do not publish a
+rebuild with missing historical evidence. The guarded publication command
+remains `uv run --frozen model-bench publish --push`; it rebuilds in a temporary
+database and checks coverage before changing the published snapshot. Run
+evidence and benchmark scores are not changed by the analytics layer.
+
+### Diagnostic semantics
+
+- Diagnostics v1 contains only aligned binary case outcomes, numeric timing,
+  token counters, difficulty and evaluator metrics, and typed failure categories;
+  no raw responses are added to the public bundle by this feature.
+- Goodput = correct/latest-attempt inference seconds × 3600. It is not
+  end-to-end wall-clock throughput, does not include previous retries, and uses
+  case-weighted correctness rather than the historical macro capability score.
+- SLA = fraction of all aligned cases solved correctly within a specific
+  latency; incomplete timing yields no SLA curve. P90/P99 use reported positive
+  durations. No unrecorded token count, latency, memory or energy is imputed.
+- Diagnostic correctness explicitly excludes invalid/truncated outputs; the
+  historical Core OOS official score stays unchanged. Confidence risk uses
+  top-label accuracy, not the coarser OOS binary outcome.
+- Reported reasoning token counts are optional, not inferred from response length.
+  Older aggregate-only token totals are labelled with unknown coverage.
+- Case discrimination is a family-balanced, leave-one-item-out top-vs-bottom
+  contrast (at least four family buckets with a non-tied split). It is exploratory,
+  not a population-wide statistical guarantee. Single-family results cannot
+  establish cross-family saturation.
+- Hardware filtering uses recorded environments; historical summaries have
+  only the latest environment. Peak process RSS is not total system or GPU
+  memory; time/size comparisons are observational, not causal estimates.
+- The existing `/frontier` presentation/export route and `/sensitivity` sweep
+  archive remain available; the main navigation prioritizes the new views.
+
+### Shared analysis filters
+
+The insight pages share multi-select filters for model families, exact model
+configurations, benchmark capabilities, difficulty, dataset and case type.
+Selections within one control are OR-ed; different controls are AND-ed. Core
+and Advanced keep independent selections and are never pooled. The historical
+archive has independent family, configuration and capability filters.
+
+Capability-only subsets use the equal-weight mean of their recorded primary
+scores. Pooled latency is calculated from aligned case durations, not averaged
+percentiles; without cases a multi-capability subset may have no latency.
+Difficulty/dataset/case-type selections use the same recorded case identities
+and metadata across configurations, and report case-weighted diagnostic
+accuracy (invalid responses are incorrect), not the official benchmark score.
+No subset cost is inferred. Weight and peak process RSS are configuration/run
+measurements, not measurements of the selected cases alone. Inconsistent or
+missing evidence is disclosed rather than imputed.
+
+Older aggregate-only bundles retain all historical scores but cannot provide
+difficulty or case-type analytics. Rebuild the projection from original run
+records as described above; no model inference is necessary. The extra case
+metadata fields are optional for backwards compatibility.
+
+
+### Reviewed Qwen reasoning budgets in Advanced and Pareto
+
+The four Qwen3.8 27B model-card reasoning budgets are distinct **analysis
+configurations**, not new registry models. Admission requires a complete
+Advanced v1 run (seed 42, five capabilities with 60 identical cases each),
+the recorded model-card sampling profile, exact generation-specific signatures
+recomputed against the pinned task and dataset lineage, and no technical
+failures. Source run, model, benchmark and configuration identifiers remain
+unchanged in archive evidence. The dashboard compares the same workloads;
+cross-policy comparisons against historical models are observational, not
+controlled sampling experiments. Budget is the requested cap, not measured
+reasoning token usage.
+
+From the benchmark directory, preview publication without modifying the
+existing public JSON or running inference:
+
+```bash
+uv run --frozen model-bench publish \
+  --require-model qwen3.8-27b-ud-q4km-compare-on \
+  --require-advanced-budget-campaign qwen38-model-card-budget-advanced-v1
+```
+
+Only publish with the same arguments plus `--push` after the report confirms
+historical coverage, no integrity conflicts and all four budgets / 1200 cases.
+This publishes data to main, not the dashboard code. Use the updated dashboard
+code and the newly published snapshot together; select **Advanced** in
+Insights, Benchmark suites, or Pareto Frontier. Keep the frontier on **All
+configurations** to include dominated points. Choose the latency axis to
+compare different budgets of the same model.

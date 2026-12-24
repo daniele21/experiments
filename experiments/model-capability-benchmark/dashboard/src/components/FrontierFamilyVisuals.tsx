@@ -1,5 +1,5 @@
 import type { FrontierPoint } from '../types';
-import { familyPresentation, modelPresentation } from '../modelPresentation';
+import { familyPresentation, configurationPresentation } from '../modelPresentation';
 import { familyLayout, frontierFamilies, familyRows, matchingOff } from './frontierFamilyLayout';
 import { milliseconds, score } from '../utils';
 
@@ -40,7 +40,7 @@ export function FamilyDetail({points,focus,onSelect}:{points:FrontierPoint[];foc
     <header><strong style={{color:f.color}}>{f.name}</strong><small>{f.points.length} configurations · observed results</small></header>
     <div className="frontier-family-detail-scroll"><table><thead><tr><th>Configuration</th><th>Quality</th><th>Response P50</th><th>Δ quality vs Off</th><th>Δ latency vs Off</th></tr></thead><tbody>
       {familyRows(f.points).map(p=>{
-        const display=modelPresentation(p.model_key,p.family),off=matchingOff(p,f.points);
+        const display=configurationPresentation(p),off=matchingOff(p,f.points);
         const delta=off?.quality!=null&&p.quality!=null?p.quality-off.quality:null;
         const latency=off?.latency_p50_ms!=null&&off.latency_p50_ms>0&&p.latency_p50_ms!=null?(p.latency_p50_ms/off.latency_p50_ms-1)*100:null;
         return <tr key={p.model_signature}><td><button type="button" onClick={()=>onSelect(p.model_signature)} title={p.model_key}>{display.label}</button><small>{[p.parameters_b==null?null:p.parameters_b+'B',p.quantization,display.runtime].filter(Boolean).join(' · ')}</small></td><td>{quality(p)}</td><td>{milliseconds(p.latency_p50_ms)}</td><td>{delta==null?'—':signed(delta)}</td><td>{latency==null?'—':signed(latency)+'%'}</td></tr>;

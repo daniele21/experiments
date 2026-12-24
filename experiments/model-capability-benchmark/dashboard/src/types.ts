@@ -57,6 +57,7 @@ export interface CapabilityCell {
   task_id: string;
   profile: string;
   sample_count: number;
+  status?: string;
   failure_count: number;
   primary_metric: string;
   primary_value: number | null;
@@ -89,9 +90,21 @@ export interface QualityPolicy {
   normalization: string;
 }
 
-export interface DecisionModelSummary extends DashboardModel {
+/** Derived analysis identity only; archive model and run identities stay intact. */
+export interface ConfigurationEvidence {
+  source_model_signature?: string;
+  source_run_id?: string;
+  configuration_id?: string;
+  run_group?: string;
+  sampling_policy?: 'model-card' | 'legacy';
+  reasoning_budget?: number;
+  inference_config?: Record<string, unknown>;
+  model_card_profile?: Record<string, unknown>;
+}
+
+export interface DecisionModelSummary extends DashboardModel, ConfigurationEvidence {
   requested_thinking?: string | null;
-  result_policy?: 'standard' | 'consolidated-latest-attempt';
+  result_policy?: 'standard' | 'consolidated-latest-attempt' | 'reviewed-sensitivity';
   quality_policy_id: string;
   overall_quality_score: number | null;
   quality_coverage_capabilities: number;
@@ -119,6 +132,7 @@ export interface DecisionModelSummary extends DashboardModel {
   failure_rate: number | null;
   execution_count: number;
   execution_environment: ExecutionEnvironment | null;
+  execution_environments_observed?: ExecutionEnvironment[];
   resource_summary: {
     process_cpu_percent_avg: number | null;
     process_rss_bytes_avg?: number | null;
@@ -148,6 +162,7 @@ export interface DecisionCapabilitySummary {
   model_signature: string;
   capability_id: string;
   benchmark_signature: string;
+  source_benchmark_signature?: string;
   execution_signature: string;
   primary_metric: string;
   primary_value: number | null;
@@ -219,7 +234,7 @@ export interface DecisionPayload {
   dataset_summaries: DecisionDatasetSummary[];
 }
 
-export interface FrontierPoint {
+export interface FrontierPoint extends ConfigurationEvidence {
   requested_thinking?: string | null;
   model_key: string;
   model_signature: string;
@@ -246,6 +261,7 @@ export interface FrontierPayload {
 }
 
 export interface SensitivityPoint {
+  campaign?: string;
   run_id: string;
   configuration_id: string;
   sweep_id: string;
@@ -297,6 +313,7 @@ export interface OverviewPayload {
   runs: Array<Record<string, unknown>>;
   decision?: DecisionPayload;
   frontier?: FrontierPayload;
+  comparison_scopes?: Record<"core" | "advanced", ComparisonScope>;
   sensitivity?: SensitivityPayload;
 }
 
@@ -429,4 +446,73 @@ export interface RunPayload {
     first_at: string;
     last_at: string;
   }>;
+}
+
+export interface ComparisonCoverage extends ConfigurationEvidence {
+  model_signature: string;
+  model_key: string;
+  eligible: boolean;
+  matched_capabilities: number;
+  expected_capabilities: number;
+  issues: Array<{capability_id: string; reason: string; observed?: number; expected?: number}>;
+}
+
+export interface BinaryEvidence {
+  model_signature: string;
+  model_key: string;
+  capability_id: string;
+  benchmark_signature: string;
+  source_benchmark_signature?: string;
+  metric: string;
+  metric_matches_primary: boolean;
+  outcomes: Record<string, number>;
+  ci95: [number, number] | null;
+  difficulty: Array<{difficulty: string; n: number; score: number; ci95: [number, number] | null}>;
+}
+
+export interface ComparisonScope {
+  scope: 'core' | 'advanced';
+  profile: string;
+  expected_cases: Record<string, number>;
+  benchmark_signatures: Record<string, string>;
+  coverage: ComparisonCoverage[];
+  decision: DecisionPayload;
+  frontier: FrontierPayload;
+  binary_evidence: BinaryEvidence[];
+  diagnostics?: DiagnosticsPayload;
+  legacy_snapshot?: boolean;
+}
+
+export interface DiagnosticCase {
+  correct: 0 | 1;
+  category: 'correct' | 'wrong_answer' | 'invalid_output' | 'truncated' | 'timeout' | 'technical' | 'unknown_failure';
+  latency_ms: number | null;
+  output_tokens: number | null;
+  reasoning_tokens: number | null;
+  difficulty: string;
+  dataset_id?: string;
+  case_family?: string;
+  challenge_type?: string;
+  secondary?: Record<string, number>;
+}
+export interface DiagnosticSummary {
+  n: number; correct: number; error_counts: Record<string, number>;
+  latency_observed: number; output_tokens_observed: number; reasoning_tokens_observed: number;
+  reasoning_tokens_mean_observed: number | null; latency_total_ms: number | null;
+  output_tokens_total: number | null; correct_per_hour: number | null;
+  seconds_per_correct: number | null; output_tokens_per_correct: number | null;
+  sla: Record<string, number>;
+  latency_p90_ms_observed?: number | null;
+  latency_p99_ms_observed?: number | null;
+  secondary_metrics?: Record<string,{n:number;mean:number}>;
+  confidence_observed?: number;
+  risk_coverage?: Array<{threshold:number;accepted:number;coverage:number;risk:number|null}>;
+}
+export interface DiagnosticCell {
+  model_signature: string; capability_id: string; benchmark_signature: string; metric: string;
+  cases: Record<string, DiagnosticCase>; summary: DiagnosticSummary;
+}
+export interface DiagnosticsPayload {
+  schema_version: '1'; policy: string; cells: DiagnosticCell[];
+  models: Array<DiagnosticSummary & {model_signature: string}>;
 }

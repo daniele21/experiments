@@ -159,6 +159,7 @@ def test_qwen35_comparison_registry(size, mode):
 @pytest.mark.parametrize("mode", ["off", "on"])
 def test_qwen35_comparison_artifact_and_mode(tmp_path, bad, mode):
     import hashlib
+
     from model_capability_bench.runtimes.korgis import KorgisManagedRuntime
 
     model = load_capability_suite(ROOT).models.resolve(f"qwen3.5-4b-q4km-compare-{mode}")
@@ -199,6 +200,7 @@ def test_qwen35_comparison_artifact_and_mode(tmp_path, bad, mode):
 
 def test_qwen35_unsloth_overlay_and_launcher_pins_agree():
     import subprocess
+
     import yaml
     overlay = yaml.safe_load((ROOT / "korgis-qwen35-unsloth.yaml").read_text())["models"]
     helper = (ROOT / "scripts/qwen35_local_artifacts.sh").read_text()

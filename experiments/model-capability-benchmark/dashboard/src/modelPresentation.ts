@@ -1,6 +1,9 @@
-import type { FrontierPoint } from './types';
+import type { ConfigurationEvidence, FrontierPoint, SensitivityPoint } from './types';
 
 type ModelPresentation = { name: string; mode: string | null; label: string; group: string; color: string | null; runtime: string | null; historical: boolean };
+
+const QWEN38_THINKING = 'qwen3.8-27b-ud-q4km-compare-on';
+const QWEN38_KEYS = new Set([QWEN38_THINKING, 'qwen3.8-27b-ud-q4km-compare-off', 'qwen3.8-27b-ud-q4km', 'qwen3.8-27b-ud-q4km-thinking']);
 
 const qwen = (name: string, mode: string, color: string, runtime: string, historical = false): ModelPresentation => ({
   name, mode, label: name + ' · ' + mode + (historical ? ' (legacy)' : ''),
@@ -18,6 +21,17 @@ export function familyPresentation(family:string|null|undefined,key:string):{nam
 
 // Explicit registry keys: do not infer thinking or quantization from arbitrary suffixes.
 export function modelPresentation(key: string, family?: string | null): ModelPresentation {
+  // The original LM Studio artifact pins the native XHigh template default.
+  const muse = key.match(/^muse-glimmer-1\.5-30b-q4k-lmstudio(?:-thinking-(low-32|medium-64|low|medium|high))?$/);
+  if (muse) {
+    const preset: Record<string,[string,string]> = {
+      "low-32": ["Low","Thinking Low (32)"], "medium-64": ["Medium","Thinking Medium (64)"],
+      low: ["Low","Native Low (8)"], medium: ["Medium","Native Medium (32)"],
+      high: ["High","Thinking High (256)"], xhigh: ["XHigh","Thinking XHigh (512, default)"],
+    };
+    const [mode, label] = preset[muse[1] ?? "xhigh"];
+    return {name:"Muse Glimmer 1.5 30B", mode, label:"Muse Glimmer 1.5 30B · "+label, group:"Muse Glimmer 1.5 30B",color:"#7c3aed",runtime:"Korgis · Q4_K",historical:false};
+  }
   const paired35 = key.match(/^qwen3\.5-(0\.8|2|4|9)b-q4km-compare-(off|on)$/);
   if (paired35) {
     const mode = paired35[2] === 'on' ? 'On' : 'Off';
@@ -26,14 +40,110 @@ export function modelPresentation(key: string, family?: string | null): ModelPre
   }
   const match = key.match(/^qwen4-35b-a3b-native-static2-(off|low|medium|high)$/);
   if (match) return qwen('Qwen 4', match[1][0].toUpperCase()+match[1].slice(1), '#087f70', 'Korgis Native');
-  if (key === 'qwen3.8-27b-ud-q4km-compare-off') return qwen('Qwen 3.8', 'Off', '#4268ce', 'Korgis');
-  if (key === 'qwen3.8-27b-ud-q4km-compare-on') return qwen('Qwen 3.8', 'On', '#4268ce', 'Korgis');
-  if (key === 'qwen3.8-27b-ud-q4km') return qwen('Qwen 3.8', 'Off', '#4268ce', 'Korgis', true);
-  if (key === 'qwen3.8-27b-ud-q4km-thinking') return qwen('Qwen 3.8', 'On', '#4268ce', 'Korgis', true);
+  if (QWEN38_KEYS.has(key)) {
+    const mode = key===QWEN38_THINKING||key.endsWith('-thinking') ? 'On' : 'Off';
+    const historical = !key.includes('-compare-');
+    const base = qwen('Qwen 3.8', mode, '#4268ce', 'Korgis', historical);
+    return {...base,label:'Qwen 3.8 27B · Thinking '+mode.toLowerCase()+(historical?' (legacy)':'')};
+  }
   const familyInfo=familyPresentation(family,key);
   const size=key.match(/^qwen3\.5-(\d+(?:\.\d+)?)b-(?:q4km|q8|bf16|ud-q2kxl)$/);
   if(size)return {name:'Qwen 3.5',mode:null,label:'Qwen 3.5 · '+size[1]+'B',group:'Qwen 3.5',color:'#64748b',runtime:null,historical:false};
   return {name:key,mode:null,label:key,group:familyInfo.name,color:familyInfo.color,runtime:null,historical:false};
+}
+
+type ConfigurationLabelInput = ConfigurationEvidence & {model_key:string;family?:string|null};
+type OptionModel = ConfigurationLabelInput & {model_signature:string;runtime_key?:string;quantization?:string|null};
+
+function qwen38Budget(key:string,value:unknown):number|null {
+  return key===QWEN38_THINKING && typeof value==='number' && Number.isSafeInteger(value) && value>0 ? value : null;
+}
+
+export function budgetLabel(budget:number):string {
+  return 'Qwen 3.8 27B · Budget '+budget+' tokens';
+}
+
+/** Display only: never replace persistent model, configuration or run IDs. */
+export function configurationPresentation(model: ConfigurationLabelInput): ModelPresentation {
+  const base=modelPresentation(model.model_key,model.family);
+  const budget=qwen38Budget(model.model_key,model.reasoning_budget);
+  if(model.source_model_signature&&model.sampling_policy==='model-card'&&budget!==null){
+    return {...base, mode:'Budget '+budget,label:budgetLabel(budget)};
+  }
+  return base;
+}
+
+/** Short labels for space-constrained charts; the family and token cap stay explicit. */
+export function configurationShortLabel(model:ConfigurationLabelInput):string {
+  const p=configurationPresentation(model);
+  if(QWEN38_KEYS.has(model.model_key))return p.name+' · '+(p.mode==='On'||p.mode==='Off'?'Thinking '+p.mode.toLowerCase():p.mode)+(p.historical?' (legacy)':'');
+  return p.name==='Qwen 3.5'?p.label:p.mode?p.name.replace('Muse Glimmer 1.5 30B','Muse')+' '+p.mode+(p.historical?' (legacy)':''):p.label;
+}
+
+/** Only show a technical disambiguator if two Qwen options truly share a display name. */
+export function configurationOptionLabel(model:OptionModel,peers:OptionModel[]):string {
+  const p=configurationPresentation(model);
+  if(QWEN38_KEYS.has(model.model_key)){
+    const peersWithSameLabel=peers.filter(other=>other.model_signature!==model.model_signature&&configurationPresentation(other).label===p.label);
+    if(!peersWithSameLabel.length)return p.label;
+    const context=[model.quantization,model.runtime_key].filter(Boolean).join(' · ');
+    const duplicate=peersWithSameLabel.some(other=>other.quantization===model.quantization&&other.runtime_key===model.runtime_key);
+    return p.label+(context?' · '+context:'')+(duplicate?' · '+model.model_signature.slice(-8):'');
+  }
+  return p.label+' · '+model.runtime_key+' · '+model.model_signature.slice(-8);
+}
+
+type BudgetPoint = Pick<SensitivityPoint,'run_id'|'model_key'|'sweep_id'|'inference_config'|'label'|'is_baseline'>;
+
+function sensitivityBudget(point:BudgetPoint):number|null {
+  return point.sweep_id==='reasoning-budget'?qwen38Budget(point.model_key,point.inference_config?.reasoning_budget):null;
+}
+export function sensitivityConfigurationLabel(point:BudgetPoint):string {
+  const budget=sensitivityBudget(point);
+  return budget===null?point.label:budgetLabel(budget)+(point.is_baseline?' · Baseline':'');
+}
+export function sensitivityDimensionLabel(value:string):string {
+  return value==='inference.reasoning_budget'?'Thinking budget (tokens)':value==='reasoning-budget'?'Thinking budget':value;
+}
+export function sensitivityCampaignLabel(value:string):string {
+  const [group,...context]=value.split(' · ');
+  const known:Record<string,string>={
+    'qwen38-model-card-budget-advanced-v1':'Qwen 3.8 · Model card budget sweep (v1)',
+    'qwen38-reasoning-budget-v1':'Qwen 3.8 · Initial budget sweep (v1)',
+    'qwen38-reasoning-budget-v2':'Qwen 3.8 · Budget sweep (v2)',
+    'qwen38-model-card-recheck-v1':'Qwen 3.8 · Model card recheck (v1)',
+    'qwen38-recheck-64-v1':'Qwen 3.8 · Budget 64 recheck (v1)',
+    'qwen38-http-debug-v1':'Qwen 3.8 · HTTP diagnostic (v1)',
+  };
+  return known[group]?[known[group],...context].join(' · '):value;
+}
+
+/** Index recorded budget evidence by immutable run ID, never by experiment name. */
+export function qwenBudgetRunIndex(points:readonly BudgetPoint[],configs:readonly ConfigurationLabelInput[]=[]):Map<string,number> {
+  const candidates=new Map<string,Set<number>>();
+  const add=(id:string|undefined,budget:number|null)=>{
+    if(!id||budget===null)return;
+    const values=candidates.get(id)??new Set<number>();values.add(budget);candidates.set(id,values);
+  };
+  for(const point of points)add(point.run_id,sensitivityBudget(point));
+  for(const config of configs)if(config.source_model_signature&&config.sampling_policy==='model-card')add(config.source_run_id,qwen38Budget(config.model_key,config.reasoning_budget));
+  const index=new Map<string,number>();
+  for(const [id,values] of candidates)if(values.size===1)index.set(id,[...values][0]);
+  return index;
+}
+export function recordedBudgetLabel(index:ReadonlyMap<string,number>,runId:string,modelKey:string):string|null {
+  const budget=qwen38Budget(modelKey,index.get(runId));
+  return budget===null?null:budgetLabel(budget);
+}
+
+export function evidenceHref(model: ConfigurationEvidence & {model_signature:string}):string {
+  return model.source_run_id?'/runs/'+encodeURIComponent(model.source_run_id):
+    '/models/'+encodeURIComponent(model.source_model_signature??model.model_signature);
+}
+
+/** Display-only aliases for reviewed registry keys; keep persistent keys intact. */
+export function modelDisplayLabel(key: string): string {
+  return key.startsWith('muse-glimmer-1.5-30b-q4k-lmstudio') || QWEN38_KEYS.has(key) ? modelPresentation(key).label : key;
 }
 
 export type ThinkingFilter = 'all' | 'on' | 'off' | 'unknown';
@@ -51,16 +161,17 @@ const replacements: Record<string,string> = {
 
 export function hideOlderQwen(points: FrontierPoint[], metric: 'parameters_b'|'artifact_size_bytes'|'peak_rss_bytes'|'latency_p50_ms'): FrontierPoint[] {
   return points.filter(p => !replacements[p.model_key] || !points.some(other =>
-    other.model_key === replacements[p.model_key] && other.quantization === p.quantization &&
+    !other.source_model_signature && other.model_key === replacements[p.model_key] && other.quantization === p.quantization &&
     other.parameters_b === p.parameters_b && other.deployment === p.deployment &&
     typeof other.quality === 'number' && Number.isFinite(other.quality) &&
     typeof other[metric] === 'number' && Number.isFinite(other[metric]) && other[metric]! > 0));
 }
 
 export function modelOrder(a: FrontierPoint,b: FrontierPoint): number {
-  const pa=modelPresentation(a.model_key,a.family), pb=modelPresentation(b.model_key,b.family);
-  const modes=['Off','On','Low','Medium','High'];
+  const pa=configurationPresentation(a), pb=configurationPresentation(b);
+  const modes=['Off','On','Low','Medium','High','XHigh'];
   return pa.group.localeCompare(pb.group) || Number(pa.historical)-Number(pb.historical) ||
+    (a.reasoning_budget??-1)-(b.reasoning_budget??-1) ||
     modes.indexOf(pa.mode??'')-modes.indexOf(pb.mode??'') || pa.label.localeCompare(pb.label) ||
     a.model_signature.localeCompare(b.model_signature);
 }

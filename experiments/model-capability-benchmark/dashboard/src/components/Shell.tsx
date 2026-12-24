@@ -1,18 +1,6 @@
-import {
-  Activity,
-  BarChart3,
-  Boxes,
-  FileBarChart2,
-  BookOpen,
-  GitCompareArrows,
-  Layers3,
-  Presentation,
-  Settings,
-  Share2,
-  SlidersHorizontal,
-  TrendingUp,
-} from 'lucide-react';
-import type { ReactNode } from 'react';
+import { Activity, BarChart3, Boxes, BookOpen, GitCompareArrows, Layers3, TrendingUp, ScanSearch, FileBarChart2, Bug, Database } from 'lucide-react';
+import { SuiteSelector } from '../InsightScope';
+import type { CSSProperties, ReactNode } from 'react';
 import { overview } from '../data';
 import { navigate, usePathname } from '../router';
 
@@ -50,81 +38,66 @@ export function AppLink({
   href,
   children,
   className,
+  title,
+  style,
 }: {
   href: string;
   children: ReactNode;
   className?: string;
+  title?: string;
+  style?: CSSProperties;
 }) {
-  return <Link href={href} className={className}>{children}</Link>;
+  return (
+    <a
+      href={href}
+      className={className}
+      title={title}
+      style={style}
+      onClick={(event) => {
+        if (event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey) {
+          event.preventDefault();
+          navigate(href);
+        }
+      }}
+    >
+      {children}
+    </a>
+  );
 }
 
 export function Shell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const navigation = [
-    ['/overview', BarChart3, 'Overview'],
-    ['/executive/scorecard', Presentation, 'Executive'],
+    ['/overview', TrendingUp, 'Model Landscape'],
+    ['/compare', GitCompareArrows, 'Model Comparison'],
+    ['/by-dataset', Database, 'Results by Dataset'],
+    ['/errors', Bug, 'Error Analysis'],
+    ['/reliability', Activity, 'Reliability & Efficiency'],
+    ['/intelligence', ScanSearch, 'Benchmark Intelligence'],
+  ] as const;
+  const archive = [
     ['/models', Boxes, 'Models'],
     ['/datasets', BookOpen, 'Datasets'],
     ['/capabilities/structured-output', Layers3, 'Capabilities'],
-    ['/frontier', TrendingUp, 'Frontier'],
-    ['/sensitivity', SlidersHorizontal, 'Sensitivity'],
-    ['/compare', GitCompareArrows, 'Compare'],
     ['/runs', Activity, 'Runs'],
-    ['/share', Share2, 'Share'],
+    ['/benchmarks', FileBarChart2, 'Methodology'],
   ] as const;
-
+  const analytical = ['/', '/overview', '/landscape', '/compare', '/reliability', '/intelligence', '/errors', '/by-dataset'].includes(pathname);
+  const links = (items: typeof navigation | typeof archive) => items.map(([href,Icon,label]) => {
+    const active = pathname===href || (href==='/overview'&&['/','/landscape'].includes(pathname)) ||
+      (href.includes('capabilities')&&pathname.startsWith('/capabilities/')) ||
+      (['/models','/datasets','/runs'].includes(href)&&pathname.startsWith(href+'/'));
+    return <Link key={href} href={href} className={active?'nav-item active':'nav-item'}><Icon size={17}/><span>{label}</span></Link>;
+  });
   return (
-    <div className="app-shell">
+    <div className="app-shell insight-shell">
       <aside className="sidebar">
-        <Link href="/overview" className="brand">
-          <div className="brand-mark">
-            <BarChart3 size={17} />
-          </div>
-          <span>MCB</span>
-        </Link>
-
-        <nav className="nav-stack">
-          {navigation.map(([href, Icon, label]) => {
-            const active =
-              pathname === href ||
-              (href === '/executive/scorecard' && pathname.startsWith('/executive')) ||
-              (href === '/models' && pathname.startsWith('/models/')) ||
-              (href === '/datasets' && pathname.startsWith('/datasets/')) ||
-              (href.includes('capabilities') && pathname.startsWith('/capabilities')) ||
-              (href === '/runs' && pathname.startsWith('/runs/'));
-            return (
-              <Link
-                key={href}
-                href={href}
-                className={active ? 'nav-item active' : 'nav-item'}
-              >
-                <Icon size={17} />
-                <span>{label}</span>
-              </Link>
-            );
-          })}
-        </nav>
-
-        <div className="sidebar-spacer" />
-
-        <div className="sidebar-story">
-          <strong>Better models through clearer evidence.</strong>
-          <span>Open, reproducible evaluation of model capabilities.</span>
-          <div className="story-wave" />
-        </div>
-
-        <div className="sidebar-footer">
-          <a className="nav-item subtle" href="#methodology">
-            <FileBarChart2 size={16} />
-            <span>Methodology</span>
-          </a>
-          <span className="nav-item subtle">
-            <Settings size={16} />
-            <span>Settings</span>
-          </span>
-        </div>
+        <Link href="/overview" className="brand"><div className="brand-mark"><BarChart3 size={17}/></div><span>MCB</span></Link>
+        <nav className="nav-stack" aria-label="Analyses">{links(navigation)}</nav>
+        <div><div className="archive-label">Evidence</div><nav className="archive-nav" aria-label="Evidence archive">{links(archive)}</nav></div>
       </aside>
       <main className="app-content">
+        {analytical&&<SuiteSelector/>}
         {overview.consolidations?.length ? (
           <div className="fixture-banner" role="status">
             Consolidated results · latest attempt per sample ·

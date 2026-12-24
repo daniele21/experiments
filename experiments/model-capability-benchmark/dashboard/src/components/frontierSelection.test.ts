@@ -64,7 +64,7 @@ import { modelPresentation, hideOlderQwen, placeFrontierLabels } from '../modelP
 describe('Frontier presentation',()=>{
   it('distinguishes known thinking and historical keys without modifying identity',()=>{
     assert.equal(modelPresentation('qwen4-35b-a3b-native-static2-medium').label,'Qwen 4 · Medium');
-    assert.equal(modelPresentation('qwen3.8-27b-ud-q4km-compare-on').label,'Qwen 3.8 · On');
+    assert.equal(modelPresentation('qwen3.8-27b-ud-q4km-compare-on').label,'Qwen 3.8 27B · Thinking on');
     assert.equal(modelPresentation('qwen3.8-27b-ud-q4km-thinking').historical,true);
     assert.equal(modelPresentation('unknown-q4').label,'unknown-q4');
   });
@@ -137,5 +137,27 @@ describe('Qwen 3.5 paired thinking', () => {
     assert.equal(shortFamilyLabel(on,[off,on]), '4B · Q4 · ON');
     assert.equal(matchingOff(on,[off,on]), off);
     assert.equal(recalculateFrontier([off,on]).length,2);
+  });
+});
+
+
+describe('Muse Glimmer reasoning labels', () => {
+  it('distinguishes existing native XHigh and explicit effort arms', () => {
+    const key = 'muse-glimmer-1.5-30b-q4k-lmstudio';
+    const keys = [key, ...['low','medium','high'].map(level => key+'-thinking-'+level)];
+    assert.equal(modelPresentation(key).mode, 'XHigh');
+    assert.equal(new Set(keys.map(key => modelShortLabel(key))).size, 4);
+    assert.equal(new Set(keys.map(key => modelPresentation(key).label)).size, 4);
+    assert.equal(keys.every(key => matchesThinking(key, 'on')), true);
+  });
+});
+
+describe('Muse numeric strength labels', () => {
+  it('distinguishes custom Low 32 and Medium 64 from native presets', () => {
+    const key = 'muse-glimmer-1.5-30b-q4k-lmstudio';
+    const keys = [key, ...['low','medium','high','low-32','medium-64'].map(level => key+'-thinking-'+level)];
+    assert.equal(new Set(keys.map(key => modelShortLabel(key))).size, 6);
+    assert.equal(new Set(keys.map(key => modelPresentation(key).label)).size, 6);
+    assert.match(modelPresentation(key+'-thinking-medium-64').label, /Medium \(64\)/);
   });
 });

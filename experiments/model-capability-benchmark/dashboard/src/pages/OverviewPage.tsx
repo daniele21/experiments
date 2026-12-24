@@ -1,3 +1,4 @@
+import { modelDisplayLabel } from '../modelPresentation';
 import { matchesThinking, type ThinkingFilter as ThinkingMode } from '../modelPresentation';
 import { ThinkingFilter } from '../components/ThinkingFilter';
 import {
@@ -419,7 +420,7 @@ export function OverviewPage() {
                       title={`Focus ${m.model_key}`}
                     >
                       <ModelMarker signature={m.model_signature} size={8} />
-                      <span>{m.model_key}</span>
+                      <span>{modelDisplayLabel(m.model_key)}</span>
                       <span
                         className="cohort-remove"
                         onClick={(e) => {
