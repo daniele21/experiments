@@ -370,6 +370,7 @@ The probe reconstructs case `adv-struct-57` from the actual advanced smoke task 
 
 The independent `--suite coding` benchmark measures Python code generation, algorithmic
 reasoning, bug fixing and practical programming with pinned public datasets, isolated
-execution, static diagnostics and a blinded independent LLM code review. See
-[MCB Coding Companion v1](CODING_COMPANION_V1.md) for setup, cost/coverage semantics,
+execution and static diagnostics. The local-only suite v2 keeps the 60-case v1 corpus;
+LLM review is deferred and no judge API key or calls are required. See
+[MCB Coding Companion](CODING_COMPANION_V1.md) for setup and coverage semantics,
 reference validation, and the dashboard. Core and Advanced v1 remain unchanged.

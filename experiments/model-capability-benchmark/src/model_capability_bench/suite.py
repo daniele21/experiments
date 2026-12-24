@@ -121,12 +121,16 @@ def load_capability_suite(root: str | Path, *, suite_name: str = "core") -> Capa
         profiles=profiles,
     )
     if suite_name == "coding":
-        from model_capability_bench.coding.judge import PROMPT_SHA256, RUBRIC_VERSION
-
-        options = dict(tasks.get("coding").spec.options)
+        task = tasks.get("coding").spec
+        options = dict(task.options)
         contract = dict(resolved[0].spec.options.get("coding_contract", {}))
-        if (options != contract or options.get("judge_prompt_sha256") != PROMPT_SHA256
-                or options.get("judge_rubric") != RUBRIC_VERSION):
+        if (
+            options != contract
+            or options.get("review_mode") != "deferred"
+            or task.evaluator_id != "isolated-functional-and-static"
+            or task.evaluator_version != "2"
+            or suite.version != "2"
+        ):
             raise ValueError("Coding evaluation contract changed; version the suite and evaluator")
     return CapabilitySuiteBundle(
         root=root_path,

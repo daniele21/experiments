@@ -198,7 +198,8 @@ def test_review_validation_and_blinding():
     )
 
 
-def test_task_invalid_and_judge_failure(suite):
+def test_task_is_functional_only_even_if_api_key_exists(suite, monkeypatch):
+    monkeypatch.setenv("OPENAI_API_KEY", "test-key-not-a-real-credential")
     task = suite.tasks.get("coding")
     sample = Sample("one", {"problem": "Return 1"}, {"mode": "function", "tests": []})
     context = TaskExecutionContext("run", "advanced-coding-v1", "smoke")
@@ -212,7 +213,8 @@ def test_task_invalid_and_judge_failure(suite):
     )
     result = task.evaluate(sample, invalid, context)
     assert {m.name: m.value for m in result.metrics}["pass_at_1"] == 0
-    assert {m.name: m.value for m in result.metrics}["qualified_solution"] == 0
+    assert "qualified_solution" not in {m.name for m in result.metrics}
+    assert result.metadata["judge"] == {"status": "deferred"}
     valid = InferenceResult(
         provider_id="test",
         model_id="test",
@@ -228,21 +230,20 @@ def test_task_invalid_and_judge_failure(suite):
             return_value={"pass_at_1": 1, "test_pass_rate": 1, "timeout": 0, "runtime_error": 0},
         ),
         patch(
-            "model_capability_bench.tasks.coding.judge.review_code",
-            return_value={"status": "unavailable"},
-        ),
+            "model_capability_bench.coding.judge.review_code",
+            side_effect=AssertionError("No paid review allowed"),
+        ) as review,
     ):
         result = task.evaluate(sample, valid, context)
+        review.assert_not_called()
     metrics = {m.name: m.value for m in result.metrics}
-    assert (
-        metrics["pass_at_1"] == 1
-        and metrics["qualified_solution"] is None
-        and metrics["judge_available"] == 0
-    )
+    assert metrics["pass_at_1"] == 1 and "qualified_solution" not in metrics
+    assert "engineering_score" not in metrics
+    assert result.metadata["judge"] == {"status": "deferred"}
     assert "code" not in result.prediction
 
 
-def test_summary_missing_reviews_not_zero_or_inflated():
+def test_summary_deferred_reviews_are_never_scored():
     row = {
         "run_id": "run",
         "model_key": "m",
@@ -267,10 +268,17 @@ def test_summary_missing_reviews_not_zero_or_inflated():
         for i in range(12)
     ]
     metrics = {("run", str(i), 1, "pass_at_1"): 1 for i in range(12)}
-    metrics.update({("run", str(i), 1, "qualified_solution"): 1 for i in range(11)})
     s = summarize(row, cases, metrics)
     assert s["eligible"] and s["functional_score"] == 1 and s["qualified_rate"] is None
-    assert s["qualified_known"] == 11
+    assert s["qualified_known"] == 0 and s["engineering_score"] is None
+    metrics = {("run", str(i), 1, "pass_at_1"): 0 for i in range(12)}
+    s = summarize(row, cases, metrics)
+    assert s["eligible"] and s["functional_score"] == 0 and s["qualified_rate"] is None
+    row["benchmark_signature"] = (
+        "sha256:benchmark:410f694b46ed9a16b48e14fc57a2f29168ba0b925655b62949aca70a1e83037f"
+    )
+    assert not summarize(row, cases, metrics)["eligible"]
+    row["benchmark_signature"] = SIGNATURES["smoke"]
     row["failure_count"] = 1
     assert not summarize(row, cases, metrics)["eligible"]
 
@@ -324,25 +332,19 @@ def test_mocked_runner_projection_keeps_coding_independent(tmp_path, suite):
         cache_dir=tmp_path,
         environ={"KORGIS_BASE_URL": "http://fake.local/v1"},
     )
-    mock_review = {
-        "status": "completed",
-        "engineering_score": 0.75,
-        "review": {
-            "dimensions": {
-                k: {"score": 3, "evidence": "PRIVATE_REVIEW_SENTINEL"} for k in judge.WEIGHTS
-            },
-            "blocking_issue": False,
-        },
-    }
     with (
         patch("model_capability_bench.tasks.coding.sandbox.preflight", return_value={}),
         patch(
             "model_capability_bench.tasks.coding.evaluate_functional",
             return_value={"pass_at_1": 1, "test_pass_rate": 1, "timeout": 0, "runtime_error": 0},
         ),
-        patch("model_capability_bench.tasks.coding.judge.review_code", return_value=mock_review),
+        patch(
+            "model_capability_bench.coding.judge.review_code",
+            side_effect=AssertionError("No paid review allowed"),
+        ) as review,
     ):
         summary = runner.run(config)
+        review.assert_not_called()
     assert summary.planned_cases == summary.completed_cases == 12
     write_run_artifacts(suite=suite, config=config, summary=summary, output_dir=folder)
     manifest = json.loads((folder / "run_manifest.json").read_text())
@@ -357,4 +359,75 @@ def test_mocked_runner_projection_keeps_coding_independent(tmp_path, suite):
     assert not payload["comparison_scopes"]["advanced"]["decision"]["model_summaries"]
     rows = payload["coding"]["rows"]
     assert len(rows) == 1 and rows[0]["eligible"] and rows[0]["functional_score"] == 1
-    assert rows[0]["qualified_rate"] == 1 and rows[0]["engineering_score"] == 0.75
+    assert rows[0]["qualified_rate"] is None and rows[0]["engineering_score"] is None
+    assert payload["coding"]["judge_status"] == "deferred"
+    assert payload["coding"]["judge_model"] is None
+
+
+@pytest.mark.parametrize("api_key_present", [False, True])
+def test_cli_local_validate_without_judge_key(monkeypatch, api_key_present):
+    if not OUTPUT.exists():
+        pytest.skip("Prepare verified upstream datasets to check coding preflight")
+    from model_capability_bench.cli import main
+
+    monkeypatch.delenv("MCB_CODING_JUDGE_API_KEY", raising=False)
+    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+    if api_key_present:
+        monkeypatch.setenv("OPENAI_API_KEY", "test-key-not-a-real-credential")
+    monkeypatch.setenv("KORGIS_BASE_URL", "http://127.0.0.1:1235/v1")
+    monkeypatch.setattr(
+        "sys.argv",
+        ["model-bench", "--suite", "coding", "validate-config", "--models", "qwen3.5-2b-q4km"],
+    )
+    with (
+        patch("model_capability_bench.coding.sandbox.preflight", return_value={}),
+        patch(
+            "model_capability_bench.coding.judge.enforce_config",
+            side_effect=AssertionError("No judge prerequisites"),
+        ) as judge_preflight,
+        patch(
+            "model_capability_bench.coding.judge.review_code",
+            side_effect=AssertionError("No paid review allowed"),
+        ) as review,
+    ):
+        assert main() == 0
+        judge_preflight.assert_not_called()
+        review.assert_not_called()
+
+
+def test_cli_blocks_remote_candidate_before_preflight(suite, monkeypatch):
+    from model_capability_bench.cli import main
+
+    remote = next(
+        m.model.model_key for m in suite.models.select() if m.runtime.deployment != "local"
+    )
+    monkeypatch.setattr(
+        "sys.argv", ["model-bench", "--suite", "coding", "validate-config", "--models", remote]
+    )
+    with patch("model_capability_bench.coding.sandbox.preflight") as docker:
+        with pytest.raises(ValueError, match="API candidate models are disabled"):
+            main()
+        docker.assert_not_called()
+
+
+def test_deferred_review_requires_explicit_payment_confirmation(monkeypatch, tmp_path):
+    from model_capability_bench.coding.review_run import main
+
+    monkeypatch.setattr(
+        "sys.argv",
+        [
+            "review_run",
+            "--run-dir",
+            str(tmp_path / "run"),
+            "--output",
+            str(tmp_path / "out.jsonl"),
+            "--judge-model",
+            "judge",
+        ],
+    )
+    with patch("model_capability_bench.coding.judge.enforce_config") as key:
+        with pytest.raises(SystemExit) as exc:
+            main()
+        assert exc.value.code == 2
+        key.assert_not_called()
+    assert not (tmp_path / "out.jsonl").exists()

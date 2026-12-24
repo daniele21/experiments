@@ -12,7 +12,7 @@ from benchmark_core import (
     TaskSpec,
 )
 
-from model_capability_bench.coding import judge, sandbox
+from model_capability_bench.coding import sandbox
 from model_capability_bench.coding.evaluate import MAX_CODE_CHARS, analyse, evaluate_functional
 
 
@@ -67,13 +67,10 @@ class CodingTask:
             }
         )
         functional = {"pass_at_1": 0, "test_pass_rate": 0, "runtime_error": 0, "timeout": 0}
-        review = {
-            "status": "not_applicable",
-            "rubric": judge.RUBRIC_VERSION,
-            "prompt_sha256": judge.PROMPT_SHA256,
-        }
-        eligible = bool(parsed and static["syntax_valid"])
-        if eligible:
+        # Functional-only pilot: the quality review is deferred and never calls an API.
+        executable = bool(parsed and static["syntax_valid"])
+        identity = None
+        if executable:
             options = self.spec.options
             identity = sandbox.preflight(options["sandbox_image"])
             functional = evaluate_functional(
@@ -82,39 +79,7 @@ class CodingTask:
                 image=options["sandbox_image"],
                 timeout=options["sandbox_timeout_seconds"],
             )
-            review = judge.review_code(sample.input, code, model=options["judge_model"])
-        else:
-            identity = None
-        available = review["status"] == "completed"
-        # Qualified rate uses all cases, with missing reviews for functional passes UNKNOWN.
-        qualified = (
-            0
-            if not functional["pass_at_1"]
-            else (
-                int(
-                    review["engineering_score"] >= self.spec.options["qualified_threshold"]
-                    and not review["review"]["blocking_issue"]
-                )
-                if available
-                else None
-            )
-        )
-        values = {
-            **static,
-            **functional,
-            "judge_available": int(available),
-            "judge_eligible": int(eligible),
-            "engineering_score": review.get("engineering_score"),
-            "qualified_solution": qualified,
-            "qualified_known": int(qualified is not None),
-            "judge_latency_ms": review.get("latency_ms"),
-            "judge_input_tokens": review.get("input_tokens"),
-            "judge_output_tokens": review.get("output_tokens"),
-        }
-        for name in judge.WEIGHTS:
-            values["judge_" + name] = (
-                review["review"]["dimensions"][name]["score"] / 4 if available else None
-            )
+        values = {**static, **functional}
         metrics = tuple(
             MetricResult(name=m.name, value=values.get(m.name), primary=m.primary)
             for m in self.spec.metrics
@@ -126,7 +91,7 @@ class CodingTask:
             # No code, tests, judge prose in public projection: immutable raw/eval retain local evidence.
             prediction={
                 "status": "pass" if functional["pass_at_1"] else "fail",
-                "judge": review["status"],
+                "judge": "deferred",
             },
             expected={"contract": "all selected tests pass"},
             valid=parsed,
@@ -136,6 +101,6 @@ class CodingTask:
                 "sandbox": identity,
                 "functional": functional,
                 "static": static,
-                "judge": review,
+                "judge": {"status": "deferred"},
             },
         )

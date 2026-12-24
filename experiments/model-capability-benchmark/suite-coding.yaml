@@ -1,7 +1,7 @@
 suite:
   id: capability-advanced-coding
-  version: '1'
-  description: Independent provisional coding companion; does not change Advanced
+  version: '2'
+  description: Independent local-only coding companion; does not change Advanced
     v1 quality.
   default_profile: advanced
   generation:
@@ -13,8 +13,7 @@ suite:
       task: coding
       datasets:
       - advanced-coding-v1
-      description: 'Python coding: isolated functional execution, static diagnostics
-        and blinded LLM review'
+      description: 'Python coding: isolated functional execution and static diagnostics; LLM review deferred'
       tags:
       - coding
       - advanced
@@ -148,57 +147,13 @@ suite:
       - name: timeout
         source: task_metric
         reducer: mean
-      - name: judge_available
-        source: task_metric
-        reducer: mean
-      - name: judge_eligible
-        source: task_metric
-        reducer: mean
-      - name: engineering_score
-        source: task_metric
-        reducer: mean
-      - name: qualified_solution
-        source: task_metric
-        reducer: mean
-        options:
-          require_complete: true
-      - name: qualified_known
-        source: task_metric
-        reducer: mean
       - name: cyclomatic_complexity
         source: task_metric
         reducer: mean
       - name: code_lines
         source: task_metric
         reducer: mean
-      - name: judge_latency_ms
-        source: task_metric
-        reducer: mean
-      - name: judge_input_tokens
-        source: task_metric
-        reducer: mean
-      - name: judge_output_tokens
-        source: task_metric
-        reducer: mean
       - name: static_risk_count
-        source: task_metric
-        reducer: mean
-      - name: judge_design
-        source: task_metric
-        reducer: mean
-      - name: judge_maintainability
-        source: task_metric
-        reducer: mean
-      - name: judge_robustness
-        source: task_metric
-        reducer: mean
-      - name: judge_requirements
-        source: task_metric
-        reducer: mean
-      - name: judge_readability
-        source: task_metric
-        reducer: mean
-      - name: judge_simplicity
         source: task_metric
         reducer: mean
       - name: latency_p50_ms
@@ -226,7 +181,4 @@ suite:
             the network.
           sandbox_image: python@sha256:2199a62885a12290dc9c5be3ca0681d367576ab7bf037da120e564723292a2f0
           sandbox_timeout_seconds: 60
-          judge_model: gpt-4.1-2025-04-14
-          judge_rubric: coding-review-v1
-          qualified_threshold: 0.75
-          judge_prompt_sha256: 42a3c551ebe73e348e8a522a6a19e64f523a127c31a58efd63b86e39ee385ae5
+          review_mode: deferred

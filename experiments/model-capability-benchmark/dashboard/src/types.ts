@@ -305,7 +305,7 @@ export interface CodingRow {
   engineering_score: number | null; qualified_rate: number | null; qualified_known: number;
   reviewed: number; judge_eligible: number; test_pass_rate: number | null;
   syntax_valid_rate: number | null; runtime_error_rate: number | null; timeout_rate: number | null;
-  complexity: number | null; static_risk_count: number | null;
+  complexity: number | null; code_lines?: number | null; static_risk_count: number | null;
   latency_p50_ms: number | null; peak_rss_bytes: number | null; artifact_size_bytes: number | null;
   advanced_math_score: number | null;
   families: Record<string, {n:number; score:number|null}>;
@@ -314,7 +314,7 @@ export interface CodingRow {
 }
 export interface CodingPayload {
   schema_version: string; cohort: string; canonical_signatures: Record<string,string>;
-  judge_model: string; rubric: string; qualified_threshold: number; rows: CodingRow[];
+  judge_status?: string; judge_model: string | null; rubric: string | null; qualified_threshold: number | null; rows: CodingRow[];
 }
 
 export interface OverviewPayload {

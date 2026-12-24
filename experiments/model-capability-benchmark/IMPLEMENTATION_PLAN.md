@@ -1209,12 +1209,13 @@ Il contratto dettagliato è in `MCB_13_PREMIUM_DECISION_DASHBOARD.md`.
 - visual regression delle viste premium principali.
 
 
-## Coding companion v1 (implemented; pilot validation pending)
+## Coding companion (v1 corpus, functional-only suite v2; pilot validation pending)
 
 See [CODING_COMPANION_V1.md](CODING_COMPANION_V1.md). An independent 60-case Python
 coding capability, pinned source preparation, functional sandbox, static diagnostics,
-blinded judge, exact-lineage analytics and Coding dashboard have been introduced.
-Remaining gates before Advanced v2: real reference/sandbox validation, representative
-candidate and judge smoke/coverage, human calibration and inter-judge agreement,
-difficulty and generation budget assessment, and an explicit new cohort version.
+exact-lineage analytics and Coding dashboard have been introduced. LLM review is
+deferred; the local-only suite does not call paid judges or API candidates via the CLI.
+Remaining gates before an expanded Advanced suite: real reference/sandbox validation,
+representative candidate smoke/coverage, difficulty and generation budget assessment,
+and an explicit new cohort version. A separate review experiment may be calibrated later.
 Never mix incomplete or historical Advanced v1 evidence into a six-capability score.

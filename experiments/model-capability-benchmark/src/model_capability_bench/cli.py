@@ -553,14 +553,16 @@ def main() -> int:
         return 0
 
     if args.suite == "coding" and args.command in {"run", "estimate", "sweep", "validate-config"} and not getattr(args, "plan_only", False):
-        from model_capability_bench.coding.judge import enforce_config
         from model_capability_bench.coding.sandbox import preflight
         from model_capability_bench.runner.capability_data import load_capability_datasets
 
-        # Fail before paying for candidate inference if prerequisites are missing.
-        if getattr(args, "models", None) == "all" and args.command in {"run", "estimate"}:
-            raise ValueError("Coding uses a paid independent judge: select explicit --models")
-        enforce_config()
+        # No paid judge or remote candidate inference in this local-only pilot.
+        raw_models = args.model if args.command == "sweep" else args.models
+        if raw_models == "all":
+            raise ValueError("Coding is local-only: select explicit local --models")
+        selected = _selection(raw_models, list(bundle.models.models))
+        if any(m.runtime.deployment != "local" for m in bundle.models.select(model_keys=selected)):
+            raise ValueError("Coding is local-only: API candidate models are disabled")
         preflight(bundle.tasks.get("coding").spec.options["sandbox_image"])
         selected_profile = getattr(args, "profile", None) or default_profile
         load_capability_datasets(suite=bundle, capability=bundle.resolved_capabilities[0],

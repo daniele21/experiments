@@ -11,8 +11,8 @@ from .pareto import pareto_flags
 
 CAPABILITY = "advanced-coding"
 SIGNATURES = {
-    "smoke": "sha256:benchmark:410f694b46ed9a16b48e14fc57a2f29168ba0b925655b62949aca70a1e83037f",
-    "advanced": "sha256:benchmark:9668af79149b526b83fd592979c26a67a00aeb429db60db038b0de0a9e3d2906",
+    "smoke": "sha256:benchmark:f689efc63ef13839107ea44d735b71188e22a174366088794e568023e300abba",
+    "advanced": "sha256:benchmark:38890eac93a1845ae91ec0d00b1943c8232976b07144f361ceb8523de155fb61",
 }
 COUNTS = {"smoke": 12, "advanced": 60}
 FAMILIES = {
@@ -93,9 +93,9 @@ def summarize(row, cases, metrics):
         "technical_failures": row.get("failure_count"),
         "functional_score": mean(pass_values) if pass_values else None,
         "ci95": wilson(success, len(pass_values)),
-        "engineering_score": average("engineering_score"),
-        # Only publish a qualified point estimate when EVERY case has a known qualification.
-        "qualified_rate": mean(known) if n and len(known) == n and complete else None,
+        "engineering_score": None if canonical else average("engineering_score"),
+        # The local-only canonical cohort has no subjective quality measurements.
+        "qualified_rate": None,
         "qualified_known": len(known),
         "reviewed": int(reviewed),
         "judge_eligible": int(eligible),
@@ -104,6 +104,7 @@ def summarize(row, cases, metrics):
         "runtime_error_rate": average("runtime_error"),
         "timeout_rate": average("timeout"),
         "complexity": average("cyclomatic_complexity"),
+        "code_lines": average("code_lines"),
         "static_risk_count": average("static_risk_count"),
         "judge_latency_mean_ms": average("judge_latency_ms"),
         "judge_input_tokens": sum(values("judge_input_tokens"))
@@ -152,10 +153,11 @@ def build_coding_insights(connection, current, advanced_scope):
         row["advanced_math_score"] = maths.get(row["model_signature"])
     return {
         "schema_version": "1",
-        "cohort": "coding-companion-v1",
+        "cohort": "coding-companion-functional-v2",
         "canonical_signatures": SIGNATURES,
-        "judge_model": "gpt-4.1-2025-04-14",
-        "rubric": "coding-review-v1",
-        "qualified_threshold": 0.75,
+        "judge_status": "deferred",
+        "judge_model": None,
+        "rubric": None,
+        "qualified_threshold": None,
         "rows": rows,
     }

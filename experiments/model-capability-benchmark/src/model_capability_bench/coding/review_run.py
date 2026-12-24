@@ -28,17 +28,21 @@ def main():
         "--output", type=Path, required=True, help="New private JSONL file, not a run evidence file"
     )
     parser.add_argument(
-        "--judge-model", help="Optional alternate judge; experimental evidence, not canonical"
+        "--judge-model", required=True, help="Explicit judge model for a future non-canonical audit"
+    )
+    parser.add_argument(
+        "--confirm-paid-review", action="store_true", help="Explicitly authorize API charges"
     )
     args = parser.parse_args()
+    if not args.confirm_paid_review:
+        parser.error("Paid LLM review is deferred; explicit --confirm-paid-review is required")
     run_dir = args.run_dir.resolve()
     output = args.output.resolve()
     if output.is_relative_to(run_dir):
         raise ValueError("Re-review output must be separate from the immutable run")
     suite = load_capability_suite(ROOT, suite_name="coding")
     suite.datasets.get("advanced-coding-v1")._path()
-    task = suite.tasks.get("coding")
-    model = args.judge_model or task.spec.options["judge_model"]
+    model = args.judge_model
     judge.enforce_config()
     problems = {c["sample_id"]: c["input"] for c in json.loads(OUTPUT.read_text())["cases"]}
     # Only evaluated attempts; preserve run/case/attempt IDs and content hashes.
