@@ -1,8 +1,8 @@
 """Deterministic diagnostic matrix tests: no model, HTTP server or SDK needed."""
 import importlib.util
 import io
-from pathlib import Path
 import unittest
+from pathlib import Path
 from unittest.mock import patch
 from urllib.error import HTTPError, URLError
 
@@ -53,14 +53,14 @@ class DiagnosticTests(unittest.TestCase):
 
     def test_connection_error_identifies_url_and_cause_without_payload(self):
         err = URLError(ConnectionRefusedError(61, "Connection refused"))
-        with patch.object(module.OPENER, "open", side_effect=err):
-            with self.assertRaises(module.LocalConnectionError) as raised:
-                module.http(1235, "/health")
+        with patch.object(module.OPENER, "open", side_effect=err), \
+                self.assertRaises(module.LocalConnectionError) as raised:
+            module.http(1235, "/health")
         self.assertIn("GET http://127.0.0.1:1235/health", str(raised.exception))
         self.assertIn("ConnectionRefusedError", str(raised.exception))
-        with patch.object(module.OPENER, "open", side_effect=TimeoutError("timed out")):
-            with self.assertRaises(module.LocalConnectionError) as raised:
-                module.http(1235, "/api/v1/models/activate", {"private": "do not log"})
+        with patch.object(module.OPENER, "open", side_effect=TimeoutError("timed out")), \
+                self.assertRaises(module.LocalConnectionError) as raised:
+            module.http(1235, "/api/v1/models/activate", {"private": "do not log"})
         self.assertIn("POST http://127.0.0.1:1235/api/v1/models/activate", str(raised.exception))
         self.assertNotIn("do not log", str(raised.exception))
 

@@ -6,7 +6,9 @@ import subprocess
 from pathlib import Path
 
 from model_capability_bench.analytics.publication import (
-    _check_integrity, _push_snapshot, recover_runs,
+    _check_integrity,
+    _push_snapshot,
+    recover_runs,
 )
 
 

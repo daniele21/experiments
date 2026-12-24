@@ -1,8 +1,8 @@
 """Offline regression for typed provider failures (no API calls)."""
 import importlib.util
+import unittest
 from pathlib import Path
 from types import SimpleNamespace
-import unittest
 from unittest.mock import Mock
 
 path = Path(__file__).resolve().parents[1] / "src/model_capability_bench/inference_failures.py"

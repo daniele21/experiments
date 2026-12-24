@@ -1,5 +1,8 @@
 from model_capability_bench.analytics.diagnostics import (
-    inference_details, diagnostic_case, summarize_cases, build_diagnostics,
+    build_diagnostics,
+    diagnostic_case,
+    inference_details,
+    summarize_cases,
 )
 
 

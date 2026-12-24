@@ -1,4 +1,5 @@
 import duckdb
+
 from model_capability_bench.analytics.projector import _create_schema
 from model_capability_bench.analytics.sensitivity import build_sensitivity_payload
 

@@ -1,8 +1,8 @@
-from pathlib import Path
 import importlib.util
 import json
 import sys
-from datetime import datetime, timezone
+from datetime import UTC, datetime
+from pathlib import Path
 
 P=Path(__file__).resolve().parents[1]/"scripts/watch_qwen35_progress.py"
 spec=importlib.util.spec_from_file_location("watch_qwen35_progress",P)
@@ -12,7 +12,7 @@ spec.loader.exec_module(m)
 
 def ev(kind, n, cap="", case=None, **meta):
     return {"event_type":kind,"event_id":f"{kind}-{n}-{case}",
-            "timestamp_utc":datetime.fromtimestamp(n,tz=timezone.utc).isoformat(),
+            "timestamp_utc":datetime.fromtimestamp(n,tz=UTC).isoformat(),
             "capability_id":cap,"case_id":case,"metadata":meta}
 
 def test_live_case_counts_and_eta_are_capability_scoped():

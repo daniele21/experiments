@@ -1,7 +1,7 @@
 """Pure deterministic tests; no model, network or prompt execution required."""
 import importlib.util
-from pathlib import Path
 import unittest
+from pathlib import Path
 
 SCRIPT = Path(__file__).resolve().parents[1] / "scripts" / "qualify_qwen_reasoning_budget.py"
 spec = importlib.util.spec_from_file_location("qualify_qwen_reasoning_budget", SCRIPT)

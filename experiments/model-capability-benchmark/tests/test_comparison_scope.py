@@ -1,5 +1,10 @@
 from model_capability_bench.analytics.comparison_scope import (
-    CORE_COUNTS, CORE_SIGNATURES, ADVANCED_COUNTS, ADVANCED_SIGNATURES, select_scope, wilson,
+    ADVANCED_COUNTS,
+    ADVANCED_SIGNATURES,
+    CORE_COUNTS,
+    CORE_SIGNATURES,
+    select_scope,
+    wilson,
 )
 
 

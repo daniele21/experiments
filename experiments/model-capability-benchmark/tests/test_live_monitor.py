@@ -4,16 +4,24 @@ import io
 import json
 import tempfile
 import unittest
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 from model_capability_bench.live_monitor import (
-    RunInfo, add_arguments, discover, expected_rows, metric_score, read_jsonl, render, snapshot_run, watch,
+    RunInfo,
+    add_arguments,
+    discover,
+    expected_rows,
+    metric_score,
+    read_jsonl,
+    render,
+    snapshot_run,
+    watch,
 )
 
 
 def event(kind, t, **metadata):
-    return {"event_type": kind, "timestamp_utc": datetime.fromtimestamp(t, timezone.utc).isoformat(),
+    return {"event_type": kind, "timestamp_utc": datetime.fromtimestamp(t, UTC).isoformat(),
             "metadata": metadata}
 
 
@@ -133,9 +141,10 @@ class LiveMonitorTests(unittest.TestCase):
         self.assertIn("1/4", output.getvalue())
 
     def test_qualification_only_then_benchmark_same_campaign(self):
-        from model_capability_bench.qualification_monitor import MODEL
         import os
         import time
+
+        from model_capability_bench.qualification_monitor import MODEL
 
         (self.root / "suite-advanced.yaml").write_text(json.dumps({"suite": {"version": "3", "capabilities": SPECS}}))
         path = self.root / "scratch" / "qualification-campaign"
