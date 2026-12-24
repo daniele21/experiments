@@ -3,7 +3,7 @@ export function capabilityLabel(value: string): string {
   if (value === 'mathematical-reasoning-v2') return 'Math Reasoning · v2';
   return value
     .split('-')
-    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+    .map((part) => (['oos', 'qa', 'json', 'llm'].includes(part) ? part.toUpperCase() : part.charAt(0).toUpperCase() + part.slice(1)))
     .join(' ');
 }
 

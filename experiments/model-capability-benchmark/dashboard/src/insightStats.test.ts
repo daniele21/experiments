@@ -55,3 +55,12 @@ test('top group contains the leader and configurations not significantly worse',
   assert.equal(inTopGroup(cmp, 'far'), false);
   assert.equal(inTopGroup(null, 'lead'), false);
 });
+
+test('weighted paired delta follows capability weights and ignores zero weights', () => {
+  const s = scope([ev('a', 'x', [0, 1]), ev('b', 'x', [1, 1]), ev('a', 'y', Array(10).fill(1)), ev('b', 'y', Array(10).fill(1))], { x: 2, y: 10 });
+  assert.equal(overallPaired(s, 'a', 'b', 'all', { x: 3, y: 1 })!.delta, 37.5);
+  const onlyX = overallPaired(s, 'a', 'b', 'all', { x: 1, y: 0 })!;
+  assert.equal(onlyX.delta, 50);
+  assert.equal(onlyX.capabilities, 1);
+  assert.equal(overallPaired(s, 'a', 'b', 'all', { x: 1, y: 1 })!.delta, overallPaired(s, 'a', 'b')!.delta);
+});

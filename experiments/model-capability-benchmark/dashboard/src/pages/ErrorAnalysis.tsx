@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { AlertTriangle, Info, Lightbulb, Search, Users } from 'lucide-react';
+import { AlertTriangle, ArrowDownToLine, Info, Lightbulb, NotebookPen, Search, Users } from 'lucide-react';
 import { useInsightScope, useScopeFromQuery } from '../InsightScope';
 import { CATEGORIES, finite, format, percent } from '../insights';
 import { configurationPresentation, configurationShortLabel } from '../modelPresentation';
@@ -7,6 +7,7 @@ import { capabilityLabel } from '../utils';
 import { AppLink } from '../components/Shell';
 import { ModelName } from '../components/ModelInfo';
 import { failureHint, fieldDiff, pretty, useCaseIndex, useManyModelEvidence, useModelEvidence, type CaseEvidence } from '../caseEvidence';
+import { NOTE_TAGS, noteKey, notesCsv, saveNote, useCaseNotes, type CaseNote } from '../caseNotes';
 import type { ComparisonScope, DecisionModelSummary, DiagnosticCase } from '../types';
 import './insights.css';
 import './deepdive.css';
@@ -59,7 +60,18 @@ function ExpectedVsPredicted({ c }: { c: CaseEvidence }) {
   return <div className="dd-versus"><div><span>Expected</span><pre>{pretty(c.expected)}</pre></div><div className="bad"><span>Predicted</span><pre>{c.prediction == null ? '(no parsable prediction)' : pretty(c.prediction)}</pre></div></div>;
 }
 
-function CaseDetail({ scope, sig, row, models, prompts }: { scope: ComparisonScope; sig: string; row: Row; models: DecisionModelSummary[]; prompts: Record<string, string> }) {
+const TAG = Object.fromEntries(NOTE_TAGS.map(([k, n, c]) => [k, { name: n, color: c }])) as Record<string, { name: string; color: string }>;
+function Review({ sig, cap, caseKey, note }: { sig: string; cap: string; caseKey: string; note?: CaseNote }) {
+  const [text, setText] = useState(note?.text ?? '');
+  return <div className="dd-review">
+    <div className="dd-review-head"><NotebookPen size={14} /><b>Your review</b><small>Saved in this browser only</small></div>
+    <div className="dd-review-tags" role="group" aria-label="Review verdict">{NOTE_TAGS.map(([k, n, c]) => <button key={k} aria-pressed={note?.tag === k} style={{ ['--c' as string]: c }} onClick={() => saveNote(sig, cap, caseKey, { tag: note?.tag === k ? null : k, text })}><i />{n}</button>)}</div>
+    <textarea aria-label="Review note" placeholder="Why did it fail? What should change (prompt, evaluator, dataset)?" value={text} rows={2}
+      onChange={e => setText(e.target.value)} onBlur={() => { if (text !== (note?.text ?? '')) saveNote(sig, cap, caseKey, { text }); }} />
+  </div>;
+}
+
+function CaseDetail({ scope, sig, row, models, prompts, note }: { scope: ComparisonScope; sig: string; row: Row; models: DecisionModelSummary[]; prompts: Record<string, string>; note?: CaseNote }) {
   const ev = useModelEvidence(sig);
   const [compare, setCompare] = useState(false);
   const c = ev.status === 'ready' ? ev.data.capabilities[row.cap]?.cases[row.key] : undefined;
@@ -80,6 +92,7 @@ function CaseDetail({ scope, sig, row, models, prompts }: { scope: ComparisonSco
       {c?.finish_reason && <span>finish: <b>{c.finish_reason}</b></span>}
       {c?.run_id && <AppLink href={'/runs/' + encodeURIComponent(c.run_id)}>run · attempt {c.attempt}</AppLink>}
     </div>
+    <Review sig={sig} cap={row.cap} caseKey={row.key} note={note} />
     {hint && <div className="dd-hint"><Lightbulb size={15} /><span>{hint}</span></div>}
     {row.othersFailed === row.others && row.others > 0 && <div className="dd-hint warn"><AlertTriangle size={15} /><span>Every other configuration also failed this case — review the ground truth or the evaluator before blaming the model.</span></div>}
     {ev.status === 'loading' && <div className="ins-empty">Loading case evidence…</div>}
@@ -111,6 +124,12 @@ function CaseDetail({ scope, sig, row, models, prompts }: { scope: ComparisonSco
   </article>;
 }
 
+function exportNotes(notes: Record<string, CaseNote>, models: DecisionModelSummary[]) {
+  const label = (sig: string) => { const m = models.find(x => x.model_signature === sig); return m ? configurationPresentation(m).label : sig; };
+  const url = URL.createObjectURL(new Blob([notesCsv(Object.values(notes), label)], { type: 'text/csv' }));
+  const a = document.createElement('a'); a.href = url; a.download = 'mcb-case-reviews.csv'; a.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
 export function ErrorAnalysisPage() {
   const { ready, scopeId } = useScopeFromQuery();
   return ready ? <ErrorAnalysisView key={scopeId} /> : null;
@@ -126,6 +145,8 @@ function ErrorAnalysisView() {
   const [category, setCategory] = useState(() => CATEGORIES.some(([k]) => k !== 'correct' && k === q.get('category')) ? q.get('category')! : 'all'), [difficulty, setDifficulty] = useState('all'), [shared, setShared] = useState<'all' | 'unique' | 'common'>('all');
   const [query, setQuery] = useState(''), [selected, setSelected] = useState<string | null>(q.get('case') ? `${q.get('cap')}|${q.get('case')}` : null), [shown, setShown] = useState(60);
   const index = useCaseIndex();
+  const notes = useCaseNotes();
+  const [review, setReview] = useState('all');
   const evidence = useModelEvidence(sig || null);
   const listRef = useRef<HTMLDivElement>(null);
   const model = models.find(m => m.model_signature === sig) ?? models[0];
@@ -137,6 +158,7 @@ function ErrorAnalysisView() {
   };
   const filtered = rows.filter(r => (category === 'all' || r.d.category === category) && (difficulty === 'all' || r.d.difficulty === difficulty)
     && (shared === 'all' || (shared === 'unique' ? r.others > 0 && r.othersFailed / r.others <= 0.25 : r.others > 0 && r.othersFailed / r.others >= 0.75))
+    && (review === 'all' || (review === 'none' ? !notes[noteKey(model?.model_signature ?? '', r.cap, r.key)] : notes[noteKey(model?.model_signature ?? '', r.cap, r.key)]?.tag === review))
     && (!query || text(r).toLowerCase().includes(query.toLowerCase())))
     .sort((a, b) => a.othersFailed / Math.max(1, a.others) - b.othersFailed / Math.max(1, b.others) || a.key.localeCompare(b.key));
   const current = filtered.find(r => `${r.cap}|${r.key}` === selected) ?? filtered[0];
@@ -157,12 +179,14 @@ function ErrorAnalysisView() {
   const move = (delta: number) => { const i = filtered.indexOf(current!); const n = filtered[Math.max(0, Math.min(filtered.length - 1, i + delta))]; if (n) { setSelected(`${n.cap}|${n.key}`); listRef.current?.querySelector(`[data-key="${CSS.escape(n.cap + '|' + n.key)}"]`)?.scrollIntoView({ block: 'nearest' }); } };
   return <div className="ins-page dd-page">
     <header className="ins-head"><div><h1>Error Analysis</h1><p>Every case a configuration got wrong — the exact input, expected answer, model output and reasoning — and whether other configurations fail it too.</p></div>
-      {index.status === 'ready' && <span className="dd-source">Local case evidence · built {new Date(index.data.generated_at_utc).toLocaleString()}</span>}</header>
+      <div className="dd-head-side">{index.status === 'ready' && <span className="dd-source">Local case evidence · built {new Date(index.data.generated_at_utc).toLocaleString()}</span>}
+        {Object.keys(notes).length > 0 && <button className="ins-btn" onClick={() => exportNotes(notes, models)}><ArrowDownToLine size={14} /> Export {Object.keys(notes).length} review{Object.keys(notes).length === 1 ? '' : 's'}</button>}</div></header>
     {index.status === 'missing' && <div className="ins-note warn"><AlertTriangle size={15} /><span>{index.reason} The failure list below still works from the published diagnostics.</span></div>}
     <div className="dd-controls">
       <label className="ins-select dd-model"><span>Configuration</span><select value={model.model_signature} onChange={e => { setSig(e.target.value); setSelected(null); setShown(60); }}>{models.map((m, i) => <option key={m.model_signature} value={m.model_signature}>{i + 1}. {configurationPresentation(m).label}</option>)}</select></label>
       <label className="ins-select"><span>Capability</span><select value={cap} onChange={e => { setCap(e.target.value); setSelected(null); }}><option value="all">All capabilities</option>{caps.map(c => <option key={c} value={c}>{capLabel(c)}</option>)}</select></label>
       <label className="ins-select"><span>Difficulty</span><select value={difficulty} onChange={e => setDifficulty(e.target.value)}><option value="all">All</option>{difficulties.map(d => <option key={d} value={d}>{d}</option>)}</select></label>
+      <label className="ins-select"><span>Your review</span><select value={review} onChange={e => setReview(e.target.value)}><option value="all">All</option><option value="none">Not reviewed</option>{NOTE_TAGS.map(([k, n]) => <option key={k} value={k}>{n}</option>)}</select></label>
       <label className="ins-search dd-search"><Search size={15} /><input placeholder={evidence.status === 'ready' ? 'Search input, output, expected…' : 'Search case id'} value={query} onChange={e => setQuery(e.target.value)} /></label>
     </div>
     <section className="dd-summary">
@@ -182,7 +206,7 @@ function ErrorAnalysisView() {
         {filtered.slice(0, shown).map(r => {
           const id = `${r.cap}|${r.key}`; const c = evidence.status === 'ready' ? evidence.data.capabilities[r.cap]?.cases[r.key] : undefined;
           return <button key={id} data-key={id} className={'dd-item' + (current && id === `${current.cap}|${current.key}` ? ' active' : '')} onClick={() => setSelected(id)}>
-            <div><code>{r.key.split(':').slice(1).join(':') || r.key}</code><Badge category={r.d.category} /></div>
+            <div><code>{r.key.split(':').slice(1).join(':') || r.key}</code>{(() => { const t = notes[noteKey(model.model_signature, r.cap, r.key)]?.tag; return t ? <span className="dd-note-tag" style={{ ['--c' as string]: TAG[t].color }}>{TAG[t].name}</span> : null; })()}<Badge category={r.d.category} /></div>
             {c && c.input != null && <p>{(typeof c.input === 'string' ? c.input : pretty((c.input as Record<string, unknown>).question ?? c.input)).slice(0, 140)}</p>}
             <small>{capLabel(r.cap)} · {r.d.difficulty} · <span className={r.othersFailed / Math.max(1, r.others) >= 0.75 ? 'dd-common' : r.othersFailed / Math.max(1, r.others) <= 0.25 ? 'dd-unique' : ''}>{r.othersFailed}/{r.others} others failed</span></small>
           </button>;
@@ -190,7 +214,7 @@ function ErrorAnalysisView() {
         {filtered.length > shown && <button className="ins-more" onClick={() => setShown(n => n + 100)}>Show more · {filtered.length - shown} remaining</button>}
         {!filtered.length && <div className="ins-empty">No failed cases match these filters.</div>}
       </div>
-      {current ? <CaseDetail key={current.cap + current.key + model.model_signature} scope={scope} sig={model.model_signature} row={current} models={models} prompts={index.status === 'ready' ? index.data.prompts : {}} /> : <div className="ins-empty">Select a case.</div>}
+      {current ? <CaseDetail key={current.cap + current.key + model.model_signature} scope={scope} sig={model.model_signature} row={current} models={models} prompts={index.status === 'ready' ? index.data.prompts : {}} note={notes[noteKey(model.model_signature, current.cap, current.key)]} /> : <div className="ins-empty">Select a case.</div>}
     </div>
   </div>;
 }

@@ -124,3 +124,36 @@ export function failureTotals(rows: FailureRow[]): Array<{ key: string; count: n
   const all = Object.values(totals).reduce((a, b) => a + b, 0);
   return Object.entries(totals).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]).map(([key, count]) => ({ key, count, share: all ? count / all : 0 }));
 }
+
+/* ───────────── Output length vs correctness ───────────── */
+
+export interface LengthCell { cap: string; correct: number; wrong: number; medianCorrect: number; medianWrong: number; ratio: number }
+export interface LengthRow { model: DecisionModelSummary; cells: LengthCell[]; ratio: number | null }
+
+const median = (xs: number[]) => { const v = [...xs].sort((a, b) => a - b); const m = v.length >> 1; return v.length % 2 ? v[m] : (v[m - 1] + v[m]) / 2; };
+
+/**
+ * Median output tokens of wrong vs correct answers per capability (≥ `min` of each).
+ * Ratio > 1: wrong answers are longer (overthinking, loops); < 1: shorter (gives up, too little thinking).
+ * Only valid answers with a recorded token count are used.
+ */
+export function lengthSignal(scope: ComparisonScope, models: DecisionModelSummary[], min = 5): LengthRow[] {
+  const cells = scope.diagnostics?.schema_version === '1' ? scope.diagnostics.cells : [];
+  return models.flatMap(model => {
+    const out: LengthCell[] = [];
+    for (const cell of cells.filter(c => c.model_signature === model.model_signature)) {
+      const ok: number[] = [], ko: number[] = [];
+      for (const c of Object.values(cell.cases)) {
+        if (!finite(c.output_tokens) || c.output_tokens <= 0) continue;
+        if (c.correct) ok.push(c.output_tokens); else if (c.category === 'wrong_answer') ko.push(c.output_tokens);
+      }
+      if (ok.length < min || ko.length < min) continue;
+      const mc = median(ok), mw = median(ko);
+      out.push({ cap: cell.capability_id, correct: ok.length, wrong: ko.length, medianCorrect: mc, medianWrong: mw, ratio: mw / mc });
+    }
+    if (!out.length) return [];
+    // Geometric mean keeps 2× and 0.5× symmetric.
+    const ratio = Math.exp(out.reduce((s, c) => s + Math.log(c.ratio), 0) / out.length);
+    return [{ model, cells: out, ratio }];
+  });
+}
