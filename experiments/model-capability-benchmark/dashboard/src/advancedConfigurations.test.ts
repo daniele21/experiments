@@ -48,7 +48,7 @@ test('Qwen budget nomenclature is consistent, human-readable, and distinct in pl
   assert.deepEqual([...layout.names.values()],points.map(p=>'Qwen 3.8 · Budget '+p.reasoning_budget));
   const history={...points[0],source_model_signature:undefined,reasoning_budget:undefined};
   assert.equal(configurationPresentation(history).label,'Qwen 3.8 27B · Thinking on');
-  const unrelated={...points[0],model_key:'unrelated'};
+  const unrelated={...points[0],model_key:'unrelated',source_model_signature:undefined};
   assert.equal(configurationPresentation(unrelated).label,'unrelated');
 });
 
@@ -64,4 +64,28 @@ test('sensitivity and audit labels track actual recorded budgets instead of run 
   assert.equal(recordedBudgetLabel(index,'missing',points[0].model_key),null);
   const conflict=qwenBudgetRunIndex([...records,{...records[0],inference_config:{reasoning_budget:512}}]);
   assert.equal(recordedBudgetLabel(conflict,records[0].run_id,records[0].model_key),null);
+});
+
+test('publisher standard configurations and legacy aliases remain distinguishable', () => {
+  const off:FrontierPoint={...points[0],model_signature:'loyal-off-card',
+    source_model_signature:'loyal-off',source_run_id:'loyal-off-run',model_key:'loyal-6gb',
+    family:'loyal',reasoning_budget:null,quantization:'TQ1_0'};
+  const on:FrontierPoint={...off,model_signature:'loyal-on-card',source_model_signature:'loyal-on',
+    source_run_id:'loyal-on-run',model_key:'loyal-6gb-thinking'};
+  const legacy:FrontierPoint={...off,model_signature:'loyal-off',source_model_signature:undefined,
+    source_run_id:undefined,sampling_policy:undefined};
+  const peers=[off,on,legacy];
+  assert.equal(configurationPresentation(off).label,'Loyal 6GB · Thinking off · Model card');
+  assert.equal(configurationPresentation(on).label,'Loyal 6GB · Thinking on · Model card');
+  assert.equal(configurationPresentation(legacy).label,'Loyal 6GB · Thinking off');
+  assert.equal(configurationOptionLabel(off,peers),configurationPresentation(off).label);
+  assert.equal(configurationOptionLabel(on,peers),configurationPresentation(on).label);
+  assert.equal(configurationShortLabel(on),'Loyal 6GB · On · Card');
+  assert.equal(shortFamilyLabel(off,peers),'Off · Card');
+  assert.equal(evidenceHref(off),'/runs/loyal-off-run');
+  assert.equal(filterFrontierSelection(peers,['loyal-on-card']).length,1);
+  const other={...off,model_key:'lfm3-1.7b-q8',family:'lfm3'};
+  assert.equal(configurationPresentation(other).label,'lfm3-1.7b-q8 · Model card');
+  const budget={...on,reasoning_budget:128};
+  assert.equal(configurationPresentation(budget).label,'Loyal 6GB · Thinking on · Budget 128 tokens');
 });

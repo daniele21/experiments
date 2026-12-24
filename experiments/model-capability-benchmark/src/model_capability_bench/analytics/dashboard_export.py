@@ -177,9 +177,13 @@ def export_dashboard_data(
         advanced_cells = [r for r in current if r["capability_id"].startswith("advanced-")]
         decision = build_decision_overview(connection, core_cells)
         advanced_decision = build_decision_overview(connection, advanced_cells)
+        # Do not duplicate the same evidence under both its original and derived
+        # analysis identity. Keep the original cells and archive unchanged.
+        reviewed_sources = {(r["source_run_id"], r["source_model_signature"]) for r in reviewed}
+        comparison_current = [r for r in current if (r["run_id"], r["model_signature"]) not in reviewed_sources]
         comparison_scopes = {
             "core": build_comparison_scope(connection, current, "core"),
-            "advanced": build_comparison_scope(connection, current + reviewed, "advanced"),
+            "advanced": build_comparison_scope(connection, comparison_current + reviewed, "advanced"),
         }
         for summary in (decision["model_summaries"] + advanced_decision["model_summaries"]
                         + [r for scope in comparison_scopes.values()

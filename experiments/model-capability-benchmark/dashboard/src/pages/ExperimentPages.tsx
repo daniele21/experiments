@@ -463,7 +463,7 @@ function FrontierContent({scope}:{scope:'core'|'advanced'}) {
         }
       />
 
-      {scope==='advanced'&&familyPoints.some(p=>p.source_model_signature)&&<p className="cohort-note">Publisher-sampled budget configurations use identical Advanced tasks and samples. Comparisons across sampling policies are observational; latency is measured, not estimated from the budget.</p>}
+      {scope==='advanced'&&familyPoints.some(p=>p.source_model_signature)&&<p className="cohort-note">Reviewed model-card configurations use identical Advanced tasks and samples. Comparisons across sampling policies are observational; latency is measured, not inferred from requested budgets.</p>}
       <section className="frontier-filter-bar">
       <ThinkingFilter value={thinking} onChange={mode=>{setThinking(mode);setSelectedModelSignatures(null);setHoveredSignature(null);setSelectedSignature(null)}}/>
         <label>

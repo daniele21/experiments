@@ -1694,3 +1694,29 @@ code and the newly published snapshot together; select **Advanced** in
 Insights, Benchmark suites, or Pareto Frontier. Keep the frontier on **All
 configurations** to include dominated points. Choose the latency axis to
 compare different budgets of the same model.
+
+### Reviewed model-card configurations for other models
+
+The same Advanced admission applies to every exact alias in the reviewed
+model-card catalog: standard model-card runs and reasoning-budget sweeps
+with the standard 2048 output-token limit, complete matched Advanced v1
+evidence (300 cases, seed 42), no technical failures and validated original
+generation signatures. Arbitrary runtime or sampling experiments are not
+silently aligned. Existing run identities and historical scores are kept.
+When superseding a reviewed profile, retain the previous full profile,
+including its original retrieval date and model aliases, in
+`historical_profiles` in `model-card-sampling.json` so eligible historical
+configurations remain comparable. Historical profiles are admission-only.
+
+After updating the code, preview publication from this directory:
+
+```bash
+uv run --frozen model-bench publish --require-advanced-model-card loyal-6gb
+```
+
+This checks for complete model-card Advanced evidence and a measured Pareto
+point, not merely the presence of the model somewhere in the archive.
+If the report passes, repeat with `--push` to publish the regenerated
+snapshot. The flag is repeatable for multiple completed model aliases.
+Publication rejects loss of previously published Advanced configurations.
+No inference or benchmark rerun is necessary.

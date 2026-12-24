@@ -3,6 +3,7 @@ import type { ConfigurationEvidence, FrontierPoint, SensitivityPoint } from './t
 type ModelPresentation = { name: string; mode: string | null; label: string; group: string; color: string | null; runtime: string | null; historical: boolean };
 
 const QWEN38_THINKING = 'qwen3.8-27b-ud-q4km-compare-on';
+const LOYAL_KEYS = new Set(['loyal-6gb','loyal-6gb-thinking']);
 const QWEN38_KEYS = new Set([QWEN38_THINKING, 'qwen3.8-27b-ud-q4km-compare-off', 'qwen3.8-27b-ud-q4km', 'qwen3.8-27b-ud-q4km-thinking']);
 
 const qwen = (name: string, mode: string, color: string, runtime: string, historical = false): ModelPresentation => ({
@@ -12,7 +13,7 @@ const qwen = (name: string, mode: string, color: string, runtime: string, histor
 
 export function familyPresentation(family:string|null|undefined,key:string):{name:string;color:string;id:string} {
   const id=family?.trim().toLowerCase()||'unknown:'+key;
-  const known:Record<string,[string,string]>={'qwen3.5':['Qwen 3.5','#64748b'],'qwen3.8':['Qwen 3.8','#4268ce'],'qwen4':['Qwen 4','#087f70']};
+  const known:Record<string,[string,string]>={'qwen3.5':['Qwen 3.5','#64748b'],'qwen3.8':['Qwen 3.8','#4268ce'],'qwen4':['Qwen 4','#087f70'],'loyal':['Loyal 6GB','#9a6b22']};
   if(known[id])return {id,name:known[id][0],color:known[id][1]};
   let hash=0;for(const c of id)hash=(Math.imul(hash,31)+c.charCodeAt(0))>>>0;
   const hue=hash%360;
@@ -46,6 +47,11 @@ export function modelPresentation(key: string, family?: string | null): ModelPre
     const base = qwen('Qwen 3.8', mode, '#4268ce', 'Korgis', historical);
     return {...base,label:'Qwen 3.8 27B · Thinking '+mode.toLowerCase()+(historical?' (legacy)':'')};
   }
+  if(LOYAL_KEYS.has(key)){
+    const mode=key==='loyal-6gb-thinking'?'On':'Off';
+    return {name:'Loyal 6GB',mode,label:'Loyal 6GB · Thinking '+mode.toLowerCase(),group:'Loyal 6GB',
+      color:'#9a6b22',runtime:'Korgis · TQ1_0',historical:false};
+  }
   const familyInfo=familyPresentation(family,key);
   const size=key.match(/^qwen3\.5-(\d+(?:\.\d+)?)b-(?:q4km|q8|bf16|ud-q2kxl)$/);
   if(size)return {name:'Qwen 3.5',mode:null,label:'Qwen 3.5 · '+size[1]+'B',group:'Qwen 3.5',color:'#64748b',runtime:null,historical:false};
@@ -66,9 +72,14 @@ export function budgetLabel(budget:number):string {
 /** Display only: never replace persistent model, configuration or run IDs. */
 export function configurationPresentation(model: ConfigurationLabelInput): ModelPresentation {
   const base=modelPresentation(model.model_key,model.family);
-  const budget=qwen38Budget(model.model_key,model.reasoning_budget);
-  if(model.source_model_signature&&model.sampling_policy==='model-card'&&budget!==null){
-    return {...base, mode:'Budget '+budget,label:budgetLabel(budget)};
+  if(model.source_model_signature&&model.sampling_policy==='model-card'){
+    const budget=model.reasoning_budget;
+    if(typeof budget==='number'&&Number.isSafeInteger(budget)&&budget>0){
+      const label=model.model_key===QWEN38_THINKING?budgetLabel(budget):base.label+' · Budget '+budget+' tokens';
+      return {...base,mode:'Budget '+budget,label};
+    }
+    const mode=base.mode?base.mode+' · Card':null;
+    return {...base,mode,label:base.label+' · Model card'};
   }
   return base;
 }
@@ -76,14 +87,15 @@ export function configurationPresentation(model: ConfigurationLabelInput): Model
 /** Short labels for space-constrained charts; the family and token cap stay explicit. */
 export function configurationShortLabel(model:ConfigurationLabelInput):string {
   const p=configurationPresentation(model);
+  if(LOYAL_KEYS.has(model.model_key))return p.name+' · '+(p.mode??'');
   if(QWEN38_KEYS.has(model.model_key))return p.name+' · '+(p.mode==='On'||p.mode==='Off'?'Thinking '+p.mode.toLowerCase():p.mode)+(p.historical?' (legacy)':'');
   return p.name==='Qwen 3.5'?p.label:p.mode?p.name.replace('Muse Glimmer 1.5 30B','Muse')+' '+p.mode+(p.historical?' (legacy)':''):p.label;
 }
 
-/** Only show a technical disambiguator if two Qwen options truly share a display name. */
+/** Only show a technical disambiguator for reviewed configurations sharing a display name. */
 export function configurationOptionLabel(model:OptionModel,peers:OptionModel[]):string {
   const p=configurationPresentation(model);
-  if(QWEN38_KEYS.has(model.model_key)){
+  if(QWEN38_KEYS.has(model.model_key)||LOYAL_KEYS.has(model.model_key)||model.source_model_signature){
     const peersWithSameLabel=peers.filter(other=>other.model_signature!==model.model_signature&&configurationPresentation(other).label===p.label);
     if(!peersWithSameLabel.length)return p.label;
     const context=[model.quantization,model.runtime_key].filter(Boolean).join(' · ');
@@ -143,7 +155,7 @@ export function evidenceHref(model: ConfigurationEvidence & {model_signature:str
 
 /** Display-only aliases for reviewed registry keys; keep persistent keys intact. */
 export function modelDisplayLabel(key: string): string {
-  return key.startsWith('muse-glimmer-1.5-30b-q4k-lmstudio') || QWEN38_KEYS.has(key) ? modelPresentation(key).label : key;
+  return key.startsWith('muse-glimmer-1.5-30b-q4k-lmstudio') || QWEN38_KEYS.has(key) || LOYAL_KEYS.has(key) ? modelPresentation(key).label : key;
 }
 
 export type ThinkingFilter = 'all' | 'on' | 'off' | 'unknown';

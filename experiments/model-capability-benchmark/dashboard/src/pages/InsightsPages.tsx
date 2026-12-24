@@ -58,7 +58,7 @@ function useLeader(scope:ComparisonScope,models:DecisionModelSummary[]){
 }
 function EvidenceStatus({scope}:{scope:ComparisonScope}){
   return scope.legacy_snapshot?<Note>Aggregate snapshot · case-level diagnostics unlock after reprojecting the original runs. Historical scores are unchanged.</Note>:
-    scope.decision.model_summaries.some(m=>m.source_model_signature)?<Note>Matched Advanced tasks and cases. Model-card budget configurations are distinct measured settings; comparisons with legacy sampling are observational, not controlled changes in budget alone.</Note>:null;
+    scope.decision.model_summaries.some(m=>m.source_model_signature)?<Note>Matched Advanced tasks and cases. Reviewed model-card configurations retain their own sampling and requested budgets; comparisons with legacy sampling are observational.</Note>:null;
 }
 function TieBadge({cmp,m}:{cmp:LeaderComparison|null;m:DecisionModelSummary}){
   if(!cmp)return null;

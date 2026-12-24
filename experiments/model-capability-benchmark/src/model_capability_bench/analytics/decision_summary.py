@@ -735,7 +735,9 @@ def build_decision_overview(
                                               "configuration_id", "sampling_policy", "model_card_profile",
                                               "reasoning_budget", "inference_config", "requested_thinking")
                 })
-                model_meta[model_key]["result_policy"] = "reviewed-sensitivity"
+                model_meta[model_key]["result_policy"] = (
+                    "reviewed-sensitivity" if cell.get("experiment_kind") == "sensitivity" else "reviewed-model-card"
+                )
                 if cell.get("artifact_size_bytes") is not None:
                     model_meta[model_key]["artifact_size_bytes"] = cell["artifact_size_bytes"]
 

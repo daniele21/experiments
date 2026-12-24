@@ -1,4 +1,4 @@
-"""Read-only admission of reviewed reasoning-budget experiments to Advanced v1.
+"""Read-only admission of reviewed publisher configurations to Advanced v1.
 
 The comparison identity and aligned task lineage are *derived* keys. Original
 model, benchmark, execution and run identities are kept in archive evidence.
@@ -14,9 +14,9 @@ from tempfile import TemporaryDirectory
 from typing import Any
 
 QWEN_MODEL = "qwen3.8-27b-ud-q4km-compare-on"
-QWEN_SOURCE = "https://huggingface.co/Qwen/Qwen3.8-27B"
 REQUIRED_BUDGETS = (64, 128, 256, 512)
-SAMPLING_KEYS = {"temperature", "top_p", "top_k", "min_p", "repeat_penalty", "presence_penalty"}
+ROOT = Path(__file__).resolve().parents[3]
+MAX_OUTPUT_TOKENS = 2048
 
 
 def comparison_identity(model_signature: str, configuration_id: str) -> str:
@@ -24,33 +24,43 @@ def comparison_identity(model_signature: str, configuration_id: str) -> str:
     return "sha256:configuration:" + hashlib.sha256(payload.encode()).hexdigest()
 
 
-def verified_card(row: dict) -> dict | None:
-    """Check the recorded publisher profile and configuration ID, not a model default."""
-    from model_capability_bench.model_card_sampling import card_configuration_id, validate_settings
+def verified_card(row: dict, root: Path = ROOT) -> dict | None:
+    """Authenticate recorded card, inference configuration and immutable identity.
 
-    if row.get("model_key") != QWEN_MODEL or row.get("sweep_id") != "reasoning-budget":
+    Standard publisher runs and reasoning-budget sweeps use different producer
+    configuration IDs. Never align arbitrary sensitivity or runtime overrides.
+    """
+    from model_capability_bench.model_card_sampling import (
+        card_configuration_id,
+        matches_reviewed_card,
+    )
+
+    kind, sweep = row.get("experiment_kind"), row.get("sweep_id")
+    if (kind, sweep) not in {("standard", None), ("sensitivity", "reasoning-budget")}:
         return None
     try:
         provenance = json.loads(row["sampling_json"])
         inference = json.loads(row["inference_json"])
         runtime = json.loads(row["runtime_json"])
+        if not matches_reviewed_card(root, row["model_key"], provenance) or runtime != {}:
+            return None
         profile = provenance["model_card_profile"]
         settings = profile["settings"]
-        budget = inference["reasoning_budget"]
-        validate_settings(settings)
-        if (
-            provenance.get("sampling_policy") != "model-card"
-            or profile.get("source") != QWEN_SOURCE
-            or profile.get("id") != "qwen38-thinking"
-            or not profile.get("retrieved_on")
-            or set(settings) != SAMPLING_KEYS
-            or type(budget) is not int or not 0 < budget < 2048
-            or inference != {**settings, "max_output_tokens": 2048, "reasoning_budget": budget}
-            or runtime != {}
-            or row["configuration_id"] != card_configuration_id(
-                inference, {**provenance, "runtime": runtime, "sweep_id": "reasoning-budget"}
-            )
-        ):
+        expected = dict(settings)
+        if "max_output_tokens" in inference:
+            if type(inference["max_output_tokens"]) is not int or inference["max_output_tokens"] != MAX_OUTPUT_TOKENS:
+                return None
+            expected["max_output_tokens"] = MAX_OUTPUT_TOKENS
+        budget = None
+        identity_metadata = provenance
+        if kind == "sensitivity":
+            budget = inference["reasoning_budget"]
+            if type(budget) is not int or not 0 < budget < MAX_OUTPUT_TOKENS:
+                return None
+            expected["reasoning_budget"] = budget
+            identity_metadata = {**provenance, "runtime": runtime, "sweep_id": sweep}
+        if (inference != expected or row["configuration_id"] !=
+                card_configuration_id(inference, identity_metadata)):
             return None
     except (KeyError, ValueError, TypeError, AttributeError):
         return None
@@ -94,12 +104,13 @@ def align_run(rows: list[dict], identity: dict, expected: dict, canonical: dict)
             # signature against the pinned task/dataset lineage.
             "benchmark_signature": canonical[cap],
             "expected_sample_ids": target["sample_ids"],
-            "requested_thinking": f'budget-{identity["reasoning_budget"]}',
+            "requested_thinking": (f'budget-{identity["reasoning_budget"]}'
+                                   if identity["reasoning_budget"] is not None else None),
         })
     return aligned
 
 
-def _signature_catalog(suite: Any, inference_configs: list[dict], canonical: dict) -> dict:
+def _signature_catalog(suite: Any, inference_configs: list[tuple[str, dict]], canonical: dict) -> dict:
     from model_capability_bench.observability import benchmark_signature
     from model_capability_bench.runner.capability_data import load_capability_datasets
     from model_capability_bench.runner.contracts import RunnerConfig
@@ -128,14 +139,14 @@ def _signature_catalog(suite: Any, inference_configs: list[dict], canonical: dic
             loaded[cid] = (args, sample_ids, next(m.name for m in cap.spec.metrics if m.primary))
         if set(loaded) != set(canonical):
             return {}
-        for config in inference_configs:
-            key = json.dumps(config, sort_keys=True)
+        for model_key, config in inference_configs:
+            key = (model_key, json.dumps(config, sort_keys=True))
             if key in result:
                 continue
             generation = _configured_generation(
                 suite.suite.generation,
                 RunnerConfig(run_group="alignment", profile="advanced",
-                             model_keys=(QWEN_MODEL,), seed=42, inference_config=config),
+                             model_keys=(model_key,), seed=42, inference_config=config),
             )
             result[key] = {
                 cid: {"signature": benchmark_signature(**args, generation=generation),
@@ -166,10 +177,10 @@ def reviewed_advanced_rows(connection: Any, canonical: dict) -> list[dict]:
         WHERE r.status = 'COMPLETED' AND r.integrity_state = 'VALID'
           AND r.suite_id = 'capability-advanced' AND r.suite_version = '1'
           AND r.profile = 'advanced' AND r.seed = 42 AND b.profile = 'advanced'
-          AND rc.experiment_kind = 'sensitivity' AND rc.sweep_id = 'reasoning-budget'
-          AND b.model_key = ?
+          AND ((rc.experiment_kind = 'standard' AND rc.sweep_id IS NULL)
+            OR (rc.experiment_kind = 'sensitivity' AND rc.sweep_id = 'reasoning-budget'))
         ORDER BY r.completed_at_utc DESC, b.run_id DESC, b.capability_id
-    """, [QWEN_MODEL])
+    """)
     by_run = defaultdict(list)
     for row in rows:
         by_run[row["run_id"]].append(row)
@@ -179,11 +190,12 @@ def reviewed_advanced_rows(connection: Any, canonical: dict) -> list[dict]:
         return []
     from model_capability_bench.suite import load_capability_suite
 
-    suite = load_capability_suite(Path(__file__).resolve().parents[3], suite_name="advanced")
-    catalog = _signature_catalog(suite, [i["inference_config"] for _, i in reviewed], canonical)
+    suite = load_capability_suite(ROOT, suite_name="advanced")
+    catalog = _signature_catalog(suite, [(group[0]["model_key"], i["inference_config"])
+                                        for group, i in reviewed], canonical)
     selected = {}
     for group, identity in reviewed:
-        key = json.dumps(identity["inference_config"], sort_keys=True)
+        key = (group[0]["model_key"], json.dumps(identity["inference_config"], sort_keys=True))
         if key not in catalog or identity["model_signature"] in selected:
             continue
         aligned = align_run(group, identity, catalog[key], canonical)
@@ -242,3 +254,41 @@ def campaign_coverage(bundle: dict, campaign: str) -> dict:
     return {"campaign": campaign, "expected_budgets": list(REQUIRED_BUDGETS),
             "observed_budgets": observed, "observed_cases": len(observed) * 300,
             "coverage_ok": observed == list(REQUIRED_BUDGETS) and len(distinct_run_ids) == 4}
+
+
+def model_card_coverage(bundle: dict, model_keys: list[str]) -> dict:
+    """Require a comparable, complete publisher run for each requested model alias."""
+    scope = bundle.get("overview", {}).get("comparison_scopes", {}).get("advanced", {})
+    frontier = {p["model_signature"]: p for p in scope.get("frontier", {}).get("points", [])}
+    runs = bundle.get("runs", {})
+    matches: dict[str, set[str]] = defaultdict(set)
+    for row in scope.get("decision", {}).get("model_summaries", []):
+        run_id = row.get("source_run_id")
+        key = row.get("model_key")
+        point = frontier.get(row.get("model_signature"), {})
+        latency = point.get("latency_p50_ms")
+        if (
+            key in model_keys and row.get("source_model_signature")
+            and row.get("sampling_policy") == "model-card"
+            and row.get("quality_coverage_complete") is True
+            and row.get("quality_coverage_capabilities") == 5
+            and row.get("observed_case_count") == 300
+            and runs.get(run_id, {}).get("run", {}).get("status") == "COMPLETED"
+            and point.get("source_run_id") == run_id
+            and type(latency) in (float, int) and math.isfinite(latency) and latency > 0
+        ):
+            matches[key].add(run_id)
+    missing = sorted(set(model_keys) - matches.keys())
+    return {"required_models": sorted(set(model_keys)),
+            "matched_runs": {key: sorted(value) for key, value in sorted(matches.items())},
+            "missing_models": missing, "coverage_ok": not missing}
+
+
+def missing_historical_configurations(prior: dict, candidate: dict) -> list[str]:
+    """Protect already-published derived comparison identities during reproject."""
+    def identities(bundle: dict) -> set[str]:
+        scope = bundle.get("overview", {}).get("comparison_scopes", {}).get("advanced", {})
+        return {row["model_signature"] for row in scope.get("decision", {}).get("model_summaries", [])
+                if row.get("source_model_signature") and row.get("sampling_policy") == "model-card"}
+
+    return sorted(identities(prior) - identities(candidate))

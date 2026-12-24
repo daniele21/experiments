@@ -70,3 +70,30 @@ def resolve_card_sampling(root: Path, model_keys: tuple[str, ...]) -> tuple[dict
 def card_configuration_id(inference: dict, metadata: dict) -> str:
     payload = json.dumps({"inference": inference, "sampling": metadata}, sort_keys=True, separators=(",", ":"))
     return "model-card-" + hashlib.sha256(payload.encode()).hexdigest()[:16]
+
+
+def matches_reviewed_card(root: Path, model_key: str, provenance: dict) -> bool:
+    """Authenticate the exact persisted card against current or archived reviews.
+
+    Preserve older configurations by retaining their full profiles, including
+    their original retrieved_on value, in historical_profiles when superseded.
+    Historical reviews are admission-only, never used to launch a new run.
+    """
+    try:
+        _, current = resolve_card_sampling(root, (model_key,))
+    except ValueError:
+        current = None
+    if provenance == current and current is not None:
+        return True
+    raw = json.loads((root / "model-card-sampling.json").read_text(encoding="utf-8"))
+    for profile in raw.get("historical_profiles", []):
+        if model_key not in profile["model_keys"]:
+            continue
+        if not profile.get("retrieved_on") or not profile.get("scope") or not profile["source"].startswith("https://huggingface.co/"):
+            continue
+        validate_settings(profile["settings"])
+        metadata = {k: v for k, v in profile.items() if k != "model_keys"}
+        metadata["unspecified_settings"] = sorted(SAMPLING_KEYS - set(profile["settings"]))
+        if provenance == {"sampling_policy": "model-card", "model_card_profile": metadata}:
+            return True
+    return False
