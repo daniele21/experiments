@@ -228,6 +228,24 @@
         "top_k": 50,
         "repeat_penalty": 1.1
       }
+    },
+    {
+      "id": "loyal-6gb-publisher",
+      "model_keys": [
+        "loyal-6gb",
+        "loyal-6gb-thinking"
+      ],
+      "source": "https://huggingface.co/LoyalAI/loyal-6gb",
+      "source_revision": null,
+      "retrieved_on": "2026-12-24",
+      "scope": "Publisher server defaults; presence penalty 1.5 recommended for tool-call conversations, lower only as a separate exact-repeat experiment. Thinking mode is defined by the exact registry alias.",
+      "settings": {
+        "temperature": 1.0,
+        "top_p": 0.95,
+        "top_k": 20,
+        "min_p": 0.0,
+        "presence_penalty": 1.5
+      }
     }
   ]
 }
