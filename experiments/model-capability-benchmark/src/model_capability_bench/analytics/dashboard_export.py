@@ -5,7 +5,8 @@ from pathlib import Path
 from typing import Any
 
 from model_capability_bench.analytics.advanced_configurations import reviewed_advanced_rows
-from model_capability_bench.analytics.coding_insights import CAPABILITY as CODING_CAPABILITY, build_coding_insights
+from model_capability_bench.analytics.coding_insights import CAPABILITY as CODING_CAPABILITY
+from model_capability_bench.analytics.coding_insights import build_coding_insights
 from model_capability_bench.analytics.comparison_scope import (
     ADVANCED_SIGNATURES,
     build_comparison_scope,

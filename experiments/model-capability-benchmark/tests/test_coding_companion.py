@@ -84,6 +84,26 @@ def test_sandbox_boundary(suite):
     assert "65534:65534" in command
 
 
+@pytest.mark.parametrize("prefix", ["", "docker.io/library/", "library/"])
+def test_docker_digest_aliases_on_desktop(suite, prefix):
+    image = suite.tasks.get("coding").spec.options["sandbox_image"]
+    inspected = [{"RepoDigests": [prefix + image], "Id": "sha256:test", "Architecture": "arm64"}]
+    with patch(
+        "model_capability_bench.coding.sandbox.subprocess.check_output",
+        return_value=json.dumps(inspected).encode(),
+    ):
+        assert sandbox.preflight(image)["architecture"] == "arm64"
+    inspected[0]["RepoDigests"] = [prefix + image[:-1] + ("a" if image[-1] != "a" else "b")]
+    with (
+        patch(
+            "model_capability_bench.coding.sandbox.subprocess.check_output",
+            return_value=json.dumps(inspected).encode(),
+        ),
+        pytest.raises(sandbox.SandboxUnavailable),
+    ):
+        sandbox.preflight(image)
+
+
 def test_objective_function_and_reference_separation():
     expected = {
         "mode": "function",

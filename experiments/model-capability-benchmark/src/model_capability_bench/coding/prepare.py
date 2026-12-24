@@ -238,6 +238,7 @@ def materialize(directory: Path, *, output: Path = OUTPUT, fetch: bool = True) -
             )
             file.write("\n")
             file.flush()
+            require_digest(temporary, manifest["materialized_sha256"])
             temporary.replace(output)
         finally:
             temporary.unlink(missing_ok=True)

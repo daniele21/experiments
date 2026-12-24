@@ -26,7 +26,8 @@ def preflight(image: str) -> dict[str, Any]:
                 ["docker", "image", "inspect", image], stderr=subprocess.DEVNULL, timeout=10
             )
         )[0]
-        if image not in image_data.get("RepoDigests", []):
+        aliases = {image, "docker.io/library/" + image, "library/" + image}
+        if not aliases.intersection(image_data.get("RepoDigests", [])):
             raise SandboxUnavailable("Docker image does not have the requested digest")
         return {
             "image": image,
