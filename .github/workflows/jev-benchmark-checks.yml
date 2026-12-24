@@ -8,6 +8,13 @@ on:
       - ".github/workflows/jev-benchmark-checks.yml"
   workflow_dispatch:
 
+permissions:
+  contents: read
+
+concurrency:
+  group: jev-checks-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
 jobs:
   test:
     runs-on: ubuntu-latest

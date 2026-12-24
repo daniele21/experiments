@@ -32,7 +32,9 @@ plus changed tests, and checks shared core when its files change. Use the
 backend workflow's manual `full` input for the complete offline MCB/core
 regression. Frontend changes run unit tests, lint and build once without
 installing Python dependencies. Jev and other experiments retain their own
-checks. Native qualification and paid smoke workflows stay distinct.
+checks. Test-only workflows do not repeat on merge; the diarization Swift
+helper rebuilds only when its native source changes or on manual dispatch.
+Deployment, native qualification and paid smoke workflows stay distinct.
 
 The central Mac dispatch retains the existing exact-SHA security contract
 and reports `local-ci/mac`; it performs a small native sanity check rather
