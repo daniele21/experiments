@@ -1,0 +1,3 @@
+# Compatibility no-op for previous LOCAL_LLM_REGISTRY_PATHS exports.
+# Loyal profiles and the runtime recipe now belong to the pinned Korgis registry.
+models: {}

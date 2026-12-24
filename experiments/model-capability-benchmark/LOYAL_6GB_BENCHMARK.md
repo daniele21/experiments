@@ -1,0 +1,104 @@
+# Loyal 6GB — MCB pilot (Mac Apple Silicon)
+
+Loyal's original GGUF uses TQ1_0 decoder tensors, Q3_K output and Q2_K embeddings.
+It is derived from Qwen3.8-27B and stores rotated weights with the `explicit-post`
+Hadamard sign mode. Stock llama.cpp cannot be treated as compatible even if
+it supports the Qwen architecture and TQ1_0 Metal matmul.
+Sources: [model card](https://huggingface.co/LoyalAI/loyal-6gb),
+[Metal TQ1_0 PR #35093](https://github.com/ggml-org/llama.cpp/pull/35093).
+
+Korgis owns the model profiles and the opt-in `loyal-metal-v1` runtime recipe.
+The MCB registry contains two aliases for the same exact artifact, routed through
+the pinned Korgis submodule. No external runtime environment variable or model
+registry overlay is needed. Native preparation is not proof of correct inference.
+
+## 1. Check the original artifact (on Mac)
+
+```bash
+MODEL_DIR="$HOME/.lmstudio/models/LoyalAI/loyal-6gb"
+cd "$MODEL_DIR"
+ls -lh loyal-6gb.gguf runtime/llama-cpp-{base-commit.txt,explicit-post.patch}
+shasum -a 256 loyal-6gb.gguf
+# Expected: fd6c4ab8bad7bd626b70c14fe139818b2501c54ced96130672afc01aed8ec079
+cat runtime/llama-cpp-base-commit.txt
+```
+
+If absent, download the official repository with `hf download LoyalAI/loyal-6gb --local-dir "$MODEL_DIR"`.
+Do not silently substitute a different checkpoint or repacked artifact.
+
+## 2. Prepare the dedicated runtime through Korgis
+
+From the experiments checkout, initialize the exact pinned Korgis revision:
+
+```bash
+cd "$HOME/Personal/experiments"
+git switch experiment/loyal-6gb-mcb
+git pull --ff-only
+git submodule update --init korgis
+cd korgis
+uv run --frozen local-llm runtime prepare loyal-6gb
+uv run --frozen local-llm runtime status loyal-6gb
+```
+
+Preparation is explicit and idempotent. Korgis verifies the publisher patch's
+pinned SHA-256, checks out the pinned upstream Metal commit, disables CUDA and
+excludes only the publisher CUDA hunks that no longer apply to upstream.
+All remaining hunks must apply exactly. The dedicated verified executable
+is published in `~/.local-llm/runtimes/`; stock llama.cpp and the PrismML
+runtime are not changed. The thinking profile shares this cache.
+If preparation fails, stop and inspect the output. Do not start a benchmark
+using the stock binary, or treat a successful build as evidence of Metal correctness.
+
+## 3. Serve via Korgis
+
+Stop other inference servers before running the pilot (no parallel models).
+In a new Mac terminal:
+
+```bash
+cd "$HOME/Personal/experiments/korgis"
+uv run --frozen local-llm runtime status loyal-6gb
+uv run --frozen local-llm serve --model loyal-6gb \
+  --enable-admin-api --no-download --port 1235
+```
+
+From another terminal, confirm Korgis health and the output of a trivial
+structured request:
+
+```bash
+curl -fsS http://127.0.0.1:1235/health
+curl -fsS http://127.0.0.1:1235/v1/chat/completions \
+  -H 'Content-Type: application/json' \
+  -d '{"model":"loyal-6gb","messages":[{"role":"user","content":"Return JSON with answer equal to 42."}],"temperature":0,"max_tokens":128,"enable_thinking":false,"response_format":{"type":"json_object"}}'
+```
+
+Confirm nonempty final answer and no thinking leakage. Inspect actual Metal offload, CPU fallbacks and the path-free runtime identity; a build or startup alone is not performance evidence. If this fails, inspect
+the Korgis and llama-server logs; do not start a benchmark of failed requests.
+
+## 4. MCB smoke (12 structured-output cases)
+
+```bash
+cd "$HOME/Personal/experiments/experiments/model-capability-benchmark"
+export KORGIS_BASE_URL=http://127.0.0.1:1235/v1
+export BENCHMARK_TIMEOUT_SECONDS=240
+export MCB_RESOURCE_TELEMETRY=1
+uv run --frozen model-bench validate-config --models loyal-6gb,loyal-6gb-thinking
+uv run --frozen model-bench run --models loyal-6gb --capabilities structured-output \
+  --profile smoke --run-group loyal-6gb-pilot --output-dir results/scratch/loyal-6gb-pilot --progress
+```
+
+Review failure rate, quality, latency, reasoning leakage, and actual runtime
+identity before running the full core suite. The suite's standard deterministic
+sampling is unchanged. Thinking ON is a separate model key; record any
+truncation or missing reasoning counts rather than assuming mode equivalence.
+
+After the smoke is accepted:
+
+```bash
+uv run --frozen model-bench run --models loyal-6gb --capabilities all \
+  --profile core --run-group loyal-6gb-core --progress
+```
+
+Run the thinking alias separately only after off mode is reviewed; matched
+budgets and configuration are required for comparison. Record the effective
+hardware/backend and keep CPU/Metal evidence separate. Dashboard publication
+follows review of successful canonical runs, not smoke or failed attempts.
