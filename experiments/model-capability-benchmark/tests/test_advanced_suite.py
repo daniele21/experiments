@@ -203,7 +203,8 @@ def test_advanced_runner_projection_and_scope_end_to_end(tmp_path):
     # Standard model-card runs are distinct from legacy sampling and must be
     # admitted for any reviewed exact alias, not just Qwen budget sweeps.
     from model_capability_bench.analytics.advanced_configurations import (
-        missing_historical_configurations, model_card_coverage,
+        missing_historical_configurations,
+        model_card_coverage,
     )
 
     publisher_keys = ("loyal-6gb", "loyal-6gb-thinking", "lfm3-1.7b-q8")

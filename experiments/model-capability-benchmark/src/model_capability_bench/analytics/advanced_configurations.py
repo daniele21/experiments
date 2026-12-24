@@ -31,7 +31,8 @@ def verified_card(row: dict, root: Path = ROOT) -> dict | None:
     configuration IDs. Never align arbitrary sensitivity or runtime overrides.
     """
     from model_capability_bench.model_card_sampling import (
-        card_configuration_id, matches_reviewed_card,
+        card_configuration_id,
+        matches_reviewed_card,
     )
 
     kind, sweep = row.get("experiment_kind"), row.get("sweep_id")

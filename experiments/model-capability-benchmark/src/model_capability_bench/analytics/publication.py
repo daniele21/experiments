@@ -10,7 +10,9 @@ import tempfile
 from pathlib import Path
 
 from .advanced_configurations import (
-    campaign_coverage, missing_historical_configurations, model_card_coverage,
+    campaign_coverage,
+    missing_historical_configurations,
+    model_card_coverage,
 )
 from .publication_coverage import compare_coverage
 
