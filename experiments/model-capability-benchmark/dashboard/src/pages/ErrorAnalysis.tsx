@@ -123,7 +123,7 @@ function ErrorAnalysisView() {
   const initial = models.find(m => m.model_signature === q.get('model')) ?? models.find(m => m.model_key === q.get('model') && !m.source_model_signature);
   const [sig, setSig] = useState(initial?.model_signature ?? models[models.length - 1]?.model_signature ?? '');
   const [cap, setCap] = useState(q.get('cap') && Object.hasOwn(scope.expected_cases, q.get('cap')!) ? q.get('cap')! : 'all');
-  const [category, setCategory] = useState('all'), [difficulty, setDifficulty] = useState('all'), [shared, setShared] = useState<'all' | 'unique' | 'common'>('all');
+  const [category, setCategory] = useState(() => CATEGORIES.some(([k]) => k !== 'correct' && k === q.get('category')) ? q.get('category')! : 'all'), [difficulty, setDifficulty] = useState('all'), [shared, setShared] = useState<'all' | 'unique' | 'common'>('all');
   const [query, setQuery] = useState(''), [selected, setSelected] = useState<string | null>(q.get('case') ? `${q.get('cap')}|${q.get('case')}` : null), [shown, setShown] = useState(60);
   const index = useCaseIndex();
   const evidence = useModelEvidence(sig || null);
@@ -142,10 +142,10 @@ function ErrorAnalysisView() {
   const current = filtered.find(r => `${r.cap}|${r.key}` === selected) ?? filtered[0];
   useEffect(() => {
     if (!model) return;
-    const p = new URLSearchParams({ model: model.model_signature, ...(cap !== 'all' ? { cap } : {}), ...(current ? { case: current.key } : {}) });
+    const p = new URLSearchParams({ model: model.model_signature, ...(cap !== 'all' ? { cap } : {}), ...(category !== 'all' ? { category } : {}), ...(current ? { case: current.key } : {}) });
     const next = location.pathname + '?' + p.toString();
     if (location.protocol !== 'file:') history.replaceState(null, '', next);
-  }, [model, cap, current]);
+  }, [model, cap, category, current]);
   if (!model) return <div className="ins-page"><div className="ins-empty">No comparable configurations in this suite.</div></div>;
   const caps = Object.keys(scope.expected_cases);
   const total = cap === 'all' ? Object.values(scope.expected_cases).reduce((a, b) => a + b, 0) : scope.expected_cases[cap];

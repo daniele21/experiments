@@ -272,3 +272,18 @@ td .ins-a,td .ins-b,td.ins-a,td.ins-b{font-weight:700}
 .ins-tooltip.right{transform:translate(-24px,calc(-100% - 16px))}
 .ins-tooltip.below.left{transform:translate(calc(-100% + 24px),16px)}
 .ins-tooltip.below.right{transform:translate(-24px,16px)}
+
+/* v2.1 — filters stay next to the chart: sticky bar, floating panel, compact findings */
+.ins-global-filter{position:sticky;top:10px;z-index:40;box-shadow:0 6px 18px #19313b14;backdrop-filter:saturate(1.2)}
+.ins-global-filter.open{border-color:#a9cbc1}
+.ins-filter-panel{position:absolute;left:-1px;right:-1px;top:calc(100% + 6px);display:grid;gap:10px;padding:14px 16px;background:#fff;border:1px solid #a9cbc1;border-radius:10px;box-shadow:0 16px 36px #19313b2e;z-index:41}
+.ins-filter-panel-foot{display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:11px;color:#71818c;border-top:1px solid var(--ins-line);padding-top:10px}
+.ins-insight-grid{gap:10px}
+.ins-insight{padding:11px 13px 10px;gap:3px}
+.ins-insight-value{font-size:21px;margin-top:1px}
+.ins-insight-title{font-size:12.5px}
+.ins-insight-detail{font-size:11.5px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.ins-insight-cta{margin-top:2px}
+.ins-insights .ins-note{padding:8px 12px;font-size:12px}
+@media(max-width:760px){.ins-global-filter{top:0}.ins-filter-panel{max-height:70vh;overflow:auto}}
+.ins-insights-title{margin:4px 0 0;font-size:15px;letter-spacing:-.01em;color:#1b313b}
