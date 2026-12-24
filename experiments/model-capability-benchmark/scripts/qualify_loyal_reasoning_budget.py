@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Qualify Loyal's patched local llama-server budget before advertising it in Korgis.
+"""Qualify Loyal's patched local llama-server or Korgis API budget.
 
 Native success is not Korgis success. This bounded probe does not modify the
 registry, artifacts or benchmark results, and stores only numerical evidence.
@@ -21,6 +21,15 @@ from qualify_qwen_reasoning_budget import (
 
 MODEL = "loyal-6gb-thinking"
 ARTIFACT_SHA256 = "fd6c4ab8bad7bd626b70c14fe139818b2501c54ced96130672afc01aed8ec079"
+STRESS_PROMPT = (
+    "Starting with x_0 = 17, compute the recurrence "
+    "x_i = (73*x_(i-1) + 41 + i*i) mod 9973 "
+    "for every i from 1 through 80. "
+    "Calculate each step sequentially and verify the "
+    "arithmetic without skipping intermediate steps. "
+    "In the final answer output only the integer x_80, "
+    "with no explanation."
+)
 
 
 def validate_health(health: dict, via: str) -> tuple[int, str]:
@@ -60,10 +69,10 @@ def card_sampling() -> tuple[dict, dict]:
     return module.resolve_card_sampling(root, (MODEL,))
 
 
-def payload_for(via: str, model_id: str, settings: dict, budget: int | None) -> dict:
+def payload_for(via: str, model_id: str, settings: dict, budget: int | None, *, prompt: str | None = None) -> dict:
     payload = {
         "model": model_id if via == "native" else MODEL,
-        "messages": [{"role": "user", "content": PROMPT}],
+        "messages": [{"role": "user", "content": PROMPT if prompt is None else prompt}],
         **settings, "seed": 42, "max_tokens": MAX_TOKENS, "stream": False,
     }
     if via == "native":
@@ -82,6 +91,8 @@ def main() -> int:
     parser.add_argument("--port", type=int, default=1235)
     parser.add_argument("--via", choices=("native", "korgis"), default="native")
     parser.add_argument("--budgets", default="64,128,256,512")
+    parser.add_argument("--prompt-profile", choices=("standard", "recurrence"), default="standard",
+                        help="Recurrence stresses larger budgets when the standard baseline stops early")
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
     try:
@@ -94,9 +105,11 @@ def main() -> int:
         parser.error("invalid port")
 
     settings, provenance = card_sampling()
+    prompt = PROMPT if args.prompt_profile == "standard" else STRESS_PROMPT
     evidence = {**provenance, "model_key": MODEL, "via": args.via,
                 "max_completion_tokens": MAX_TOKENS, "seed": 42,
-                "prompt_sha256": hashlib.sha256(PROMPT.encode()).hexdigest(),
+                "prompt_profile": args.prompt_profile,
+                "prompt_sha256": hashlib.sha256(prompt.encode()).hexdigest(),
                 "points": [], "status": "not_run"}
     args.output.parent.mkdir(parents=True, exist_ok=True)
     with args.output.open("x", encoding="utf-8") as file:
@@ -116,7 +129,7 @@ def main() -> int:
                     raise ValueError("Active model changed during qualification")
                 print(f"{args.via}: " + ("uncapped control" if budget is None else f"budget {budget}"), flush=True)
                 started = time.monotonic()
-                result = http_json(port, "/v1/chat/completions", payload_for(args.via, model_id, settings, budget))
+                result = http_json(port, "/v1/chat/completions", payload_for(args.via, model_id, settings, budget, prompt=prompt))
                 point = summarize(result, budget)
                 point["elapsed_seconds"] = round(time.monotonic() - started, 3)
                 if budget is None:
