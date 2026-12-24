@@ -4,6 +4,7 @@ on:
   pull_request:
     paths:
       - "experiments/jev-vs-llm/**"
+      - "packages/benchmark-core/**"
       - ".github/workflows/jev-benchmark-checks.yml"
   workflow_dispatch:
 

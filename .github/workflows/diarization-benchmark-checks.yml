@@ -5,11 +5,7 @@ on:
     paths:
       - "experiments/diarization-benchmark/**"
       - ".github/workflows/diarization-benchmark-checks.yml"
-  push:
-    branches: [main]
-    paths:
-      - "experiments/diarization-benchmark/**"
-      - ".github/workflows/diarization-benchmark-checks.yml"
+  workflow_dispatch:
 
 jobs:
   python:

@@ -4,11 +4,8 @@ on:
     paths:
       - "experiments/local-inference-efficiency/**"
       - ".github/workflows/local-inference-efficiency-checks.yml"
-  push:
-    branches: [main, feat/local-inference-efficiency]
-    paths:
-      - "experiments/local-inference-efficiency/**"
-      - ".github/workflows/local-inference-efficiency-checks.yml"
+  workflow_dispatch:
+
 jobs:
   checks:
     runs-on: ubuntu-latest
