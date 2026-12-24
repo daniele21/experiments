@@ -4,8 +4,16 @@ on:
   pull_request:
     paths:
       - "experiments/jev-vs-llm/**"
+      - "packages/benchmark-core/**"
       - ".github/workflows/jev-benchmark-checks.yml"
   workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: jev-checks-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 
 jobs:
   test:

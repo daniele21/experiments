@@ -5,20 +5,39 @@ on:
     paths:
       - "experiments/diarization-benchmark/**"
       - ".github/workflows/diarization-benchmark-checks.yml"
-  push:
-    branches: [main]
-    paths:
-      - "experiments/diarization-benchmark/**"
-      - ".github/workflows/diarization-benchmark-checks.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: diarization-checks-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 
 jobs:
   python:
     runs-on: ubuntu-latest
+    outputs:
+      native_changed: ${{ steps.scope.outputs.native_changed }}
     defaults:
       run:
         working-directory: experiments/diarization-benchmark
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Detect native helper changes
+        id: scope
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          set -euo pipefail
+          if [[ "$EVENT" == workflow_dispatch ]] || ! git diff --quiet HEAD^1 HEAD -- runtime/fluidaudio-helper; then
+            echo "native_changed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "native_changed=false" >> "$GITHUB_OUTPUT"
+          fi
       - uses: astral-sh/setup-uv@v6
         with:
           python-version: "3.12"
@@ -27,6 +46,8 @@ jobs:
       - run: uv run pytest -q
 
   swift-api:
+    needs: python
+    if: needs.python.outputs.native_changed == 'true'
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v4

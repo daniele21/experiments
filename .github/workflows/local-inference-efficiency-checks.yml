@@ -3,12 +3,17 @@ on:
   pull_request:
     paths:
       - "experiments/local-inference-efficiency/**"
+      - "!experiments/local-inference-efficiency/web/**"
+      - "!experiments/local-inference-efficiency/ui/history.json"
+      - "!experiments/local-inference-efficiency/results/**"
       - ".github/workflows/local-inference-efficiency-checks.yml"
-  push:
-    branches: [main, feat/local-inference-efficiency]
-    paths:
-      - "experiments/local-inference-efficiency/**"
-      - ".github/workflows/local-inference-efficiency-checks.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+concurrency:
+  group: inference-efficiency-checks-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 jobs:
   checks:
     runs-on: ubuntu-latest
