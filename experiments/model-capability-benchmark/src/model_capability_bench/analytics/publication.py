@@ -16,6 +16,7 @@ from .advanced_configurations import (
     missing_historical_configurations,
     model_card_coverage,
 )
+from .public_contract import advanced_scope_regressions, validate_advanced_contract
 from .publication_coverage import compare_coverage
 
 SNAPSHOT = Path("results/published/dashboard-data.json")
@@ -152,6 +153,10 @@ def publish(root: Path, *, push: bool, required_models: list[str],
         report["historical_integrity_conflicts"] = _check_integrity(prior, candidate)
         report["missing_advanced_configurations"] = missing_historical_configurations(prior, candidate)
         report["coverage_ok"] &= not (report["historical_integrity_conflicts"] or report["missing_advanced_configurations"])
+        # Website evidence contract (docs: PUBLIC_CONTRACT.md); validates, never rescoring.
+        report["advanced_public_contract"] = validate_advanced_contract(candidate)
+        report["advanced_scope_regressions"] = advanced_scope_regressions(prior, candidate)
+        report["coverage_ok"] &= not (report["advanced_public_contract"] or report["advanced_scope_regressions"])
         if required_advanced_budget_campaign:
             campaign_report = campaign_coverage(
                 candidate, required_advanced_budget_campaign,
