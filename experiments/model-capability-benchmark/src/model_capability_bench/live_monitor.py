@@ -354,7 +354,7 @@ def add_arguments(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--results-root", type=Path, help="Results directory (runs/ and scratch/).")
     parser.add_argument("--run-dir", type=Path, action="append", default=[],
                         help="Watch a custom evidence directory; repeat for multiple runs.")
-    parser.add_argument("--full-suite", action="store_true", help="Expect the five standard capabilities.")
+    parser.add_argument("--full-suite", action="store_true", help="Expect every capability in the selected suite.")
     parser.add_argument("--expect-capabilities", help="Comma-separated future capability IDs.")
     parser.add_argument("--interval", type=float, default=3)
     parser.add_argument("--once", action="store_true", help="Print one snapshot and exit.")
@@ -363,8 +363,9 @@ def add_arguments(parser: argparse.ArgumentParser) -> None:
 def watch(args: argparse.Namespace, root: Path) -> int:
     if not 1 <= args.interval <= 300:
         raise SystemExit("--interval must be between 1 and 300 seconds")
-    advanced = getattr(args, "suite", "core") == "advanced"
-    suite = yaml.safe_load((root / ("suite-advanced.yaml" if advanced else "suite.yaml")).read_text())["suite"]
+    suite_name = getattr(args, "suite", "core")
+    advanced = suite_name != "core"
+    suite = yaml.safe_load((root / (f"suite-{suite_name}.yaml" if advanced else "suite.yaml")).read_text())["suite"]
     specs = suite["capabilities"]
     expected = list(specs if advanced else CORE_CAPS) if args.full_suite else []
     if args.expect_capabilities:
@@ -382,7 +383,7 @@ def watch(args: argparse.Namespace, root: Path) -> int:
                 q for q in discover_qualifications(results_root)
                 if (not campaign or q[1]["campaign"] == campaign)
                 and (not profile or profile == "smoke")
-            ] if advanced and not args.run_dir else []
+            ] if suite_name == "advanced" and not args.run_dir else []
             candidates = [i for i in infos if (not campaign or i.campaign == campaign)
                           and (not profile or i.profile == profile)
                           and (not i.capabilities or bool(set(i.capabilities) & set(specs)))]

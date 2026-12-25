@@ -1,0 +1,436 @@
+{
+  "cases": [
+    {
+      "sample_id": "adv2-oos-01",
+      "input": {
+        "taxonomy": "payment_pending: Only a temporary authorization/hold remains; request resolution/status.\npayment_duplicate: Two or more final posted debits for the same purchase; request correction.\nrefund_missing: A merchant issued a refund for a settled purchase; credit not received.\npayment_declined: Purchase authorization failed before a hold or debit; request help.\ntransfer_pending: Submitted transfer not executed or sent; request status.\ntransfer_missing: Transfer marked executed/sent but recipient has no funds; request trace.\ntransfer_cancel: Request to stop/revoke an existing transfer instruction before settlement.\ntransfer_limit: Request to change the maximum outgoing transfer amount.",
+        "request": "The voided purchase still shows a temporary authorization; can you release that hold?"
+      },
+      "expected": "payment_pending",
+      "metadata": {
+        "family": "boundary-payment_pending",
+        "challenge_type": "boundary-payment_pending",
+        "difficulty": "hard",
+        "quick": true,
+        "source": "MCB Original",
+        "difficulty_status": "authored-provisional",
+        "labels": [
+          "payment_pending",
+          "payment_duplicate",
+          "refund_missing",
+          "payment_declined",
+          "transfer_pending",
+          "transfer_missing",
+          "transfer_cancel",
+          "transfer_limit"
+        ],
+        "pair_id": "pair-01"
+      }
+    },
+    {
+      "sample_id": "adv2-oos-02",
+      "input": {
+        "taxonomy": "payment_pending: Only a temporary authorization/hold remains; request resolution/status.\npayment_duplicate: Two or more final posted debits for the same purchase; request correction.\nrefund_missing: A merchant issued a refund for a settled purchase; credit not received.\npayment_declined: Purchase authorization failed before a hold or debit; request help.\ntransfer_pending: Submitted transfer not executed or sent; request status.\ntransfer_missing: Transfer marked executed/sent but recipient has no funds; request trace.\ntransfer_cancel: Request to stop/revoke an existing transfer instruction before settlement.\ntransfer_limit: Request to change the maximum outgoing transfer amount.",
+        "request": "The voided purchase no longer has a hold; can you show why the merchant voided it?"
+      },
+      "expected": "other",
+      "metadata": {
+        "family": "boundary-payment_pending",
+        "challenge_type": "boundary-payment_pending",
+        "difficulty": "hard",
+        "quick": true,
+        "source": "MCB Original",
+        "difficulty_status": "authored-provisional",
+        "labels": [
+          "payment_pending",
+          "payment_duplicate",
+          "refund_missing",
+          "payment_declined",
+          "transfer_pending",
+          "transfer_missing",
+          "transfer_cancel",
+          "transfer_limit"
+        ],
+        "pair_id": "pair-01"
+      }
+    },
+    {
+      "sample_id": "adv2-oos-03",
+      "input": {
+        "taxonomy": "payment_pending: Only a temporary authorization/hold remains; request resolution/status.\npayment_duplicate: Two or more final posted debits for the same purchase; request correction.\nrefund_missing: A merchant issued a refund for a settled purchase; credit not received.\npayment_declined: Purchase authorization failed before a hold or debit; request help.\ntransfer_pending: Submitted transfer not executed or sent; request status.\ntransfer_missing: Transfer marked executed/sent but recipient has no funds; request trace.\ntransfer_cancel: Request to stop/revoke an existing transfer instruction before settlement.\ntransfer_limit: Request to change the maximum outgoing transfer amount.",
+        "request": "Two final settled debits appear for my one card receipt; can you reverse the extra debit?"
+      },
+      "expected": "payment_duplicate",
+      "metadata": {
+        "family": "boundary-payment_duplicate",
+        "challenge_type": "boundary-payment_duplicate",
+        "difficulty": "medium",
+        "quick": true,
+        "source": "MCB Original",
+        "difficulty_status": "authored-provisional",
+        "labels": [
+          "payment_pending",
+          "payment_duplicate",
+          "refund_missing",
+          "payment_declined",
+          "transfer_pending",
+          "transfer_missing",
+          "transfer_cancel",
+          "transfer_limit"
+        ],
+        "pair_id": "pair-02"
+      }
+    },
+    {
+      "sample_id": "adv2-oos-04",
+      "input": {
+        "taxonomy": "payment_pending: Only a temporary authorization/hold remains; request resolution/status.\npayment_duplicate: Two or more final posted debits for the same purchase; request correction.\nrefund_missing: A merchant issued a refund for a settled purchase; credit not received.\npayment_declined: Purchase authorization failed before a hold or debit; request help.\ntransfer_pending: Submitted transfer not executed or sent; request status.\ntransfer_missing: Transfer marked executed/sent but recipient has no funds; request trace.\ntransfer_cancel: Request to stop/revoke an existing transfer instruction before settlement.\ntransfer_limit: Request to change the maximum outgoing transfer amount.",
+        "request": "Two receipts appear for two separate valid card purchases; can you combine the receipts?"
+      },
+      "expected": "other",
+      "metadata": {
+        "family": "boundary-payment_duplicate",
+        "challenge_type": "boundary-payment_duplicate",
+        "difficulty": "medium",
+        "quick": true,
+        "source": "MCB Original",
+        "difficulty_status": "authored-provisional",
+        "labels": [
+          "payment_pending",
+          "payment_duplicate",
+          "refund_missing",
+          "payment_declined",
+          "transfer_pending",
+          "transfer_missing",
+          "transfer_cancel",
+          "transfer_limit"
+        ],
+        "pair_id": "pair-02"
+      }
+    },
+    {
+      "sample_id": "adv2-oos-05",
+      "input": {
+        "taxonomy": "payment_pending: Only a temporary authorization/hold remains; request resolution/status.\npayment_duplicate: Two or more final posted debits for the same purchase; request correction.\nrefund_missing: A merchant issued a refund for a settled purchase; credit not received.\npayment_declined: Purchase authorization failed before a hold or debit; request help.\ntransfer_pending: Submitted transfer not executed or sent; request status.\ntransfer_missing: Transfer marked executed/sent but recipient has no funds; request trace.\ntransfer_cancel: Request to stop/revoke an existing transfer instruction before settlement.\ntransfer_limit: Request to change the maximum outgoing transfer amount.",
+        "request": "The international transfer says executed but the destination account was not credited; can you trace it?"
+      },
+      "expected": "transfer_missing",
+      "metadata": {
+        "family": "boundary-transfer_missing",
+        "challenge_type": "boundary-transfer_missing",
+        "difficulty": "challenge",
+        "quick": true,
+        "source": "MCB Original",
+        "difficulty_status": "authored-provisional",
+        "labels": [
+          "payment_pending",
+          "payment_duplicate",
+          "refund_missing",
+          "payment_declined",
+          "transfer_pending",
+          "transfer_missing",
+          "transfer_cancel",
+          "transfer_limit"
+        ],
+        "pair_id": "pair-03"
+      }
+    },
+    {
+      "sample_id": "adv2-oos-06",
+      "input": {
+        "taxonomy": "payment_pending: Only a temporary authorization/hold remains; request resolution/status.\npayment_duplicate: Two or more final posted debits for the same purchase; request correction.\nrefund_missing: A merchant issued a refund for a settled purchase; credit not received.\npayment_declined: Purchase authorization failed before a hold or debit; request help.\ntransfer_pending: Submitted transfer not executed or sent; request status.\ntransfer_missing: Transfer marked executed/sent but recipient has no funds; request trace.\ntransfer_cancel: Request to stop/revoke an existing transfer instruction before settlement.\ntransfer_limit: Request to change the maximum outgoing transfer amount.",
+        "request": "The international transfer says executed and was credited, but can you correct its receipt description?"
+      },
+      "expected": "other",
+      "metadata": {
+        "family": "boundary-transfer_missing",
+        "challenge_type": "boundary-transfer_missing",
+        "difficulty": "challenge",
+        "quick": true,
+        "source": "MCB Original",
+        "difficulty_status": "authored-provisional",
+        "labels": [
+          "payment_pending",
+          "payment_duplicate",
+          "refund_missing",
+          "payment_declined",
+          "transfer_pending",
+          "transfer_missing",
+          "transfer_cancel",
+          "transfer_limit"
+        ],
+        "pair_id": "pair-03"
+      }
+    },
+    {
+      "sample_id": "adv2-oos-07",
+      "input": {
+        "taxonomy": "payment_pending: Only a temporary authorization/hold remains; request resolution/status.\npayment_duplicate: Two or more final posted debits for the same purchase; request correction.\nrefund_missing: A merchant issued a refund for a settled purchase; credit not received.\npayment_declined: Purchase authorization failed before a hold or debit; request help.\ntransfer_pending: Submitted transfer not executed or sent; request status.\ntransfer_missing: Transfer marked executed/sent but recipient has no funds; request trace.\ntransfer_cancel: Request to stop/revoke an existing transfer instruction before settlement.\ntransfer_limit: Request to change the maximum outgoing transfer amount.",
+        "request": "I scheduled an outgoing transfer to the wrong beneficiary; it has not executed. Can you revoke that instruction?"
+      },
+      "expected": "transfer_cancel",
+      "metadata": {
+        "family": "boundary-transfer_cancel",
+        "challenge_type": "boundary-transfer_cancel",
+        "difficulty": "hard",
+        "quick": true,
+        "source": "MCB Original",
+        "difficulty_status": "authored-provisional",
+        "labels": [
+          "payment_pending",
+          "payment_duplicate",
+          "refund_missing",
+          "payment_declined",
+          "transfer_pending",
+          "transfer_missing",
+          "transfer_cancel",
+          "transfer_limit"
+        ],
+        "pair_id": "pair-04"
+      }
+    },
+    {
+      "sample_id": "adv2-oos-08",
+      "input": {
+        "taxonomy": "payment_pending: Only a temporary authorization/hold remains; request resolution/status.\npayment_duplicate: Two or more final posted debits for the same purchase; request correction.\nrefund_missing: A merchant issued a refund for a settled purchase; credit not received.\npayment_declined: Purchase authorization failed before a hold or debit; request help.\ntransfer_pending: Submitted transfer not executed or sent; request status.\ntransfer_missing: Transfer marked executed/sent but recipient has no funds; request trace.\ntransfer_cancel: Request to stop/revoke an existing transfer instruction before settlement.\ntransfer_limit: Request to change the maximum outgoing transfer amount.",
+        "request": "I scheduled an outgoing transfer to the correct beneficiary; it has not executed. Can you rename the saved beneficiary?"
+      },
+      "expected": "other",
+      "metadata": {
+        "family": "boundary-transfer_cancel",
+        "challenge_type": "boundary-transfer_cancel",
+        "difficulty": "hard",
+        "quick": true,
+        "source": "MCB Original",
+        "difficulty_status": "authored-provisional",
+        "labels": [
+          "payment_pending",
+          "payment_duplicate",
+          "refund_missing",
+          "payment_declined",
+          "transfer_pending",
+          "transfer_missing",
+          "transfer_cancel",
+          "transfer_limit"
+        ],
+        "pair_id": "pair-04"
+      }
+    },
+    {
+      "sample_id": "adv2-oos-09",
+      "input": {
+        "taxonomy": "payment_pending: Only a temporary authorization/hold remains; request resolution/status.\npayment_duplicate: Two or more final posted debits for the same purchase; request correction.\nrefund_missing: A merchant issued a refund for a settled purchase; credit not received.\npayment_declined: Purchase authorization failed before a hold or debit; request help.\ntransfer_pending: Submitted transfer not executed or sent; request status.\ntransfer_missing: Transfer marked executed/sent but recipient has no funds; request trace.\ntransfer_cancel: Request to stop/revoke an existing transfer instruction before settlement.\ntransfer_limit: Request to change the maximum outgoing transfer amount.",
+        "request": "The shop issued a refund after the completed card payment, but no credit arrived; can you locate it?"
+      },
+      "expected": "refund_missing",
+      "metadata": {
+        "family": "boundary-refund_missing",
+        "challenge_type": "boundary-refund_missing",
+        "difficulty": "hard",
+        "quick": false,
+        "source": "MCB Original",
+        "difficulty_status": "authored-provisional",
+        "labels": [
+          "payment_pending",
+          "payment_duplicate",
+          "refund_missing",
+          "payment_declined",
+          "transfer_pending",
+          "transfer_missing",
+          "transfer_cancel",
+          "transfer_limit"
+        ],
+        "pair_id": "pair-05"
+      }
+    },
+    {
+      "sample_id": "adv2-oos-10",
+      "input": {
+        "taxonomy": "payment_pending: Only a temporary authorization/hold remains; request resolution/status.\npayment_duplicate: Two or more final posted debits for the same purchase; request correction.\nrefund_missing: A merchant issued a refund for a settled purchase; credit not received.\npayment_declined: Purchase authorization failed before a hold or debit; request help.\ntransfer_pending: Submitted transfer not executed or sent; request status.\ntransfer_missing: Transfer marked executed/sent but recipient has no funds; request trace.\ntransfer_cancel: Request to stop/revoke an existing transfer instruction before settlement.\ntransfer_limit: Request to change the maximum outgoing transfer amount.",
+        "request": "The shop has not agreed to issue a refund after the completed payment; can you negotiate a return with the shop?"
+      },
+      "expected": "other",
+      "metadata": {
+        "family": "boundary-refund_missing",
+        "challenge_type": "boundary-refund_missing",
+        "difficulty": "hard",
+        "quick": false,
+        "source": "MCB Original",
+        "difficulty_status": "authored-provisional",
+        "labels": [
+          "payment_pending",
+          "payment_duplicate",
+          "refund_missing",
+          "payment_declined",
+          "transfer_pending",
+          "transfer_missing",
+          "transfer_cancel",
+          "transfer_limit"
+        ],
+        "pair_id": "pair-05"
+      }
+    },
+    {
+      "sample_id": "adv2-oos-11",
+      "input": {
+        "taxonomy": "payment_pending: Only a temporary authorization/hold remains; request resolution/status.\npayment_duplicate: Two or more final posted debits for the same purchase; request correction.\nrefund_missing: A merchant issued a refund for a settled purchase; credit not received.\npayment_declined: Purchase authorization failed before a hold or debit; request help.\ntransfer_pending: Submitted transfer not executed or sent; request status.\ntransfer_missing: Transfer marked executed/sent but recipient has no funds; request trace.\ntransfer_cancel: Request to stop/revoke an existing transfer instruction before settlement.\ntransfer_limit: Request to change the maximum outgoing transfer amount.",
+        "request": "I need to raise my maximum daily outgoing bank transfer amount."
+      },
+      "expected": "transfer_limit",
+      "metadata": {
+        "family": "boundary-transfer_limit",
+        "challenge_type": "boundary-transfer_limit",
+        "difficulty": "medium",
+        "quick": false,
+        "source": "MCB Original",
+        "difficulty_status": "authored-provisional",
+        "labels": [
+          "payment_pending",
+          "payment_duplicate",
+          "refund_missing",
+          "payment_declined",
+          "transfer_pending",
+          "transfer_missing",
+          "transfer_cancel",
+          "transfer_limit"
+        ],
+        "pair_id": "pair-06"
+      }
+    },
+    {
+      "sample_id": "adv2-oos-12",
+      "input": {
+        "taxonomy": "payment_pending: Only a temporary authorization/hold remains; request resolution/status.\npayment_duplicate: Two or more final posted debits for the same purchase; request correction.\nrefund_missing: A merchant issued a refund for a settled purchase; credit not received.\npayment_declined: Purchase authorization failed before a hold or debit; request help.\ntransfer_pending: Submitted transfer not executed or sent; request status.\ntransfer_missing: Transfer marked executed/sent but recipient has no funds; request trace.\ntransfer_cancel: Request to stop/revoke an existing transfer instruction before settlement.\ntransfer_limit: Request to change the maximum outgoing transfer amount.",
+        "request": "I need to raise my maximum daily debit card purchase amount."
+      },
+      "expected": "other",
+      "metadata": {
+        "family": "boundary-transfer_limit",
+        "challenge_type": "boundary-transfer_limit",
+        "difficulty": "medium",
+        "quick": false,
+        "source": "MCB Original",
+        "difficulty_status": "authored-provisional",
+        "labels": [
+          "payment_pending",
+          "payment_duplicate",
+          "refund_missing",
+          "payment_declined",
+          "transfer_pending",
+          "transfer_missing",
+          "transfer_cancel",
+          "transfer_limit"
+        ],
+        "pair_id": "pair-06"
+      }
+    },
+    {
+      "sample_id": "adv2-oos-13",
+      "input": {
+        "taxonomy": "payment_pending: Only a temporary authorization/hold remains; request resolution/status.\npayment_duplicate: Two or more final posted debits for the same purchase; request correction.\nrefund_missing: A merchant issued a refund for a settled purchase; credit not received.\npayment_declined: Purchase authorization failed before a hold or debit; request help.\ntransfer_pending: Submitted transfer not executed or sent; request status.\ntransfer_missing: Transfer marked executed/sent but recipient has no funds; request trace.\ntransfer_cancel: Request to stop/revoke an existing transfer instruction before settlement.\ntransfer_limit: Request to change the maximum outgoing transfer amount.",
+        "request": "My attempted card purchase was rejected before any hold or debit; can you troubleshoot the rejected authorization?"
+      },
+      "expected": "payment_declined",
+      "metadata": {
+        "family": "boundary-payment_declined",
+        "challenge_type": "boundary-payment_declined",
+        "difficulty": "challenge",
+        "quick": false,
+        "source": "MCB Original",
+        "difficulty_status": "authored-provisional",
+        "labels": [
+          "payment_pending",
+          "payment_duplicate",
+          "refund_missing",
+          "payment_declined",
+          "transfer_pending",
+          "transfer_missing",
+          "transfer_cancel",
+          "transfer_limit"
+        ],
+        "pair_id": "pair-07"
+      }
+    },
+    {
+      "sample_id": "adv2-oos-14",
+      "input": {
+        "taxonomy": "payment_pending: Only a temporary authorization/hold remains; request resolution/status.\npayment_duplicate: Two or more final posted debits for the same purchase; request correction.\nrefund_missing: A merchant issued a refund for a settled purchase; credit not received.\npayment_declined: Purchase authorization failed before a hold or debit; request help.\ntransfer_pending: Submitted transfer not executed or sent; request status.\ntransfer_missing: Transfer marked executed/sent but recipient has no funds; request trace.\ntransfer_cancel: Request to stop/revoke an existing transfer instruction before settlement.\ntransfer_limit: Request to change the maximum outgoing transfer amount.",
+        "request": "My attempted card purchase was accepted without issue; can you tell me which cards support contactless?"
+      },
+      "expected": "other",
+      "metadata": {
+        "family": "boundary-payment_declined",
+        "challenge_type": "boundary-payment_declined",
+        "difficulty": "challenge",
+        "quick": false,
+        "source": "MCB Original",
+        "difficulty_status": "authored-provisional",
+        "labels": [
+          "payment_pending",
+          "payment_duplicate",
+          "refund_missing",
+          "payment_declined",
+          "transfer_pending",
+          "transfer_missing",
+          "transfer_cancel",
+          "transfer_limit"
+        ],
+        "pair_id": "pair-07"
+      }
+    },
+    {
+      "sample_id": "adv2-oos-15",
+      "input": {
+        "taxonomy": "payment_pending: Only a temporary authorization/hold remains; request resolution/status.\npayment_duplicate: Two or more final posted debits for the same purchase; request correction.\nrefund_missing: A merchant issued a refund for a settled purchase; credit not received.\npayment_declined: Purchase authorization failed before a hold or debit; request help.\ntransfer_pending: Submitted transfer not executed or sent; request status.\ntransfer_missing: Transfer marked executed/sent but recipient has no funds; request trace.\ntransfer_cancel: Request to stop/revoke an existing transfer instruction before settlement.\ntransfer_limit: Request to change the maximum outgoing transfer amount.",
+        "request": "The transfer instruction was submitted but remains queued and unsent. What's the execution status?"
+      },
+      "expected": "transfer_pending",
+      "metadata": {
+        "family": "boundary-transfer_pending",
+        "challenge_type": "boundary-transfer_pending",
+        "difficulty": "hard",
+        "quick": false,
+        "source": "MCB Original",
+        "difficulty_status": "authored-provisional",
+        "labels": [
+          "payment_pending",
+          "payment_duplicate",
+          "refund_missing",
+          "payment_declined",
+          "transfer_pending",
+          "transfer_missing",
+          "transfer_cancel",
+          "transfer_limit"
+        ],
+        "pair_id": "pair-08"
+      }
+    },
+    {
+      "sample_id": "adv2-oos-16",
+      "input": {
+        "taxonomy": "payment_pending: Only a temporary authorization/hold remains; request resolution/status.\npayment_duplicate: Two or more final posted debits for the same purchase; request correction.\nrefund_missing: A merchant issued a refund for a settled purchase; credit not received.\npayment_declined: Purchase authorization failed before a hold or debit; request help.\ntransfer_pending: Submitted transfer not executed or sent; request status.\ntransfer_missing: Transfer marked executed/sent but recipient has no funds; request trace.\ntransfer_cancel: Request to stop/revoke an existing transfer instruction before settlement.\ntransfer_limit: Request to change the maximum outgoing transfer amount.",
+        "request": "The transfer was not submitted; I'm drafting an instruction. Can you tell me what IBAN format to enter?"
+      },
+      "expected": "other",
+      "metadata": {
+        "family": "boundary-transfer_pending",
+        "challenge_type": "boundary-transfer_pending",
+        "difficulty": "hard",
+        "quick": false,
+        "source": "MCB Original",
+        "difficulty_status": "authored-provisional",
+        "labels": [
+          "payment_pending",
+          "payment_duplicate",
+          "refund_missing",
+          "payment_declined",
+          "transfer_pending",
+          "transfer_missing",
+          "transfer_cancel",
+          "transfer_limit"
+        ],
+        "pair_id": "pair-08"
+      }
+    }
+  ]
+}

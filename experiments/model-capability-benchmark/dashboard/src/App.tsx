@@ -9,6 +9,7 @@ import { InsightsPage } from './pages/InsightsPages';
 import { ErrorAnalysisPage } from './pages/ErrorAnalysis';
 import { DatasetResultsPage } from './pages/DatasetResults';
 import { BudgetPage, FailureModesPage } from './pages/DiagnosePages';
+import { SkillsPage } from './pages/SkillsPage';
 import { AdvisorPage } from './pages/AdvisorPage';
 import { ModelInfoProvider } from './components/ModelInfo';
 import { FrontierPage, SensitivityPage } from './pages/ExperimentPages';
@@ -50,6 +51,8 @@ export function App() {
     page = <AdvisorPage />;
   } else if (pathname === '/failures') {
     page = <FailureModesPage />;
+  } else if (pathname === '/skills') {
+    page = <SkillsPage />;
   } else if (pathname === '/budget') {
     page = <BudgetPage />;
   } else if (pathname === '/reliability') {

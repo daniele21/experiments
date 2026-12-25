@@ -1,0 +1,34 @@
+profiles:
+  advanced-v2:
+    max_cases: 16
+    datasets:
+      advanced-v2-structured: 16
+      advanced-v2-qa: 16
+      advanced-v2-math: 16
+      advanced-v2-intent: 16
+      advanced-v2-oos: 16
+      advanced-v2-coding: 16
+  quick:
+    max_cases: 8
+    datasets:
+      advanced-v2-structured: 8
+      advanced-v2-qa: 8
+      advanced-v2-math: 8
+      advanced-v2-intent: 8
+      advanced-v2-oos: 8
+      advanced-v2-coding: 8
+  advanced-v2-extended:
+    max_cases: 32
+    datasets:
+      advanced-v2-structured: 16
+      advanced-v2x-structured: 16
+      advanced-v2-qa: 16
+      advanced-v2x-qa: 16
+      advanced-v2-math: 16
+      advanced-v2x-math: 16
+      advanced-v2-intent: 16
+      advanced-v2x-intent: 16
+      advanced-v2-oos: 16
+      advanced-v2x-oos: 16
+      advanced-v2-coding: 16
+      advanced-v2x-coding: 16

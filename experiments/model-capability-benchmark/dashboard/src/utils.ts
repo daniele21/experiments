@@ -1,4 +1,8 @@
 export function capabilityLabel(value: string): string {
+  if (value.startsWith('advanced-v2-')) {
+    const labels:Record<string,string> = {'structured-output':'Structured Output','qa-abstention':'Grounded QA & Abstention','mathematical-reasoning':'Math & Logic','intent-classification':'Fine-grained Intent','oos-calibration':'Near-domain OOS','coding':'Deterministic Coding'};
+    return (labels[value.slice(12)] ?? value) + ' · v2';
+  }
   if (value === 'mathematical-reasoning') return 'Math Reasoning · v3';
   if (value === 'mathematical-reasoning-v2') return 'Math Reasoning · v2';
   return value

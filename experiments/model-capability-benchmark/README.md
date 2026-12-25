@@ -2,6 +2,9 @@
 
 For day-to-day execution, start with **[HOW_TO_USE.md](HOW_TO_USE.md)**. It describes the recommended model-by-model flow: preflight → estimate → scratch smoke → canonical core verticals → projection → comparison → share rendering.
 
+**Advanced v2:** [96 challenging cases, 48-case Quick screening and deterministic coding](ADVANCED_V2.md). Independent lineage, local inference, no paid judge.
+
+
 A reusable benchmark suite for comparing local and API-hosted models across multiple
 capabilities, datasets and evaluators.
 

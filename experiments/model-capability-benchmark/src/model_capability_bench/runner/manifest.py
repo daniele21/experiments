@@ -30,12 +30,17 @@ CONFIG_FILES = (
 )
 
 
-def _config_checksums(root: Path, *, advanced: bool = False) -> dict[str, str]:
+def _config_checksums(root: Path, *, advanced: bool = False, advanced_v2: bool = False) -> dict[str, str]:
     checksums: dict[str, str] = {}
-    files = CONFIG_FILES if not advanced else tuple(
-        name.replace(".yaml", "-advanced.yaml") if name in {"tasks.yaml", "datasets.yaml", "profiles.yaml", "suite.yaml"} else name
+    files = CONFIG_FILES if not (advanced or advanced_v2) else tuple(
+        name.replace(".yaml", "-advanced-v2.yaml" if advanced_v2 else "-advanced.yaml") if name in {"tasks.yaml", "datasets.yaml", "profiles.yaml", "suite.yaml"} else name
         for name in CONFIG_FILES
     )
+    if advanced_v2:
+        files += ("suite-advanced-v2-extended.yaml",)
+        files += tuple(str(path.relative_to(root)) for path in sorted(
+            (root / "src/model_capability_bench/coding").glob("*.py")
+        )) + ("src/model_capability_bench/tasks/coding.py", "src/model_capability_bench/tasks/advanced_v2.py")
     for name in files:
         path = root / name
         if path.is_file():
@@ -205,7 +210,7 @@ def write_run_artifacts(
         },
         "capabilities": selected_capabilities,
         "signatures": signatures,
-        "config_checksums": _config_checksums(suite.root, advanced=suite.suite.suite_id == "capability-advanced"),
+        "config_checksums": _config_checksums(suite.root, advanced=suite.suite.suite_id == "capability-advanced", advanced_v2=suite.suite.suite_id == "capability-advanced" and suite.suite.version == "2"),
         "evidence": {
             "state": "state.jsonl",
             "raw": "raw.jsonl",

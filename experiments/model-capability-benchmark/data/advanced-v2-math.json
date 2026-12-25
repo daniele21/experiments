@@ -1,0 +1,212 @@
+{
+  "cases": [
+    {
+      "sample_id": "adv2-math-01",
+      "input": "Choose exactly three entries from [9, 14, 3, 18, 12, 4, 17, 8] with no adjacent positions and at least one of the first two positions. What is the greatest possible sum?",
+      "expected": "49",
+      "metadata": {
+        "family": "constraint-selection",
+        "challenge_type": "constraint-selection",
+        "difficulty": "hard",
+        "quick": true,
+        "source": "MCB Original",
+        "difficulty_status": "authored-provisional"
+      }
+    },
+    {
+      "sample_id": "adv2-math-02",
+      "input": "A box has 4 red and 3 blue balls. Draw 3 without replacement. Conditional on at least one red, what is the probability of exactly two red? Return the reduced fraction a/b.",
+      "expected": "9/17",
+      "metadata": {
+        "family": "conditional-probability",
+        "challenge_type": "conditional-probability",
+        "difficulty": "challenge",
+        "quick": true,
+        "source": "MCB Original",
+        "difficulty_status": "authored-provisional"
+      }
+    },
+    {
+      "sample_id": "adv2-math-03",
+      "input": "Five tasks A,B,C,D,E fill slots 1 to 5 exactly once. A is before C; D immediately follows B; E is before B; C is not last. How many schedules satisfy these constraints?",
+      "expected": "3",
+      "metadata": {
+        "family": "logic-schedule",
+        "challenge_type": "logic-schedule",
+        "difficulty": "hard",
+        "quick": true,
+        "source": "MCB Original",
+        "difficulty_status": "authored-provisional"
+      }
+    },
+    {
+      "sample_id": "adv2-math-04",
+      "input": "A price in cents is discounted by 20%, then the discounted price is increased by 15%, then 230 cents are added. The final price is exactly 5750 cents (no rounding). What was the original price in cents?",
+      "expected": "6000",
+      "metadata": {
+        "family": "reverse-percentages",
+        "challenge_type": "reverse-percentages",
+        "difficulty": "medium",
+        "quick": true,
+        "source": "MCB Original",
+        "difficulty_status": "authored-provisional"
+      }
+    },
+    {
+      "sample_id": "adv2-math-05",
+      "input": "How many integers n from 100 through 999 satisfy n mod 7 = 3 and n mod 11 = 8, but are not divisible by 5?",
+      "expected": "10",
+      "metadata": {
+        "family": "congruence-window",
+        "challenge_type": "congruence-window",
+        "difficulty": "hard",
+        "quick": true,
+        "source": "MCB Original",
+        "difficulty_status": "authored-provisional"
+      }
+    },
+    {
+      "sample_id": "adv2-math-06",
+      "input": "Directed edges A->B=2, A->C=5, B->C=1, B->D=8, C->D=2, C->E=9, D->E=2, A->E=12. A route from A to E must use exactly three edges. What is the minimum cost?",
+      "expected": "9",
+      "metadata": {
+        "family": "constrained-routing",
+        "challenge_type": "constrained-routing",
+        "difficulty": "challenge",
+        "quick": true,
+        "source": "MCB Original",
+        "difficulty_status": "authored-provisional"
+      }
+    },
+    {
+      "sample_id": "adv2-math-07",
+      "input": "A machine makes 18 parts in 12 minutes, another makes 14 parts in 8 minutes. Both start together and work continuously at constant rates. After 16 minutes the first stops. How many total parts have been made after 24 minutes?",
+      "expected": "66",
+      "metadata": {
+        "family": "work-rate",
+        "challenge_type": "work-rate",
+        "difficulty": "medium",
+        "quick": true,
+        "source": "MCB Original",
+        "difficulty_status": "authored-provisional"
+      }
+    },
+    {
+      "sample_id": "adv2-math-08",
+      "input": "A batch needs exactly 17 containers of capacities 3, 5 or 8. Total capacity is 88, and at least two containers of each type are required. What is the largest possible number of capacity-8 containers?",
+      "expected": "5",
+      "metadata": {
+        "family": "integer-allocation",
+        "challenge_type": "integer-allocation",
+        "difficulty": "hard",
+        "quick": true,
+        "source": "MCB Original",
+        "difficulty_status": "authored-provisional"
+      }
+    },
+    {
+      "sample_id": "adv2-math-09",
+      "input": "How many four-digit integers have four distinct digits, are divisible by 4, and have digit sum 14?",
+      "expected": "74",
+      "metadata": {
+        "family": "digit-combinatorics",
+        "challenge_type": "digit-combinatorics",
+        "difficulty": "hard",
+        "quick": false,
+        "source": "MCB Original",
+        "difficulty_status": "authored-provisional"
+      }
+    },
+    {
+      "sample_id": "adv2-math-10",
+      "input": "Five groups have values and weights (2,3),(7,4),(9,2),(11,6),(15,1). Find the smallest integer value x minimizing the sum of weight times absolute difference from x.",
+      "expected": "9",
+      "metadata": {
+        "family": "weighted-median",
+        "challenge_type": "weighted-median",
+        "difficulty": "medium",
+        "quick": false,
+        "source": "MCB Original",
+        "difficulty_status": "authored-provisional"
+      }
+    },
+    {
+      "sample_id": "adv2-math-11",
+      "input": "A fair die is rolled repeatedly until a 6 appears for the first time. What is the expected number of odd rolls before that 6? Return a reduced fraction a/b.",
+      "expected": "3/1",
+      "metadata": {
+        "family": "urn-expectation",
+        "challenge_type": "urn-expectation",
+        "difficulty": "challenge",
+        "quick": false,
+        "source": "MCB Original",
+        "difficulty_status": "authored-provisional"
+      }
+    },
+    {
+      "sample_id": "adv2-math-12",
+      "input": "Assign indivisible jobs of durations [11,9,7,6,5,4,3] to three identical workers. Each worker works sequentially. What is the minimum possible maximum workload?",
+      "expected": "15",
+      "metadata": {
+        "family": "integer-minimax",
+        "challenge_type": "integer-minimax",
+        "difficulty": "hard",
+        "quick": false,
+        "source": "MCB Original",
+        "difficulty_status": "authored-provisional"
+      }
+    },
+    {
+      "sample_id": "adv2-math-13",
+      "input": "Among 120 subscribers, 58 take A, 49 take B, 37 take C; pair intersections including the triple are AB=24, AC=18, BC=15; 7 take all three. How many subscribe to exactly one service?",
+      "expected": "51",
+      "metadata": {
+        "family": "set-inclusion",
+        "challenge_type": "set-inclusion",
+        "difficulty": "hard",
+        "quick": false,
+        "source": "MCB Original",
+        "difficulty_status": "authored-provisional"
+      }
+    },
+    {
+      "sample_id": "adv2-math-14",
+      "input": "Sequence a starts a0=2, a1=3. For n>=2, a_n=2*a_(n-1)+a_(n-2). Find a7.",
+      "expected": "647",
+      "metadata": {
+        "family": "linear-recurrence",
+        "challenge_type": "linear-recurrence",
+        "difficulty": "medium",
+        "quick": false,
+        "source": "MCB Original",
+        "difficulty_status": "authored-provisional"
+      }
+    },
+    {
+      "sample_id": "adv2-math-15",
+      "input": "There are 6 different books A through F. A and B must be adjacent in either order; C must precede D; E cannot be next to F. How many linear arrangements exist?",
+      "expected": "72",
+      "metadata": {
+        "family": "adversarial-order",
+        "challenge_type": "adversarial-order",
+        "difficulty": "hard",
+        "quick": false,
+        "source": "MCB Original",
+        "difficulty_status": "authored-provisional"
+      }
+    },
+    {
+      "sample_id": "adv2-math-16",
+      "input": "Two repeating processes start at integer minute 0. A operates during minutes with t mod 9 in {0,1,2}; B operates during minutes with t mod 14 in {0,1,2,3}. How many integer minutes t in [1,252] are both operating?",
+      "expected": "24",
+      "metadata": {
+        "family": "calendar-overlap",
+        "challenge_type": "calendar-overlap",
+        "difficulty": "challenge",
+        "quick": false,
+        "source": "MCB Original",
+        "difficulty_status": "authored-provisional"
+      }
+    }
+  ]
+}

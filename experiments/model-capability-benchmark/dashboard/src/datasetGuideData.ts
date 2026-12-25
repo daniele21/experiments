@@ -141,6 +141,19 @@ export const datasetGuides: DatasetGuide[] = [
     difficulty:{medium:20,hard:20,challenge:20},
     caution:'Independent Advanced v1 pilot: 60 fixed cases, 12 smoke cases. Authored difficulty labels and template-based examples require empirical calibration; never pool with Core.'
   })),
+  ...([
+    ['structured','structured-output','Structured output','Exact match','Reconcile conflicting records, apply precedence and calculate typed fields.','Overlapping records with correction','Exact schema and values'],
+    ['qa','qa-abstention','Grounded QA','Grounded correctness','Find minimal sufficient evidence or abstain when evidence conflicts.','A directory and a signed handoff','Exact answer and any accepted minimal evidence set'],
+    ['math','mathematical-reasoning','Mathematical reasoning','Final-answer accuracy','Solve distinct multi-step constraints, counting and optimization problems.','Constrained counting problem','Exact scalar answer'],
+    ['intent','intent-classification','Intent classification','Accuracy','Discriminate eight closely related intent definitions.','A posted debit vs an authorization hold','One allowed intent'],
+    ['oos','oos-calibration','Near-domain OOS','OOS correctness','Distinguish eight in-scope/out-of-scope contrast pairs.','Request an adjacent unsupported operation','Allowed intent or other and confidence'],
+    ['coding','coding','Deterministic coding','Pass@1','Implement or repair Python functions, verified via independent edge-case test vectors.','Merge closed intervals without changing input','Executable Python passing every test'],
+  ] as const).map(([id,cap,title,metric,purpose,input,output]):DatasetGuide=>({
+    id:'advanced-v2-'+id,name:'Advanced v2 · '+title,group:'Advanced v2 · '+title,version:2,status:'current',
+    origin:'repository-authored',capabilityIds:['advanced-v2-'+cap],caseCount:16,
+    purpose,measures:purpose,metric,example:{input,output},
+    caution:'16 fixed cases; Quick selects 8. Separate from Core and Advanced v1. Authored difficulty, awaiting empirical calibration.'
+  })),
 ];
 
 export const activeDatasetGuides = datasetGuides.filter(guide => guide.status === 'current');

@@ -61,7 +61,7 @@ const decisionModels = [...new Map([...(rawOverview.decision?.model_summaries ??
   ...Object.values(modelPayloads).flatMap(m=>m.decision_summary?[m.decision_summary]:[])]
   .map(m=>[m.model_signature,m])).values()];
 const decisionDatasets = [...(rawOverview.decision?.dataset_summaries ?? []),
-  ...comparisonScopes.advanced.decision.dataset_summaries];
+  ...comparisonScopes.advanced.decision.dataset_summaries,...comparisonScopes["advanced-v2"].decision.dataset_summaries];
 
 function SectionTitle({
   title,
@@ -293,7 +293,7 @@ export function ModelPage({ signature }: { signature: string }) {
 }
 
 export function CapabilityPage({ payload: rawPayload }: { payload: CapabilityPayload }) {
-  const baseScope = [comparisonScopes.core, comparisonScopes.advanced].find(item=>rawPayload.capability_id in item.expected_cases);
+  const baseScope = [comparisonScopes.core, comparisonScopes.advanced, comparisonScopes["advanced-v2"]].find(item=>rawPayload.capability_id in item.expected_cases);
   const scope = baseScope ? capabilityScope(baseScope,rawOverview,rawPayload.capability_id) : undefined;
   const preferred = scope?.benchmark_signatures[rawPayload.capability_id];
   const signatures = rawPayload.benchmark_signatures;
@@ -458,7 +458,7 @@ export function CapabilityPage({ payload: rawPayload }: { payload: CapabilityPay
 
 export function DatasetPage({ datasetId }: { datasetId: string }) {
   const historical = decisionDatasets.filter(item=>item.dataset_id===datasetId);
-  const scopeDecisions=[comparisonScopes.core.decision,comparisonScopes.advanced.decision];
+  const scopeDecisions=[comparisonScopes.core.decision,comparisonScopes.advanced.decision,comparisonScopes["advanced-v2"].decision];
   const aligned = scopeDecisions.flatMap(d=>d.dataset_summaries).filter(item=>item.dataset_id===datasetId);
   const capabilities=[...new Set([...aligned,...historical].map(item=>item.capability_id))];
   const [selectedCapability,setSelectedCapability]=useState(capabilities[0]??'');

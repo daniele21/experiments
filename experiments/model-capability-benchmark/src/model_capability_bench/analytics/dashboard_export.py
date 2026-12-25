@@ -6,7 +6,9 @@ from typing import Any
 
 from model_capability_bench.analytics.advanced_configurations import reviewed_advanced_rows
 from model_capability_bench.analytics.comparison_scope import (
+    ADVANCED_COUNTS,
     ADVANCED_SIGNATURES,
+    ADVANCED_V2_SIGNATURES,
     build_comparison_scope,
 )
 from model_capability_bench.analytics.decision_summary import (
@@ -140,8 +142,9 @@ def export_dashboard_data(
         # Register only original identities in the evidence archive, including a
         # model that has measured sensitivity evidence but no standard result.
         reviewed = reviewed_advanced_rows(connection, ADVANCED_SIGNATURES)
+        reviewed_v2 = reviewed_advanced_rows(connection, ADVANCED_V2_SIGNATURES, suite_name="advanced-v2")
         models = {}
-        for row in current + reviewed:
+        for row in current + reviewed + reviewed_v2:
             sig = row.get("source_model_signature") or row["model_signature"]
             if sig not in models:
                 m_key = str(row["model_key"])
@@ -174,16 +177,18 @@ def export_dashboard_data(
                 }
 
         core_cells = [r for r in current if not r["capability_id"].startswith("advanced-")]
-        advanced_cells = [r for r in current if r["capability_id"].startswith("advanced-")]
+        advanced_cells = [r for r in current if r["capability_id"] in ADVANCED_COUNTS]
         decision = build_decision_overview(connection, core_cells)
         advanced_decision = build_decision_overview(connection, advanced_cells)
         # Do not duplicate the same evidence under both its original and derived
         # analysis identity. Keep the original cells and archive unchanged.
-        reviewed_sources = {(r["source_run_id"], r["source_model_signature"]) for r in reviewed}
+        reviewed_sources = {(r["source_run_id"], r["source_model_signature"]) for r in reviewed + reviewed_v2}
         comparison_current = [r for r in current if (r["run_id"], r["model_signature"]) not in reviewed_sources]
         comparison_scopes = {
             "core": build_comparison_scope(connection, current, "core"),
             "advanced": build_comparison_scope(connection, comparison_current + reviewed, "advanced"),
+            "advanced-v2": build_comparison_scope(connection, comparison_current + reviewed_v2, "advanced-v2"),
+            "advanced-v2-extended": build_comparison_scope(connection, comparison_current, "advanced-v2-extended"),
         }
         for summary in (decision["model_summaries"] + advanced_decision["model_summaries"]
                         + [r for scope in comparison_scopes.values()
@@ -236,7 +241,8 @@ def export_dashboard_data(
             benchmark_signatures = sorted(
                 {row["benchmark_signature"] for row in cells}
             )
-            capability_decision = advanced_decision if capability_id.startswith("advanced-") else decision
+            capability_decision = (comparison_scopes["advanced-v2"]["decision"] if capability_id.startswith("advanced-v2-")
+                                   else advanced_decision if capability_id in ADVANCED_COUNTS else decision)
             payload = {
                 "schema_version": "2",
                 "capability_id": capability_id,

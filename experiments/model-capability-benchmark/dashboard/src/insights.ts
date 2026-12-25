@@ -1,5 +1,5 @@
 import type { ComparisonScope, DecisionModelSummary, DiagnosticCell, DiagnosticCase, DiagnosticSummary } from './types';
-export type ScopeId = 'core' | 'advanced';
+export type ScopeId = 'core' | 'advanced' | 'advanced-v2' | 'advanced-v2-extended';
 export type Axis = 'p50' | 'p95' | 'weights' | 'memory' | 'cost';
 export const AXES: Record<Axis,{label:string;unit:string}> = {
   p50:{label:'Response time · P50',unit:'s'}, p95:{label:'Response time · P95',unit:'s'},

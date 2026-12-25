@@ -17,7 +17,7 @@ const color = (m: DecisionModelSummary) => familyPresentation(m.family, m.model_
 const short = (m: DecisionModelSummary) => configurationShortLabel(m);
 /** Narrow columns: keep the distinguishing budget visible instead of truncating it. */
 const tiny = (m: DecisionModelSummary) => { const s = short(m); const b = s.match(/^(.*) · Budget (\d+)$/); return b ? `${b[1]} · ${b[2]} tok` : s; };
-const capLabel = (c: string) => capabilityLabel(c.replace(/^advanced-/, '')) + (c.startsWith('advanced-') ? ' (adv.)' : '');
+const capLabel = (c: string) => c.startsWith('advanced-v2-') ? capabilityLabel(c) : capabilityLabel(c.replace(/^advanced-/, '')) + (c.startsWith('advanced-') ? ' (adv.)' : '');
 const LOWER_IS_BETTER = new Set(['hallucinated_fields', 'brier_correctness_component']);
 const errorsHref = (m: DecisionModelSummary, cap: string) => `/errors?model=${encodeURIComponent(m.model_signature)}&cap=${encodeURIComponent(cap)}`;
 

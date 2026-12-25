@@ -1,0 +1,228 @@
+{
+  "cases": [
+    {
+      "sample_id": "adv2-math-17",
+      "input": "Items: A(weight 5, value 10), B(weight 4, value 7), C(weight 6, value 12), D(weight 3, value 5), E(weight 7, value 13), F(weight 2, value 3), G(weight 8, value 15). Choose any subset with total weight at most 20. A and C cannot both be chosen; choosing E requires also choosing B; G and D cannot both be chosen. What is the maximum total value?",
+      "expected": "37",
+      "metadata": {
+        "family": "conflict-knapsack",
+        "challenge_type": "conflict-knapsack",
+        "difficulty": "hard",
+        "quick": false,
+        "source": "MCB Original",
+        "difficulty_status": "authored-provisional",
+        "extended": true
+      }
+    },
+    {
+      "sample_id": "adv2-math-18",
+      "input": "A cache holds at most 3 pages and starts empty. It uses least-recently-used eviction: a hit refreshes the page's recency, and on a miss with a full cache the page whose last access is oldest is evicted before the new page is stored. Requests in order: 2 3 2 1 5 2 4 5 3 2 5 2 1 3. How many misses occur in total, counting the initial cold misses?",
+      "expected": "9",
+      "metadata": {
+        "family": "lru-cache-trace",
+        "challenge_type": "lru-cache-trace",
+        "difficulty": "hard",
+        "quick": false,
+        "source": "MCB Original",
+        "difficulty_status": "authored-provisional",
+        "extended": true
+      }
+    },
+    {
+      "sample_id": "adv2-math-19",
+      "input": "Business days are Monday to Friday that are not holidays. 2027-03-01 is a Monday. Holidays: 2027-03-08, 2027-03-19, 2027-03-27 and 2027-03-29; a holiday falling on a weekend is not moved to another day. A proposed holiday on 2027-03-12 was cancelled, so that day is a normal working day. How many business days are there from 2027-03-03 through 2027-03-30, both dates inclusive?",
+      "expected": "17",
+      "metadata": {
+        "family": "business-day-count",
+        "challenge_type": "business-day-count",
+        "difficulty": "hard",
+        "quick": false,
+        "source": "MCB Original",
+        "difficulty_status": "authored-provisional",
+        "extended": true
+      }
+    },
+    {
+      "sample_id": "adv2-math-20",
+      "input": "A path goes from (0,0) to (7,5) using unit steps right (+1,0) or up (0,+1) only. It may not pass through the points (3,2) or (5,4). How many such paths are there?",
+      "expected": "244",
+      "metadata": {
+        "family": "blocked-lattice-paths",
+        "challenge_type": "blocked-lattice-paths",
+        "difficulty": "medium",
+        "quick": false,
+        "source": "MCB Original",
+        "difficulty_status": "authored-provisional",
+        "extended": true
+      }
+    },
+    {
+      "sample_id": "adv2-math-21",
+      "input": "A player has 3 chips. Each round they win one chip with probability 3/5 or lose one chip with probability 2/5, independently. Play stops as soon as they have 0 chips or 7 chips. What is the probability that they reach 7 chips? Return the reduced fraction a/b.",
+      "expected": "1539/2059",
+      "metadata": {
+        "family": "biased-ruin",
+        "challenge_type": "biased-ruin",
+        "difficulty": "challenge",
+        "quick": false,
+        "source": "MCB Original",
+        "difficulty_status": "authored-provisional",
+        "extended": true
+      }
+    },
+    {
+      "sample_id": "adv2-math-22",
+      "input": "A fair 8-sided die with faces 1 to 8 is rolled 5 times. What is the expected number of faces that appear exactly once among the 5 rolls? Return the reduced fraction a/b.",
+      "expected": "12005/4096",
+      "metadata": {
+        "family": "singleton-faces",
+        "challenge_type": "singleton-faces",
+        "difficulty": "hard",
+        "quick": false,
+        "source": "MCB Original",
+        "difficulty_status": "authored-provisional",
+        "extended": true
+      }
+    },
+    {
+      "sample_id": "adv2-math-23",
+      "input": "A bus departs at 05:43 and then every 17 minutes; a train departs at 06:10 and then every 25 minutes; both run until midnight. Count the minutes at which a bus and a train depart at exactly the same time, for times t with 07:25 <= t < 21:35 (start inclusive, end exclusive).",
+      "expected": "2",
+      "metadata": {
+        "family": "periodic-departures",
+        "challenge_type": "periodic-departures",
+        "difficulty": "hard",
+        "quick": false,
+        "source": "MCB Original",
+        "difficulty_status": "authored-provisional",
+        "extended": true
+      }
+    },
+    {
+      "sample_id": "adv2-math-24",
+      "input": "Two servers S1 and S2 are free at minute 0. Customers (arrival minute, service minutes) in arrival order: C1 (0, 5); C2 (1, 3); C3 (2, 6); C4 (4, 2); C5 (4, 4); C6 (9, 3); C7 (10, 1); C8 (10, 5). Customers are served first-come first-served in the listed order (no overtaking). Each customer starts at the earliest minute that is at or after their arrival and at which some server is free; if both servers are available at that minute, S1 is used. Service is uninterrupted. What is the total waiting time in minutes (start minus arrival, summed over all customers)?",
+      "expected": "10",
+      "metadata": {
+        "family": "two-server-queue",
+        "challenge_type": "two-server-queue",
+        "difficulty": "challenge",
+        "quick": false,
+        "source": "MCB Original",
+        "difficulty_status": "authored-provisional",
+        "extended": true
+      }
+    },
+    {
+      "sample_id": "adv2-math-25",
+      "input": "Current exchange rates: 1 alpha = 3/4 beta (this replaced last week's superseded rate of 1 alpha = 2/3 beta); 5 beta = 2 gamma; 1 gamma = 7 delta; 1 alpha = 4 epsilon. Convert 12 alpha into delta using only current rates and no fees. Return the reduced fraction a/b.",
+      "expected": "126/5",
+      "metadata": {
+        "family": "conversion-chain",
+        "challenge_type": "conversion-chain",
+        "difficulty": "medium",
+        "quick": false,
+        "source": "MCB Original",
+        "difficulty_status": "authored-provisional",
+        "extended": true
+      }
+    },
+    {
+      "sample_id": "adv2-math-26",
+      "input": "List every distinct arrangement of the seven letters of CABBAGE (each arrangement once, even though A and B repeat) in alphabetical (dictionary) order, numbering from 1. What is the position of CABBAGE itself?",
+      "expected": "740",
+      "metadata": {
+        "family": "multiset-lex-rank",
+        "challenge_type": "multiset-lex-rank",
+        "difficulty": "hard",
+        "quick": false,
+        "source": "MCB Original",
+        "difficulty_status": "authored-provisional",
+        "extended": true
+      }
+    },
+    {
+      "sample_id": "adv2-math-27",
+      "input": "Using the Gregorian rule (a year is a leap year if divisible by 4, except years divisible by 100, which are leap years only if also divisible by 400), how many days are there from 1 January 1750 through 31 December 2350, both days inclusive?",
+      "expected": "219510",
+      "metadata": {
+        "family": "gregorian-days",
+        "challenge_type": "gregorian-days",
+        "difficulty": "medium",
+        "quick": false,
+        "source": "MCB Original",
+        "difficulty_status": "authored-provisional",
+        "extended": true
+      }
+    },
+    {
+      "sample_id": "adv2-math-28",
+      "input": "How many nonempty subsets of {1, 2, ..., 14} contain no two consecutive integers and have an element sum divisible by 7?",
+      "expected": "141",
+      "metadata": {
+        "family": "sparse-subset-sum",
+        "challenge_type": "sparse-subset-sum",
+        "difficulty": "challenge",
+        "quick": false,
+        "source": "MCB Original",
+        "difficulty_status": "authored-provisional",
+        "extended": true
+      }
+    },
+    {
+      "sample_id": "adv2-math-29",
+      "input": "Ana and Ben alternate turns, Ana first. On her turn Ana rolls one fair six-sided die and wins immediately on a 6. On his turn Ben rolls two fair six-sided dice and wins immediately if their sum is at least 9. Turns continue until someone wins. What is the probability that Ana wins? Return the reduced fraction a/b.",
+      "expected": "18/43",
+      "metadata": {
+        "family": "alternating-duel",
+        "challenge_type": "alternating-duel",
+        "difficulty": "hard",
+        "quick": false,
+        "source": "MCB Original",
+        "difficulty_status": "authored-provisional",
+        "extended": true
+      }
+    },
+    {
+      "sample_id": "adv2-math-30",
+      "input": "Using coins worth 1, 5, 10 and 25 cents (unlimited supply of each), in how many ways can exactly 100 cents be formed with at most 10 coins in total? Ways are unordered multisets of coins.",
+      "expected": "12",
+      "metadata": {
+        "family": "bounded-coin-change",
+        "challenge_type": "bounded-coin-change",
+        "difficulty": "hard",
+        "quick": false,
+        "source": "MCB Original",
+        "difficulty_status": "authored-provisional",
+        "extended": true
+      }
+    },
+    {
+      "sample_id": "adv2-math-31",
+      "input": "People numbered 1 to 13 stand in a circle in clockwise order, and counting always moves clockwise. Round 1 starts counting at person 1 (count 1) and the person reaching count 2 leaves the circle. Each later round starts again at count 1 with the next remaining person clockwise after the one who just left, and the leaving count grows by one each round (3 in round 2, 4 in round 3, and so on); counting wraps around the circle and may pass the same person more than once. Continue until one person remains. What is that person's number?",
+      "expected": "3",
+      "metadata": {
+        "family": "growing-step-elimination",
+        "challenge_type": "growing-step-elimination",
+        "difficulty": "challenge",
+        "quick": false,
+        "source": "MCB Original",
+        "difficulty_status": "authored-provisional",
+        "extended": true
+      }
+    },
+    {
+      "sample_id": "adv2-math-32",
+      "input": "A weekly meeting starts at 09:00 New York local time on 2027-03-01, 03-08, 03-15, 03-22, 03-29 and 04-05. New York is UTC-5 until clocks change on 2027-03-14 and UTC-4 from then on. London is UTC+0 until 2027-03-28 01:00 UTC and UTC+1 from then on. For each meeting, express its London local start time as minutes after London midnight; what is the sum of these six values?",
+      "expected": "4920",
+      "metadata": {
+        "family": "dst-meeting-shift",
+        "challenge_type": "dst-meeting-shift",
+        "difficulty": "challenge",
+        "quick": false,
+        "source": "MCB Original",
+        "difficulty_status": "authored-provisional",
+        "extended": true
+      }
+    }
+  ]
+}

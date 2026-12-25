@@ -1,0 +1,290 @@
+suite:
+  id: capability-advanced
+  version: '2'
+  description: Advanced v2 Extended, the nested 192-case profile (the 96 Advanced v2
+    cases plus 16 more per capability). Kept as a sibling suite so the 96-case
+    signatures stay unchanged.
+  default_profile: advanced-v2-extended
+  generation:
+    temperature: 0.0
+    max_output_tokens: 2048
+    seed: 42
+  capabilities:
+    advanced-v2-structured-output:
+      task: structured-output
+      datasets:
+      - advanced-v2-structured
+      - advanced-v2x-structured
+      description: Complex reconciliation and typed extraction
+      tags:
+      - advanced
+      - structured-output
+      benchmark:
+        advanced-v2-extended:
+          datasets:
+            advanced-v2-structured: 16
+            advanced-v2x-structured: 16
+          selection:
+            strategy: fixed
+      comparison:
+        metric: exact_match
+        practical_delta: 0.0625
+      metrics:
+      - name: exact_match
+        source: task_metric
+        reducer: mean
+        primary: true
+      - name: schema_valid_rate
+        source: task_metric
+        reducer: mean
+      - name: field_accuracy
+        source: task_metric
+        reducer: mean
+      - name: hallucinated_fields
+        source: task_metric
+        reducer: mean
+      - name: invalid_output_rate
+        source: inference
+        reducer: invalid_rate
+        field: valid
+      - name: latency_p95_ms
+        source: inference
+        reducer: p95
+        field: latency_ms
+      - name: estimated_cost_usd
+        source: inference
+        reducer: sum
+        field: estimated_cost_usd
+    advanced-v2-qa-abstention:
+      task: grounded-qa
+      datasets:
+      - advanced-v2-qa
+      - advanced-v2x-qa
+      description: Multi-document QA with evidence IDs and strict abstention
+      tags:
+      - advanced
+      - qa-abstention
+      benchmark:
+        advanced-v2-extended:
+          datasets:
+            advanced-v2-qa: 16
+            advanced-v2x-qa: 16
+          selection:
+            strategy: fixed
+      comparison:
+        metric: grounded_correct
+        practical_delta: 0.0625
+      metrics:
+      - name: grounded_correct
+        source: task_metric
+        reducer: mean
+        primary: true
+      - name: qa_correct
+        source: task_metric
+        reducer: mean
+      - name: evidence_exact_match
+        source: task_metric
+        reducer: mean
+      - name: parse_valid
+        source: task_metric
+        reducer: mean
+      - name: answerability_accuracy
+        source: task_metric
+        reducer: mean
+    advanced-v2-mathematical-reasoning:
+      task: mathematical-reasoning
+      datasets:
+      - advanced-v2-math
+      - advanced-v2x-math
+      description: Constraint solving, optimization and multi-step arithmetic
+      tags:
+      - advanced
+      - mathematical-reasoning
+      benchmark:
+        advanced-v2-extended:
+          datasets:
+            advanced-v2-math: 16
+            advanced-v2x-math: 16
+          selection:
+            strategy: fixed
+      comparison:
+        metric: final_answer_accuracy
+        practical_delta: 0.0625
+      metrics:
+      - name: final_answer_accuracy
+        source: task_metric
+        reducer: mean
+        primary: true
+      - name: parse_valid
+        source: task_metric
+        reducer: mean
+      - name: invalid_output_rate
+        source: inference
+        reducer: invalid_rate
+        field: valid
+      - name: latency_p95_ms
+        source: inference
+        reducer: p95
+        field: latency_ms
+      - name: output_tokens_mean
+        source: inference
+        reducer: mean
+        field: usage.output_tokens
+      - name: estimated_cost_usd
+        source: inference
+        reducer: sum
+        field: estimated_cost_usd
+    advanced-v2-intent-classification:
+      task: intent-classification
+      datasets:
+      - advanced-v2-intent
+      - advanced-v2x-intent
+      description: Fine-grained support intent discrimination
+      tags:
+      - advanced
+      - intent-classification
+      benchmark:
+        advanced-v2-extended:
+          datasets:
+            advanced-v2-intent: 16
+            advanced-v2x-intent: 16
+          selection:
+            strategy: fixed
+      comparison:
+        metric: accuracy
+        practical_delta: 0.0625
+      metrics:
+      - name: accuracy
+        source: task_metric
+        reducer: mean
+        primary: true
+      - name: macro_f1
+        source: evaluation
+        reducer: macro_f1
+      - name: invalid_output_rate
+        source: inference
+        reducer: invalid_rate
+        field: valid
+      - name: latency_p50_ms
+        source: inference
+        reducer: p50
+        field: latency_ms
+      - name: latency_p95_ms
+        source: inference
+        reducer: p95
+        field: latency_ms
+      - name: output_tokens_mean
+        source: inference
+        reducer: mean
+        field: usage.output_tokens
+      - name: estimated_cost_usd
+        source: inference
+        reducer: sum
+        field: estimated_cost_usd
+    advanced-v2-oos-calibration:
+      task: calibrated-intent-classification
+      datasets:
+      - advanced-v2-oos
+      - advanced-v2x-oos
+      description: Balanced near-domain OOS detection with invalid output scored incorrect
+      tags:
+      - advanced
+      - oos-calibration
+      benchmark:
+        advanced-v2-extended:
+          datasets:
+            advanced-v2-oos: 16
+            advanced-v2x-oos: 16
+          selection:
+            strategy: fixed
+      comparison:
+        metric: oos_correct
+        practical_delta: 0.0625
+      metrics:
+      - name: oos_correct
+        source: task_metric
+        reducer: mean
+        primary: true
+      - name: in_scope_accuracy
+        source: evaluation
+        reducer: in_scope_accuracy
+        options:
+          oos_label: other
+      - name: ece_top_label
+        source: evaluation
+        reducer: ece
+        options:
+          confidence_metric: confidence
+          correctness_metric: correct
+          bins: 10
+      - name: brier_correctness
+        source: task_metric
+        reducer: mean
+        field: brier_correctness_component
+      - name: invalid_output_rate
+        source: inference
+        reducer: invalid_rate
+        field: valid
+      - name: latency_p95_ms
+        source: inference
+        reducer: p95
+        field: latency_ms
+    advanced-v2-coding:
+      task: coding
+      datasets:
+      - advanced-v2-coding
+      - advanced-v2x-coding
+      description: Functional Python implementation and bug repair with edge-case
+        tests
+      tags:
+      - advanced
+      - coding
+      benchmark:
+        advanced-v2-extended:
+          datasets:
+            advanced-v2-coding: 16
+            advanced-v2x-coding: 16
+          selection:
+            strategy: fixed
+      comparison:
+        metric: pass_at_1
+        practical_delta: 0.0625
+      metrics:
+      - name: pass_at_1
+        source: task_metric
+        reducer: mean
+        primary: true
+      - name: test_pass_rate
+        source: task_metric
+        reducer: mean
+      - name: syntax_valid
+        source: task_metric
+        reducer: mean
+      - name: runtime_error
+        source: task_metric
+        reducer: mean
+      - name: timeout
+        source: task_metric
+        reducer: mean
+      - name: passed_tests
+        source: task_metric
+        reducer: mean
+      - name: total_tests
+        source: task_metric
+        reducer: mean
+      - name: sandbox_elapsed_ms
+        source: task_metric
+        reducer: mean
+      - name: cyclomatic_complexity
+        source: task_metric
+        reducer: mean
+      - name: code_lines
+        source: task_metric
+        reducer: mean
+      - name: static_risk_count
+        source: task_metric
+        reducer: mean
+      - name: latency_p95_ms
+        source: inference
+        reducer: p95
+        field: latency_ms

@@ -32,4 +32,15 @@ def build_task_registry(catalog_path: str | Path) -> TaskRegistry:
     if Path(catalog_path).name == "tasks-advanced.yaml":
         from model_capability_bench.tasks.grounded_qa import GroundedQaTask
         plugins.register("grounded-qa", GroundedQaTask)
+    if Path(catalog_path).name == "tasks-advanced-v2.yaml":
+        from .advanced_v2 import (
+            GroundedQaV2Task,
+            MathematicalReasoningV2Task,
+            StrictCalibratedIntentTask,
+        )
+        from .coding import CodingTask
+        plugins.register("grounded-qa-v2", GroundedQaV2Task)
+        plugins.register("mathematical-reasoning-v2", MathematicalReasoningV2Task)
+        plugins.register("calibrated-intent-classification-v2", StrictCalibratedIntentTask)
+        plugins.register("coding", CodingTask)
     return TaskRegistry.from_specs(specs, plugins)

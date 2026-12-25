@@ -10,7 +10,10 @@ SCHEMA_VERSION = "1"
 SLA_SECONDS = (1, 2, 5, 10, 20, 30, 40, 60, 120, 240, 600)
 SECONDARY = {"schema_valid_rate", "field_accuracy", "hallucinated_fields",
              "answerability_accuracy", "exact_match", "evidence_exact_match",
-             "parse_valid", "confidence", "accuracy", "brier_correctness_component"}
+             "parse_valid", "confidence", "accuracy", "brier_correctness_component",
+             "test_pass_rate", "syntax_valid", "runtime_error", "timeout",
+             "evidence_supported", "evidence_precision", "evidence_recall",
+             "oos_detected", "false_oos", "in_scope_label_correct"}
 
 
 def number(value: Any, *, positive: bool = False) -> float | None:

@@ -147,7 +147,7 @@ def cohort_cells(bundle: Mapping[str, Any]) -> list[dict[str, Any]]:
                 "profile": _text(scope.get("profile")) or scope_id,
                 "model_signature": cell["model_signature"],
                 "source_model_signature": source_signature or cell["model_signature"],
-                "source_run_id": source_run if source_signature else None,
+                "source_run_id": source_run if source_signature else (cell.get("run_id") if scope_id in ("advanced-v2", "advanced-v2-extended") else None),
                 "model_key": model_key,
                 "capability_id": cell["capability_id"],
                 "benchmark_signature": cell["benchmark_signature"],
@@ -174,12 +174,12 @@ def collect_cases(run_dirs: Iterable[Path], cells: list[dict[str, Any]]) -> dict
         wanted.setdefault((cell["model_signature"], cell["capability_id"]), set()).update(cell["case_keys"])
     known_caps = {cell["capability_id"] for cell in cells}
     # raw signature -> [(analysis signature, required run id or None)]
-    targets: dict[str, set[tuple[str, str | None]]] = {}
+    targets: dict[str, set[tuple[str, str | None, str]]] = {}
     for cell in cells:
         source = cell.get("source_model_signature") or cell["model_signature"]
-        targets.setdefault(source, set()).add((cell["model_signature"], cell.get("source_run_id")))
+        targets.setdefault(source, set()).add((cell["model_signature"], cell.get("source_run_id"), cell["capability_id"]))
     # Runs owned by a derived configuration never leak into the plain source model.
-    claimed = {run for entries in targets.values() for _, run in entries if run}
+    claimed = {run for entries in targets.values() for _, run, _ in entries if run}
     result: dict[tuple[str, str], dict[str, dict[str, Any]]] = {}
     for run_dir in run_dirs:
         manifest_path = run_dir / "run_manifest.json"
@@ -197,7 +197,9 @@ def collect_cases(run_dirs: Iterable[Path], cells: list[dict[str, Any]]) -> dict
             capability = _canonical_capability(_text(meta.get("capability_id")), dataset_id, known_caps)
             key = f"{dataset_id}:{_text(meta.get('sample_id'))}"
             record = None
-            for signature, required_run in entries:
+            for signature, required_run, required_cap in entries:
+                if required_cap != capability:
+                    continue
                 if (required_run and required_run != record_run) or (not required_run and record_run in claimed):
                     continue
                 if key not in wanted.get((signature, capability), ()):

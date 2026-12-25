@@ -1,0 +1,165 @@
+tasks:
+  structured-output:
+    version: '2'
+    plugin: structured-output
+    evaluator: semantic-exact-fields
+    evaluator_version: '2'
+    compatible_datasets:
+    - advanced-v2-structured
+    - advanced-v2x-structured
+    required_capabilities:
+      text_input: true
+    prompt:
+      id: structured-output-advanced-v2
+      version: '2'
+    metrics:
+    - name: exact_match
+      primary: true
+    - name: schema_valid_rate
+    - name: field_accuracy
+    - name: hallucinated_fields
+    options:
+      instruction: Extract, reconcile and transform the data following all explicit
+        rules in the input. Return exactly the requested JSON schema; calculate derived
+        values, use integer cents when requested, and never invent missing information.
+      schema_metadata_key: response_schema
+  grounded-qa:
+    version: '2'
+    plugin: grounded-qa-v2
+    evaluator: grounded-answer-and-evidence
+    evaluator_version: '3'
+    compatible_datasets:
+    - advanced-v2-qa
+    - advanced-v2x-qa
+    required_capabilities:
+      text_input: true
+    prompt:
+      id: grounded-qa-advanced-v2
+      version: '2'
+    metrics:
+    - name: grounded_correct
+      primary: true
+    - name: qa_correct
+    - name: evidence_exact_match
+    - name: evidence_supported
+    - name: evidence_precision
+    - name: evidence_recall
+    - name: answerability_accuracy
+    - name: parse_valid
+    options:
+      instruction: Answer only from named passages. Return the exact short answer,
+        abstain=false and a minimal sufficient set of source IDs. More than one minimal
+        set may be valid. If no unique supported answer exists, return an empty answer,
+        abstain=true and an empty evidence_ids array.
+  mathematical-reasoning:
+    version: '2'
+    plugin: mathematical-reasoning-v2
+    evaluator: final-answer-exact-value
+    evaluator_version: '2'
+    compatible_datasets:
+    - advanced-v2-math
+    - advanced-v2x-math
+    required_capabilities:
+      text_input: true
+    prompt:
+      id: mathematical-reasoning-advanced-v2
+      version: '3'
+    metrics:
+    - name: final_answer_accuracy
+      primary: true
+    - name: parse_valid
+    options:
+      instruction: Solve the problem. Use the work field for brief working (key
+        steps and intermediate values, at most about 150 words), then put only the
+        final answer in the answer field in the requested form. Only the answer
+        field is scored.
+      output_field: answer
+      work_field: work
+  intent-classification:
+    version: '1'
+    plugin: intent-classification
+    evaluator: exact-label
+    evaluator_version: '1'
+    compatible_datasets:
+    - advanced-v2-intent
+    - advanced-v2x-intent
+    required_capabilities:
+      text_input: true
+    prompt:
+      id: intent-classification-advanced-v2
+      version: '2'
+    metrics:
+    - name: accuracy
+      primary: true
+    - name: macro_f1
+    options:
+      instruction: Classify the input into exactly one of the allowed labels and return
+        only the structured response requested by the schema. Use the exact taxonomy
+        definitions in the input, not general domain similarity.
+      output_field: label
+      labels_metadata_key: labels
+  calibrated-intent-classification:
+    version: '2'
+    plugin: calibrated-intent-classification-v2
+    evaluator: top-label-calibration
+    evaluator_version: '3'
+    compatible_datasets:
+    - advanced-v2-oos
+    - advanced-v2x-oos
+    required_capabilities:
+      text_input: true
+    prompt:
+      id: calibrated-intent-classification-advanced-v2
+      version: '2'
+    metrics:
+    - name: accuracy
+    - name: correct
+    - name: confidence
+    - name: oos_correct
+      primary: true
+    - name: brier_correctness_component
+    - name: oos_detected
+    - name: false_oos
+    - name: in_scope_label_correct
+    options:
+      instruction: Classify the input into exactly one allowed label. If none of the
+        in-scope labels applies, choose the out-of-scope label. Return the selected
+        label and a calibrated confidence between 0 and 1 for that selected label.
+        Use the exact taxonomy definitions in the input, not general domain similarity.
+      output_field: label
+      confidence_field: confidence
+      labels_metadata_key: labels
+      oos_label: other
+  coding:
+    version: '1'
+    plugin: coding
+    evaluator: isolated-functional-tests
+    evaluator_version: '1'
+    compatible_datasets:
+    - advanced-v2-coding
+    - advanced-v2x-coding
+    required_capabilities:
+      text_input: true
+    prompt:
+      id: coding-advanced-v2
+      version: '1'
+    metrics:
+    - name: pass_at_1
+      primary: true
+    - name: test_pass_rate
+    - name: syntax_valid
+    - name: runtime_error
+    - name: timeout
+    - name: passed_tests
+    - name: total_tests
+    - name: sandbox_elapsed_ms
+    - name: cyclomatic_complexity
+    - name: code_lines
+    - name: static_risk_count
+    options:
+      instruction: Implement the requested Python 3 function using only the standard
+        library. Return only JSON with a code string containing executable Python,
+        no Markdown or explanation. Define solve with the requested signature. Follow
+        all constraints; do not mutate inputs when prohibited.
+      sandbox_image: python@sha256:2199a62885a12290dc9c5be3ca0681d367576ab7bf037da120e564723292a2f0
+      sandbox_timeout_seconds: 45

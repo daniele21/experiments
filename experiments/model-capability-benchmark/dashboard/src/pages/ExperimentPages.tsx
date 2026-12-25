@@ -327,14 +327,14 @@ function downloadFrontierCsv(points: FrontierPoint[], metric: FrontierMetric) {
 }
 
 export function FrontierPage() {
-  const [scope,setScope]=useState<'core'|'advanced'>(()=>currentQuery().get('scope')==='advanced'?'advanced':'core');
+  const [scope,setScope]=useState<'core'|'advanced'|'advanced-v2'>(()=>{const s=currentQuery().get('scope');return s==='advanced'||s==='advanced-v2'?s:'core'});
   return <><div className="frontier-filter-bar"><label>Benchmark suite <select
-    value={scope} onChange={e=>{const next=e.target.value as 'core'|'advanced';setScope(next);updateQuery({scope:next,family:null});}}>
-    <option value="core">Core · 468 cases</option><option value="advanced">Advanced · 300 cases</option></select></label></div>
+    value={scope} onChange={e=>{const next=e.target.value as 'core'|'advanced'|'advanced-v2';setScope(next);updateQuery({scope:next,family:null});}}>
+    <option value="core">Core · 468 cases</option><option value="advanced">Advanced v1 · 300 cases</option><option value="advanced-v2">Advanced v2 · 96 cases</option></select></label></div>
     <FrontierContent key={scope} scope={scope}/></>;
 }
-function FrontierContent({scope}:{scope:'core'|'advanced'}) {
-  const payload = scope==='core' ? overview.frontier : comparisonScopes.advanced.frontier;
+function FrontierContent({scope}:{scope:'core'|'advanced'|'advanced-v2'}) {
+  const payload = scope==='core' ? overview.frontier : comparisonScopes[scope].frontier;
   const [thinking, setThinking] = useState<ThinkingMode>('all');
   const [clean,setClean]=useState(()=>currentQuery().get('clean')==='1');
   const [headline,setHeadline]=useState(()=>currentQuery().get('headline')??'');
@@ -463,7 +463,7 @@ function FrontierContent({scope}:{scope:'core'|'advanced'}) {
         }
       />
 
-      {scope==='advanced'&&familyPoints.some(p=>p.source_model_signature)&&<p className="cohort-note">Reviewed model-card configurations use identical Advanced tasks and samples. Comparisons across sampling policies are observational; latency is measured, not inferred from requested budgets.</p>}
+      {scope!=='core'&&familyPoints.some(p=>p.source_model_signature)&&<p className="cohort-note">Reviewed model-card configurations use identical Advanced tasks and samples. Comparisons across sampling policies are observational; latency is measured, not inferred from requested budgets.</p>}
       <section className="frontier-filter-bar">
       <ThinkingFilter value={thinking} onChange={mode=>{setThinking(mode);setSelectedModelSignatures(null);setHoveredSignature(null);setSelectedSignature(null)}}/>
         <label>
