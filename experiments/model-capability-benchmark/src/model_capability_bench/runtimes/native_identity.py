@@ -18,11 +18,17 @@ _SHA = re.compile(r"[a-f0-9]{64}")
 
 
 def validate_native_manifest(payload: Mapping[str, Any], *, expected_alias: str,
-                             expected_profile: str, url: str) -> dict[str, Any]:
+                             expected_profile: str, url: str,
+                             allow_memory_warnings: bool = False) -> dict[str, Any]:
     if not re.fullmatch(r"http://127\.0\.0\.1:[0-9]+/v1", url):
         raise ValueError("Native research endpoint must be IPv4 loopback")
     if payload.get("status") != "running" or payload.get("profile") != expected_profile:
         raise ValueError("Native launch is not running the requested research profile")
+    memory_policy = payload.get("memory_policy")
+    if memory_policy not in (None, "strict", "warning_override"):
+        raise ValueError("Unknown Native memory policy")
+    if memory_policy == "warning_override" and not allow_memory_warnings:
+        raise ValueError("Native memory warning override requires MCB_NATIVE_ALLOW_MEMORY_WARNINGS=1")
     if url != f"http://127.0.0.1:{payload.get('port')}/v1":
         raise ValueError("Native manifest port differs from provider URL")
     if payload.get("source_revision") != "bcead18b6733f7a18f88660a659490a7e6e1738c":
@@ -53,7 +59,11 @@ def validate_native_manifest(payload: Mapping[str, Any], *, expected_alias: str,
             "source_sha256", "model_sha256", "model_bytes", "context",
             "cache_target_gib", "effective_cache", "worker_config", "mtp",
             "session_count", "prefill_chunk", "host_model", "host_ram_bytes")
-    return {key: payload.get(key) for key in keys}
+    identity = {key: payload.get(key) for key in keys}
+    # Keep historical strict identity stable while separating override experiments.
+    if memory_policy == "warning_override":
+        identity["memory_policy"] = memory_policy
+    return identity
 
 
 def native_execution_metadata(model: ResolvedModel, environ: Mapping[str, str]) -> dict[str, Any]:
@@ -62,6 +72,7 @@ def native_execution_metadata(model: ResolvedModel, environ: Mapping[str, str]) 
     identity = validate_native_manifest(
         payload, expected_alias=model.effective_model_id,
         expected_profile=str(model.model.metadata["native_profile"]), url=url,
+        allow_memory_warnings=environ.get("MCB_NATIVE_ALLOW_MEMORY_WARNINGS") == "1",
     )
     os.kill(payload["pid"], 0)
     opener = build_opener(ProxyHandler({}))
@@ -69,13 +80,16 @@ def native_execution_metadata(model: ResolvedModel, environ: Mapping[str, str]) 
         aliases = {item["id"] for item in json.load(response)["data"]}
     if model.effective_model_id not in aliases:
         raise RuntimeError("Live native server does not advertise requested alias")
+    limitations = ["local launcher evidence; static cache, not phase D",
+                   "native RSS is sampled single-process footprint; not total unified memory"]
+    if identity.get("memory_policy") == "warning_override":
+        limitations.append("research memory warning/swap override; not memory-qualified")
     return {
         "runtime_source": "korgis-native",
         "artifact_size_bytes": identity["model_bytes"],
         "runtime_config": identity,
         "runtime_identity": {"identity": identity},
-        "limitations": ["local launcher evidence; static cache, not phase D",
-                        "native RSS is sampled single-process footprint; not total unified memory"],
+        "limitations": limitations,
     }
 
 

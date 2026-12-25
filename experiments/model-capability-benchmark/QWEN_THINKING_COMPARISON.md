@@ -90,6 +90,16 @@ for mode in low high xhigh; do
 done
 ```
 
+For an explicitly requested research-only warning-override campaign, the Native
+launcher accepts `--force` (critical or unknown memory pressure still stops the
+launcher). Use its actual printed manifest path and a fresh campaign and
+qualification output path, and export `MCB_NATIVE_ALLOW_MEMORY_WARNINGS=1` in
+the MCB shell. Both the qualifier and the runtime reject warning-override
+manifests without this opt-in. The request qualification does not qualify
+memory behavior; the override is recorded in execution identity and
+limitations. Treat latency and memory comparisons against strict runs with
+caution; retain the launcher's host samples.
+
 The launcher has a 12-hour maximum lease. If the memory guard or lease stops
 it, inspect the incomplete evidence before relaunching with a fresh native
 directory and resuming explicitly with the same run ID and verified runtime.
