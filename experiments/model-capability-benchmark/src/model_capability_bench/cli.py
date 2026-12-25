@@ -526,6 +526,7 @@ def main() -> int:
     if args.command == "skills":
         from model_capability_bench.analytics.skills import (
             build_skill_profiles,
+            load_oos_pairs,
             load_skill_taxonomy,
             outcomes_from_run_dirs,
             primary_metrics_from_tasks,
@@ -536,7 +537,7 @@ def main() -> int:
             [path.resolve() for path in args.run_dir],
             primary_metrics_from_tasks(root / "tasks-advanced-v2.yaml"),
         )
-        payload = build_skill_profiles(outcomes, load_skill_taxonomy(args.taxonomy), labels)
+        payload = build_skill_profiles(outcomes, load_skill_taxonomy(args.taxonomy), labels, oos=load_oos_pairs())
         if args.json is not None:
             args.json.write_text(json.dumps(payload, indent=2) + "\n")
         print(render_skill_report(payload, labels))

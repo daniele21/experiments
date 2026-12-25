@@ -26,7 +26,7 @@ tasks:
     version: '2'
     plugin: grounded-qa-v2
     evaluator: grounded-answer-and-evidence
-    evaluator_version: '2'
+    evaluator_version: '3'
     compatible_datasets:
     - advanced-v2-qa
     required_capabilities:
@@ -39,6 +39,9 @@ tasks:
       primary: true
     - name: qa_correct
     - name: evidence_exact_match
+    - name: evidence_supported
+    - name: evidence_precision
+    - name: evidence_recall
     - name: answerability_accuracy
     - name: parse_valid
     options:
@@ -47,7 +50,7 @@ tasks:
         set may be valid. If no unique supported answer exists, return an empty answer,
         abstain=true and an empty evidence_ids array.
   mathematical-reasoning:
-    version: '1'
+    version: '2'
     plugin: mathematical-reasoning-v2
     evaluator: final-answer-exact-value
     evaluator_version: '2'
@@ -57,16 +60,18 @@ tasks:
       text_input: true
     prompt:
       id: mathematical-reasoning-advanced-v2
-      version: '2'
+      version: '3'
     metrics:
     - name: final_answer_accuracy
       primary: true
     - name: parse_valid
     options:
-      instruction: Solve the problem and return only the final answer in the requested
-        structured field. Do not include private chain-of-thought or intermediate
-        reasoning.
+      instruction: Solve the problem. Use the work field for brief working (key
+        steps and intermediate values, at most about 150 words), then put only the
+        final answer in the answer field in the requested form. Only the answer
+        field is scored.
       output_field: answer
+      work_field: work
   intent-classification:
     version: '1'
     plugin: intent-classification
@@ -93,7 +98,7 @@ tasks:
     version: '2'
     plugin: calibrated-intent-classification-v2
     evaluator: top-label-calibration
-    evaluator_version: '2'
+    evaluator_version: '3'
     compatible_datasets:
     - advanced-v2-oos
     required_capabilities:
@@ -108,6 +113,9 @@ tasks:
     - name: oos_correct
       primary: true
     - name: brier_correctness_component
+    - name: oos_detected
+    - name: false_oos
+    - name: in_scope_label_correct
     options:
       instruction: Classify the input into exactly one allowed label. If none of the
         in-scope labels applies, choose the out-of-scope label. Return the selected

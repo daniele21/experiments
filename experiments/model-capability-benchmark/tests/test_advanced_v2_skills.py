@@ -7,7 +7,9 @@ from model_capability_bench.analytics.skills import (
     _tails,
     build_skill_profiles,
     case_capability,
+    load_oos_pairs,
     load_skill_taxonomy,
+    oos_breakdown,
     validate_skill_taxonomy,
 )
 
@@ -88,3 +90,19 @@ def test_twin_gap_names_the_failed_format():
     assert twin["pattern"] == "second_only"
     gap = next(i for i in payload["insights"] if i["kind"] == "twin_gap")
     assert gap["cases"] == ["adv2-struct-14", "adv2-code-05"]
+
+
+def test_oos_breakdown_exposes_never_out_of_scope_behind_a_chance_score():
+    oos = load_oos_pairs()
+    assert len(oos["pairs"]) == 8 and len(oos["out_of_scope"]) == 8
+    other = set(oos["out_of_scope"])
+    quick = {c: int(c not in other) for c in TAXONOMY["cases"]
+             if case_capability(c) == "advanced-v2-oos-calibration" and CASES[c]["metadata"]["quick"]}
+    row = oos_breakdown(quick, oos)
+    assert (row["oos_detected"], row["oos_n"], row["in_scope_kept"], row["pairs_correct"], row["pairs_n"]) == (0, 4, 4, 0, 4)
+    assert row["pattern"] == "never_oos"
+    payload = build_skill_profiles({"m": quick}, TAXONOMY, {"m": "Model M"}, oos=oos)
+    insight = next(i for i in payload["insights"] if i["kind"] == "oos_pattern")
+    assert "never picks the out-of-scope label" in insight["text"] and "50%" in insight["text"]
+    assert oos_breakdown(dict.fromkeys(quick, 1), oos)["pattern"] == "mixed"
+    assert oos_breakdown({"adv2-math-01": 1}, oos) is None

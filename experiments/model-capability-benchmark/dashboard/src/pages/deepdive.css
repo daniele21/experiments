@@ -326,7 +326,7 @@
 .sk-signal{display:inline-flex;align-items:center;gap:2px;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.03em;border-radius:4px;padding:1px 5px;background:#fff}
 .sk-signal.weak{color:#a2492a}
 .sk-signal.strong{color:#2a5f88}
-.sk-detail td:first-child small,.sk-twins td:first-child small{display:block;font-size:11px;color:#7a8b96;margin-top:2px}
+.sk-detail td:first-child small,.sk-twins td:first-child small,.sk-oos td:first-child small{display:block;font-size:11px;color:#7a8b96;margin-top:2px}
 .sk-cases{text-align:left!important;white-space:normal;max-width:320px}
 .sk-cases a{display:inline-block;margin:2px 4px 2px 0;padding:2px 7px;border-radius:999px;background:#fbeee8;color:#8f3f22;font-size:11px;text-decoration:none;font-variant-numeric:tabular-nums}
 .sk-cases a:hover{background:#f5d9cc}

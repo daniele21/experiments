@@ -11,7 +11,9 @@ from math import sqrt
 from pathlib import Path
 from typing import Any
 
-DEFAULT_TAXONOMY = Path(__file__).resolve().parents[3] / "data" / "advanced-v2-skills.json"
+DATA = Path(__file__).resolve().parents[3] / "data"
+DEFAULT_TAXONOMY = DATA / "advanced-v2-skills.json"
+DEFAULT_OOS_DATASETS = (DATA / "advanced-v2-oos.json",)
 CAPABILITY_BY_PREFIX = {
     "struct": "advanced-v2-structured-output", "qa": "advanced-v2-qa-abstention",
     "math": "advanced-v2-mathematical-reasoning", "intent": "advanced-v2-intent-classification",
@@ -65,6 +67,39 @@ def validate_skill_taxonomy(taxonomy: dict[str, Any], sample_ids: set[str] | Non
         errors += [f"case {c} has no skill tags" for c in sorted(sample_ids - tagged)]
         errors += [f"tagged case {c} is not in the benchmark" for c in sorted(tagged - sample_ids)]
     return errors
+
+
+def load_oos_pairs(paths: tuple[Path, ...] = DEFAULT_OOS_DATASETS) -> dict[str, Any]:
+    """Counterfactual OOS pairs (one in-scope and one out-of-scope request) from the dataset files."""
+    pairs: dict[str, list[str]] = defaultdict(list)
+    out_of_scope: set[str] = set()
+    for path in paths:
+        for case in json.loads(Path(path).read_text())["cases"]:
+            pairs[case["metadata"]["pair_id"]].append(case["sample_id"])
+            if case["expected"] == "other":
+                out_of_scope.add(case["sample_id"])
+    return {"pairs": dict(pairs), "out_of_scope": sorted(out_of_scope)}
+
+
+def oos_breakdown(outcomes: dict[str, int], oos: dict[str, Any]) -> dict[str, Any] | None:
+    """Detection vs over-rejection behind the OOS score; a pair counts only if both requests are right.
+
+    Out-of-scope outcomes mean "picked the out-of-scope label"; in-scope outcomes mean "kept it in scope".
+    """
+    other = set(oos["out_of_scope"])
+    detected = [outcomes[c] for c in outcomes if c in other]
+    kept = [outcomes[c] for c in outcomes if c not in other and case_capability(c) == CAPABILITY_BY_PREFIX["oos"]]
+    pairs = [all(outcomes[c] for c in ids) for ids in oos["pairs"].values() if all(c in outcomes for c in ids)]
+    if not detected and not kept:
+        return None
+    rate = (lambda xs: sum(xs) / len(xs) if xs else None)
+    recall, specificity = rate(detected), rate(kept)
+    pattern = ("never_oos" if recall == 0 and (specificity or 0) >= 0.75 else
+               "always_oos" if specificity == 0 and (recall or 0) >= 0.75 else "mixed")
+    return {"oos_n": len(detected), "oos_detected": sum(detected), "oos_recall": recall,
+            "in_scope_n": len(kept), "in_scope_kept": sum(kept), "in_scope_rate": specificity,
+            "pairs_n": len(pairs), "pairs_correct": sum(pairs), "pair_accuracy": rate([int(x) for x in pairs]),
+            "pattern": pattern}
 
 
 def _sample_id(key: str) -> str:
@@ -129,7 +164,7 @@ def _tails(observed: int, probabilities: list[float]) -> tuple[float, float]:
 
 
 def build_skill_profiles(outcomes_by_model: dict[str, dict[str, int]], taxonomy: dict[str, Any],
-                         labels: dict[str, str] | None = None) -> dict[str, Any]:
+                         labels: dict[str, str] | None = None, oos: dict[str, Any] | None = None) -> dict[str, Any]:
     """Per-model skill scores, weak/strong signals, twin dissociations and plain-language insights.
 
     ``outcomes_by_model`` maps a model signature to binary outcomes keyed by sample id
@@ -158,9 +193,21 @@ def build_skill_profiles(outcomes_by_model: dict[str, dict[str, int]], taxonomy:
                 twins.append({"twin": twin["id"], "cases": [a, b], "outcomes": [outcomes[a], outcomes[b]],
                               "pattern": pattern})
         overall = sum(outcomes.values()) / len(outcomes)
+        routing = oos_breakdown(outcomes, oos) if oos else None
         profiles.append({"model_signature": model, "n": len(outcomes), "overall": overall,
-                         "skills": rows, "twins": twins})
+                         "skills": rows, "twins": twins, "oos": routing})
         insights += _model_insights(model, labels.get(model, model), rows, twins, skill_meta, taxonomy)
+        if routing and routing["pattern"] != "mixed":
+            never = routing["pattern"] == "never_oos"
+            score = (routing["oos_detected"] + routing["in_scope_kept"]) / (routing["oos_n"] + routing["in_scope_n"])
+            insights.append({
+                "kind": "oos_pattern", "model_signature": model, "skill": "abstention", "severity": "high",
+                "cases": [], "pattern": routing["pattern"],
+                "text": f"{labels.get(model, model)}: "
+                        + ("never picks the out-of-scope label" if never else "rejects almost every request as out of scope")
+                        + f"; its {score * 100:.0f}% OOS score is the chance level of a balanced set "
+                        f"({routing['pairs_correct']}/{routing['pairs_n']} pairs fully right).",
+            })
     return {
         "taxonomy_id": taxonomy["taxonomy_id"], "taxonomy_version": taxonomy["version"],
         "min_cases_for_signal": MIN_CASES_FOR_SIGNAL,
@@ -255,6 +302,13 @@ def render_skill_report(payload: dict[str, Any], labels: dict[str, str]) -> str:
                                             for p in payload["profiles"]))
     lines.append("▼/▲ = significantly below/above what the model's scores on the same capabilities predict "
                  "(capability-adjusted).")
+    routing = [(p["model_signature"], p.get("oos")) for p in payload["profiles"] if p.get("oos")]
+    if routing:
+        lines += ["", "OOS behaviour".ljust(40) + "".join(labels.get(m, m)[:width].rjust(width + 2) for m, _ in routing)]
+        for name, key, n in [("Out-of-scope detected", "oos_detected", "oos_n"),
+                             ("In-scope kept in scope", "in_scope_kept", "in_scope_n"),
+                             ("Pairs fully right", "pairs_correct", "pairs_n")]:
+            lines.append(name.ljust(40) + "".join(f'{r[key]}/{r[n]}'.rjust(width + 2) for _, r in routing))
     if payload["insights"]:
         lines += ["", "Insights"] + [f'- {i["text"]}' for i in payload["insights"]]
     return "\n".join(lines)

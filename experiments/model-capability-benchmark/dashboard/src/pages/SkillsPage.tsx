@@ -61,6 +61,7 @@ function SkillsView({ scope }: { scope: ComparisonScope }) {
       </tbody></table></div>
     </Panel>
     <SkillDetail payload={payload} rows={rows} skillId={skill.id} />
+    <OosPanel rows={rows} />
     <TwinPanel payload={payload} rows={rows} />
     <p className="ins-footnote">Taxonomy {payload.taxonomy_id} v{payload.taxonomy_version}. Signals: {payload.signal_policy}. Skill tags are an analysis lens only and never change prompts, scores or benchmark signatures.</p>
   </div>;
@@ -70,11 +71,19 @@ function Findings({ payload, rows }: { payload: SkillPayload; rows: SkillMatrixR
   const byModel = new Map(rows.map(r => [r.model.model_signature, r]));
   const label = (id: string | null) => payload.skills.find(s => s.id === id)?.label ?? id ?? '';
   const items: ReactNode[] = [];
-  const order = { weak_skill: 0, twin_gap: 1, strong_skill: 2 } as const;
+  const order = { oos_pattern: 0, weak_skill: 1, twin_gap: 2, strong_skill: 3 } as const;
   for (const i of [...payload.insights].sort((a, b) => order[a.kind] - order[b.kind] || (a.severity === 'high' ? -1 : 1))) {
     const r = byModel.get(i.model_signature);
     if (!r) continue;
     const name = <b>{configurationShortLabel(r.model)}</b>;
+    if (i.kind === 'oos_pattern') {
+      const o = r.profile.oos;
+      if (!o) continue;
+      items.push(i.pattern === 'never_oos'
+        ? <>{name} <b>never picks the out-of-scope label</b>: {o.oos_detected}/{o.oos_n} out-of-scope requests detected, so its OOS score is just the chance level of a balanced set ({o.pairs_correct}/{o.pairs_n} pairs fully right).</>
+        : <>{name} <b>rejects almost everything as out of scope</b>: {o.in_scope_kept}/{o.in_scope_n} in-scope requests kept, so its OOS score is just the chance level of a balanced set.</>);
+      continue;
+    }
     if (i.kind === 'twin_gap') {
       const [ko, ok] = i.cases;
       items.push(<>{name} solves <AppLink href={caseHref(r.model, ok)}>{caseLabel(ok)}</AppLink> but fails its twin <AppLink href={caseHref(r.model, ko)}>{caseLabel(ko)}</AppLink>: same procedure, different format.</>);
@@ -126,5 +135,23 @@ function TwinPanel({ payload, rows }: { payload: SkillPayload; rows: SkillMatrix
       </tr>)}
     </tbody></table></div>
     <p className="ins-footnote">Each cell shows first ↔ second twin. Highlighted = the configuration solves exactly one of the two ({twins.reduce((a, t) => a + t.gaps, 0)} in total). Quick runs include only some twin pairs; · = not run.</p>
+  </Panel>;
+}
+
+function OosPanel({ rows }: { rows: SkillMatrixRow[] }) {
+  const shown = rows.filter(r => r.profile.oos);
+  if (!shown.length) return null;
+  const metrics: Array<[string, string, (o: NonNullable<SkillMatrixRow['profile']['oos']>) => [number, number]]> = [
+    ['Out-of-scope detected', 'Out-of-scope requests labelled "other" (recall)', o => [o.oos_detected, o.oos_n]],
+    ['In-scope kept in scope', 'In-scope requests not rejected as out of scope', o => [o.in_scope_kept, o.in_scope_n]],
+    ['Pairs fully right', 'Both requests of a counterfactual pair handled correctly: the strictest view, not inflated by always answering one way', o => [o.pairs_correct, o.pairs_n]],
+  ];
+  return <Panel title="Out-of-scope behaviour" description="The OOS set is balanced, so labelling everything in scope (or everything out of scope) already scores 50%. Detection, over-rejection and whole pairs show what the score hides.">
+    <div className="ins-table-scroll"><table className="ins-table dg-matrix sk-oos"><thead><tr><th>Measure</th>{shown.map(r => <th key={r.model.model_signature}><ModelName m={r.model} short={configurationShortLabel(r.model)} /></th>)}</tr></thead><tbody>
+      {metrics.map(([label, hint, get]) => <tr key={label}><td><b>{label}</b><small>{hint}</small></td>
+        {shown.map(r => { const [k, n] = get(r.profile.oos!); return <td key={r.model.model_signature} className="dg-cell" style={{ background: n ? shade(k / n) : undefined }}><span className="dg-plain"><b>{k}/{n}</b><small>{n ? percent(k / n) : '—'}</small></span></td>; })}
+      </tr>)}
+      <tr><td><b>Pattern</b></td>{shown.map(r => { const p = r.profile.oos!.pattern; return <td key={r.model.model_signature} className={p === 'mixed' ? '' : 'sk-gap'}>{p === 'never_oos' ? 'Never out of scope' : p === 'always_oos' ? 'Always out of scope' : 'Discriminates'}</td>; })}</tr>
+    </tbody></table></div>
   </Panel>;
 }

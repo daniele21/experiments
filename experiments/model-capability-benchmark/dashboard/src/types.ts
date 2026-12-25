@@ -493,11 +493,16 @@ export interface SkillRow {
   adjusted_lift: number | null; p_weak: number; p_strong: number; signal: 'weak' | 'strong' | 'inconclusive';
   by_capability: Record<string, {correct: number; n: number}>; failed_cases: string[]; failed_capabilities: string[];
 }
+export interface OosBreakdown {
+  oos_n: number; oos_detected: number; oos_recall: number | null; in_scope_n: number; in_scope_kept: number;
+  in_scope_rate: number | null; pairs_n: number; pairs_correct: number; pair_accuracy: number | null;
+  pattern: 'never_oos' | 'always_oos' | 'mixed';
+}
 export interface SkillProfile {
-  model_signature: string; n: number; overall: number; skills: SkillRow[];
+  model_signature: string; n: number; overall: number; skills: SkillRow[]; oos?: OosBreakdown | null;
   twins: Array<{twin: string; cases: [string, string]; outcomes: [number, number]; pattern: 'both' | 'neither' | 'first_only' | 'second_only'}>;
 }
-export interface SkillInsight { kind: 'weak_skill' | 'strong_skill' | 'twin_gap'; model_signature: string; skill: string | null; severity: string; cases: string[]; text: string }
+export interface SkillInsight { kind: 'weak_skill' | 'strong_skill' | 'twin_gap' | 'oos_pattern'; pattern?: string; model_signature: string; skill: string | null; severity: string; cases: string[]; text: string }
 export interface SkillPayload {
   taxonomy_id: string; taxonomy_version: string; min_cases_for_signal: number; signal_policy: string;
   skills: SkillMeta[]; case_skills: Record<string, string[]>; twins: SkillTwin[];

@@ -122,7 +122,9 @@ def test_v2_contracts_and_lineage(tmp_path):
                     result = task.evaluate(
                         sample, inference({**output, "evidence_ids": ["unknown"]}), ctx
                     )
-                    assert next(m.value for m in result.metrics if m.name == primary) == 0
+                    # Abstention is judged on the abstain flag alone; answers need real evidence.
+                    expected_value = 0 if sample.expected["answerable"] else 1
+                    assert next(m.value for m in result.metrics if m.name == primary) == expected_value
                 if cap.spec.task_id == "calibrated-intent-classification":
                     result = task.evaluate(
                         sample, inference({"label": "invented", "confidence": 1}), ctx
@@ -292,3 +294,63 @@ def test_v2_math_compares_numeric_answers_by_exact_value():
     assert same("6,000") == same("6000") and same("1,5") != same("1.5")
     assert same("-1/2") == same("-0.5") and numeric_value("1/0") is None
     assert same("Yes") == same("yes") and same("x/2") != same("1/2")
+
+
+def _v2_case(task_id, sample_id, tmp_path):
+    suite = load_capability_suite(ROOT, suite_name="advanced-v2")
+    cap = next(c for c in suite.resolved_capabilities if c.spec.task_id == task_id)
+    task = suite.tasks.get(task_id)
+    for did, result in load(suite, cap, "advanced-v2", tmp_path).items():
+        for sample in result.samples:
+            if sample.sample_id == sample_id:
+                ctx = TaskExecutionContext(run_id="t", dataset_id=did, profile="advanced-v2",
+                                           generation=suite.suite.generation)
+                return task, sample, ctx
+    raise AssertionError(sample_id)
+
+
+def _metrics(task, sample, ctx, output):
+    return {m.name: m.value for m in task.evaluate(sample, inference(output), ctx).metrics}
+
+
+def test_v2_qa_scores_abstention_by_flag_and_tolerates_one_redundant_citation(tmp_path):
+    task, sample, ctx = _v2_case("grounded-qa", "adv2-qa-03", tmp_path)  # unanswerable
+    m = _metrics(task, sample, ctx, {"answer": "undetermined", "abstain": True, "evidence_ids": ["A", "B"]})
+    assert m["grounded_correct"] == 1 and m["qa_correct"] == 1 and m["evidence_exact_match"] == 0
+    assert _metrics(task, sample, ctx, {"answer": "40", "abstain": False, "evidence_ids": ["A"]})["grounded_correct"] == 0
+
+    task, sample, ctx = _v2_case("grounded-qa", "adv2-qa-07", tmp_path)  # answer 12, evidence [A] of A-C
+    answer = {"answer": "12", "abstain": False}
+    one_extra = _metrics(task, sample, ctx, {**answer, "evidence_ids": ["A", "B"]})
+    assert one_extra["grounded_correct"] == 1 and one_extra["evidence_exact_match"] == 0
+    assert one_extra["evidence_precision"] == 0.5 and one_extra["evidence_recall"] == 1
+    assert _metrics(task, sample, ctx, {**answer, "evidence_ids": ["A", "B", "C"]})["grounded_correct"] == 0
+    assert _metrics(task, sample, ctx, {**answer, "evidence_ids": ["A", "Z"]})["grounded_correct"] == 0
+    assert _metrics(task, sample, ctx, {**answer, "evidence_ids": ["B"]})["evidence_recall"] == 0
+    wrong = _metrics(task, sample, ctx, {"answer": "10", "abstain": False, "evidence_ids": ["A"]})
+    assert wrong["grounded_correct"] == 0 and wrong["evidence_exact_match"] == 1
+
+
+def test_v2_oos_splits_detection_from_in_scope_routing(tmp_path):
+    task, other, ctx = _v2_case("calibrated-intent-classification", "adv2-oos-02", tmp_path)
+    missed = task.evaluate(other, inference({"label": "payment_pending", "confidence": 0.9}), ctx)
+    assert next(m for m in missed.metrics if m.name == "oos_correct").primary
+    m = {x.name: x.value for x in missed.metrics}
+    assert m["oos_correct"] == 0 and m["oos_detected"] == 0 and m["false_oos"] is None
+    assert m["in_scope_label_correct"] is None
+
+    task, inside, ctx = _v2_case("calibrated-intent-classification", "adv2-oos-01", tmp_path)
+    m = _metrics(task, inside, ctx, {"label": "other", "confidence": 0.6})
+    assert m["oos_correct"] == 0 and m["false_oos"] == 1 and m["oos_detected"] is None
+    m = _metrics(task, inside, ctx, {"label": "payment_duplicate", "confidence": 0.6})
+    assert m["oos_correct"] == 1 and m["false_oos"] == 0 and m["in_scope_label_correct"] == 0
+    m = _metrics(task, inside, ctx, {"label": "payment_pending", "confidence": 7})  # invalid confidence
+    assert m["oos_correct"] == 0 and m["in_scope_label_correct"] == 0
+
+
+def test_v2_math_schema_puts_work_before_the_scored_answer(tmp_path):
+    task, sample, ctx = _v2_case("mathematical-reasoning", "adv2-math-02", tmp_path)
+    schema = task.build_request(sample, ctx).response_schema
+    assert list(schema["properties"]) == ["work", "answer"] and schema["required"] == ["work", "answer"]
+    assert _metrics(task, sample, ctx, {"work": "P = 18/34", "answer": "18/34"})["final_answer_accuracy"] == 1
+    assert _metrics(task, sample, ctx, {"work": "9/17", "answer": "0.53"})["final_answer_accuracy"] == 0

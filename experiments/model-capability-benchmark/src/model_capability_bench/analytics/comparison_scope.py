@@ -8,7 +8,7 @@ from typing import Any
 from .decision_summary import _load_case_evidence, build_decision_overview
 from .diagnostics import SECONDARY, build_diagnostics, diagnostic_case, summarize_cases
 from .pareto import build_frontier_payload
-from .skills import build_skill_profiles, load_skill_taxonomy
+from .skills import build_skill_profiles, load_oos_pairs, load_skill_taxonomy
 
 # Frozen against the published 468-case benchmark, not the most recently run profile.
 CORE_COUNTS = {
@@ -35,10 +35,10 @@ ADVANCED_SIGNATURES = {
 ADVANCED_V2_COUNTS = {f"advanced-v2-{cap}": 16 for cap in (*CORE_COUNTS, "coding")}
 ADVANCED_V2_SIGNATURES = {
     "advanced-v2-structured-output": "sha256:benchmark:d3a9d2f47d61dfe6e2174c0f847e8be0be31c03cb8bde2b5f858f5ccd1e7e45b",
-    "advanced-v2-qa-abstention": "sha256:benchmark:17cf2c04d770f4452d0205d8fc5aca52ffd680236561ec39727817b1b79764b4",
-    "advanced-v2-mathematical-reasoning": "sha256:benchmark:ec1c3efcc6abae00a60cba001a3bf4d534e0850b023315a4a08fe92ac8e96a12",
+    "advanced-v2-qa-abstention": "sha256:benchmark:3598a8a82e18e482fe7e21d84116ebd3cf8f7e22e002430de2af9874f8fc837e",
+    "advanced-v2-mathematical-reasoning": "sha256:benchmark:7964c3b926d4fa88b5b1ad6e7360d815aa6db8b533633fe609683b8b73aae4cc",
     "advanced-v2-intent-classification": "sha256:benchmark:c9b0a618eba544b6a833fe5ac80fbf63808fb0ef7a97de811125adc0b743f67e",
-    "advanced-v2-oos-calibration": "sha256:benchmark:6276bdd4da33dbc72ed9e4a2cb630e63540020f20041dac74d7d4d084c2c42ef",
+    "advanced-v2-oos-calibration": "sha256:benchmark:79273f86af4e1bd24b4b8a3684da99e71ddf8594d7134422dc22d4e219581964",
     "advanced-v2-coding": "sha256:benchmark:d36bb19fcd01d8f53f58d984de12f9eb8b1de0a1db77da5247a85df82eb4886c",
 }
 SCOPES = {
@@ -238,4 +238,4 @@ def _skill_payload(binary_evidence: list[dict], eligible: set[str]) -> dict:
     for row in binary_evidence:
         if row["model_signature"] in eligible and row.get("metric_matches_primary", True):
             outcomes[row["model_signature"]].update(row["outcomes"])
-    return build_skill_profiles(dict(outcomes), load_skill_taxonomy())
+    return build_skill_profiles(dict(outcomes), load_skill_taxonomy(), oos=load_oos_pairs())

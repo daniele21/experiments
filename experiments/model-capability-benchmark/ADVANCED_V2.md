@@ -7,10 +7,10 @@ minute on local models, rather than a large estimate of generalization.
 | Capability | Full | Quick | Primary binary score |
 |---|---:|---:|---|
 | Structured output | 16 | 8 | Semantic exact match, valid schema |
-| Grounded QA and abstention | 16 | 8 | Correct answer/abstention and any accepted minimal evidence set |
-| Mathematical reasoning | 16 | 8 | Final answer accuracy |
+| Grounded QA and abstention | 16 | 8 | Correct answer with an accepted evidence set (one redundant real passage tolerated); abstention judged by the flag |
+| Mathematical reasoning | 16 | 8 | Exact-value final answer (a short work field precedes it, unscored) |
 | Fine-grained intent | 16 | 8 | Exact label |
-| Near-domain OOS | 16 | 8 | Invalid-aware in/out-of-scope correctness |
+| Near-domain OOS | 16 | 8 | Invalid-aware in/out-of-scope correctness; detection, over-rejection and pairs reported |
 | Coding | 16 | 8 | Pass@1 (all tests passed) |
 | **Total** | **96** | **48** | Equal weight across six capabilities |
 
@@ -56,6 +56,31 @@ not as full scores. Core and Advanced v1 signatures, datasets and results
 remain untouched. The per-capability confidence intervals and paired
 comparisons describe this small fixed sample; difficulty and discrimination
 remain provisional until tested with multiple model families.
+
+## Scoring details (evaluator v3)
+
+Calibration runs showed three ways the first scoring hid what models did:
+
+- **Grounded QA.** An unanswerable case is correct whenever `abstain=true`;
+  the free-text answer and citations are ignored, so "undetermined" is not a
+  format error. An answerable case needs the right answer and cited IDs that
+  contain an accepted minimal set with at most one redundant passage; an ID
+  that does not exist in the context, or citing two or more extra passages,
+  fails. `evidence_exact_match`, `evidence_precision` and `evidence_recall`
+  remain diagnostics, so over-citation stays visible without failing a
+  correct answer.
+- **Math.** The response schema puts a short `work` string before `answer`.
+  Without it, non-thinking models had to answer in a few tokens and the
+  capability measured "thinking on/off" rather than mathematics. Only `answer`
+  is scored, by exact numeric value ("3", "3/1" and "6/2" are equal).
+- **Near-domain OOS.** The set is balanced, so answering everything one way
+  scores 50%. Per case, `oos_detected` (out-of-scope cases), `false_oos` and
+  `in_scope_label_correct` (in-scope cases) are recorded next to the primary
+  `oos_correct`; the skill profile reports detection, in-scope retention and
+  whole counterfactual pairs, and flags never/always out-of-scope behaviour.
+
+These change the QA, Math and OOS benchmark signatures; v2 results recorded
+before this revision are not comparable for those three capabilities.
 
 ## Skill profile
 
