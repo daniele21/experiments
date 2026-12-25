@@ -15,11 +15,23 @@ from benchmark_core import (
     resolve_transport_policy,
 )
 from benchmark_core.transports import create_openai_compatible_client
-from openai import OpenAI
+from openai import APIConnectionError, APITimeoutError, OpenAI
 
 from model_capability_bench.inference_failures import provider_http_error_metadata
 from model_capability_bench.providers.parsing import parse_chat_response_content
 from model_capability_bench.reasoning import requested_reasoning
+
+
+def _openai_inference_error(exc: Exception) -> InferenceError:
+    # APITimeoutError subclasses APIConnectionError in the SDK.
+    if isinstance(exc, APITimeoutError):
+        return InferenceError(kind="timeout", message=f"{type(exc).__name__}: {exc}", retryable=True)
+    if isinstance(exc, APIConnectionError):
+        return InferenceError(kind="transport", message=f"{type(exc).__name__}: {exc}", retryable=True)
+    error = inference_error_from_exception(exc)
+    if error.kind == "unknown":
+        return InferenceError(kind="provider", message=error.message, retryable=False)
+    return error
 
 
 def _input_payload(request: InferenceRequest) -> str:
@@ -180,13 +192,7 @@ class OpenAICompatibleJsonProvider:
                 except Exception as retry_exc:  # noqa: BLE001
                     exc = retry_exc
 
-            error = inference_error_from_exception(exc)
-            if error.kind == "unknown":
-                error = InferenceError(
-                    kind="provider",
-                    message=error.message,
-                    retryable=False,
-                )
+            error = _openai_inference_error(exc)
             return InferenceResult(
                 provider_id=self.provider_id,
                 model_id=self.model_id,
@@ -341,13 +347,7 @@ class OpenAIResponsesJsonProvider:
                 except Exception as retry_exc:  # noqa: BLE001
                     exc = retry_exc
 
-            error = inference_error_from_exception(exc)
-            if error.kind == "unknown":
-                error = InferenceError(
-                    kind="provider",
-                    message=error.message,
-                    retryable=False,
-                )
+            error = _openai_inference_error(exc)
             return InferenceResult(
                 provider_id=self.provider_id,
                 model_id=self.model_id,

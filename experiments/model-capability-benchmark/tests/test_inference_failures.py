@@ -55,6 +55,22 @@ class TechnicalInferenceFailureTests(unittest.TestCase):
         self.assertTrue(classified)
         self.assertEqual(evidence.fail_case.call_args.kwargs["metadata"]["provider_http_status"], 429)
 
+    def test_legacy_connection_failure_requires_explicit_sdk_type_and_no_output(self):
+        record = {"error_kind": "provider", "error_message": "APIConnectionError: Connection error.",
+                  "valid": False, "raw_output": None, "normalized_output": None}
+        self.assertTrue(module.is_legacy_openai_connection_failure(record))
+        self.assertTrue(module.is_legacy_openai_connection_failure({
+            **record, "error_message": "APITimeoutError: Request timed out.",
+        }))
+        for override in (
+            {"error_kind": "invalid_response"}, {"error_message": "RuntimeError: provider error"},
+            {"valid": True}, {"raw_output": {"answer": "wrong"}}, {"normalized_output": {}},
+        ):
+            self.assertFalse(module.is_legacy_openai_connection_failure({**record, **override}))
+        missing = dict(record)
+        missing.pop("raw_output")
+        self.assertFalse(module.is_legacy_openai_connection_failure(missing))
+
     def test_sdk_status_is_retained_and_untyped_values_ignored(self):
         exc = RuntimeError("internal detail")
         for value in (500, 400, True, 200, "500", None):

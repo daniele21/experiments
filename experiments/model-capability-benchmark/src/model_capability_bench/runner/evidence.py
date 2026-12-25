@@ -14,6 +14,7 @@ from benchmark_core import (
     to_jsonable,
 )
 
+from model_capability_bench.inference_failures import is_legacy_openai_connection_failure
 from model_capability_bench.observability import BenchmarkEvent, EvidenceRef, build_event
 
 
@@ -30,6 +31,10 @@ class EvidenceStore:
         default_factory=dict,
     )
     _attempts: dict[str, int] = field(init=False, default_factory=dict)
+
+    _legacy_connection_attempts: set[tuple[str, int]] | None = field(
+        init=False, default=None, repr=False,
+    )
 
     def __post_init__(self) -> None:
         self.root.mkdir(parents=True, exist_ok=True)
@@ -80,10 +85,33 @@ class EvidenceStore:
         state = self._latest_state.get(case_id)
         return str(state["status"]) if state and state.get("status") else None
 
+    def _legacy_connection_failure(self, case_id: str) -> bool:
+        state = self._latest_state[case_id]
+        if state.get("metadata", {}).get("valid") is not False:
+            return False
+        if self._legacy_connection_attempts is None:
+            candidates = {
+                (cid, int(row["attempt"]))
+                for cid, row in self._latest_state.items()
+                if row.get("status") == "completed"
+                and row.get("metadata", {}).get("valid") is False
+            }
+            records = {
+                (str(item.get("case_id")), int(item.get("attempt") or 0)): item.get("record") or {}
+                for item in read_jsonl_records(self.raw_path)
+                if (str(item.get("case_id")), int(item.get("attempt") or 0)) in candidates
+            }
+            self._legacy_connection_attempts = {
+                key for key, record in records.items()
+                if is_legacy_openai_connection_failure(record)
+            }
+        return (case_id, int(state["attempt"])) in self._legacy_connection_attempts
+
     def should_skip(self, case_id: str, *, retry_failures: bool) -> bool:
         status = self.case_status(case_id)
         if status == "completed":
-            return True
+            # Explicit retry only, preserving all historical attempts.
+            return not (retry_failures and self._legacy_connection_failure(case_id))
         return status == "failed" and not retry_failures
 
     def record_typed_event(self, event: BenchmarkEvent) -> None:

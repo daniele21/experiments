@@ -1,6 +1,7 @@
 """Classify unambiguous transport failures without changing model-output scores."""
 from __future__ import annotations
 
+from collections.abc import Mapping
 from typing import Any
 
 _TECHNICAL_KINDS = {"configuration", "authentication", "timeout", "transport"}
@@ -14,6 +15,26 @@ def provider_http_error_metadata(exc: Exception) -> dict[str, int]:
     """Record SDK HTTP status, not the potentially sensitive response body."""
     status = _http_error_status(getattr(exc, "status_code", None))
     return {"provider_http_status": status} if status is not None else {}
+
+
+def is_legacy_openai_connection_failure(record: Mapping[str, Any]) -> bool:
+    """Recover only explicit SDK connection/timeout errors with no model output.
+
+    Older OpenAI-compatible runs classified these as generic provider errors
+    and evaluated them as invalid responses. Never retry actual generated
+    answers, parse errors, or ambiguous provider failures under this rule.
+    """
+    message = record.get("error_message")
+    return (
+        record.get("error_kind") == "provider"
+        and record.get("valid") is False
+        and "raw_output" in record
+        and record["raw_output"] is None
+        and "normalized_output" in record
+        and record["normalized_output"] is None
+        and isinstance(message, str)
+        and message.startswith(("APIConnectionError: ", "APITimeoutError: "))
+    )
 
 
 def record_technical_inference_failure(
