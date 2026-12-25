@@ -193,7 +193,11 @@
 .ins-clickable tbody tr:hover{background:#f6faf8}
 .ins-table td.ins-best{font-weight:750;color:#175b4e;box-shadow:inset 0 -2px 0 #7fbfae}
 .ins-qcell{display:flex;align-items:center;justify-content:flex-end;gap:8px}
-.ins-qbar{width:70px;height:6px;border-radius:3px;background:#edf1f3;overflow:hidden;flex:none}
+.ins-qbar{width:70px;height:6px;border-radius:3px;background:#edf1f3;overflow:hidden;flex:none;position:relative}
+.ins-qbar em{position:absolute;top:0;height:100%;background:rgba(30,48,64,.16);border-left:1.5px solid #3b4e60;border-right:1.5px solid #3b4e60;box-sizing:border-box}
+.ins-ci{color:#6b7c8b;font-size:11px;font-weight:600;white-space:nowrap;cursor:help}
+.ins-ci-range{display:block;color:#6b7c8b;font-size:11px;font-weight:600;margin-top:2px}
+.ins-heat td.ins-wide{font-style:italic;color:#6b7c8b}
 .ins-qbar i{display:block;height:100%;border-radius:3px;opacity:.75}
 .ins-warn{color:#b0472f;font-weight:700}
 .ins-muted{color:#93a1aa}
