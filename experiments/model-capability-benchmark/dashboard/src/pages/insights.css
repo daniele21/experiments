@@ -291,3 +291,4 @@ td .ins-a,td .ins-b,td.ins-a,td.ins-b{font-weight:700}
 .ins-insights .ins-note{padding:8px 12px;font-size:12px}
 @media(max-width:760px){.ins-global-filter{top:0}.ins-filter-panel{max-height:70vh;overflow:auto}}
 .ins-insights-title{margin:4px 0 0;font-size:15px;letter-spacing:-.01em;color:#1b313b}
+.ins-legend .ins-cloud{width:16px;height:10px;border-radius:6px;background:rgba(70,104,92,.14);border:1px solid rgba(70,104,92,.3)}
