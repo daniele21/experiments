@@ -106,9 +106,9 @@ class CapabilitySuiteBundle:
 
 def load_capability_suite(root: str | Path, *, suite_name: str = "core") -> CapabilitySuiteBundle:
     root_path = Path(root)
-    if suite_name not in {"core", "advanced"}:
+    if suite_name not in {"core", "advanced", "advanced-v2"}:
         raise ValueError(f"Unknown suite: {suite_name}")
-    suffix = "" if suite_name == "core" else "-advanced"
+    suffix = "" if suite_name == "core" else f"-{suite_name}"
     models = load_registry(root_path / "models.yaml")
     tasks = build_task_registry(root_path / f"tasks{suffix}.yaml")
     datasets = build_dataset_registry(root_path / f"datasets{suffix}.yaml")

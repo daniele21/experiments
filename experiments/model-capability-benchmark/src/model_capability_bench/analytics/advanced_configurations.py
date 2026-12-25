@@ -117,20 +117,21 @@ def _signature_catalog(suite: Any, inference_configs: list[tuple[str, dict]], ca
     from model_capability_bench.runner.engine import _configured_generation
 
     result = {}
-    if suite.suite.suite_id != "capability-advanced" or suite.suite.version != "1":
+    if suite.suite.suite_id != "capability-advanced" or suite.suite.version not in {"1", "2"}:
         return result
+    profile = suite.suite.default_profile
     with TemporaryDirectory(prefix="mcb-aligned-advanced-") as tmp:
         loaded = {}
         for cap in suite.resolved_capabilities:
             cid = cap.spec.capability_id
             task = suite.tasks.get(cap.spec.task_id)
             ds = load_capability_datasets(
-                suite=suite, capability=cap, profile=suite.profiles["advanced"],
-                profile_id="advanced", cache_dir=Path(tmp), seed=42, cache={},
+                suite=suite, capability=cap, profile=suite.profiles[profile],
+                profile_id=profile, cache_dir=Path(tmp), seed=42, cache={},
             )
             args = {"suite_id": suite.suite.suite_id, "suite_version": suite.suite.version,
                     "capability": cap, "task": task, "loaded_datasets": ds,
-                    "profile_id": "advanced", "seed": 42}
+                    "profile_id": profile, "seed": 42}
             # Refuse to align a changed dataset, prompt, task or scoring protocol.
             if benchmark_signature(**args, generation=suite.suite.generation) != canonical.get(cid):
                 return {}
@@ -145,7 +146,7 @@ def _signature_catalog(suite: Any, inference_configs: list[tuple[str, dict]], ca
                 continue
             generation = _configured_generation(
                 suite.suite.generation,
-                RunnerConfig(run_group="alignment", profile="advanced",
+                RunnerConfig(run_group="alignment", profile=profile,
                              model_keys=(model_key,), seed=42, inference_config=config),
             )
             result[key] = {
@@ -156,13 +157,14 @@ def _signature_catalog(suite: Any, inference_configs: list[tuple[str, dict]], ca
     return result
 
 
-def reviewed_advanced_rows(connection: Any, canonical: dict) -> list[dict]:
+def reviewed_advanced_rows(connection: Any, canonical: dict, *, suite_name: str = "advanced") -> list[dict]:
     from .decision_summary import _rows
 
     if not connection.execute(
         "SELECT COUNT(*) FROM information_schema.tables WHERE table_name = 'run_sampling_metadata'"
     ).fetchone()[0]:
         return []
+    version = "2" if suite_name == "advanced-v2" else "1"
     rows = _rows(connection, """
         SELECT b.*, r.run_group, r.git_commit, rc.configuration_id, rc.sweep_id,
                rc.experiment_kind, rc.inference_json, rc.runtime_json, s.sampling_json,
@@ -175,12 +177,12 @@ def reviewed_advanced_rows(connection: Any, canonical: dict) -> list[dict]:
         JOIN run_sampling_metadata s ON s.run_id = b.run_id
         JOIN models m ON m.run_id = b.run_id AND m.model_key = b.model_key
         WHERE r.status = 'COMPLETED' AND r.integrity_state = 'VALID'
-          AND r.suite_id = 'capability-advanced' AND r.suite_version = '1'
-          AND r.profile = 'advanced' AND r.seed = 42 AND b.profile = 'advanced'
+          AND r.suite_id = 'capability-advanced' AND r.suite_version = ?
+          AND r.profile = ? AND r.seed = 42 AND b.profile = ?
           AND ((rc.experiment_kind = 'standard' AND rc.sweep_id IS NULL)
             OR (rc.experiment_kind = 'sensitivity' AND rc.sweep_id = 'reasoning-budget'))
         ORDER BY r.completed_at_utc DESC, b.run_id DESC, b.capability_id
-    """)
+    """, [version, suite_name, suite_name])
     by_run = defaultdict(list)
     for row in rows:
         by_run[row["run_id"]].append(row)
@@ -190,7 +192,7 @@ def reviewed_advanced_rows(connection: Any, canonical: dict) -> list[dict]:
         return []
     from model_capability_bench.suite import load_capability_suite
 
-    suite = load_capability_suite(ROOT, suite_name="advanced")
+    suite = load_capability_suite(ROOT, suite_name=suite_name)
     catalog = _signature_catalog(suite, [(group[0]["model_key"], i["inference_config"])
                                         for group, i in reviewed], canonical)
     selected = {}

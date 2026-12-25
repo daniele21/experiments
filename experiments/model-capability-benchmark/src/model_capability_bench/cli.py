@@ -88,7 +88,7 @@ def build_parser() -> argparse.ArgumentParser:
         description="Unified model capability benchmark runner.",
     )
     parser.add_argument("--root", type=Path, default=ROOT)
-    parser.add_argument("--suite", choices=("core", "advanced"), default="core",
+    parser.add_argument("--suite", choices=("core", "advanced", "advanced-v2"), default="core",
                         help="Independent suite; default keeps historical Core behavior.")
     sub = parser.add_subparsers(dest="command", required=True)
 
@@ -703,6 +703,8 @@ def main() -> int:
         return 1 if failed else 0
 
     model_keys = _selection(args.models, available_models)
+    if args.suite == "advanced-v2" and any(m.runtime.deployment != "local" for m in bundle.models.select(model_keys=model_keys)):
+        raise ValueError("Advanced v2 is local-only; select explicit local model aliases")
 
     if args.command == "estimate":
         capability_ids = _select_capabilities(bundle, args.capabilities)

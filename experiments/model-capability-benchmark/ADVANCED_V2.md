@@ -1,0 +1,121 @@
+# MCB Advanced v2 — compact research benchmark
+
+Advanced v2 is a new, independent **96-case** suite. It replaces neither Core
+v3 (468 cases) nor Advanced v1 (300 cases). Its goal is discrimination per
+minute on local models, rather than a large estimate of generalization.
+
+| Capability | Full | Quick | Primary binary score |
+|---|---:|---:|---|
+| Structured output | 16 | 8 | Semantic exact match, valid schema |
+| Grounded QA and abstention | 16 | 8 | Correct answer/abstention and any accepted minimal evidence set |
+| Mathematical reasoning | 16 | 8 | Final answer accuracy |
+| Fine-grained intent | 16 | 8 | Exact label |
+| Near-domain OOS | 16 | 8 | Invalid-aware in/out-of-scope correctness |
+| Coding | 16 | 8 | Pass@1 (all tests passed) |
+| **Total** | **96** | **48** | Equal weight across six capabilities |
+
+Full needs 68% fewer model requests than Advanced v1; Quick needs 84% fewer.
+Neither percentage promises an identical runtime reduction: reasoning and
+output lengths differ, as does coding sandbox overhead. Quick is a fixed,
+nested screening subset, not an official ranking. One full case is worth
+6.25 percentage points within its capability (12.5 for Quick); a full case
+changes the equal-weight overall score by approximately 1.04 points.
+
+## Dataset design
+
+The source is MCB-original, repository-authored cases with distinct task
+families, close-label taxonomy definitions, exception precedence, conflicting
+documents, explicit abstention, multi-step numerical constraints and
+counterfactual OOS pairs. The eight Quick OOS cases form four balanced pairs;
+the eight Quick intent cases include every label once. The full set includes
+75 hard/challenge and 21 medium cases (authored labels, not measured difficulty).
+Some medium anchor cases are intentional to distinguish basic competence from
+harder task failures. Cases are fixed, not sampled from v1. The generator and
+trusted reference functions are included for audit and reproducibility.
+
+The 16 coding problems contain **212 fixed functional test vectors**, including
+bug repair, graph/state transitions, data transformations and adversarial edge
+conditions. The model receives only the problem and function contract, not the
+test inputs, expected outcomes or reference solution. All candidate code runs
+in an isolated, pinned, non-root Docker container with no network or host
+mounts, restricted memory/CPU/processes, read-only root and time limits. It
+never executes on the host. A missing sandbox blocks the run; infrastructure
+failure is not scored as a wrong answer. The grade is pass@1, not a judge
+opinion. Test pass rate, syntax, runtime errors, timeouts, lines, complexity
+and static risk count are diagnostics, not components of overall quality.
+Input mutation is rejected when forbidden. Partial test success is useful
+diagnostic evidence but does not award primary credit. This is a functional
+Python benchmark, not a comprehensive measurement of software engineering,
+maintainability, or adversarial sandbox resistance.
+
+All 96 cases are independently versioned and pinned with the full profile's
+benchmark signatures. The dashboard's Advanced v2 cohort requires all six
+complete, exact-lineage cells with binary case evidence. Quick and partial
+runs remain available as run evidence (and sensitivity points where relevant),
+not as full scores. Core and Advanced v1 signatures, datasets and results
+remain untouched. The per-capability confidence intervals and paired
+comparisons describe this small fixed sample; difficulty and discrimination
+remain provisional until tested with multiple model families.
+
+## Local execution
+
+From the repository:
+
+```bash
+cd experiments/model-capability-benchmark
+uv sync --frozen --extra dev
+# Start Docker Desktop (or a compatible Docker VM) first.
+docker pull python@sha256:2199a62885a12290dc9c5be3ca0681d367576ab7bf037da120e564723292a2f0
+
+uv run --frozen model-bench --suite advanced-v2 plan --profile quick
+uv run --frozen model-bench --suite advanced-v2 plan --profile advanced-v2
+```
+
+With the local Korgis server already running, run **one explicit local model
+alias** per campaign. No API judge or cloud inference is configured for v2.
+
+```bash
+export KORGIS_BASE_URL=http://127.0.0.1:1235/v1
+export MCB_RESOURCE_TELEMETRY=1
+MODEL=muse-glimmer-1.5-30b-q4k-lmstudio-thinking-low-32
+CAMPAIGN=muse-low32-adv2-quick-01
+uv run --frozen model-bench --suite advanced-v2 run \
+  --models "$MODEL" --profile quick --capabilities all \
+  --run-group "$CAMPAIGN" --max-consecutive-failures 3 --progress
+```
+
+Use the same campaign name in a separate terminal:
+
+```bash
+uv run --frozen model-bench --suite advanced-v2 watch \
+  --campaign muse-low32-adv2-quick-01 --profile quick --full-suite
+```
+
+For the complete official suite, use a fresh campaign and profile:
+
+```bash
+uv run --frozen model-bench --suite advanced-v2 run \
+  --models "$MODEL" --profile advanced-v2 --capabilities all \
+  --run-group muse-low32-adv2-full-01 --max-consecutive-failures 3 --progress
+
+uv run --frozen model-bench project --rebuild --export-dashboard
+```
+
+Inspect the Advanced v2 scope in Insights, Methodology or Pareto Frontier.
+The existing optional model-card sampling policy is supported for reviewed,
+aligned full configurations; use the same fixed sampling regime across
+comparisons or identify policy differences explicitly. Existing archived
+results must not be relabelled as v2.
+
+For a one-off local Docker validation, after pulling the image:
+
+```bash
+MCB_RUN_DOCKER_TESTS=1 uv run --frozen pytest -q tests/test_advanced_v2.py -k docker
+```
+
+No new CI workflow or inference is necessary. A fresh empirical calibration
+should compare a small and a strong model plus reasoning variants on Quick,
+then promote selected configurations to Full. Check saturation, paired
+disagreements, parse failures, quality versus measured latency and coding
+partial success. Keep the released sample identities fixed; revise in a new
+benchmark version if calibration exposes defects.

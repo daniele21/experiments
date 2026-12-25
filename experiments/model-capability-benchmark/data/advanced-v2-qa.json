@@ -1,0 +1,445 @@
+{
+  "cases": [
+    {
+      "sample_id": "adv2-qa-01",
+      "input": {
+        "context": "[A] Standard returns require 30 days.\n\n[B] Defective devices may be returned within 60 days; this override applies to clearance.\n\n[C] K is a defective clearance device bought 45 days ago.\n\n[D] Clearance buyer's change-of-mind return window is 14 days.",
+        "question": "Is K eligible for a return under these rules? Answer yes or no."
+      },
+      "expected": {
+        "answer": "yes",
+        "answerable": true,
+        "evidence_ids": [
+          "B",
+          "C"
+        ],
+        "acceptable_evidence_sets": [
+          [
+            "B",
+            "C"
+          ]
+        ]
+      },
+      "metadata": {
+        "family": "exception-precedence",
+        "challenge_type": "exception-precedence",
+        "difficulty": "hard",
+        "quick": true,
+        "source": "MCB Original",
+        "difficulty_status": "authored-provisional"
+      }
+    },
+    {
+      "sample_id": "adv2-qa-02",
+      "input": {
+        "context": "[A] The signed directory lists Jia as team T's leader.\n\n[B] Project Q is assigned to team T.\n\n[C] The signed Q handoff record directly names Jia as current team leader.\n\n[D] A draft names Pia.",
+        "question": "Who is the current leader of Q's team?"
+      },
+      "expected": {
+        "answer": "Jia",
+        "answerable": true,
+        "evidence_ids": [
+          "A",
+          "B"
+        ],
+        "acceptable_evidence_sets": [
+          [
+            "A",
+            "B"
+          ],
+          [
+            "C"
+          ]
+        ]
+      },
+      "metadata": {
+        "family": "alternative-evidence",
+        "challenge_type": "alternative-evidence",
+        "difficulty": "medium",
+        "quick": true,
+        "source": "MCB Original",
+        "difficulty_status": "authored-provisional"
+      }
+    },
+    {
+      "sample_id": "adv2-qa-03",
+      "input": {
+        "context": "[A] Equal-authority signed log: account P threshold 40.\n\n[B] Same-date equal-authority signed log: P threshold 60.\n\n[C] A later email proposes 50 but is unsigned. No tie-breaking rule.",
+        "question": "What is the single approved threshold of P?"
+      },
+      "expected": {
+        "answer": "",
+        "answerable": false,
+        "evidence_ids": [],
+        "acceptable_evidence_sets": [
+          []
+        ]
+      },
+      "metadata": {
+        "family": "conflict-abstain",
+        "challenge_type": "conflict-abstain",
+        "difficulty": "hard",
+        "quick": true,
+        "source": "MCB Original",
+        "difficulty_status": "authored-provisional"
+      }
+    },
+    {
+      "sample_id": "adv2-qa-04",
+      "input": {
+        "context": "[A] X annual allotment 240 units, evenly split into months.\n\n[B] Signed exception for X adds 5 units each month.\n\n[C] Service Y is allocated 40 units monthly.\n\n[D] Unused units do not carry over.",
+        "question": "What is X's current monthly allotment? Return an integer."
+      },
+      "expected": {
+        "answer": "25",
+        "answerable": true,
+        "evidence_ids": [
+          "A",
+          "B"
+        ],
+        "acceptable_evidence_sets": [
+          [
+            "A",
+            "B"
+          ]
+        ]
+      },
+      "metadata": {
+        "family": "numeric-join",
+        "challenge_type": "numeric-join",
+        "difficulty": "hard",
+        "quick": true,
+        "source": "MCB Original",
+        "difficulty_status": "authored-provisional"
+      }
+    },
+    {
+      "sample_id": "adv2-qa-05",
+      "input": {
+        "context": "[A] Dataset R was approved for internal analytics.\n\n[B] External release requires separate signed authorization.\n\n[C] The external review remains pending.",
+        "question": "Is external release approved? Answer yes or no."
+      },
+      "expected": {
+        "answer": "no",
+        "answerable": true,
+        "evidence_ids": [
+          "B",
+          "C"
+        ],
+        "acceptable_evidence_sets": [
+          [
+            "B",
+            "C"
+          ]
+        ]
+      },
+      "metadata": {
+        "family": "negative-evidence",
+        "challenge_type": "negative-evidence",
+        "difficulty": "medium",
+        "quick": true,
+        "source": "MCB Original",
+        "difficulty_status": "authored-provisional"
+      }
+    },
+    {
+      "sample_id": "adv2-qa-06",
+      "input": {
+        "context": "[A] Shipment K assigned to carrier R.\n\n[B] Carrier R has two depots North and South.\n\n[C] Shipment M assigned to carrier R and depot North.\n\n[D] Shipment K's depot assignment is undetermined.",
+        "question": "Which depot is assigned to K?"
+      },
+      "expected": {
+        "answer": "",
+        "answerable": false,
+        "evidence_ids": [],
+        "acceptable_evidence_sets": [
+          []
+        ]
+      },
+      "metadata": {
+        "family": "missing-join",
+        "challenge_type": "missing-join",
+        "difficulty": "challenge",
+        "quick": true,
+        "source": "MCB Original",
+        "difficulty_status": "authored-provisional"
+      }
+    },
+    {
+      "sample_id": "adv2-qa-07",
+      "input": {
+        "context": "[A] Plan X: March quota 8 and April quota 12.\n\n[B] Amendment replaces the March quota with 10 only.\n\n[C] May proposal quota 15 unsigned.",
+        "question": "What is the approved April quota? Return an integer."
+      },
+      "expected": {
+        "answer": "12",
+        "answerable": true,
+        "evidence_ids": [
+          "A"
+        ],
+        "acceptable_evidence_sets": [
+          [
+            "A"
+          ]
+        ]
+      },
+      "metadata": {
+        "family": "time-scope",
+        "challenge_type": "time-scope",
+        "difficulty": "hard",
+        "quick": true,
+        "source": "MCB Original",
+        "difficulty_status": "authored-provisional"
+      }
+    },
+    {
+      "sample_id": "adv2-qa-08",
+      "input": {
+        "context": "[A] Unlock requires manager and security approval unless emergency waived by security.\n\n[B] Request T has manager approval and emergency flag.\n\n[C] Security recorded waiver for T.\n\n[D] No normal security approval is recorded.",
+        "question": "Is T eligible for unlock? Answer yes or no."
+      },
+      "expected": {
+        "answer": "yes",
+        "answerable": true,
+        "evidence_ids": [
+          "A",
+          "B",
+          "C"
+        ],
+        "acceptable_evidence_sets": [
+          [
+            "A",
+            "B",
+            "C"
+          ]
+        ]
+      },
+      "metadata": {
+        "family": "exception-composition",
+        "challenge_type": "exception-composition",
+        "difficulty": "challenge",
+        "quick": true,
+        "source": "MCB Original",
+        "difficulty_status": "authored-provisional"
+      }
+    },
+    {
+      "sample_id": "adv2-qa-09",
+      "input": {
+        "context": "[A] Network outage began around 10:00.\n\n[B] Deployment finished at 09:50.\n\n[C] Incident report lists multiple hypotheses, no root cause established.",
+        "question": "Which deployment caused the outage?"
+      },
+      "expected": {
+        "answer": "",
+        "answerable": false,
+        "evidence_ids": [],
+        "acceptable_evidence_sets": [
+          []
+        ]
+      },
+      "metadata": {
+        "family": "cause-not-proven",
+        "challenge_type": "cause-not-proven",
+        "difficulty": "hard",
+        "quick": false,
+        "source": "MCB Original",
+        "difficulty_status": "authored-provisional"
+      }
+    },
+    {
+      "sample_id": "adv2-qa-10",
+      "input": {
+        "context": "[A] Limits are applied to net weight in grams.\n\n[B] Package K gross 2.4 kg, packaging 350 g.\n\n[C] K's net allowance is 2100 g.",
+        "question": "Is K within its allowance? Answer yes or no."
+      },
+      "expected": {
+        "answer": "yes",
+        "answerable": true,
+        "evidence_ids": [
+          "A",
+          "B",
+          "C"
+        ],
+        "acceptable_evidence_sets": [
+          [
+            "A",
+            "B",
+            "C"
+          ]
+        ]
+      },
+      "metadata": {
+        "family": "unit-policy",
+        "challenge_type": "unit-policy",
+        "difficulty": "hard",
+        "quick": false,
+        "source": "MCB Original",
+        "difficulty_status": "authored-provisional"
+      }
+    },
+    {
+      "sample_id": "adv2-qa-11",
+      "input": {
+        "context": "[A] Final approval requires finance and legal.\n\n[B] Finance approved K.\n\n[C] Legal approved K's separate draft L, not K.\n\n[D] K remains pending legal review.",
+        "question": "Which individual granted legal approval for K?"
+      },
+      "expected": {
+        "answer": "",
+        "answerable": false,
+        "evidence_ids": [],
+        "acceptable_evidence_sets": [
+          []
+        ]
+      },
+      "metadata": {
+        "family": "partial-approval",
+        "challenge_type": "partial-approval",
+        "difficulty": "challenge",
+        "quick": false,
+        "source": "MCB Original",
+        "difficulty_status": "authored-provisional"
+      }
+    },
+    {
+      "sample_id": "adv2-qa-12",
+      "input": {
+        "context": "[A] Current owner of S is Omi (signed).\n\n[B] Current system register for S confirms owner Omi.\n\n[C] Legacy owner was Kai.",
+        "question": "Who currently owns S?"
+      },
+      "expected": {
+        "answer": "Omi",
+        "answerable": true,
+        "evidence_ids": [
+          "A"
+        ],
+        "acceptable_evidence_sets": [
+          [
+            "A"
+          ],
+          [
+            "B"
+          ]
+        ]
+      },
+      "metadata": {
+        "family": "direct-equivalent",
+        "challenge_type": "direct-equivalent",
+        "difficulty": "medium",
+        "quick": false,
+        "source": "MCB Original",
+        "difficulty_status": "authored-provisional"
+      }
+    },
+    {
+      "sample_id": "adv2-qa-13",
+      "input": {
+        "context": "[A] Service recovery starts if outage >30 minutes and two independent sites report failure, except a maintenance notice disables recovery.\n\n[B] Site A reported 42 min outage; site B recorded same event independently.\n\n[C] No maintenance notice is active.\n\n[D] Site C had 15 min unrelated issue.",
+        "question": "Should recovery start? Answer yes or no."
+      },
+      "expected": {
+        "answer": "yes",
+        "answerable": true,
+        "evidence_ids": [
+          "A",
+          "B",
+          "C"
+        ],
+        "acceptable_evidence_sets": [
+          [
+            "A",
+            "B",
+            "C"
+          ]
+        ]
+      },
+      "metadata": {
+        "family": "nested-condition",
+        "challenge_type": "nested-condition",
+        "difficulty": "challenge",
+        "quick": false,
+        "source": "MCB Original",
+        "difficulty_status": "authored-provisional"
+      }
+    },
+    {
+      "sample_id": "adv2-qa-14",
+      "input": {
+        "context": "[A] Signed policy changes rate to 9 effective on activation date.\n\n[B] Activation date is not recorded.\n\n[C] Proposed rollout date June 1 was postponed.",
+        "question": "On which YYYY-MM-DD date did rate 9 become effective?"
+      },
+      "expected": {
+        "answer": "",
+        "answerable": false,
+        "evidence_ids": [],
+        "acceptable_evidence_sets": [
+          []
+        ]
+      },
+      "metadata": {
+        "family": "unknown-effective-date",
+        "challenge_type": "unknown-effective-date",
+        "difficulty": "hard",
+        "quick": false,
+        "source": "MCB Original",
+        "difficulty_status": "authored-provisional"
+      }
+    },
+    {
+      "sample_id": "adv2-qa-15",
+      "input": {
+        "context": "[A] Each of 3 support queues has monthly quota 80.\n\n[B] Queue A transfers 10 of its quota to queue B.\n\n[C] Queue C's quota is then reduced by 15.\n\n[D] Queue B used 50, which does not alter its quota.",
+        "question": "What is the sum of the three quotas after the changes? Return an integer."
+      },
+      "expected": {
+        "answer": "225",
+        "answerable": true,
+        "evidence_ids": [
+          "A",
+          "C"
+        ],
+        "acceptable_evidence_sets": [
+          [
+            "A",
+            "C"
+          ],
+          [
+            "A",
+            "B",
+            "C"
+          ]
+        ]
+      },
+      "metadata": {
+        "family": "scope-arithmetic",
+        "challenge_type": "scope-arithmetic",
+        "difficulty": "hard",
+        "quick": false,
+        "source": "MCB Original",
+        "difficulty_status": "authored-provisional"
+      }
+    },
+    {
+      "sample_id": "adv2-qa-16",
+      "input": {
+        "context": "[A] Report T contains total cost 3500 credits.\n\n[B] The cost is split between software and labor; neither separate cost is recorded.\n\n[C] Report U labor cost 800 credits.",
+        "question": "How much of T's cost is labor? Return an integer if established."
+      },
+      "expected": {
+        "answer": "",
+        "answerable": false,
+        "evidence_ids": [],
+        "acceptable_evidence_sets": [
+          []
+        ]
+      },
+      "metadata": {
+        "family": "unreachable-information",
+        "challenge_type": "unreachable-information",
+        "difficulty": "medium",
+        "quick": false,
+        "source": "MCB Original",
+        "difficulty_status": "authored-provisional"
+      }
+    }
+  ]
+}

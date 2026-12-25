@@ -14,6 +14,7 @@ const WHY:Record<string,string>={
   mixed_generation:'Mixed generation budgets',
   sample_identity_mismatch:'Different sample identities',
   missing_or_inconsistent_metric_evidence:'Missing or inconsistent primary metric evidence',
+  unverified_v2_evidence:'Unverified v2 sample identities or technical failure',
   unverified_configuration_evidence:'Unverified configuration evidence or technical failure',
   reproject_required:'Reprojection required for comparable aggregate',
 };
@@ -88,12 +89,14 @@ function ScopeEvidence({scope}:{scope:ComparisonScope}){
 }
 
 export function MethodologyPage(){
-  const [scope,setScope]=useState<'core'|'advanced'>('core');
+  const [scope,setScope]=useState<'core'|'advanced'|'advanced-v2'>('core');
   return <><PageHeader title="Benchmark suites" description="Independent cohorts, coverage checks and statistical evidence."/>
     <div className="cohort-tabs" role="group" aria-label="Benchmark suite">
       <button type="button" aria-pressed={scope==='core'} onClick={()=>setScope('core')}>Core · 468 cases</button>
-      <button type="button" aria-pressed={scope==='advanced'} onClick={()=>setScope('advanced')}>Advanced · 300 cases</button>
+      <button type="button" aria-pressed={scope==='advanced'} onClick={()=>setScope('advanced')}>Advanced v1 · 300 cases</button>
+      <button type="button" aria-pressed={scope==='advanced-v2'} onClick={()=>setScope('advanced-v2')}>Advanced v2 · 96 cases</button>
     </div>
+    {scope==='advanced-v2'&&<p>Six equal-weight capabilities. Quick (48 cases) is a screening profile, excluded from the full leaderboard. Coding uses isolated deterministic functional tests, not an LLM judge. Difficulty is authored and pending empirical calibration.</p>}
     <ScopeEvidence key={scope} scope={comparisonScopes[scope]}/>
   </>;
 }

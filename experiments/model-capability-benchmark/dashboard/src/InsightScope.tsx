@@ -7,10 +7,10 @@ const ScopeContext=createContext<{scopeId:ScopeId;setScopeId:(v:ScopeId)=>void;f
 export function InsightScopeProvider({children}:{children:ReactNode}){
   const [scopeId,setScopeId]=useState<ScopeId>(()=>{
     const requested=new URLSearchParams(location.search||location.hash.split('?')[1]||'').get('scope');
-    if(requested==='core'||requested==='advanced')return requested;
-    try{return sessionStorage.getItem('mcb-suite')==='advanced'?'advanced':'core'}catch{return 'core'}
+    if(requested==='core'||requested==='advanced'||requested==='advanced-v2')return requested;
+    try{const saved=sessionStorage.getItem('mcb-suite');return saved==='advanced'||saved==='advanced-v2'?saved:'core'}catch{return 'core'}
   });
-  const [bySuite,setBySuite]=useState<Record<ScopeId,InsightFilters>>({core:emptyFilters(),advanced:emptyFilters()});
+  const [bySuite,setBySuite]=useState<Record<ScopeId,InsightFilters>>({core:emptyFilters(),advanced:emptyFilters(),"advanced-v2":emptyFilters()});
   useEffect(()=>{try{sessionStorage.setItem('mcb-suite',scopeId)}catch{/* file/private browsing */}},[scopeId]);
   return <ScopeContext.Provider value={{scopeId,setScopeId,filters:bySuite[scopeId],setFilters:v=>setBySuite(prev=>({...prev,[scopeId]:v}))}}>{children}</ScopeContext.Provider>;
 }
@@ -26,7 +26,7 @@ export function useScopeFromQuery():{ready:boolean;scopeId:ScopeId}{
     const model=q.get('model'),cap=q.get('cap');
     const owns=(id:ScopeId)=>{const s=comparisonScopes[id];return (!model||s.decision.model_summaries.some(m=>m.model_signature===model||m.model_key===model))&&(!cap||Object.hasOwn(s.expected_cases,cap));};
     if(!model&&!cap||owns(scopeId))return null;
-    return (['core','advanced'] as const).find(owns)??null;
+    return (['core','advanced','advanced-v2'] as const).find(owns)??null;
   });
   useEffect(()=>{if(target&&target!==scopeId)setScopeId(target);},[target,scopeId,setScopeId]);
   return {ready:!target||target===scopeId,scopeId};
@@ -34,6 +34,6 @@ export function useScopeFromQuery():{ready:boolean;scopeId:ScopeId}{
 export function SuiteSelector(){
   const {scopeId,setScopeId,scope}=useInsightScope();
   return <div className="ins-suite"><div className="ins-suite-switch" role="group" aria-label="Benchmark suite">
-    {(['core','advanced'] as const).map(s=><button type="button" key={s} aria-pressed={scopeId===s} onClick={()=>setScopeId(s)}>{s==='core'?'Core':'Advanced'} <span>{s==='core'?'v3':'v1'}</span></button>)}
+    {(['core','advanced','advanced-v2'] as const).map(s=><button type="button" key={s} aria-pressed={scopeId===s} onClick={()=>setScopeId(s)}>{s==='core'?'Core':'Advanced'} <span>{s==='core'?'v3':s==='advanced-v2'?'v2':'v1'}</span></button>)}
   </div><span className="ins-suite-meta">{Object.values(scope.expected_cases).reduce((a,b)=>a+b,0)} cases / configuration · {scope.decision.model_summaries.length} comparable</span></div>;
 }

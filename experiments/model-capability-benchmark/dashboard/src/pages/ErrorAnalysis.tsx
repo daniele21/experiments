@@ -14,7 +14,7 @@ import './deepdive.css';
 
 const CAT = Object.fromEntries(CATEGORIES.map(([k, n, c]) => [k, { name: n, color: c }])) as Record<string, { name: string; color: string }>;
 const short = (m: DecisionModelSummary) => configurationShortLabel(m);
-const capLabel = (c: string) => capabilityLabel(c.replace(/^advanced-/, '')) + (c.startsWith('advanced-') ? ' (adv.)' : '');
+const capLabel = (c: string) => c.startsWith('advanced-v2-') ? capabilityLabel(c) : capabilityLabel(c.replace(/^advanced-/, '')) + (c.startsWith('advanced-') ? ' (adv.)' : '');
 const params = () => new URLSearchParams(location.search || location.hash.split('?')[1] || '');
 
 export function Badge({ category }: { category: string }) {

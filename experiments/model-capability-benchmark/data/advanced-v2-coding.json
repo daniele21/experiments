@@ -1,0 +1,5723 @@
+{
+  "cases": [
+    {
+      "sample_id": "adv2-code-01",
+      "input": {
+        "problem": "solve(items) merges intersecting closed integer intervals, including shared endpoints, but not integer-adjacent disjoint intervals. Return sorted merged [start,end] lists. Endpoints are normalized. Do not mutate input. Repair the flawed function: def solve(items): return sorted(items)",
+        "format": "function",
+        "entry_point": "solve"
+      },
+      "expected": {
+        "mode": "function",
+        "entry_point": "solve",
+        "tests": [
+          {
+            "args": [
+              []
+            ],
+            "expected": []
+          },
+          {
+            "args": [
+              [
+                [
+                  1,
+                  3
+                ],
+                [
+                  3,
+                  5
+                ]
+              ]
+            ],
+            "expected": [
+              [
+                1,
+                5
+              ]
+            ]
+          },
+          {
+            "args": [
+              [
+                [
+                  1,
+                  2
+                ],
+                [
+                  3,
+                  4
+                ]
+              ]
+            ],
+            "expected": [
+              [
+                1,
+                2
+              ],
+              [
+                3,
+                4
+              ]
+            ]
+          },
+          {
+            "args": [
+              [
+                [
+                  9,
+                  11
+                ],
+                [
+                  1,
+                  8
+                ],
+                [
+                  3,
+                  4
+                ],
+                [
+                  8,
+                  9
+                ]
+              ]
+            ],
+            "expected": [
+              [
+                1,
+                11
+              ]
+            ]
+          },
+          {
+            "args": [
+              [
+                [
+                  0,
+                  0
+                ],
+                [
+                  0,
+                  0
+                ]
+              ]
+            ],
+            "expected": [
+              [
+                0,
+                0
+              ]
+            ]
+          },
+          {
+            "args": [
+              [
+                [
+                  -6,
+                  -2
+                ],
+                [
+                  -3,
+                  0
+                ]
+              ]
+            ],
+            "expected": [
+              [
+                -6,
+                0
+              ]
+            ]
+          },
+          {
+            "args": [
+              [
+                [
+                  2,
+                  7
+                ],
+                [
+                  3,
+                  4
+                ]
+              ]
+            ],
+            "expected": [
+              [
+                2,
+                7
+              ]
+            ]
+          },
+          {
+            "args": [
+              [
+                [
+                  8,
+                  9
+                ],
+                [
+                  1,
+                  3
+                ],
+                [
+                  5,
+                  7
+                ]
+              ]
+            ],
+            "expected": [
+              [
+                1,
+                3
+              ],
+              [
+                5,
+                7
+              ],
+              [
+                8,
+                9
+              ]
+            ]
+          },
+          {
+            "args": [
+              [
+                [
+                  -5,
+                  2
+                ],
+                [
+                  -4,
+                  12
+                ],
+                [
+                  0,
+                  9
+                ],
+                [
+                  -9,
+                  10
+                ],
+                [
+                  -3,
+                  8
+                ],
+                [
+                  -7,
+                  2
+                ],
+                [
+                  -7,
+                  12
+                ]
+              ]
+            ],
+            "expected": [
+              [
+                -9,
+                12
+              ]
+            ]
+          },
+          {
+            "args": [
+              [
+                [
+                  -9,
+                  9
+                ],
+                [
+                  -8,
+                  3
+                ],
+                [
+                  0,
+                  0
+                ],
+                [
+                  -10,
+                  -1
+                ],
+                [
+                  -2,
+                  7
+                ],
+                [
+                  6,
+                  12
+                ],
+                [
+                  -8,
+                  4
+                ]
+              ]
+            ],
+            "expected": [
+              [
+                -10,
+                12
+              ]
+            ]
+          },
+          {
+            "args": [
+              [
+                [
+                  -7,
+                  8
+                ],
+                [
+                  -6,
+                  -4
+                ],
+                [
+                  2,
+                  7
+                ],
+                [
+                  -5,
+                  6
+                ],
+                [
+                  10,
+                  10
+                ],
+                [
+                  -12,
+                  0
+                ],
+                [
+                  7,
+                  9
+                ]
+              ]
+            ],
+            "expected": [
+              [
+                -12,
+                9
+              ],
+              [
+                10,
+                10
+              ]
+            ]
+          },
+          {
+            "args": [
+              [
+                [
+                  -5,
+                  7
+                ],
+                [
+                  -12,
+                  7
+                ],
+                [
+                  -5,
+                  8
+                ],
+                [
+                  -12,
+                  -8
+                ],
+                [
+                  -12,
+                  -6
+                ],
+                [
+                  -7,
+                  5
+                ],
+                [
+                  -5,
+                  9
+                ]
+              ]
+            ],
+            "expected": [
+              [
+                -12,
+                9
+              ]
+            ]
+          },
+          {
+            "args": [
+              [
+                [
+                  -6,
+                  12
+                ],
+                [
+                  -11,
+                  6
+                ],
+                [
+                  -3,
+                  8
+                ],
+                [
+                  -12,
+                  10
+                ],
+                [
+                  -12,
+                  7
+                ],
+                [
+                  11,
+                  11
+                ],
+                [
+                  -8,
+                  9
+                ]
+              ]
+            ],
+            "expected": [
+              [
+                -12,
+                12
+              ]
+            ]
+          },
+          {
+            "args": [
+              [
+                [
+                  -6,
+                  7
+                ],
+                [
+                  -10,
+                  8
+                ],
+                [
+                  -8,
+                  6
+                ],
+                [
+                  -3,
+                  3
+                ],
+                [
+                  5,
+                  8
+                ],
+                [
+                  -9,
+                  -1
+                ],
+                [
+                  -11,
+                  -1
+                ]
+              ]
+            ],
+            "expected": [
+              [
+                -11,
+                8
+              ]
+            ]
+          }
+        ],
+        "reference": "def solve(items):\n    result = []\n    for a, b in sorted(items):\n        if result and a <= result[-1][1]:\n            result[-1][1] = max(result[-1][1], b)\n        else:\n            result.append([a, b])\n    return result\n",
+        "preserve_args": true,
+        "atol": 0
+      },
+      "metadata": {
+        "family": "interval-repair",
+        "challenge_type": "interval-repair",
+        "difficulty": "hard",
+        "quick": true,
+        "source": "MCB Original",
+        "difficulty_status": "authored-provisional"
+      }
+    },
+    {
+      "sample_id": "adv2-code-02",
+      "input": {
+        "problem": "solve(edges,start,end,exact) returns the minimum cost of a directed WALK using exactly exact edges, or None if none exists. Nonnegative integer weights; parallel edges and repeated vertices allowed. exact=0 permits only start=end. Do not mutate inputs.",
+        "format": "function",
+        "entry_point": "solve"
+      },
+      "expected": {
+        "mode": "function",
+        "entry_point": "solve",
+        "tests": [
+          {
+            "args": [
+              [],
+              "A",
+              "A",
+              0
+            ],
+            "expected": 0
+          },
+          {
+            "args": [
+              [],
+              "A",
+              "B",
+              0
+            ],
+            "expected": null
+          },
+          {
+            "args": [
+              [
+                [
+                  "A",
+                  "B",
+                  2
+                ]
+              ],
+              "A",
+              "B",
+              1
+            ],
+            "expected": 2
+          },
+          {
+            "args": [
+              [
+                [
+                  "A",
+                  "B",
+                  1
+                ]
+              ],
+              "A",
+              "B",
+              2
+            ],
+            "expected": null
+          },
+          {
+            "args": [
+              [
+                [
+                  "A",
+                  "B",
+                  9
+                ],
+                [
+                  "A",
+                  "B",
+                  3
+                ]
+              ],
+              "A",
+              "B",
+              1
+            ],
+            "expected": 3
+          },
+          {
+            "args": [
+              [
+                [
+                  "A",
+                  "B",
+                  1
+                ],
+                [
+                  "B",
+                  "A",
+                  2
+                ]
+              ],
+              "A",
+              "A",
+              2
+            ],
+            "expected": 3
+          },
+          {
+            "args": [
+              [
+                [
+                  "A",
+                  "A",
+                  2
+                ],
+                [
+                  "A",
+                  "B",
+                  1
+                ]
+              ],
+              "A",
+              "B",
+              3
+            ],
+            "expected": 5
+          },
+          {
+            "args": [
+              [
+                [
+                  "A",
+                  "B",
+                  3
+                ],
+                [
+                  "B",
+                  "C",
+                  4
+                ],
+                [
+                  "A",
+                  "C",
+                  1
+                ]
+              ],
+              "A",
+              "C",
+              2
+            ],
+            "expected": 7
+          },
+          {
+            "args": [
+              [
+                [
+                  "A",
+                  "B",
+                  1
+                ],
+                [
+                  "B",
+                  "A",
+                  5
+                ],
+                [
+                  "B",
+                  "B",
+                  4
+                ],
+                [
+                  "C",
+                  "B",
+                  7
+                ],
+                [
+                  "C",
+                  "C",
+                  3
+                ]
+              ],
+              "A",
+              "C",
+              1
+            ],
+            "expected": null
+          },
+          {
+            "args": [
+              [
+                [
+                  "A",
+                  "A",
+                  8
+                ],
+                [
+                  "B",
+                  "A",
+                  1
+                ],
+                [
+                  "B",
+                  "B",
+                  8
+                ],
+                [
+                  "C",
+                  "B",
+                  4
+                ],
+                [
+                  "C",
+                  "C",
+                  4
+                ]
+              ],
+              "A",
+              "C",
+              2
+            ],
+            "expected": null
+          },
+          {
+            "args": [
+              [
+                [
+                  "A",
+                  "B",
+                  4
+                ],
+                [
+                  "A",
+                  "C",
+                  9
+                ],
+                [
+                  "B",
+                  "B",
+                  9
+                ],
+                [
+                  "B",
+                  "C",
+                  1
+                ],
+                [
+                  "C",
+                  "B",
+                  5
+                ]
+              ],
+              "A",
+              "C",
+              3
+            ],
+            "expected": 14
+          },
+          {
+            "args": [
+              [
+                [
+                  "A",
+                  "A",
+                  2
+                ],
+                [
+                  "A",
+                  "C",
+                  0
+                ],
+                [
+                  "B",
+                  "B",
+                  5
+                ],
+                [
+                  "B",
+                  "C",
+                  5
+                ],
+                [
+                  "C",
+                  "A",
+                  3
+                ],
+                [
+                  "C",
+                  "B",
+                  9
+                ],
+                [
+                  "C",
+                  "C",
+                  5
+                ]
+              ],
+              "A",
+              "C",
+              4
+            ],
+            "expected": 5
+          },
+          {
+            "args": [
+              [
+                [
+                  "A",
+                  "B",
+                  4
+                ],
+                [
+                  "B",
+                  "A",
+                  7
+                ],
+                [
+                  "C",
+                  "B",
+                  7
+                ],
+                [
+                  "C",
+                  "C",
+                  3
+                ]
+              ],
+              "A",
+              "C",
+              5
+            ],
+            "expected": null
+          },
+          {
+            "args": [
+              [
+                [
+                  "A",
+                  "A",
+                  7
+                ],
+                [
+                  "A",
+                  "B",
+                  0
+                ],
+                [
+                  "A",
+                  "C",
+                  9
+                ],
+                [
+                  "B",
+                  "A",
+                  3
+                ],
+                [
+                  "B",
+                  "C",
+                  0
+                ],
+                [
+                  "C",
+                  "A",
+                  4
+                ],
+                [
+                  "C",
+                  "C",
+                  5
+                ]
+              ],
+              "A",
+              "C",
+              6
+            ],
+            "expected": 6
+          }
+        ],
+        "reference": "def solve(edges, start, end, exact):\n    costs = {start: 0}\n    for _ in range(exact):\n        nxt = {}\n        for a, b, w in edges:\n            if a in costs:\n                nxt[b] = min(nxt.get(b, float(\"inf\")), costs[a] + w)\n        costs = nxt\n    return costs.get(end)\n",
+        "preserve_args": true,
+        "atol": 0
+      },
+      "metadata": {
+        "family": "exact-hop-route",
+        "challenge_type": "exact-hop-route",
+        "difficulty": "challenge",
+        "quick": true,
+        "source": "MCB Original",
+        "difficulty_status": "authored-provisional"
+      }
+    },
+    {
+      "sample_id": "adv2-code-03",
+      "input": {
+        "problem": "solve(events) processes ordered [event_id,account,delta] integer-cent events from zero balances. First occurrence of ID consumes it even when debit rejected. Reject a debit leaving balance negative. A successfully applied event creates an account even if balance zero. Return {'balances':dict,'rejected':list of IDs in order}. Do not mutate inputs.",
+        "format": "function",
+        "entry_point": "solve"
+      },
+      "expected": {
+        "mode": "function",
+        "entry_point": "solve",
+        "tests": [
+          {
+            "args": [
+              []
+            ],
+            "expected": {
+              "balances": {},
+              "rejected": []
+            }
+          },
+          {
+            "args": [
+              [
+                [
+                  "a",
+                  "X",
+                  -5
+                ],
+                [
+                  "a",
+                  "X",
+                  10
+                ]
+              ]
+            ],
+            "expected": {
+              "balances": {},
+              "rejected": [
+                "a"
+              ]
+            }
+          },
+          {
+            "args": [
+              [
+                [
+                  "a",
+                  "X",
+                  4
+                ],
+                [
+                  "b",
+                  "X",
+                  -4
+                ]
+              ]
+            ],
+            "expected": {
+              "balances": {
+                "X": 0
+              },
+              "rejected": []
+            }
+          },
+          {
+            "args": [
+              [
+                [
+                  "a",
+                  "X",
+                  4
+                ],
+                [
+                  "b",
+                  "Y",
+                  -1
+                ],
+                [
+                  "c",
+                  "Y",
+                  0
+                ]
+              ]
+            ],
+            "expected": {
+              "balances": {
+                "X": 4,
+                "Y": 0
+              },
+              "rejected": [
+                "b"
+              ]
+            }
+          },
+          {
+            "args": [
+              [
+                [
+                  "a",
+                  "X",
+                  8
+                ],
+                [
+                  "a",
+                  "Y",
+                  2
+                ],
+                [
+                  "b",
+                  "X",
+                  -10
+                ],
+                [
+                  "b",
+                  "X",
+                  3
+                ]
+              ]
+            ],
+            "expected": {
+              "balances": {
+                "X": 8
+              },
+              "rejected": [
+                "b"
+              ]
+            }
+          },
+          {
+            "args": [
+              [
+                [
+                  "a",
+                  "Z",
+                  0
+                ]
+              ]
+            ],
+            "expected": {
+              "balances": {
+                "Z": 0
+              },
+              "rejected": []
+            }
+          },
+          {
+            "args": [
+              [
+                [
+                  "a",
+                  "X",
+                  5
+                ],
+                [
+                  "b",
+                  "X",
+                  -5
+                ],
+                [
+                  "c",
+                  "X",
+                  -1
+                ],
+                [
+                  "d",
+                  "X",
+                  3
+                ]
+              ]
+            ],
+            "expected": {
+              "balances": {
+                "X": 3
+              },
+              "rejected": [
+                "c"
+              ]
+            }
+          },
+          {
+            "args": [
+              [
+                [
+                  "x",
+                  "A",
+                  6
+                ],
+                [
+                  "y",
+                  "B",
+                  9
+                ],
+                [
+                  "z",
+                  "A",
+                  -2
+                ]
+              ]
+            ],
+            "expected": {
+              "balances": {
+                "A": 4,
+                "B": 9
+              },
+              "rejected": []
+            }
+          },
+          {
+            "args": [
+              [
+                [
+                  "1",
+                  "X",
+                  7
+                ],
+                [
+                  "5",
+                  "X",
+                  5
+                ],
+                [
+                  "4",
+                  "Y",
+                  7
+                ],
+                [
+                  "0",
+                  "X",
+                  2
+                ],
+                [
+                  "4",
+                  "X",
+                  4
+                ],
+                [
+                  "5",
+                  "Y",
+                  1
+                ],
+                [
+                  "5",
+                  "Y",
+                  -1
+                ],
+                [
+                  "5",
+                  "Y",
+                  3
+                ],
+                [
+                  "3",
+                  "Y",
+                  -2
+                ],
+                [
+                  "1",
+                  "X",
+                  1
+                ],
+                [
+                  "5",
+                  "Y",
+                  5
+                ],
+                [
+                  "3",
+                  "X",
+                  0
+                ]
+              ]
+            ],
+            "expected": {
+              "balances": {
+                "X": 14,
+                "Y": 5
+              },
+              "rejected": []
+            }
+          },
+          {
+            "args": [
+              [
+                [
+                  "0",
+                  "Y",
+                  0
+                ],
+                [
+                  "5",
+                  "Y",
+                  3
+                ],
+                [
+                  "1",
+                  "X",
+                  -1
+                ],
+                [
+                  "1",
+                  "X",
+                  -5
+                ],
+                [
+                  "4",
+                  "Y",
+                  -4
+                ],
+                [
+                  "5",
+                  "Y",
+                  6
+                ],
+                [
+                  "0",
+                  "X",
+                  -5
+                ],
+                [
+                  "0",
+                  "Y",
+                  4
+                ],
+                [
+                  "5",
+                  "Y",
+                  3
+                ],
+                [
+                  "0",
+                  "Y",
+                  -5
+                ],
+                [
+                  "4",
+                  "Y",
+                  6
+                ],
+                [
+                  "5",
+                  "X",
+                  6
+                ]
+              ]
+            ],
+            "expected": {
+              "balances": {
+                "Y": 3
+              },
+              "rejected": [
+                "1",
+                "4"
+              ]
+            }
+          },
+          {
+            "args": [
+              [
+                [
+                  "4",
+                  "Y",
+                  5
+                ],
+                [
+                  "2",
+                  "X",
+                  1
+                ],
+                [
+                  "4",
+                  "X",
+                  0
+                ],
+                [
+                  "1",
+                  "X",
+                  -3
+                ],
+                [
+                  "2",
+                  "Y",
+                  2
+                ],
+                [
+                  "5",
+                  "Y",
+                  2
+                ],
+                [
+                  "5",
+                  "Y",
+                  -4
+                ],
+                [
+                  "1",
+                  "X",
+                  5
+                ],
+                [
+                  "0",
+                  "Y",
+                  -4
+                ],
+                [
+                  "5",
+                  "X",
+                  7
+                ],
+                [
+                  "0",
+                  "X",
+                  7
+                ],
+                [
+                  "2",
+                  "Y",
+                  -2
+                ]
+              ]
+            ],
+            "expected": {
+              "balances": {
+                "Y": 3,
+                "X": 1
+              },
+              "rejected": [
+                "1"
+              ]
+            }
+          },
+          {
+            "args": [
+              [
+                [
+                  "5",
+                  "Y",
+                  0
+                ],
+                [
+                  "2",
+                  "X",
+                  3
+                ],
+                [
+                  "4",
+                  "X",
+                  -1
+                ],
+                [
+                  "4",
+                  "X",
+                  -3
+                ],
+                [
+                  "0",
+                  "Y",
+                  6
+                ],
+                [
+                  "1",
+                  "X",
+                  -3
+                ],
+                [
+                  "1",
+                  "Y",
+                  1
+                ],
+                [
+                  "3",
+                  "Y",
+                  -4
+                ],
+                [
+                  "4",
+                  "Y",
+                  5
+                ],
+                [
+                  "2",
+                  "X",
+                  7
+                ],
+                [
+                  "4",
+                  "X",
+                  -4
+                ],
+                [
+                  "5",
+                  "X",
+                  -3
+                ]
+              ]
+            ],
+            "expected": {
+              "balances": {
+                "Y": 2,
+                "X": 2
+              },
+              "rejected": [
+                "1"
+              ]
+            }
+          },
+          {
+            "args": [
+              [
+                [
+                  "2",
+                  "Y",
+                  0
+                ],
+                [
+                  "3",
+                  "X",
+                  -4
+                ],
+                [
+                  "4",
+                  "X",
+                  -4
+                ],
+                [
+                  "5",
+                  "Y",
+                  7
+                ],
+                [
+                  "4",
+                  "X",
+                  1
+                ],
+                [
+                  "2",
+                  "X",
+                  4
+                ],
+                [
+                  "4",
+                  "Y",
+                  6
+                ],
+                [
+                  "3",
+                  "X",
+                  5
+                ],
+                [
+                  "1",
+                  "X",
+                  2
+                ],
+                [
+                  "1",
+                  "X",
+                  1
+                ],
+                [
+                  "3",
+                  "Y",
+                  -1
+                ],
+                [
+                  "0",
+                  "Y",
+                  1
+                ]
+              ]
+            ],
+            "expected": {
+              "balances": {
+                "Y": 8,
+                "X": 2
+              },
+              "rejected": [
+                "3",
+                "4"
+              ]
+            }
+          }
+        ],
+        "reference": "def solve(events):\n    balances = {}\n    seen = set()\n    rejected = []\n    for ident, account, delta in events:\n        if ident in seen:\n            continue\n        seen.add(ident)\n        balance = balances.get(account, 0)\n        if balance + delta < 0:\n            rejected.append(ident)\n        else:\n            balances[account] = balance + delta\n    return {\"balances\": balances, \"rejected\": rejected}\n",
+        "preserve_args": true,
+        "atol": 0
+      },
+      "metadata": {
+        "family": "ledger-event-state",
+        "challenge_type": "ledger-event-state",
+        "difficulty": "challenge",
+        "quick": true,
+        "source": "MCB Original",
+        "difficulty_status": "authored-provisional"
+      }
+    },
+    {
+      "sample_id": "adv2-code-04",
+      "input": {
+        "problem": "solve(doc,path) resolves JSON Pointer. Empty path returns doc. Otherwise must start '/'; tokens unescape ~1 then ~0, an unpaired/unknown ~ escape is invalid. Dictionary keys literal; array indices ASCII decimal, no leading zero except 0; invalid returns None. Never mutate input.",
+        "format": "function",
+        "entry_point": "solve"
+      },
+      "expected": {
+        "mode": "function",
+        "entry_point": "solve",
+        "tests": [
+          {
+            "args": [
+              {
+                "a": [
+                  1,
+                  2
+                ]
+              },
+              "/a/1"
+            ],
+            "expected": 2
+          },
+          {
+            "args": [
+              {
+                "a": [
+                  1,
+                  2
+                ]
+              },
+              "/a/01"
+            ],
+            "expected": null
+          },
+          {
+            "args": [
+              {
+                "a": [
+                  1,
+                  2
+                ]
+              },
+              "/a/-1"
+            ],
+            "expected": null
+          },
+          {
+            "args": [
+              {
+                "a/b": {
+                  "~x": 3
+                }
+              },
+              "/a~1b/~0x"
+            ],
+            "expected": 3
+          },
+          {
+            "args": [
+              {
+                "": 4
+              },
+              "/"
+            ],
+            "expected": 4
+          },
+          {
+            "args": [
+              {
+                "a": 1
+              },
+              ""
+            ],
+            "expected": {
+              "a": 1
+            }
+          },
+          {
+            "args": [
+              {
+                "~1": 8
+              },
+              "/~01"
+            ],
+            "expected": 8
+          },
+          {
+            "args": [
+              {
+                "~2": 9
+              },
+              "/~2"
+            ],
+            "expected": null
+          },
+          {
+            "args": [
+              [
+                "x"
+              ],
+              "/0"
+            ],
+            "expected": "x"
+          },
+          {
+            "args": [
+              [
+                "x"
+              ],
+              "/1"
+            ],
+            "expected": null
+          },
+          {
+            "args": [
+              {
+                "a": null
+              },
+              "/a"
+            ],
+            "expected": null
+          },
+          {
+            "args": [
+              {
+                "a": 1
+              },
+              "/a/x"
+            ],
+            "expected": null
+          },
+          {
+            "args": [
+              {
+                "z": 2
+              },
+              "z"
+            ],
+            "expected": null
+          },
+          {
+            "args": [
+              [
+                "x"
+              ],
+              "/٠"
+            ],
+            "expected": null
+          }
+        ],
+        "reference": "def solve(doc, path):\n    if path == \"\":\n        return doc\n    if not path.startswith(\"/\"):\n        return None\n    for raw in path[1:].split(\"/\"):\n        if any(\n            c == \"~\" and (i + 1 == len(raw) or raw[i + 1] not in \"01\") for i, c in enumerate(raw)\n        ):\n            return None\n        token = raw.replace(\"~1\", \"/\").replace(\"~0\", \"~\")\n        if isinstance(doc, dict) and token in doc:\n            doc = doc[token]\n        elif (\n            isinstance(doc, list)\n            and token.isascii()\n            and token.isdigit()\n            and (token == \"0\" or not token.startswith(\"0\"))\n            and int(token) < len(doc)\n        ):\n            doc = doc[int(token)]\n        else:\n            return None\n    return doc\n",
+        "preserve_args": true,
+        "atol": 0
+      },
+      "metadata": {
+        "family": "json-pointer-patch",
+        "challenge_type": "json-pointer-patch",
+        "difficulty": "hard",
+        "quick": true,
+        "source": "MCB Original",
+        "difficulty_status": "authored-provisional"
+      }
+    },
+    {
+      "sample_id": "adv2-code-05",
+      "input": {
+        "problem": "solve(total,weights) allocates nonnegative integer cents across positive integer weights. Floor each exact proportional share, distribute leftover by largest fractional remainder, tie original index. Empty weights -> []. Return integer amounts in input order. Do not use float approximations or mutate inputs.",
+        "format": "function",
+        "entry_point": "solve"
+      },
+      "expected": {
+        "mode": "function",
+        "entry_point": "solve",
+        "tests": [
+          {
+            "args": [
+              0,
+              [
+                1,
+                3
+              ]
+            ],
+            "expected": [
+              0,
+              0
+            ]
+          },
+          {
+            "args": [
+              1,
+              [
+                1,
+                1,
+                1
+              ]
+            ],
+            "expected": [
+              1,
+              0,
+              0
+            ]
+          },
+          {
+            "args": [
+              101,
+              [
+                2,
+                3,
+                5
+              ]
+            ],
+            "expected": [
+              20,
+              30,
+              51
+            ]
+          },
+          {
+            "args": [
+              10,
+              [
+                9,
+                8,
+                7
+              ]
+            ],
+            "expected": [
+              4,
+              3,
+              3
+            ]
+          },
+          {
+            "args": [
+              7,
+              [
+                100,
+                1,
+                1
+              ]
+            ],
+            "expected": [
+              7,
+              0,
+              0
+            ]
+          },
+          {
+            "args": [
+              3,
+              []
+            ],
+            "expected": []
+          },
+          {
+            "args": [
+              10000000000000001,
+              [
+                10000000000000003,
+                10000000000000001,
+                3
+              ]
+            ],
+            "expected": [
+              5000000000000000,
+              4999999999999999,
+              2
+            ]
+          },
+          {
+            "args": [
+              2,
+              [
+                1,
+                1,
+                1,
+                1
+              ]
+            ],
+            "expected": [
+              1,
+              1,
+              0,
+              0
+            ]
+          },
+          {
+            "args": [
+              1421,
+              [
+                83,
+                16,
+                32,
+                54,
+                92,
+                40
+              ]
+            ],
+            "expected": [
+              372,
+              72,
+              144,
+              242,
+              412,
+              179
+            ]
+          },
+          {
+            "args": [
+              2218,
+              [
+                91,
+                42,
+                43,
+                25,
+                39,
+                26
+              ]
+            ],
+            "expected": [
+              759,
+              350,
+              359,
+              208,
+              325,
+              217
+            ]
+          },
+          {
+            "args": [
+              4617,
+              [
+                80,
+                68,
+                60,
+                66,
+                45,
+                19
+              ]
+            ],
+            "expected": [
+              1093,
+              929,
+              820,
+              901,
+              615,
+              259
+            ]
+          },
+          {
+            "args": [
+              2782,
+              [
+                32,
+                89,
+                25,
+                78,
+                54,
+                26
+              ]
+            ],
+            "expected": [
+              293,
+              814,
+              229,
+              714,
+              494,
+              238
+            ]
+          },
+          {
+            "args": [
+              3781,
+              [
+                68,
+                67,
+                64,
+                15,
+                14,
+                78
+              ]
+            ],
+            "expected": [
+              840,
+              828,
+              791,
+              185,
+              173,
+              964
+            ]
+          },
+          {
+            "args": [
+              6315,
+              [
+                10,
+                29,
+                1,
+                88,
+                34,
+                4
+              ]
+            ],
+            "expected": [
+              380,
+              1103,
+              38,
+              3348,
+              1294,
+              152
+            ]
+          }
+        ],
+        "reference": "def solve(total, weights):\n    if not weights:\n        return []\n    denom = sum(weights)\n    values = [total * w // denom for w in weights]\n    order = sorted(range(len(weights)), key=lambda i: (-(total * weights[i] % denom), i))\n    for i in order[: total - sum(values)]:\n        values[i] += 1\n    return values\n",
+        "preserve_args": true,
+        "atol": 0
+      },
+      "metadata": {
+        "family": "largest-remainder",
+        "challenge_type": "largest-remainder",
+        "difficulty": "hard",
+        "quick": true,
+        "source": "MCB Original",
+        "difficulty_status": "authored-provisional"
+      }
+    },
+    {
+      "sample_id": "adv2-code-06",
+      "input": {
+        "problem": "solve(roles,assigned,resource) returns bool. A role has inherits, allow, deny lists. Resolve all transitive inherited roles, ignore unknown roles, handle cycles. Any deny of resource or '*' overrides all allows; otherwise any matching allow (including '*') grants access. Default deny. Do not mutate inputs.",
+        "format": "function",
+        "entry_point": "solve"
+      },
+      "expected": {
+        "mode": "function",
+        "entry_point": "solve",
+        "tests": [
+          {
+            "args": [
+              {},
+              [
+                "x"
+              ],
+              "r"
+            ],
+            "expected": false
+          },
+          {
+            "args": [
+              {
+                "a": {
+                  "inherits": [],
+                  "allow": [
+                    "r"
+                  ],
+                  "deny": []
+                }
+              },
+              [
+                "a"
+              ],
+              "r"
+            ],
+            "expected": true
+          },
+          {
+            "args": [
+              {
+                "a": {
+                  "inherits": [],
+                  "allow": [
+                    "*"
+                  ],
+                  "deny": []
+                },
+                "b": {
+                  "inherits": [],
+                  "allow": [],
+                  "deny": [
+                    "r"
+                  ]
+                }
+              },
+              [
+                "a",
+                "b"
+              ],
+              "r"
+            ],
+            "expected": false
+          },
+          {
+            "args": [
+              {
+                "a": {
+                  "inherits": [
+                    "b"
+                  ],
+                  "allow": [],
+                  "deny": []
+                },
+                "b": {
+                  "inherits": [
+                    "a"
+                  ],
+                  "allow": [
+                    "r"
+                  ],
+                  "deny": []
+                }
+              },
+              [
+                "a"
+              ],
+              "r"
+            ],
+            "expected": true
+          },
+          {
+            "args": [
+              {
+                "a": {
+                  "inherits": [
+                    "b"
+                  ],
+                  "allow": [
+                    "*"
+                  ],
+                  "deny": []
+                },
+                "b": {
+                  "inherits": [],
+                  "allow": [],
+                  "deny": [
+                    "*"
+                  ]
+                }
+              },
+              [
+                "a"
+              ],
+              "r"
+            ],
+            "expected": false
+          },
+          {
+            "args": [
+              {
+                "a": {
+                  "inherits": [
+                    "missing"
+                  ],
+                  "allow": [],
+                  "deny": []
+                }
+              },
+              [
+                "a"
+              ],
+              "r"
+            ],
+            "expected": false
+          },
+          {
+            "args": [
+              {
+                "a": {
+                  "inherits": [
+                    "b",
+                    "c"
+                  ],
+                  "allow": [],
+                  "deny": []
+                },
+                "b": {
+                  "inherits": [],
+                  "allow": [
+                    "r"
+                  ],
+                  "deny": []
+                },
+                "c": {
+                  "inherits": [],
+                  "allow": [],
+                  "deny": [
+                    "r"
+                  ]
+                }
+              },
+              [
+                "a"
+              ],
+              "r"
+            ],
+            "expected": false
+          },
+          {
+            "args": [
+              {
+                "a": {
+                  "inherits": [],
+                  "allow": [
+                    "x"
+                  ],
+                  "deny": [
+                    "y"
+                  ]
+                }
+              },
+              [
+                "a"
+              ],
+              "r"
+            ],
+            "expected": false
+          },
+          {
+            "args": [
+              {
+                "a": {
+                  "inherits": [],
+                  "allow": [
+                    "*"
+                  ],
+                  "deny": []
+                }
+              },
+              [],
+              "r"
+            ],
+            "expected": false
+          },
+          {
+            "args": [
+              {
+                "a": {
+                  "inherits": [
+                    "b"
+                  ],
+                  "allow": [],
+                  "deny": []
+                },
+                "b": {
+                  "inherits": [
+                    "c"
+                  ],
+                  "allow": [],
+                  "deny": []
+                },
+                "c": {
+                  "inherits": [],
+                  "allow": [
+                    "*"
+                  ],
+                  "deny": []
+                }
+              },
+              [
+                "a"
+              ],
+              "z"
+            ],
+            "expected": true
+          },
+          {
+            "args": [
+              {
+                "a": {
+                  "inherits": [
+                    "a"
+                  ],
+                  "allow": [
+                    "*"
+                  ],
+                  "deny": [
+                    "r"
+                  ]
+                }
+              },
+              [
+                "a"
+              ],
+              "r"
+            ],
+            "expected": false
+          },
+          {
+            "args": [
+              {
+                "a": {
+                  "inherits": [],
+                  "allow": [
+                    "*"
+                  ],
+                  "deny": [
+                    "x"
+                  ]
+                }
+              },
+              [
+                "a"
+              ],
+              "r"
+            ],
+            "expected": true
+          }
+        ],
+        "reference": "def solve(roles, assigned, resource):\n    seen = set()\n    allowed = False\n    stack = list(assigned)\n    while stack:\n        r = stack.pop()\n        if r in seen or r not in roles:\n            continue\n        seen.add(r)\n        role = roles[r]\n        if resource in role[\"deny\"] or \"*\" in role[\"deny\"]:\n            return False\n        allowed = allowed or resource in role[\"allow\"] or \"*\" in role[\"allow\"]\n        stack.extend(role[\"inherits\"])\n    return allowed\n",
+        "preserve_args": true,
+        "atol": 0
+      },
+      "metadata": {
+        "family": "transitive-permissions",
+        "challenge_type": "transitive-permissions",
+        "difficulty": "challenge",
+        "quick": true,
+        "source": "MCB Original",
+        "difficulty_status": "authored-provisional"
+      }
+    },
+    {
+      "sample_id": "adv2-code-07",
+      "input": {
+        "problem": "solve(jobs) chooses a maximum-count nonoverlapping schedule of [id,start,end] with start<end. End time is exclusive. Use greedy earliest finish; ties earlier start then lexicographic ID. Return selected IDs in execution order; no mutation.",
+        "format": "function",
+        "entry_point": "solve"
+      },
+      "expected": {
+        "mode": "function",
+        "entry_point": "solve",
+        "tests": [
+          {
+            "args": [
+              []
+            ],
+            "expected": []
+          },
+          {
+            "args": [
+              [
+                [
+                  "x",
+                  0,
+                  1
+                ]
+              ]
+            ],
+            "expected": [
+              "x"
+            ]
+          },
+          {
+            "args": [
+              [
+                [
+                  "x",
+                  0,
+                  4
+                ],
+                [
+                  "y",
+                  1,
+                  2
+                ],
+                [
+                  "z",
+                  2,
+                  3
+                ]
+              ]
+            ],
+            "expected": [
+              "y",
+              "z"
+            ]
+          },
+          {
+            "args": [
+              [
+                [
+                  "b",
+                  0,
+                  1
+                ],
+                [
+                  "a",
+                  0,
+                  1
+                ],
+                [
+                  "c",
+                  1,
+                  2
+                ]
+              ]
+            ],
+            "expected": [
+              "a",
+              "c"
+            ]
+          },
+          {
+            "args": [
+              [
+                [
+                  "t",
+                  1,
+                  4
+                ],
+                [
+                  "s",
+                  0,
+                  4
+                ]
+              ]
+            ],
+            "expected": [
+              "s"
+            ]
+          },
+          {
+            "args": [
+              [
+                [
+                  "x",
+                  -3,
+                  0
+                ],
+                [
+                  "y",
+                  0,
+                  1
+                ]
+              ]
+            ],
+            "expected": [
+              "x",
+              "y"
+            ]
+          },
+          {
+            "args": [
+              [
+                [
+                  "b",
+                  2,
+                  3
+                ],
+                [
+                  "a",
+                  1,
+                  2
+                ]
+              ]
+            ],
+            "expected": [
+              "a",
+              "b"
+            ]
+          },
+          {
+            "args": [
+              [
+                [
+                  "a",
+                  0,
+                  10
+                ],
+                [
+                  "b",
+                  1,
+                  2
+                ],
+                [
+                  "c",
+                  2,
+                  3
+                ],
+                [
+                  "d",
+                  3,
+                  4
+                ]
+              ]
+            ],
+            "expected": [
+              "b",
+              "c",
+              "d"
+            ]
+          },
+          {
+            "args": [
+              [
+                [
+                  "0",
+                  -4,
+                  -2
+                ],
+                [
+                  "1",
+                  -4,
+                  -2
+                ],
+                [
+                  "2",
+                  2,
+                  7
+                ],
+                [
+                  "3",
+                  2,
+                  8
+                ],
+                [
+                  "4",
+                  5,
+                  10
+                ],
+                [
+                  "5",
+                  5,
+                  8
+                ],
+                [
+                  "6",
+                  4,
+                  7
+                ],
+                [
+                  "7",
+                  3,
+                  9
+                ],
+                [
+                  "8",
+                  13,
+                  15
+                ],
+                [
+                  "9",
+                  3,
+                  7
+                ]
+              ]
+            ],
+            "expected": [
+              "0",
+              "2",
+              "8"
+            ]
+          },
+          {
+            "args": [
+              [
+                [
+                  "0",
+                  2,
+                  8
+                ],
+                [
+                  "1",
+                  11,
+                  16
+                ],
+                [
+                  "2",
+                  5,
+                  11
+                ],
+                [
+                  "3",
+                  11,
+                  14
+                ],
+                [
+                  "4",
+                  9,
+                  10
+                ],
+                [
+                  "5",
+                  8,
+                  11
+                ],
+                [
+                  "6",
+                  14,
+                  20
+                ],
+                [
+                  "7",
+                  3,
+                  8
+                ],
+                [
+                  "8",
+                  13,
+                  16
+                ],
+                [
+                  "9",
+                  14,
+                  15
+                ]
+              ]
+            ],
+            "expected": [
+              "0",
+              "4",
+              "3",
+              "9"
+            ]
+          },
+          {
+            "args": [
+              [
+                [
+                  "0",
+                  0,
+                  2
+                ],
+                [
+                  "1",
+                  5,
+                  8
+                ],
+                [
+                  "2",
+                  6,
+                  10
+                ],
+                [
+                  "3",
+                  -2,
+                  0
+                ],
+                [
+                  "4",
+                  -2,
+                  0
+                ],
+                [
+                  "5",
+                  11,
+                  15
+                ],
+                [
+                  "6",
+                  13,
+                  17
+                ],
+                [
+                  "7",
+                  3,
+                  5
+                ],
+                [
+                  "8",
+                  14,
+                  17
+                ],
+                [
+                  "9",
+                  -3,
+                  -1
+                ]
+              ]
+            ],
+            "expected": [
+              "9",
+              "0",
+              "7",
+              "1",
+              "5"
+            ]
+          },
+          {
+            "args": [
+              [
+                [
+                  "0",
+                  3,
+                  8
+                ],
+                [
+                  "1",
+                  -4,
+                  -3
+                ],
+                [
+                  "2",
+                  10,
+                  13
+                ],
+                [
+                  "3",
+                  -4,
+                  2
+                ],
+                [
+                  "4",
+                  3,
+                  5
+                ],
+                [
+                  "5",
+                  -2,
+                  4
+                ],
+                [
+                  "6",
+                  -3,
+                  -1
+                ],
+                [
+                  "7",
+                  7,
+                  11
+                ],
+                [
+                  "8",
+                  7,
+                  11
+                ],
+                [
+                  "9",
+                  11,
+                  16
+                ]
+              ]
+            ],
+            "expected": [
+              "1",
+              "6",
+              "4",
+              "7",
+              "9"
+            ]
+          },
+          {
+            "args": [
+              [
+                [
+                  "0",
+                  2,
+                  4
+                ],
+                [
+                  "1",
+                  7,
+                  9
+                ],
+                [
+                  "2",
+                  -5,
+                  -2
+                ],
+                [
+                  "3",
+                  -5,
+                  -4
+                ],
+                [
+                  "4",
+                  6,
+                  12
+                ],
+                [
+                  "5",
+                  8,
+                  10
+                ],
+                [
+                  "6",
+                  8,
+                  10
+                ],
+                [
+                  "7",
+                  -2,
+                  1
+                ],
+                [
+                  "8",
+                  13,
+                  17
+                ],
+                [
+                  "9",
+                  -1,
+                  1
+                ]
+              ]
+            ],
+            "expected": [
+              "3",
+              "7",
+              "0",
+              "1",
+              "8"
+            ]
+          }
+        ],
+        "reference": "def solve(jobs):\n    previous = None\n    chosen = []\n    for ident, start, end in sorted(jobs, key=lambda j: (j[2], j[1], j[0])):\n        if previous is None or start >= previous:\n            chosen.append(ident)\n            previous = end\n    return chosen\n",
+        "preserve_args": true,
+        "atol": 0
+      },
+      "metadata": {
+        "family": "interval-scheduling",
+        "challenge_type": "interval-scheduling",
+        "difficulty": "medium",
+        "quick": true,
+        "source": "MCB Original",
+        "difficulty_status": "authored-provisional"
+      }
+    },
+    {
+      "sample_id": "adv2-code-08",
+      "input": {
+        "problem": "solve(text) expands a valid string made from lowercase letters and nested positive decimal counts n[sequence]. Counts can have multiple digits; empty sequences permitted; output length <= 2000. Return expanded string. No regex-only assumption about nesting.",
+        "format": "function",
+        "entry_point": "solve"
+      },
+      "expected": {
+        "mode": "function",
+        "entry_point": "solve",
+        "tests": [
+          {
+            "args": [
+              ""
+            ],
+            "expected": ""
+          },
+          {
+            "args": [
+              "abc"
+            ],
+            "expected": "abc"
+          },
+          {
+            "args": [
+              "3[a]"
+            ],
+            "expected": "aaa"
+          },
+          {
+            "args": [
+              "2[a3[b]]"
+            ],
+            "expected": "abbbabbb"
+          },
+          {
+            "args": [
+              "2[ab]z3[c]"
+            ],
+            "expected": "ababzccc"
+          },
+          {
+            "args": [
+              "10[x]"
+            ],
+            "expected": "xxxxxxxxxx"
+          },
+          {
+            "args": [
+              "3[]a"
+            ],
+            "expected": "a"
+          },
+          {
+            "args": [
+              "2[2[a]b]"
+            ],
+            "expected": "aabaab"
+          },
+          {
+            "args": [
+              "1[1[x]]"
+            ],
+            "expected": "x"
+          },
+          {
+            "args": [
+              "a2[b2[c]d]e"
+            ],
+            "expected": "abccdbccde"
+          },
+          {
+            "args": [
+              "2[a]2[a]"
+            ],
+            "expected": "aaaa"
+          },
+          {
+            "args": [
+              "12[ab]"
+            ],
+            "expected": "abababababababababababab"
+          },
+          {
+            "args": [
+              "2[3[]x]"
+            ],
+            "expected": "xx"
+          },
+          {
+            "args": [
+              "a2[b]c"
+            ],
+            "expected": "abbc"
+          }
+        ],
+        "reference": "def solve(text):\n    # Grammar segments: literal lowercase letters or positive integer count\n    # immediately followed by [sequence], nesting allowed.\n    stack = []\n    current = \"\"\n    number = \"\"\n    for ch in text:\n        if ch.isdigit():\n            number += ch\n        elif ch == \"[\":\n            stack.append((current, int(number)))\n            current = \"\"\n            number = \"\"\n        elif ch == \"]\":\n            prefix, n = stack.pop()\n            current = prefix + current * n\n        else:\n            current += ch\n    return current\n",
+        "preserve_args": true,
+        "atol": 0
+      },
+      "metadata": {
+        "family": "nested-expansion",
+        "challenge_type": "nested-expansion",
+        "difficulty": "hard",
+        "quick": true,
+        "source": "MCB Original",
+        "difficulty_status": "authored-provisional"
+      }
+    },
+    {
+      "sample_id": "adv2-code-09",
+      "input": {
+        "problem": "solve(requests,limit,window) returns one bool per [timestamp,user] (nondecreasing integer timestamps, ties allowed). Count accepted requests for that user in (t-window,t], accept if count<limit; rejected requests do not extend window. limit>=0, window>0. Do not mutate inputs.",
+        "format": "function",
+        "entry_point": "solve"
+      },
+      "expected": {
+        "mode": "function",
+        "entry_point": "solve",
+        "tests": [
+          {
+            "args": [
+              [],
+              2,
+              5
+            ],
+            "expected": []
+          },
+          {
+            "args": [
+              [
+                [
+                  0,
+                  "a"
+                ],
+                [
+                  0,
+                  "a"
+                ],
+                [
+                  0,
+                  "a"
+                ],
+                [
+                  5,
+                  "a"
+                ]
+              ],
+              2,
+              5
+            ],
+            "expected": [
+              true,
+              true,
+              false,
+              true
+            ]
+          },
+          {
+            "args": [
+              [
+                [
+                  0,
+                  "a"
+                ],
+                [
+                  1,
+                  "a"
+                ],
+                [
+                  2,
+                  "a"
+                ],
+                [
+                  3,
+                  "a"
+                ]
+              ],
+              1,
+              3
+            ],
+            "expected": [
+              true,
+              false,
+              false,
+              true
+            ]
+          },
+          {
+            "args": [
+              [
+                [
+                  1,
+                  "a"
+                ],
+                [
+                  1,
+                  "b"
+                ],
+                [
+                  1,
+                  "a"
+                ]
+              ],
+              1,
+              2
+            ],
+            "expected": [
+              true,
+              true,
+              false
+            ]
+          },
+          {
+            "args": [
+              [
+                [
+                  0,
+                  "a"
+                ]
+              ],
+              0,
+              1
+            ],
+            "expected": [
+              false
+            ]
+          },
+          {
+            "args": [
+              [
+                [
+                  0,
+                  "a"
+                ],
+                [
+                  4,
+                  "a"
+                ],
+                [
+                  5,
+                  "a"
+                ]
+              ],
+              1,
+              5
+            ],
+            "expected": [
+              true,
+              false,
+              true
+            ]
+          },
+          {
+            "args": [
+              [
+                [
+                  -3,
+                  "a"
+                ],
+                [
+                  -1,
+                  "a"
+                ],
+                [
+                  0,
+                  "a"
+                ]
+              ],
+              1,
+              3
+            ],
+            "expected": [
+              true,
+              false,
+              true
+            ]
+          },
+          {
+            "args": [
+              [
+                [
+                  0,
+                  "a"
+                ],
+                [
+                  0,
+                  "b"
+                ],
+                [
+                  1,
+                  "b"
+                ],
+                [
+                  6,
+                  "b"
+                ]
+              ],
+              1,
+              5
+            ],
+            "expected": [
+              true,
+              true,
+              false,
+              true
+            ]
+          },
+          {
+            "args": [
+              [
+                [
+                  0,
+                  "b"
+                ],
+                [
+                  0,
+                  "a"
+                ],
+                [
+                  1,
+                  "b"
+                ],
+                [
+                  1,
+                  "a"
+                ],
+                [
+                  2,
+                  "b"
+                ],
+                [
+                  2,
+                  "a"
+                ],
+                [
+                  3,
+                  "b"
+                ],
+                [
+                  3,
+                  "b"
+                ],
+                [
+                  4,
+                  "b"
+                ],
+                [
+                  4,
+                  "b"
+                ],
+                [
+                  5,
+                  "a"
+                ],
+                [
+                  5,
+                  "b"
+                ]
+              ],
+              3,
+              2
+            ],
+            "expected": [
+              true,
+              true,
+              true,
+              true,
+              true,
+              true,
+              true,
+              true,
+              true,
+              false,
+              true,
+              true
+            ]
+          },
+          {
+            "args": [
+              [
+                [
+                  0,
+                  "b"
+                ],
+                [
+                  0,
+                  "b"
+                ],
+                [
+                  1,
+                  "a"
+                ],
+                [
+                  1,
+                  "a"
+                ],
+                [
+                  2,
+                  "a"
+                ],
+                [
+                  2,
+                  "b"
+                ],
+                [
+                  3,
+                  "b"
+                ],
+                [
+                  3,
+                  "b"
+                ],
+                [
+                  4,
+                  "a"
+                ],
+                [
+                  4,
+                  "b"
+                ],
+                [
+                  5,
+                  "a"
+                ],
+                [
+                  5,
+                  "b"
+                ]
+              ],
+              3,
+              3
+            ],
+            "expected": [
+              true,
+              true,
+              true,
+              true,
+              true,
+              true,
+              true,
+              true,
+              true,
+              false,
+              true,
+              true
+            ]
+          },
+          {
+            "args": [
+              [
+                [
+                  0,
+                  "a"
+                ],
+                [
+                  0,
+                  "b"
+                ],
+                [
+                  1,
+                  "a"
+                ],
+                [
+                  1,
+                  "b"
+                ],
+                [
+                  2,
+                  "b"
+                ],
+                [
+                  2,
+                  "a"
+                ],
+                [
+                  3,
+                  "b"
+                ],
+                [
+                  3,
+                  "b"
+                ],
+                [
+                  4,
+                  "b"
+                ],
+                [
+                  4,
+                  "a"
+                ],
+                [
+                  5,
+                  "a"
+                ],
+                [
+                  5,
+                  "b"
+                ]
+              ],
+              3,
+              1
+            ],
+            "expected": [
+              true,
+              true,
+              true,
+              true,
+              true,
+              true,
+              true,
+              true,
+              true,
+              true,
+              true,
+              true
+            ]
+          },
+          {
+            "args": [
+              [
+                [
+                  0,
+                  "b"
+                ],
+                [
+                  0,
+                  "b"
+                ],
+                [
+                  1,
+                  "a"
+                ],
+                [
+                  1,
+                  "b"
+                ],
+                [
+                  2,
+                  "a"
+                ],
+                [
+                  2,
+                  "b"
+                ],
+                [
+                  3,
+                  "a"
+                ],
+                [
+                  3,
+                  "a"
+                ],
+                [
+                  4,
+                  "a"
+                ],
+                [
+                  4,
+                  "a"
+                ],
+                [
+                  5,
+                  "a"
+                ],
+                [
+                  5,
+                  "a"
+                ]
+              ],
+              2,
+              4
+            ],
+            "expected": [
+              true,
+              true,
+              true,
+              false,
+              true,
+              false,
+              false,
+              false,
+              false,
+              false,
+              true,
+              false
+            ]
+          },
+          {
+            "args": [
+              [
+                [
+                  0,
+                  "b"
+                ],
+                [
+                  0,
+                  "b"
+                ],
+                [
+                  1,
+                  "b"
+                ],
+                [
+                  1,
+                  "b"
+                ],
+                [
+                  2,
+                  "b"
+                ],
+                [
+                  2,
+                  "b"
+                ],
+                [
+                  3,
+                  "b"
+                ],
+                [
+                  3,
+                  "b"
+                ],
+                [
+                  4,
+                  "a"
+                ],
+                [
+                  4,
+                  "a"
+                ],
+                [
+                  5,
+                  "b"
+                ],
+                [
+                  5,
+                  "b"
+                ]
+              ],
+              1,
+              4
+            ],
+            "expected": [
+              true,
+              false,
+              false,
+              false,
+              false,
+              false,
+              false,
+              false,
+              true,
+              false,
+              true,
+              false
+            ]
+          }
+        ],
+        "reference": "from collections import defaultdict\ndef solve(requests, limit, window):\n    accepted = defaultdict(list)\n    result = []\n    for t, user in requests:\n        accepted[user] = [v for v in accepted[user] if v > t - window]\n        ok = len(accepted[user]) < limit\n        if ok:\n            accepted[user].append(t)\n        result.append(ok)\n    return result\n",
+        "preserve_args": true,
+        "atol": 0
+      },
+      "metadata": {
+        "family": "rolling-rate-window",
+        "challenge_type": "rolling-rate-window",
+        "difficulty": "challenge",
+        "quick": false,
+        "source": "MCB Original",
+        "difficulty_status": "authored-provisional"
+      }
+    },
+    {
+      "sample_id": "adv2-code-10",
+      "input": {
+        "problem": "solve(values,k) partitions positive integer list into exactly k nonempty contiguous segments, minimizing the largest segment sum. Return that minimum integer. Return None if list empty or k outside [1,len(values)]. Do not mutate inputs.",
+        "format": "function",
+        "entry_point": "solve"
+      },
+      "expected": {
+        "mode": "function",
+        "entry_point": "solve",
+        "tests": [
+          {
+            "args": [
+              [],
+              1
+            ],
+            "expected": null
+          },
+          {
+            "args": [
+              [
+                5
+              ],
+              1
+            ],
+            "expected": 5
+          },
+          {
+            "args": [
+              [
+                1
+              ],
+              2
+            ],
+            "expected": null
+          },
+          {
+            "args": [
+              [
+                7,
+                2,
+                5,
+                10,
+                8
+              ],
+              2
+            ],
+            "expected": 18
+          },
+          {
+            "args": [
+              [
+                1,
+                2,
+                3,
+                4,
+                5
+              ],
+              3
+            ],
+            "expected": 6
+          },
+          {
+            "args": [
+              [
+                1,
+                1,
+                1,
+                1
+              ],
+              3
+            ],
+            "expected": 2
+          },
+          {
+            "args": [
+              [
+                3,
+                9,
+                1
+              ],
+              1
+            ],
+            "expected": 13
+          },
+          {
+            "args": [
+              [
+                3,
+                9,
+                1
+              ],
+              3
+            ],
+            "expected": 9
+          },
+          {
+            "args": [
+              [
+                8,
+                1,
+                1,
+                8
+              ],
+              2
+            ],
+            "expected": 9
+          },
+          {
+            "args": [
+              [
+                5,
+                5,
+                15,
+                11,
+                17,
+                9,
+                4,
+                16,
+                16
+              ],
+              1
+            ],
+            "expected": 98
+          },
+          {
+            "args": [
+              [
+                6,
+                4,
+                11,
+                5,
+                10,
+                16,
+                7,
+                19,
+                8
+              ],
+              5
+            ],
+            "expected": 23
+          },
+          {
+            "args": [
+              [
+                18,
+                9,
+                9,
+                10,
+                19,
+                17,
+                13,
+                10,
+                5
+              ],
+              8
+            ],
+            "expected": 19
+          },
+          {
+            "args": [
+              [
+                19,
+                5,
+                1,
+                13,
+                13,
+                4,
+                2,
+                3,
+                13
+              ],
+              8
+            ],
+            "expected": 19
+          },
+          {
+            "args": [
+              [
+                5,
+                17,
+                1,
+                11,
+                17,
+                4,
+                17,
+                2,
+                3
+              ],
+              1
+            ],
+            "expected": 77
+          }
+        ],
+        "reference": "def solve(values, k):\n    # Small frozen domains; exhaustive cuts are independent of expected DP.\n    from itertools import combinations\n\n    if not values or k < 1 or k > len(values):\n        return None\n    return min(\n        max(sum(values[a:b]) for a, b in zip((0, *cuts), (*cuts, len(values))))\n        for cuts in combinations(range(1, len(values)), k - 1)\n    )\n",
+        "preserve_args": true,
+        "atol": 0
+      },
+      "metadata": {
+        "family": "minimax-partition",
+        "challenge_type": "minimax-partition",
+        "difficulty": "challenge",
+        "quick": false,
+        "source": "MCB Original",
+        "difficulty_status": "authored-provisional"
+      }
+    },
+    {
+      "sample_id": "adv2-code-11",
+      "input": {
+        "problem": "solve(record) returns a dict mapping JSON Pointer paths to scalar leaves and empty containers. Traverse lists by index, escape '~' as '~0' then '/' as '~1' in dictionary keys. Root scalar or empty container uses path ''. Preserve exact values; no mutation.",
+        "format": "function",
+        "entry_point": "solve"
+      },
+      "expected": {
+        "mode": "function",
+        "entry_point": "solve",
+        "tests": [
+          {
+            "args": [
+              {}
+            ],
+            "expected": {
+              "": {}
+            }
+          },
+          {
+            "args": [
+              [
+                1,
+                2
+              ]
+            ],
+            "expected": {
+              "/0": 1,
+              "/1": 2
+            }
+          },
+          {
+            "args": [
+              "hi"
+            ],
+            "expected": {
+              "": "hi"
+            }
+          },
+          {
+            "args": [
+              null
+            ],
+            "expected": {
+              "": null
+            }
+          },
+          {
+            "args": [
+              {
+                "a/b": {
+                  "~": false
+                }
+              }
+            ],
+            "expected": {
+              "/a~1b/~0": false
+            }
+          },
+          {
+            "args": [
+              {
+                "a": [
+                  {},
+                  [],
+                  {
+                    "x": 3
+                  }
+                ]
+              }
+            ],
+            "expected": {
+              "/a/0": {},
+              "/a/1": [],
+              "/a/2/x": 3
+            }
+          },
+          {
+            "args": [
+              {
+                "": 0
+              }
+            ],
+            "expected": {
+              "/": 0
+            }
+          },
+          {
+            "args": [
+              {
+                "a": {
+                  "0": "z"
+                }
+              }
+            ],
+            "expected": {
+              "/a/0": "z"
+            }
+          },
+          {
+            "args": [
+              []
+            ],
+            "expected": {
+              "": []
+            }
+          },
+          {
+            "args": [
+              {
+                "a/b": 4,
+                "a": {
+                  "b": 5
+                }
+              }
+            ],
+            "expected": {
+              "/a~1b": 4,
+              "/a/b": 5
+            }
+          },
+          {
+            "args": [
+              {
+                "x": [
+                  1,
+                  {
+                    "y": null
+                  }
+                ]
+              }
+            ],
+            "expected": {
+              "/x/0": 1,
+              "/x/1/y": null
+            }
+          },
+          {
+            "args": [
+              {
+                "~1": [
+                  {
+                    "": ""
+                  }
+                ]
+              }
+            ],
+            "expected": {
+              "/~01/0/": ""
+            }
+          }
+        ],
+        "reference": "def solve(record):\n    result = {}\n\n    def walk(v, path):\n        if isinstance(v, dict) and v:\n            for k, child in v.items():\n                walk(child, path + [k.replace(\"~\", \"~0\").replace(\"/\", \"~1\")])\n        elif isinstance(v, list) and v:\n            for i, child in enumerate(v):\n                walk(child, path + [str(i)])\n        else:\n            result[\"/\" + \"/\".join(path) if path else \"\"] = v\n\n    walk(record, [])\n    return result\n",
+        "preserve_args": true,
+        "atol": 0
+      },
+      "metadata": {
+        "family": "flatten-json",
+        "challenge_type": "flatten-json",
+        "difficulty": "hard",
+        "quick": false,
+        "source": "MCB Original",
+        "difficulty_status": "authored-provisional"
+      }
+    },
+    {
+      "sample_id": "adv2-code-12",
+      "input": {
+        "problem": "solve(graph) maps a task to prerequisites. Return a lexicographically smallest valid topological order including prerequisite-only nodes, or [] if any cycle exists (including self-cycle). Duplicate prerequisites are harmless. Repair the flawed implementation: def solve(graph): return sorted(graph). No mutation.",
+        "format": "function",
+        "entry_point": "solve"
+      },
+      "expected": {
+        "mode": "function",
+        "entry_point": "solve",
+        "tests": [
+          {
+            "args": [
+              {}
+            ],
+            "expected": []
+          },
+          {
+            "args": [
+              {
+                "b": [
+                  "a"
+                ]
+              }
+            ],
+            "expected": [
+              "a",
+              "b"
+            ]
+          },
+          {
+            "args": [
+              {
+                "b": [
+                  "a"
+                ],
+                "a": [
+                  "b"
+                ]
+              }
+            ],
+            "expected": []
+          },
+          {
+            "args": [
+              {
+                "a": [
+                  "a"
+                ]
+              }
+            ],
+            "expected": []
+          },
+          {
+            "args": [
+              {
+                "c": [
+                  "b",
+                  "a"
+                ],
+                "d": [
+                  "a"
+                ]
+              }
+            ],
+            "expected": [
+              "a",
+              "b",
+              "c",
+              "d"
+            ]
+          },
+          {
+            "args": [
+              {
+                "z": [],
+                "a": [
+                  "y"
+                ]
+              }
+            ],
+            "expected": [
+              "y",
+              "a",
+              "z"
+            ]
+          },
+          {
+            "args": [
+              {
+                "a": [
+                  "b",
+                  "b"
+                ],
+                "b": []
+              }
+            ],
+            "expected": [
+              "b",
+              "a"
+            ]
+          },
+          {
+            "args": [
+              {
+                "c": [
+                  "a"
+                ],
+                "b": [
+                  "a"
+                ],
+                "a": []
+              }
+            ],
+            "expected": [
+              "a",
+              "b",
+              "c"
+            ]
+          },
+          {
+            "args": [
+              {
+                "a": [
+                  "c"
+                ],
+                "b": [
+                  "a"
+                ],
+                "c": [
+                  "b"
+                ],
+                "d": []
+              }
+            ],
+            "expected": []
+          },
+          {
+            "args": [
+              {
+                "b": [],
+                "a": []
+              }
+            ],
+            "expected": [
+              "a",
+              "b"
+            ]
+          },
+          {
+            "args": [
+              {
+                "z": [
+                  "x",
+                  "y"
+                ],
+                "y": [
+                  "x"
+                ]
+              }
+            ],
+            "expected": [
+              "x",
+              "y",
+              "z"
+            ]
+          },
+          {
+            "args": [
+              {
+                "m": [
+                  "n"
+                ],
+                "a": [
+                  "n"
+                ]
+              }
+            ],
+            "expected": [
+              "n",
+              "a",
+              "m"
+            ]
+          }
+        ],
+        "reference": "def solve(graph):\n    nodes = sorted(set(graph) | {v for deps in graph.values() for v in deps})\n    done = []\n    while len(done) < len(nodes):\n        ready = [n for n in nodes if n not in done and set(graph.get(n, [])) <= set(done)]\n        if not ready:\n            return []\n        done.append(ready[0])\n    return done\n",
+        "preserve_args": true,
+        "atol": 0
+      },
+      "metadata": {
+        "family": "dependency-cycle",
+        "challenge_type": "dependency-cycle",
+        "difficulty": "hard",
+        "quick": false,
+        "source": "MCB Original",
+        "difficulty_status": "authored-provisional"
+      }
+    },
+    {
+      "sample_id": "adv2-code-13",
+      "input": {
+        "problem": "solve(capacity,events) processes [action,id,amount] in order; action 'reserve' or 'cancel'. Reserve positive amount only if ID not active and capacity permits. Cancel ignores amount; unknown cancels no-op. Return {'used':int,'active':sorted IDs,'rejected':list of rejected reserve IDs in order}. No mutation.",
+        "format": "function",
+        "entry_point": "solve"
+      },
+      "expected": {
+        "mode": "function",
+        "entry_point": "solve",
+        "tests": [
+          {
+            "args": [
+              0,
+              []
+            ],
+            "expected": {
+              "used": 0,
+              "active": [],
+              "rejected": []
+            }
+          },
+          {
+            "args": [
+              4,
+              [
+                [
+                  "reserve",
+                  "a",
+                  4
+                ],
+                [
+                  "reserve",
+                  "b",
+                  1
+                ]
+              ]
+            ],
+            "expected": {
+              "used": 4,
+              "active": [
+                "a"
+              ],
+              "rejected": [
+                "b"
+              ]
+            }
+          },
+          {
+            "args": [
+              5,
+              [
+                [
+                  "reserve",
+                  "a",
+                  3
+                ],
+                [
+                  "cancel",
+                  "a",
+                  99
+                ],
+                [
+                  "reserve",
+                  "a",
+                  5
+                ]
+              ]
+            ],
+            "expected": {
+              "used": 5,
+              "active": [
+                "a"
+              ],
+              "rejected": []
+            }
+          },
+          {
+            "args": [
+              2,
+              [
+                [
+                  "reserve",
+                  "a",
+                  0
+                ],
+                [
+                  "reserve",
+                  "a",
+                  -1
+                ]
+              ]
+            ],
+            "expected": {
+              "used": 0,
+              "active": [],
+              "rejected": [
+                "a",
+                "a"
+              ]
+            }
+          },
+          {
+            "args": [
+              4,
+              [
+                [
+                  "cancel",
+                  "z",
+                  0
+                ],
+                [
+                  "reserve",
+                  "a",
+                  3
+                ]
+              ]
+            ],
+            "expected": {
+              "used": 3,
+              "active": [
+                "a"
+              ],
+              "rejected": []
+            }
+          },
+          {
+            "args": [
+              9,
+              [
+                [
+                  "reserve",
+                  "a",
+                  1
+                ],
+                [
+                  "reserve",
+                  "a",
+                  1
+                ],
+                [
+                  "cancel",
+                  "a",
+                  0
+                ],
+                [
+                  "reserve",
+                  "a",
+                  2
+                ]
+              ]
+            ],
+            "expected": {
+              "used": 2,
+              "active": [
+                "a"
+              ],
+              "rejected": [
+                "a"
+              ]
+            }
+          },
+          {
+            "args": [
+              4,
+              [
+                [
+                  "reserve",
+                  "a",
+                  3
+                ],
+                [
+                  "reserve",
+                  "b",
+                  2
+                ],
+                [
+                  "cancel",
+                  "a",
+                  0
+                ],
+                [
+                  "reserve",
+                  "b",
+                  2
+                ]
+              ]
+            ],
+            "expected": {
+              "used": 2,
+              "active": [
+                "b"
+              ],
+              "rejected": [
+                "b"
+              ]
+            }
+          },
+          {
+            "args": [
+              10,
+              [
+                [
+                  "reserve",
+                  "z",
+                  3
+                ],
+                [
+                  "reserve",
+                  "a",
+                  2
+                ]
+              ]
+            ],
+            "expected": {
+              "used": 5,
+              "active": [
+                "a",
+                "z"
+              ],
+              "rejected": []
+            }
+          },
+          {
+            "args": [
+              7,
+              [
+                [
+                  "reserve",
+                  "c",
+                  5
+                ],
+                [
+                  "reserve",
+                  "b",
+                  3
+                ],
+                [
+                  "reserve",
+                  "a",
+                  2
+                ],
+                [
+                  "cancel",
+                  "b",
+                  0
+                ],
+                [
+                  "reserve",
+                  "c",
+                  3
+                ],
+                [
+                  "cancel",
+                  "b",
+                  0
+                ],
+                [
+                  "reserve",
+                  "c",
+                  3
+                ],
+                [
+                  "cancel",
+                  "a",
+                  2
+                ],
+                [
+                  "cancel",
+                  "a",
+                  4
+                ],
+                [
+                  "reserve",
+                  "a",
+                  5
+                ]
+              ]
+            ],
+            "expected": {
+              "used": 5,
+              "active": [
+                "c"
+              ],
+              "rejected": [
+                "b",
+                "c",
+                "c",
+                "a"
+              ]
+            }
+          },
+          {
+            "args": [
+              7,
+              [
+                [
+                  "reserve",
+                  "a",
+                  0
+                ],
+                [
+                  "reserve",
+                  "b",
+                  2
+                ],
+                [
+                  "cancel",
+                  "a",
+                  4
+                ],
+                [
+                  "cancel",
+                  "b",
+                  5
+                ],
+                [
+                  "reserve",
+                  "b",
+                  1
+                ],
+                [
+                  "cancel",
+                  "a",
+                  2
+                ],
+                [
+                  "cancel",
+                  "a",
+                  4
+                ],
+                [
+                  "reserve",
+                  "a",
+                  -1
+                ],
+                [
+                  "reserve",
+                  "a",
+                  4
+                ],
+                [
+                  "cancel",
+                  "a",
+                  -1
+                ]
+              ]
+            ],
+            "expected": {
+              "used": 1,
+              "active": [
+                "b"
+              ],
+              "rejected": [
+                "a",
+                "a"
+              ]
+            }
+          },
+          {
+            "args": [
+              6,
+              [
+                [
+                  "cancel",
+                  "b",
+                  0
+                ],
+                [
+                  "cancel",
+                  "a",
+                  2
+                ],
+                [
+                  "reserve",
+                  "b",
+                  5
+                ],
+                [
+                  "cancel",
+                  "b",
+                  5
+                ],
+                [
+                  "reserve",
+                  "c",
+                  3
+                ],
+                [
+                  "reserve",
+                  "b",
+                  4
+                ],
+                [
+                  "reserve",
+                  "b",
+                  2
+                ],
+                [
+                  "reserve",
+                  "c",
+                  1
+                ],
+                [
+                  "cancel",
+                  "a",
+                  2
+                ],
+                [
+                  "reserve",
+                  "c",
+                  3
+                ]
+              ]
+            ],
+            "expected": {
+              "used": 5,
+              "active": [
+                "b",
+                "c"
+              ],
+              "rejected": [
+                "b",
+                "c",
+                "c"
+              ]
+            }
+          },
+          {
+            "args": [
+              4,
+              [
+                [
+                  "cancel",
+                  "a",
+                  0
+                ],
+                [
+                  "cancel",
+                  "c",
+                  -1
+                ],
+                [
+                  "reserve",
+                  "b",
+                  3
+                ],
+                [
+                  "reserve",
+                  "a",
+                  0
+                ],
+                [
+                  "cancel",
+                  "c",
+                  5
+                ],
+                [
+                  "reserve",
+                  "b",
+                  0
+                ],
+                [
+                  "reserve",
+                  "a",
+                  -1
+                ],
+                [
+                  "reserve",
+                  "b",
+                  2
+                ],
+                [
+                  "cancel",
+                  "b",
+                  3
+                ],
+                [
+                  "reserve",
+                  "c",
+                  0
+                ]
+              ]
+            ],
+            "expected": {
+              "used": 0,
+              "active": [],
+              "rejected": [
+                "a",
+                "b",
+                "a",
+                "b",
+                "c"
+              ]
+            }
+          },
+          {
+            "args": [
+              1,
+              [
+                [
+                  "cancel",
+                  "b",
+                  4
+                ],
+                [
+                  "cancel",
+                  "a",
+                  1
+                ],
+                [
+                  "reserve",
+                  "c",
+                  0
+                ],
+                [
+                  "reserve",
+                  "a",
+                  -1
+                ],
+                [
+                  "reserve",
+                  "a",
+                  5
+                ],
+                [
+                  "cancel",
+                  "b",
+                  0
+                ],
+                [
+                  "reserve",
+                  "b",
+                  2
+                ],
+                [
+                  "reserve",
+                  "a",
+                  1
+                ],
+                [
+                  "reserve",
+                  "c",
+                  5
+                ],
+                [
+                  "cancel",
+                  "c",
+                  3
+                ]
+              ]
+            ],
+            "expected": {
+              "used": 1,
+              "active": [
+                "a"
+              ],
+              "rejected": [
+                "c",
+                "a",
+                "a",
+                "b",
+                "c"
+              ]
+            }
+          }
+        ],
+        "reference": "def solve(capacity, events):\n    active = {}\n    rejected = []\n    for action, ident, amount in events:\n        if action == \"cancel\":\n            active.pop(ident, None)\n        elif amount > 0 and ident not in active and sum(active.values()) + amount <= capacity:\n            active[ident] = amount\n        else:\n            rejected.append(ident)\n    return {\"used\": sum(active.values()), \"active\": sorted(active), \"rejected\": rejected}\n",
+        "preserve_args": true,
+        "atol": 0
+      },
+      "metadata": {
+        "family": "reservation-machine",
+        "challenge_type": "reservation-machine",
+        "difficulty": "challenge",
+        "quick": false,
+        "source": "MCB Original",
+        "difficulty_status": "authored-provisional"
+      }
+    },
+    {
+      "sample_id": "adv2-code-14",
+      "input": {
+        "problem": "solve(expected,observed) receives lists [SKU,signed integer quantity]. Sum duplicates independently, subtract expected from observed with absent SKU treated as zero. Return sorted [sku,delta] entries excluding zeros. No mutation.",
+        "format": "function",
+        "entry_point": "solve"
+      },
+      "expected": {
+        "mode": "function",
+        "entry_point": "solve",
+        "tests": [
+          {
+            "args": [
+              [],
+              []
+            ],
+            "expected": []
+          },
+          {
+            "args": [
+              [
+                [
+                  "a",
+                  1
+                ]
+              ],
+              [
+                [
+                  "a",
+                  1
+                ]
+              ]
+            ],
+            "expected": []
+          },
+          {
+            "args": [
+              [
+                [
+                  "a",
+                  2
+                ],
+                [
+                  "a",
+                  3
+                ]
+              ],
+              [
+                [
+                  "a",
+                  3
+                ]
+              ]
+            ],
+            "expected": [
+              [
+                "a",
+                -2
+              ]
+            ]
+          },
+          {
+            "args": [
+              [
+                [
+                  "z",
+                  4
+                ]
+              ],
+              [
+                [
+                  "a",
+                  5
+                ]
+              ]
+            ],
+            "expected": [
+              [
+                "a",
+                5
+              ],
+              [
+                "z",
+                -4
+              ]
+            ]
+          },
+          {
+            "args": [
+              [
+                [
+                  "a",
+                  -2
+                ]
+              ],
+              [
+                [
+                  "a",
+                  3
+                ]
+              ]
+            ],
+            "expected": [
+              [
+                "a",
+                5
+              ]
+            ]
+          },
+          {
+            "args": [
+              [
+                [
+                  "b",
+                  2
+                ],
+                [
+                  "a",
+                  1
+                ]
+              ],
+              [
+                [
+                  "b",
+                  3
+                ],
+                [
+                  "a",
+                  2
+                ]
+              ]
+            ],
+            "expected": [
+              [
+                "a",
+                1
+              ],
+              [
+                "b",
+                1
+              ]
+            ]
+          },
+          {
+            "args": [
+              [
+                [
+                  "a",
+                  3
+                ]
+              ],
+              [
+                [
+                  "a",
+                  2
+                ],
+                [
+                  "a",
+                  1
+                ]
+              ]
+            ],
+            "expected": []
+          },
+          {
+            "args": [
+              [
+                [
+                  "z",
+                  0
+                ]
+              ],
+              [
+                [
+                  "z",
+                  0
+                ]
+              ]
+            ],
+            "expected": []
+          },
+          {
+            "args": [
+              [
+                [
+                  "c",
+                  -1
+                ],
+                [
+                  "b",
+                  -3
+                ],
+                [
+                  "d",
+                  -3
+                ],
+                [
+                  "b",
+                  5
+                ],
+                [
+                  "c",
+                  2
+                ],
+                [
+                  "a",
+                  -3
+                ]
+              ],
+              [
+                [
+                  "b",
+                  -3
+                ],
+                [
+                  "c",
+                  1
+                ],
+                [
+                  "b",
+                  1
+                ],
+                [
+                  "a",
+                  -1
+                ],
+                [
+                  "b",
+                  -3
+                ],
+                [
+                  "c",
+                  3
+                ],
+                [
+                  "b",
+                  5
+                ]
+              ]
+            ],
+            "expected": [
+              [
+                "a",
+                2
+              ],
+              [
+                "b",
+                -2
+              ],
+              [
+                "c",
+                3
+              ],
+              [
+                "d",
+                3
+              ]
+            ]
+          },
+          {
+            "args": [
+              [
+                [
+                  "a",
+                  2
+                ],
+                [
+                  "b",
+                  5
+                ],
+                [
+                  "b",
+                  1
+                ],
+                [
+                  "d",
+                  -2
+                ],
+                [
+                  "a",
+                  -2
+                ],
+                [
+                  "c",
+                  -3
+                ]
+              ],
+              [
+                [
+                  "c",
+                  3
+                ],
+                [
+                  "b",
+                  2
+                ],
+                [
+                  "c",
+                  2
+                ],
+                [
+                  "c",
+                  4
+                ],
+                [
+                  "a",
+                  -3
+                ],
+                [
+                  "a",
+                  -3
+                ],
+                [
+                  "a",
+                  -1
+                ]
+              ]
+            ],
+            "expected": [
+              [
+                "a",
+                -7
+              ],
+              [
+                "b",
+                -4
+              ],
+              [
+                "c",
+                12
+              ],
+              [
+                "d",
+                2
+              ]
+            ]
+          },
+          {
+            "args": [
+              [
+                [
+                  "c",
+                  -1
+                ],
+                [
+                  "a",
+                  -2
+                ],
+                [
+                  "d",
+                  -1
+                ],
+                [
+                  "a",
+                  5
+                ],
+                [
+                  "d",
+                  5
+                ],
+                [
+                  "d",
+                  5
+                ]
+              ],
+              [
+                [
+                  "b",
+                  5
+                ],
+                [
+                  "d",
+                  4
+                ],
+                [
+                  "d",
+                  2
+                ],
+                [
+                  "b",
+                  2
+                ],
+                [
+                  "b",
+                  2
+                ],
+                [
+                  "a",
+                  2
+                ],
+                [
+                  "a",
+                  0
+                ]
+              ]
+            ],
+            "expected": [
+              [
+                "a",
+                -1
+              ],
+              [
+                "b",
+                9
+              ],
+              [
+                "c",
+                1
+              ],
+              [
+                "d",
+                -3
+              ]
+            ]
+          },
+          {
+            "args": [
+              [
+                [
+                  "a",
+                  3
+                ],
+                [
+                  "d",
+                  2
+                ],
+                [
+                  "b",
+                  -1
+                ],
+                [
+                  "d",
+                  4
+                ],
+                [
+                  "b",
+                  -2
+                ],
+                [
+                  "c",
+                  1
+                ]
+              ],
+              [
+                [
+                  "c",
+                  -3
+                ],
+                [
+                  "a",
+                  2
+                ],
+                [
+                  "b",
+                  4
+                ],
+                [
+                  "b",
+                  0
+                ],
+                [
+                  "d",
+                  3
+                ],
+                [
+                  "d",
+                  4
+                ],
+                [
+                  "c",
+                  1
+                ]
+              ]
+            ],
+            "expected": [
+              [
+                "a",
+                -1
+              ],
+              [
+                "b",
+                7
+              ],
+              [
+                "c",
+                -3
+              ],
+              [
+                "d",
+                1
+              ]
+            ]
+          },
+          {
+            "args": [
+              [
+                [
+                  "d",
+                  -1
+                ],
+                [
+                  "a",
+                  -3
+                ],
+                [
+                  "a",
+                  0
+                ],
+                [
+                  "c",
+                  2
+                ],
+                [
+                  "c",
+                  4
+                ],
+                [
+                  "c",
+                  -3
+                ]
+              ],
+              [
+                [
+                  "d",
+                  0
+                ],
+                [
+                  "d",
+                  -2
+                ],
+                [
+                  "a",
+                  1
+                ],
+                [
+                  "c",
+                  5
+                ],
+                [
+                  "d",
+                  4
+                ],
+                [
+                  "b",
+                  -2
+                ],
+                [
+                  "a",
+                  3
+                ]
+              ]
+            ],
+            "expected": [
+              [
+                "a",
+                7
+              ],
+              [
+                "b",
+                -2
+              ],
+              [
+                "c",
+                2
+              ],
+              [
+                "d",
+                3
+              ]
+            ]
+          }
+        ],
+        "reference": "from collections import defaultdict\ndef solve(expected, observed):\n    # Two lists of independently repeated [SKU, numeric quantity] records.\n    a = defaultdict(int)\n    b = defaultdict(int)\n    for k, v in expected:\n        a[k] += v\n    for k, v in observed:\n        b[k] += v\n    return [[k, b[k] - a[k]] for k in sorted(set(a) | set(b)) if b[k] != a[k]]\n",
+        "preserve_args": true,
+        "atol": 0
+      },
+      "metadata": {
+        "family": "repeat-key-reconcile",
+        "challenge_type": "repeat-key-reconcile",
+        "difficulty": "medium",
+        "quick": false,
+        "source": "MCB Original",
+        "difficulty_status": "authored-provisional"
+      }
+    },
+    {
+      "sample_id": "adv2-code-15",
+      "input": {
+        "problem": "solve(nodes,edges) returns the connected components of an undirected graph. All edge endpoints are in nodes; isolated nodes, duplicate edges, and self loops allowed. Each component sorted lexicographically and components sorted by first element. No mutation.",
+        "format": "function",
+        "entry_point": "solve"
+      },
+      "expected": {
+        "mode": "function",
+        "entry_point": "solve",
+        "tests": [
+          {
+            "args": [
+              [],
+              []
+            ],
+            "expected": []
+          },
+          {
+            "args": [
+              [
+                "a"
+              ],
+              []
+            ],
+            "expected": [
+              [
+                "a"
+              ]
+            ]
+          },
+          {
+            "args": [
+              [
+                "c",
+                "a",
+                "b"
+              ],
+              []
+            ],
+            "expected": [
+              [
+                "a"
+              ],
+              [
+                "b"
+              ],
+              [
+                "c"
+              ]
+            ]
+          },
+          {
+            "args": [
+              [
+                "a",
+                "b",
+                "c"
+              ],
+              [
+                [
+                  "b",
+                  "a"
+                ],
+                [
+                  "b",
+                  "c"
+                ]
+              ]
+            ],
+            "expected": [
+              [
+                "a",
+                "b",
+                "c"
+              ]
+            ]
+          },
+          {
+            "args": [
+              [
+                "a",
+                "b",
+                "c",
+                "d"
+              ],
+              [
+                [
+                  "a",
+                  "b"
+                ],
+                [
+                  "c",
+                  "d"
+                ]
+              ]
+            ],
+            "expected": [
+              [
+                "a",
+                "b"
+              ],
+              [
+                "c",
+                "d"
+              ]
+            ]
+          },
+          {
+            "args": [
+              [
+                "a",
+                "b"
+              ],
+              [
+                [
+                  "a",
+                  "a"
+                ],
+                [
+                  "a",
+                  "b"
+                ],
+                [
+                  "b",
+                  "a"
+                ]
+              ]
+            ],
+            "expected": [
+              [
+                "a",
+                "b"
+              ]
+            ]
+          },
+          {
+            "args": [
+              [
+                "a",
+                "b",
+                "c"
+              ],
+              [
+                [
+                  "a",
+                  "c"
+                ]
+              ]
+            ],
+            "expected": [
+              [
+                "a",
+                "c"
+              ],
+              [
+                "b"
+              ]
+            ]
+          },
+          {
+            "args": [
+              [
+                "z",
+                "x",
+                "y"
+              ],
+              [
+                [
+                  "z",
+                  "y"
+                ]
+              ]
+            ],
+            "expected": [
+              [
+                "x"
+              ],
+              [
+                "y",
+                "z"
+              ]
+            ]
+          },
+          {
+            "args": [
+              [
+                "a",
+                "b",
+                "c",
+                "d",
+                "e"
+              ],
+              [
+                [
+                  "c",
+                  "c"
+                ],
+                [
+                  "e",
+                  "e"
+                ]
+              ]
+            ],
+            "expected": [
+              [
+                "a"
+              ],
+              [
+                "b"
+              ],
+              [
+                "c"
+              ],
+              [
+                "d"
+              ],
+              [
+                "e"
+              ]
+            ]
+          },
+          {
+            "args": [
+              [
+                "a",
+                "b",
+                "c",
+                "d",
+                "e"
+              ],
+              [
+                [
+                  "a",
+                  "a"
+                ],
+                [
+                  "b",
+                  "b"
+                ],
+                [
+                  "c",
+                  "a"
+                ],
+                [
+                  "c",
+                  "b"
+                ],
+                [
+                  "e",
+                  "a"
+                ]
+              ]
+            ],
+            "expected": [
+              [
+                "a",
+                "b",
+                "c",
+                "e"
+              ],
+              [
+                "d"
+              ]
+            ]
+          },
+          {
+            "args": [
+              [
+                "a",
+                "b",
+                "c",
+                "d",
+                "e"
+              ],
+              [
+                [
+                  "c",
+                  "a"
+                ],
+                [
+                  "c",
+                  "d"
+                ],
+                [
+                  "d",
+                  "b"
+                ]
+              ]
+            ],
+            "expected": [
+              [
+                "a",
+                "b",
+                "c",
+                "d"
+              ],
+              [
+                "e"
+              ]
+            ]
+          },
+          {
+            "args": [
+              [
+                "a",
+                "b",
+                "c",
+                "d",
+                "e"
+              ],
+              [
+                [
+                  "a",
+                  "b"
+                ],
+                [
+                  "d",
+                  "a"
+                ],
+                [
+                  "e",
+                  "c"
+                ]
+              ]
+            ],
+            "expected": [
+              [
+                "a",
+                "b",
+                "d"
+              ],
+              [
+                "c",
+                "e"
+              ]
+            ]
+          },
+          {
+            "args": [
+              [
+                "a",
+                "b",
+                "c",
+                "d",
+                "e"
+              ],
+              [
+                [
+                  "a",
+                  "a"
+                ],
+                [
+                  "a",
+                  "b"
+                ],
+                [
+                  "b",
+                  "b"
+                ],
+                [
+                  "e",
+                  "a"
+                ],
+                [
+                  "e",
+                  "b"
+                ]
+              ]
+            ],
+            "expected": [
+              [
+                "a",
+                "b",
+                "e"
+              ],
+              [
+                "c"
+              ],
+              [
+                "d"
+              ]
+            ]
+          }
+        ],
+        "reference": "def solve(nodes, edges):\n    adj = {n: set() for n in nodes}\n    for a, b in edges:\n        adj[a].add(b)\n        adj[b].add(a)\n    out = []\n    unseen = set(nodes)\n    while unseen:\n        start = min(unseen)\n        found = set()\n        todo = [start]\n        while todo:\n            v = todo.pop()\n            if v not in found:\n                found.add(v)\n                todo.extend(adj[v] - found)\n        unseen -= found\n        out.append(sorted(found))\n    return out\n",
+        "preserve_args": true,
+        "atol": 0
+      },
+      "metadata": {
+        "family": "graph-components",
+        "challenge_type": "graph-components",
+        "difficulty": "hard",
+        "quick": false,
+        "source": "MCB Original",
+        "difficulty_status": "authored-provisional"
+      }
+    },
+    {
+      "sample_id": "adv2-code-16",
+      "input": {
+        "problem": "solve(values,size,limit) returns all starting indices whose contiguous window of exactly size integers sums to at least limit. Include final valid window, allow negatives, invalid size returns []. Repair: def solve(values,size,limit): return [i for i in range(len(values)-size) if sum(values[i:i+size])>limit]. No mutation.",
+        "format": "function",
+        "entry_point": "solve"
+      },
+      "expected": {
+        "mode": "function",
+        "entry_point": "solve",
+        "tests": [
+          {
+            "args": [
+              [],
+              1,
+              0
+            ],
+            "expected": []
+          },
+          {
+            "args": [
+              [
+                1,
+                2,
+                3
+              ],
+              2,
+              3
+            ],
+            "expected": [
+              0,
+              1
+            ]
+          },
+          {
+            "args": [
+              [
+                1,
+                2,
+                3
+              ],
+              3,
+              6
+            ],
+            "expected": [
+              0
+            ]
+          },
+          {
+            "args": [
+              [
+                1
+              ],
+              1,
+              1
+            ],
+            "expected": [
+              0
+            ]
+          },
+          {
+            "args": [
+              [
+                1
+              ],
+              0,
+              1
+            ],
+            "expected": []
+          },
+          {
+            "args": [
+              [
+                1
+              ],
+              2,
+              1
+            ],
+            "expected": []
+          },
+          {
+            "args": [
+              [
+                2,
+                -3,
+                4
+              ],
+              2,
+              1
+            ],
+            "expected": [
+              1
+            ]
+          },
+          {
+            "args": [
+              [
+                0,
+                0
+              ],
+              1,
+              0
+            ],
+            "expected": [
+              0,
+              1
+            ]
+          },
+          {
+            "args": [
+              [
+                3,
+                2,
+                -4,
+                6,
+                4,
+                5,
+                -4,
+                -3,
+                6,
+                5,
+                6,
+                -1
+              ],
+              3,
+              2
+            ],
+            "expected": [
+              1,
+              2,
+              3,
+              4,
+              7,
+              8,
+              9
+            ]
+          },
+          {
+            "args": [
+              [
+                3,
+                -1,
+                3,
+                -1,
+                -4,
+                -2,
+                -1,
+                -4,
+                1,
+                -5,
+                3,
+                5
+              ],
+              2,
+              -4
+            ],
+            "expected": [
+              0,
+              1,
+              2,
+              5,
+              7,
+              8,
+              9,
+              10
+            ]
+          },
+          {
+            "args": [
+              [
+                -5,
+                0,
+                -4,
+                -1,
+                6,
+                -4,
+                -4,
+                -5,
+                -1,
+                5,
+                6,
+                6
+              ],
+              12,
+              2
+            ],
+            "expected": []
+          },
+          {
+            "args": [
+              [
+                5,
+                -6,
+                -1,
+                -4,
+                1,
+                -2,
+                5,
+                -2,
+                1,
+                6,
+                2,
+                4
+              ],
+              6,
+              -4
+            ],
+            "expected": [
+              2,
+              3,
+              4,
+              5,
+              6
+            ]
+          },
+          {
+            "args": [
+              [
+                6,
+                4,
+                -5,
+                4,
+                -4,
+                1,
+                4,
+                -3,
+                5,
+                5,
+                -6,
+                4
+              ],
+              1,
+              5
+            ],
+            "expected": [
+              0,
+              8,
+              9
+            ]
+          },
+          {
+            "args": [
+              [
+                -3,
+                4,
+                -3,
+                6,
+                -4,
+                -6,
+                5,
+                -2,
+                6,
+                -4,
+                0,
+                -5
+              ],
+              7,
+              0
+            ],
+            "expected": [
+              1,
+              2,
+              3
+            ]
+          }
+        ],
+        "reference": "def solve(values, size, limit):\n    if size <= 0 or size > len(values):\n        return []\n    return [i for i in range(len(values) - size + 1) if sum(values[i : i + size]) >= limit]\n",
+        "preserve_args": true,
+        "atol": 0
+      },
+      "metadata": {
+        "family": "sliding-window-repair",
+        "challenge_type": "sliding-window-repair",
+        "difficulty": "medium",
+        "quick": false,
+        "source": "MCB Original",
+        "difficulty_status": "authored-provisional"
+      }
+    }
+  ]
+}

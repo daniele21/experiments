@@ -23,6 +23,12 @@ function emptyDecision(scope: string): DecisionPayload {
     model_summaries:[],capability_summaries:[],dataset_summaries:[],
   };
 }
+export function emptyAdvancedV2Scope(): ComparisonScope {
+  return {scope:'advanced-v2',profile:'advanced-v2',
+    expected_cases:Object.fromEntries([...Object.keys(CORE_COUNTS),'coding'].map(c=>['advanced-v2-'+c,16])),
+    benchmark_signatures:{},coverage:[],decision:emptyDecision('advanced-v2'),
+    frontier:{schema_version:'1',points:[],families:[],compression_groups:[]},binary_evidence:[]};
+}
 export function legacyScopes(raw: OverviewPayload): Record<'core'|'advanced',ComparisonScope> {
   const d=raw.decision ?? emptyDecision('core');
   const coverage: ComparisonCoverage[]=raw.models.map(model=>{

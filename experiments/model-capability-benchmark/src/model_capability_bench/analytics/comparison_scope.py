@@ -31,6 +31,29 @@ ADVANCED_SIGNATURES = {
     "advanced-oos-calibration": "sha256:benchmark:c7fd0b733f1431c9ba1595790b8bb03330693890fc3bdd447c24897cd173d5e6",
 }
 
+ADVANCED_V2_COUNTS = {f"advanced-v2-{cap}": 16 for cap in (*CORE_COUNTS, "coding")}
+ADVANCED_V2_SIGNATURES = {
+    "advanced-v2-structured-output": "sha256:benchmark:d3a9d2f47d61dfe6e2174c0f847e8be0be31c03cb8bde2b5f858f5ccd1e7e45b",
+    "advanced-v2-qa-abstention": "sha256:benchmark:17cf2c04d770f4452d0205d8fc5aca52ffd680236561ec39727817b1b79764b4",
+    "advanced-v2-mathematical-reasoning": "sha256:benchmark:677fb3db32e0fda48c0fa59eabcae0facc455f4e1d879eaa7a2d598d4b7b025b",
+    "advanced-v2-intent-classification": "sha256:benchmark:c9b0a618eba544b6a833fe5ac80fbf63808fb0ef7a97de811125adc0b743f67e",
+    "advanced-v2-oos-calibration": "sha256:benchmark:6276bdd4da33dbc72ed9e4a2cb630e63540020f20041dac74d7d4d084c2c42ef",
+    "advanced-v2-coding": "sha256:benchmark:d36bb19fcd01d8f53f58d984de12f9eb8b1de0a1db77da5247a85df82eb4886c",
+}
+SCOPES = {
+    "core": (CORE_COUNTS, CORE_SIGNATURES),
+    "advanced": (ADVANCED_COUNTS, ADVANCED_SIGNATURES),
+    "advanced-v2": (ADVANCED_V2_COUNTS, ADVANCED_V2_SIGNATURES),
+}
+V2_DATASETS = {
+    "advanced-v2-structured-output": ("structured", "struct"),
+    "advanced-v2-qa-abstention": ("qa", "qa"),
+    "advanced-v2-mathematical-reasoning": ("math", "math"),
+    "advanced-v2-intent-classification": ("intent", "intent"),
+    "advanced-v2-oos-calibration": ("oos", "oos"),
+    "advanced-v2-coding": ("coding", "code"),
+}
+
 
 def wilson(success: int, n: int) -> list[float] | None:
     if n <= 0:
@@ -43,11 +66,12 @@ def wilson(success: int, n: int) -> list[float] | None:
 
 def select_scope(current: list[dict], scope: str) -> tuple[dict, list[dict], list[dict]]:
     """One exact lineage per capability. Never substitute another profile or version."""
-    if scope not in {"core", "advanced"}:
+    if scope not in SCOPES:
         raise ValueError(f"Unknown comparison scope: {scope}")
-    counts = CORE_COUNTS if scope == "core" else ADVANCED_COUNTS
-    candidates = [row for row in current if row["capability_id"] in counts]
-    canonical = dict(CORE_SIGNATURES if scope == "core" else ADVANCED_SIGNATURES)
+    counts = SCOPES[scope][0]
+    candidates = [row for row in current if row["capability_id"] in counts
+                  and (scope != "advanced-v2" or row["profile"] == scope)]
+    canonical = dict(SCOPES[scope][1])
 
     grouped: dict[str, list[dict]] = defaultdict(list)
     for row in candidates:
@@ -84,7 +108,7 @@ def select_scope(current: list[dict], scope: str) -> tuple[dict, list[dict], lis
 
 
 def build_comparison_scope(connection: Any, current: list[dict], scope: str) -> dict:
-    counts = CORE_COUNTS if scope == "core" else ADVANCED_COUNTS
+    counts = SCOPES[scope][0]
     canonical, aligned, coverage = select_scope(current, scope)
     cases, metrics = _load_case_evidence(connection, aligned)
     by_cell: dict[tuple, list[dict]] = defaultdict(list)
@@ -107,6 +131,14 @@ def build_comparison_scope(connection: Any, current: list[dict], scope: str) -> 
             info["issues"].append({"capability_id": cap, "reason": "incomplete_or_duplicate_evidence",
                                    "observed": len(identities), "expected": counts[cap]})
             continue
+        if scope == "advanced-v2":
+            dataset, prefix = V2_DATASETS[cap]
+            expected_ids = {(f"advanced-v2-{dataset}", f"adv2-{prefix}-{i:02d}") for i in range(1, 17)}
+            if identities != expected_ids or any(c.get("error_kind") not in (None, "", "invalid_response") for c in evidence):
+                info = index[row["model_signature"]]
+                info["eligible"] = False
+                info["issues"].append({"capability_id": cap, "reason": "unverified_v2_evidence"})
+                continue
         if row.get("source_model_signature") and (
             identities != row["expected_sample_ids"] or any(
                 case.get("error_kind") not in (None, "", "invalid_response")
@@ -146,6 +178,7 @@ def build_comparison_scope(connection: Any, current: list[dict], scope: str) -> 
         diagnostic_cells.append({
             "model_signature": row["model_signature"], "capability_id": cap,
             "benchmark_signature": row["benchmark_signature"], "metric": metric,
+            **({"run_id": row["run_id"]} if scope == "advanced-v2" else {}),
             **({"source_benchmark_signature": row["source_benchmark_signature"]}
                if row.get("source_benchmark_signature") else {}),
             "cases": diagnostic_cases, "summary": summarize_cases(list(diagnostic_cases.values())),

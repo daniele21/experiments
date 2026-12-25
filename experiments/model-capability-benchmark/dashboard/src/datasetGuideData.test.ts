@@ -11,9 +11,9 @@ import {
 
 describe('Dataset guide and historical continuity', () => {
   it('has an unambiguous record for each registered benchmark dataset', () => {
-    assert.equal(datasetGuides.length, 14);
+    assert.equal(datasetGuides.length, 20);
     assert.equal(new Set(datasetGuides.map(guide => guide.id)).size, datasetGuides.length);
-    assert.equal(activeDatasetGuides.length, 10);
+    assert.equal(activeDatasetGuides.length, 16);
     assert.equal(historicalDatasetGuides.length, 4);
     for (const guide of datasetGuides) {
       assert.ok(guide.purpose && guide.measures && guide.metric && guide.example.input && guide.example.output);

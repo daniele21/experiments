@@ -1,0 +1,279 @@
+"""Offline v2 contract and lineage tests; never call a real model or paid judge."""
+
+import json
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+from benchmark_core import InferenceResult, TaskExecutionContext
+
+from model_capability_bench.analytics.comparison_scope import ADVANCED_V2_SIGNATURES
+from model_capability_bench.coding import evaluate, sandbox
+from model_capability_bench.observability import benchmark_signature
+from model_capability_bench.runner.capability_data import load_capability_datasets
+from model_capability_bench.runner.planning import plan_benchmark
+from model_capability_bench.suite import load_capability_suite
+
+ROOT = Path(__file__).resolve().parents[1]
+CODING = json.loads((ROOT / "data/advanced-v2-coding.json").read_text())["cases"]
+
+
+def load(suite, cap, profile, tmp_path):
+    return load_capability_datasets(
+        suite=suite,
+        capability=cap,
+        profile=suite.profiles[profile],
+        profile_id=profile,
+        cache_dir=tmp_path,
+        seed=42,
+        cache={},
+    )
+
+
+def oracle(task_id, expected):
+    if task_id == "grounded-qa":
+        return {
+            "answer": expected["answer"],
+            "abstain": not expected["answerable"],
+            "evidence_ids": expected["evidence_ids"],
+        }
+    if task_id == "calibrated-intent-classification":
+        return {"label": expected, "confidence": 1.0}
+    if task_id == "intent-classification":
+        return {"label": expected}
+    if task_id == "mathematical-reasoning":
+        return {"answer": expected}
+    if task_id == "coding":
+        return {"code": expected["reference"]}
+    return expected
+
+
+def inference(output):
+    return InferenceResult(
+        provider_id="test",
+        model_id="oracle",
+        raw_output=output,
+        normalized_output=output,
+        latency_ms=1,
+    )
+
+
+def test_v2_contracts_and_lineage(tmp_path):
+    suite = load_capability_suite(ROOT, suite_name="advanced-v2")
+    assert suite.suite.version == "2"
+    assert plan_benchmark(suite, profile_id="advanced-v2")["planned_cases_per_model"] == 96
+    assert plan_benchmark(suite, profile_id="quick")["planned_cases_per_model"] == 48
+    for cap in suite.resolved_capabilities:
+        task = suite.tasks.get(cap.spec.task_id)
+        full = load(suite, cap, "advanced-v2", tmp_path)
+        quick = load(suite, cap, "quick", tmp_path)
+        signatures = []
+        for profile, datasets in [("advanced-v2", full), ("quick", quick)]:
+            signatures.append(
+                benchmark_signature(
+                    suite_id=suite.suite.suite_id,
+                    suite_version=suite.suite.version,
+                    capability=cap,
+                    task=task,
+                    loaded_datasets=datasets,
+                    profile_id=profile,
+                    generation=suite.suite.generation,
+                    seed=42,
+                )
+            )
+        assert signatures[0] == ADVANCED_V2_SIGNATURES[cap.spec.capability_id]
+        assert signatures[0] != signatures[1]
+        for did, result in full.items():
+            samples = result.samples
+            assert len(samples) == 16 and len({s.sample_id for s in samples}) == 16
+            assert list(quick[did].samples) == list(samples[:8])
+            assert all(s.metadata["quick"] == (i < 8) for i, s in enumerate(samples))
+            if cap.spec.task_id == "calibrated-intent-classification":
+                assert sum(s.expected == "other" for s in samples) == 8
+                assert len({s.metadata["pair_id"] for s in samples[:8]}) == 4
+            if cap.spec.task_id == "intent-classification":
+                assert len({s.expected for s in samples[:8]}) == 8
+            for sample in samples:
+                ctx = TaskExecutionContext(
+                    run_id="oracle",
+                    dataset_id=did,
+                    profile="advanced-v2",
+                    generation=suite.suite.generation,
+                )
+                request = task.build_request(sample, ctx)
+                if cap.spec.task_id == "coding":
+                    assert "reference" not in request.input and "tests" not in request.input
+                    continue
+                output = oracle(cap.spec.task_id, sample.expected)
+                result = task.evaluate(sample, inference(output), ctx)
+                primary = next(m.name for m in cap.spec.metrics if m.primary)
+                assert result.valid, sample.sample_id
+                assert next(m.value for m in result.metrics if m.name == primary) == 1, (
+                    sample.sample_id
+                )
+                if cap.spec.task_id == "grounded-qa":
+                    for evidence in sample.expected["acceptable_evidence_sets"]:
+                        result = task.evaluate(
+                            sample, inference({**output, "evidence_ids": evidence}), ctx
+                        )
+                        assert next(m.value for m in result.metrics if m.name == primary) == 1
+                    result = task.evaluate(
+                        sample, inference({**output, "evidence_ids": ["unknown"]}), ctx
+                    )
+                    assert next(m.value for m in result.metrics if m.name == primary) == 0
+                if cap.spec.task_id == "calibrated-intent-classification":
+                    result = task.evaluate(
+                        sample, inference({"label": "invented", "confidence": 1}), ctx
+                    )
+                    assert not result.valid
+                    assert next(m.value for m in result.metrics if m.name == primary) == 0
+
+
+def trusted_worker(payload, **kwargs):
+    # Only checked-in, authored reference solutions; never execute model output on host.
+    assert payload["code"] in {c["expected"]["reference"] for c in CODING}
+    return json.loads(
+        subprocess.check_output(
+            [sys.executable, "-I", "-B", str(sandbox.WORKER)],
+            input=json.dumps(payload).encode(),
+            timeout=20,
+        )
+    )
+
+
+def test_all_reference_solutions_and_scoring(monkeypatch):
+    monkeypatch.setattr(evaluate, "execute", trusted_worker)
+    assert sum(len(c["expected"]["tests"]) for c in CODING) == 212
+    for case in CODING:
+        e = case["expected"]
+        result = evaluate.evaluate_functional(e["reference"], e, image="unused", timeout=45)
+        assert result["pass_at_1"] == 1, (case["sample_id"], result)
+        assert result["passed_tests"] == result["total_tests"] == len(e["tests"])
+
+
+def test_coding_partial_mutation_timeout_and_infrastructure(monkeypatch):
+    e = {
+        "mode": "function",
+        "entry_point": "solve",
+        "preserve_args": True,
+        "tests": [{"args": [[1]], "expected": 1}, {"args": [[2]], "expected": 2}],
+    }
+
+    def fake(payload, **kwargs):
+        assert "tests" not in payload and "reference" not in payload
+        return {
+            "status": "ok",
+            "results": [{"value": 1, "mutated": False}, {"value": 2, "mutated": True}],
+        }
+
+    monkeypatch.setattr(evaluate, "execute", fake)
+    result = evaluate.evaluate_functional(
+        "def solve(xs): return xs[0]", e, image="unused", timeout=45
+    )
+    assert result["pass_at_1"] == 0 and result["test_pass_rate"] == 0.5
+    assert not evaluate.equal(True, 1)
+    monkeypatch.setattr(evaluate, "execute", lambda *a, **k: {"status": "timeout"})
+    assert evaluate.evaluate_functional("x", e, image="unused", timeout=45)["timeout"] == 1
+
+    def unavailable(*a, **k):
+        raise sandbox.SandboxUnavailable("offline")
+
+    monkeypatch.setattr(evaluate, "execute", unavailable)
+    with pytest.raises(sandbox.SandboxUnavailable):
+        evaluate.evaluate_functional("x", e, image="unused", timeout=45)
+
+
+@pytest.mark.skipif(
+    os.environ.get("MCB_RUN_DOCKER_TESTS") != "1", reason="requires pinned Docker image"
+)
+def test_docker_reference_solutions():
+    suite = load_capability_suite(ROOT, suite_name="advanced-v2")
+    image = suite.tasks.get("coding").spec.options["sandbox_image"]
+    sandbox.preflight(image)
+    for case in CODING:
+        e = case["expected"]
+        assert (
+            evaluate.evaluate_functional(e["reference"], e, image=image, timeout=45)["pass_at_1"]
+            == 1
+        )
+
+
+def test_full_and_quick_projection(tmp_path, monkeypatch):
+    from model_capability_bench.analytics.dashboard_export import export_dashboard_data
+    from model_capability_bench.analytics.projector import project_results
+    from model_capability_bench.runner import CapabilityRunner, EvidenceStore, RunnerConfig
+    from model_capability_bench.runner.manifest import write_run_artifacts
+
+    suite = load_capability_suite(ROOT, suite_name="advanced-v2")
+    outputs = {}
+    for cap in suite.resolved_capabilities:
+        for data in load(suite, cap, "advanced-v2", tmp_path).values():
+            outputs.update(
+                {s.sample_id: oracle(cap.spec.task_id, s.expected) for s in data.samples}
+            )
+
+    class Oracle:
+        provider_id = "fixture"
+
+        def generate(self, request):
+            return inference(outputs[request.request_id.rsplit(":", 1)[1]])
+
+    class Runtime:
+        def configure_reasoning(self, controls):
+            pass
+
+        def prepare(self, model):
+            return Oracle()
+
+        def release(self, model):
+            pass
+
+    monkeypatch.setattr(sandbox, "preflight", lambda image: {"image": image})
+    monkeypatch.setattr(evaluate, "execute", trusted_worker)
+
+    def run(profile):
+        run_dir = tmp_path / "runs" / f"fixture-{profile}"
+        config = RunnerConfig(
+            run_group="fixture",
+            profile=profile,
+            run_id=run_dir.name,
+            model_keys=("qwen3.5-2b-q4km",),
+            seed=42,
+        )
+        runner = CapabilityRunner(
+            suite=suite,
+            runtime_resolver=lambda model: Runtime(),
+            evidence_store=EvidenceStore(run_dir),
+            cache_dir=tmp_path,
+            environ={"KORGIS_BASE_URL": "http://fake.local/v1"},
+        )
+        summary = runner.run(config)
+        assert (
+            summary.planned_cases
+            == summary.completed_cases
+            == (96 if profile == "advanced-v2" else 48)
+        )
+        write_run_artifacts(suite=suite, config=config, summary=summary, output_dir=run_dir)
+        manifest = json.loads((run_dir / "run_manifest.json").read_text())
+        assert "suite-advanced-v2.yaml" in manifest["config_checksums"]
+        projection = project_results(results_root=tmp_path)
+        exported = export_dashboard_data(
+            database_path=Path(projection.database_path), output_dir=tmp_path / "dashboard"
+        )
+        return json.loads(Path(exported["bundle"]).read_text())
+
+    full = run("advanced-v2")
+    scopes = full["overview"]["comparison_scopes"]
+    assert scopes["advanced-v2"]["coverage"][0]["eligible"]
+    assert scopes["advanced-v2"]["decision"]["model_summaries"][0]["overall_quality_score"] == 100
+    assert len(scopes["advanced-v2"]["binary_evidence"]) == 6
+    assert scopes["advanced-v2"]["diagnostics"]["models"][0]["n"] == 96
+    # Deliberately run Quick last with wrong outputs: must not supersede any full cell or evidence.
+    for sample_id, value in list(outputs.items()):
+        if sample_id.startswith("adv2-math-"):
+            outputs[sample_id] = {"answer": "wrong"}
+    after = run("quick")
+    assert after["overview"]["comparison_scopes"] == scopes
+    assert len(after["runs"]) == 2

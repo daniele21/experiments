@@ -114,6 +114,9 @@ class CapabilityRunner:
         selected_models = self.suite.models.select(
             model_keys=config.model_keys,
         )
+        v2 = self.suite.suite.suite_id == "capability-advanced" and self.suite.suite.version == "2"
+        if v2 and any(model.runtime.deployment != "local" for model in selected_models):
+            raise ValueError("Advanced v2 is local-only; select explicit local model aliases")
         preflight_models(
             self.suite.models,
             selected_models,
@@ -138,6 +141,9 @@ class CapabilityRunner:
             for capability in self.suite.resolved_capabilities
             if capability.spec.capability_id in capability_ids
         }
+        if v2 and "advanced-v2-coding" in capability_ids:
+            from model_capability_bench.coding.sandbox import preflight
+            preflight(self.suite.tasks.get("coding").spec.options["sandbox_image"])
         arms_by_model: dict[str, list[Any]] = {}
         for arm in matrix:
             arms_by_model.setdefault(arm.model_key, []).append(arm)

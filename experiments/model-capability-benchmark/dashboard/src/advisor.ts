@@ -3,7 +3,7 @@ import { capSummary, finite, measures } from './insights.ts';
 import { overallPaired, type OverallPaired } from './insightStats.ts';
 
 /** Strip the suite prefix so presets apply to Core and Advanced alike. */
-export const baseCap = (cap: string) => cap.replace(/^advanced-/, '');
+export const baseCap = (cap: string) => cap.replace(/^advanced-(?:v2-)?/, '');
 
 /** Unlisted capabilities count as 'Normal' (equal weights = official score). */
 export const DEFAULT_WEIGHT = 2;
