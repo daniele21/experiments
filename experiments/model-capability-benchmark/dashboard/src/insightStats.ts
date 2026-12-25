@@ -113,3 +113,45 @@ export function inTopGroup(cmp: LeaderComparison | null, signature: string): boo
 }
 
 export const signed = (n: number, digits = 1) => (n > 0 ? '+' : n < 0 ? '−' : '') + Math.abs(n).toFixed(digits);
+
+export interface ScoreInterval {
+  /** Observed score (0–100), exactly the published one. */
+  score: number;
+  low: number;
+  high: number;
+  /** Half-width in points before clamping to [0, 100]. */
+  half: number;
+  n: number;
+}
+
+/**
+ * 95% interval for a published score, reflecting only which cases were sampled.
+ *
+ * Each capability contributes an Agresti–Coull-adjusted variance p̃(1−p̃)/(n+4), with
+ * p̃ = (s·n + 2)/(n + 4); the overall score is the equal-weight mean of capability
+ * scores, so its variance is the mean of those variances divided by the number of
+ * capabilities. For a binary metric this matches a stratified Wilson/Agresti–Coull
+ * interval; for bounded non-binary metrics s(1−s) is an upper bound on the variance,
+ * so the interval is conservative. The adjustment keeps 0% and 100% scores from
+ * collapsing to a zero-width interval. Run-to-run sampling variance is not included.
+ */
+export function scoreInterval(scope: ComparisonScope, signature: string, cap = 'all'): ScoreInterval | null {
+  const model = scope.decision.model_summaries.find((m) => m.model_signature === signature);
+  const caps = cap === 'all' ? Object.keys(scope.expected_cases) : [cap];
+  if (!model || !caps.length) return null;
+  let variance = 0, n = 0;
+  for (const c of caps) {
+    const s = scope.decision.capability_summaries.find((x) => x.model_signature === signature && x.capability_id === c);
+    const score = s?.normalized_quality_score, count = s?.observed_case_count ?? 0;
+    if (typeof score !== 'number' || !Number.isFinite(score) || count <= 0) return null;
+    const p = Math.min(1, Math.max(0, score / 100));
+    const adjusted = (p * count + 2) / (count + 4);
+    variance += adjusted * (1 - adjusted) / (count + 4);
+    n += count;
+  }
+  variance /= caps.length * caps.length;
+  const score = cap === 'all' ? model.overall_quality_score : scope.decision.capability_summaries.find((x) => x.model_signature === signature && x.capability_id === cap)?.normalized_quality_score;
+  if (typeof score !== 'number' || !Number.isFinite(score)) return null;
+  const half = 1.96 * Math.sqrt(variance) * 100;
+  return { score, low: Math.max(0, score - half), high: Math.min(100, score + half), half, n };
+}

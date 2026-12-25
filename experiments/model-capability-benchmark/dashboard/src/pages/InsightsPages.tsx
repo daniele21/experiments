@@ -11,7 +11,7 @@ import { familyPresentation, configurationPresentation, configurationShortLabel,
 import { paired, reasoningAudit } from '../comparisonScopes';
 import type { ComparisonScope, DecisionModelSummary, DiagnosticCase } from '../types';
 import { AXES, CATEGORIES, SLA_SECONDS, capSummary, diagnosticCells, diagnosticSummary, finite, format, frontier, hardware, health, measures, modelPair, percent, type Axis, type Point } from '../insights';
-import { compareWithLeader, inTopGroup, overallPaired, signed, type LeaderComparison } from '../insightStats';
+import { compareWithLeader, inTopGroup, overallPaired, scoreInterval, signed, type LeaderComparison, type ScoreInterval } from '../insightStats';
 import { capabilityLabel } from '../utils';
 import { ModelName } from '../components/ModelInfo';
 import './deepdive.css';
@@ -69,6 +69,15 @@ function TieBadge({cmp,m}:{cmp:LeaderComparison|null;m:DecisionModelSummary}){
     :<span className="ins-tag tie" title={`Not significantly different from #1 · 95% CI ${signed(p.low)} to ${signed(p.high)} pp`}>Tied with #1</span>;
 }
 
+type Intervals=Map<string,ScoreInterval|null>;
+function useIntervals(scope:ComparisonScope,models:DecisionModelSummary[],cap='all'):Intervals{
+  return useMemo(()=>new Map(models.map(m=>[m.model_signature,scoreInterval(scope,m.model_signature,cap)])),[scope,models,cap]);
+}
+const ciText=(ci:ScoreInterval|null|undefined)=>ci?`95% CI ${format(ci.low,1)}–${format(ci.high,1)} (±${format(ci.half,1)} pts, n=${ci.n})`:'';
+function CiNote({ci}:{ci:ScoreInterval|null|undefined}){
+  return ci?<small className="ins-ci" title={ciText(ci)+' · reflects which cases were sampled, not run-to-run variance'}>±{format(ci.half,1)}</small>:null;
+}
+
 /* ───────────────────────────── Key insights ───────────────────────────── */
 
 interface Insight{id:string;icon:ReactNode;kicker:string;title:string;value:string;detail:string;model?:DecisionModelSummary;axis?:Axis}
@@ -122,7 +131,7 @@ function InsightCards({cards,watch,scope,onPick,active}:{cards:Insight[];watch:D
 
 /* ───────────────────────────── Pareto plot ───────────────────────────── */
 
-function ParetoPlot({points,axis,selected,onSelect,log,svgRef,top,cmp}:{points:Point[];axis:Axis;selected:string|null;onSelect:(s:string)=>void;log:boolean;svgRef:React.RefObject<SVGSVGElement|null>;top:Set<string>;cmp:LeaderComparison|null}){
+function ParetoPlot({points,axis,selected,onSelect,log,svgRef,top,cmp,cis}:{points:Point[];axis:Axis;selected:string|null;onSelect:(s:string)=>void;log:boolean;svgRef:React.RefObject<SVGSVGElement|null>;top:Set<string>;cmp:LeaderComparison|null;cis:Intervals|null}){
   const [hover,setHover]=useState<string|null>(null);
   if(!points.length)return <Empty>No models with measured quality and {AXES[axis].label.toLowerCase()} match the filters.</Empty>;
   const w=900,h=388,left=58,right=865,top0=27,bottom=338;
@@ -130,7 +139,7 @@ function ParetoPlot({points,axis,selected,onSelect,log,svgRef,top,cmp}:{points:P
   const transform=(x:number)=>log?Math.log10(Math.max(x,minPositive/10)):x;
   const xs=points.map(p=>transform(p.x));
   const minX=log?Math.floor(Math.min(...xs)):0,maxX0=log?Math.ceil(Math.max(...xs)):Math.max(...xs)*1.07,maxX=maxX0>minX?maxX0:minX+1;
-  const low=Math.max(0,Math.floor(Math.min(...points.map(p=>p.quality))/10)*10-5),high=100;
+  const low=Math.max(0,Math.floor(Math.min(...points.map(p=>Math.min(p.quality,cis?.get(p.model.model_signature)?.low??p.quality)))/10)*10-5),high=100;
   const px=(v:number)=>left+(transform(v)-minX)/(maxX-minX)*(right-left);
   const py=(v:number)=>bottom-(v-low)/(high-low)*(bottom-top0);
   const front=points.filter(p=>p.isFrontier).sort((a,b)=>a.x-b.x||a.quality-b.quality);
@@ -155,6 +164,7 @@ function ParetoPlot({points,axis,selected,onSelect,log,svgRef,top,cmp}:{points:P
       {points.map(p=>{const id=p.model.model_signature,isTop=top.has(id),focus=id===selected||id===hover;return <g key={id} className="ins-point" role="button" tabIndex={0} aria-label={label(p.model)+' '+format(p.quality)+' quality, '+format(p.x)+' '+AXES[axis].unit}
         onFocus={()=>setHover(id)} onBlur={()=>setHover(null)}
         onKeyDown={e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();onSelect(id);}}}>
+        {(()=>{const ci=cis?.get(id);if(!ci)return null;const x=px(p.x),o=p.isFrontier||isTop||focus?.75:.35;return <g className="ins-whisker" stroke={color(p.model)} strokeWidth={focus?2:1.4} opacity={o} pointerEvents="none"><line x1={x} x2={x} y1={py(ci.high)} y2={py(ci.low)}/><line x1={x-4} x2={x+4} y1={py(ci.high)} y2={py(ci.high)}/><line x1={x-4} x2={x+4} y1={py(ci.low)} y2={py(ci.low)}/></g>;})()}
         {isTop&&<circle cx={px(p.x)} cy={py(p.quality)} r={11} fill="none" stroke="#d7a24a" strokeWidth="1.6"/>}
         {focus&&<circle cx={px(p.x)} cy={py(p.quality)} r={14} fill="none" stroke={color(p.model)} strokeWidth="2" opacity=".65"/>}
         <circle cx={px(p.x)} cy={py(p.quality)} r={p.isFrontier?7:5.5} fill={color(p.model)} stroke="#fff" strokeWidth="1.5" opacity={p.isFrontier||isTop||focus?1:.5}/>
@@ -164,6 +174,7 @@ function ParetoPlot({points,axis,selected,onSelect,log,svgRef,top,cmp}:{points:P
     {hovered&&<div className={'ins-tooltip'+(py(hovered.quality)<h*0.4?' below':'')+(px(hovered.x)>w*0.78?' left':px(hovered.x)<w*0.22?' right':'')} style={{left:px(hovered.x)/w*100+'%',top:py(hovered.quality)/h*100+'%'}}>
       <strong><i style={{background:color(hovered.model)}}/>{label(hovered.model)}</strong>
       <span>Quality <b>{format(hovered.quality,2)}</b> · {AXES[axis].label} <b>{valueWith(hovered.x,AXES[axis].unit,axis==='cost'?2:1)}</b></span>
+      {cis?.get(hovered.model.model_signature)&&<span>{ciText(cis.get(hovered.model.model_signature))}</span>}
       <span>{cmp?.leader===hovered.model.model_signature?'Highest quality':vs?`${signed(vs.delta)} pp vs #1 · ${vs.significant?'significant':'statistically tied'}`:'No paired evidence vs #1'}</span>
       <span>{hovered.isFrontier?'Non-dominated on this axis':'Dominated on this axis'} · click to select</span>
     </div>}
@@ -179,7 +190,8 @@ function Landscape({scope,archiveScope,filters,caseSlice}:{scope:ComparisonScope
   const models=useModels(scope);
   const cmp=useLeader(scope,models);
   const [minQuality,setMinQuality]=useState(''),[maxMemory,setMaxMemory]=useState(''),[maxLatency,setMaxLatency]=useState(''),[log,setLog]=useState(true),[selected,setSelected]=useState<string|null>(null),[search,setSearch]=useState('');
-  const [frontOnly,setFrontOnly]=useState(false),[view,setView]=useState<'tradeoffs'|'capabilities'>('tradeoffs');
+  const [frontOnly,setFrontOnly]=useState(false),[showCi,setShowCi]=useState(true),[view,setView]=useState<'tradeoffs'|'capabilities'>('tradeoffs');
+  const cis=useIntervals(scope,models);
   const [sort,setSort]=useState<{key:SortKey;dir:1|-1}>({key:'quality',dir:-1});
   const svgRef=useRef<SVGSVGElement>(null),plotRef=useRef<HTMLDivElement>(null);
   const top=useMemo(()=>new Set(models.filter(m=>inTopGroup(cmp,m.model_signature)).map(m=>m.model_signature)),[models,cmp]);
@@ -199,7 +211,7 @@ function Landscape({scope,archiveScope,filters,caseSlice}:{scope:ComparisonScope
   const rows=[...filtered].filter(m=>!frontOnly||displayed.some(p=>p.model.model_signature===m.model_signature)).sort((a,b)=>{const x=sortValue(a),y=sortValue(b);if(x==null&&y==null)return 0;if(x==null)return 1;if(y==null)return -1;return (x-y)*sort.dir;});
   const caps=Object.keys(scope.expected_cases);
   const colRange=caps.map(c=>{const vals=filtered.map(m=>capSummary(scope,m.model_signature,c)?.normalized_quality_score).filter(finite);return {min:Math.min(...vals),max:Math.max(...vals)};});
-  const exportRows=()=>download(`mcb-${scope.scope}-${axis}.csv`,csv([['suite','capabilities','difficulty','datasets','case types','quality policy','cases','model','analysis identity','source model signature','configuration id','sampling policy','requested reasoning budget','quality','axis',AXES[axis].unit,'pareto','tied with #1','recorded hardware','runtime'],...displayed.map(p=>[scope.scope,caps.join(';'),filters.difficulties.join(';'),filters.datasets.join(';'),filters.caseTypes.join(';'),caseSlice?'diagnostic case accuracy':p.model.quality_policy_id,p.model.observed_case_count,label(p.model),p.model.model_signature,p.model.source_model_signature??p.model.model_signature,p.model.configuration_id,p.model.sampling_policy??'legacy / recorded',p.model.reasoning_budget,p.quality,axis,p.x,p.isFrontier,top.has(p.model.model_signature),hardware(p.model),p.model.runtime_key])]),'text/csv');
+  const exportRows=()=>download(`mcb-${scope.scope}-${axis}.csv`,csv([['suite','capabilities','difficulty','datasets','case types','quality policy','cases','model','analysis identity','source model signature','configuration id','sampling policy','requested reasoning budget','quality','quality ci95 low','quality ci95 high','axis',AXES[axis].unit,'pareto','tied with #1','recorded hardware','runtime'],...displayed.map(p=>[scope.scope,caps.join(';'),filters.difficulties.join(';'),filters.datasets.join(';'),filters.caseTypes.join(';'),caseSlice?'diagnostic case accuracy':p.model.quality_policy_id,p.model.observed_case_count,label(p.model),p.model.model_signature,p.model.source_model_signature??p.model.model_signature,p.model.configuration_id,p.model.sampling_policy??'legacy / recorded',p.model.reasoning_budget,p.quality,caseSlice?'':cis.get(p.model.model_signature)?.low??'',caseSlice?'':cis.get(p.model.model_signature)?.high??'',axis,p.x,p.isFrontier,top.has(p.model.model_signature),hardware(p.model),p.model.runtime_key])]),'text/csv');
   const pick=(sig:string,nextAxis?:Axis)=>{setSelected(sig);if(nextAxis)setAxis(nextAxis);setFrontOnly(false);plotRef.current?.scrollIntoView({behavior:'smooth',block:'center'});};
   const th=(key:SortKey,text:string)=><th aria-sort={sort.key===key?(sort.dir<0?'descending':'ascending'):'none'}><button className="ins-sort" onClick={()=>setSort(s=>s.key===key?{key,dir:s.dir===1?-1:1}:{key,dir:key==='quality'||key==='goodput'?-1:1})}>{text}<ArrowUpDown size={11}/></button></th>;
   const metric=(key:SortKey,m:DecisionModelSummary)=>{const v=measures(scope,m,cap);return key==='goodput'?goodput(m):key==='invalid'?(finite(v.invalid)&&v.n?v.invalid/v.n:null):v[key];};
@@ -213,19 +225,20 @@ function Landscape({scope,archiveScope,filters,caseSlice}:{scope:ComparisonScope
         <div className="ins-segment" role="group" aria-label="Horizontal axis">{(Object.keys(AXES) as Axis[]).map(a=><button key={a} aria-pressed={axis===a} onClick={()=>setAxis(a)}>{a==='p50'?'Typical latency':a==='p95'?'Tail latency':a==='weights'?'Model size':a==='memory'?'Peak memory':'API cost'}</button>)}</div>
         <label className="ins-check"><input type="checkbox" checked={log} onChange={e=>setLog(e.target.checked)}/> Log scale</label>
         <label className="ins-check"><input type="checkbox" checked={frontOnly} onChange={e=>setFrontOnly(e.target.checked)}/> Frontier only</label>
+        <label className="ins-check" title="Vertical bars: 95% interval of each score from the sampled cases"><input type="checkbox" checked={showCi} onChange={e=>setShowCi(e.target.checked)}/> 95% intervals</label>
         <span className="ins-grow"/>
         <Select name="" value={deployment} onChange={setDeployment} options={['all','local','api'].map(value=>({value,label:value==='all'?'Local + API':value==='local'?'Local only':'API only'}))}/>
         {new Set(models.map(hardware)).size>1&&<Select name="" value={device} onChange={setDevice} options={[{value:'all',label:'All hardware'},...Array.from(new Set(models.map(hardware))).sort().map(value=>({value,label:value}))]}/>}
         <details className="ins-constraints"><summary><Filter size={14}/> Constraints{constraints?` (${constraints})`:''} <ChevronDown size={14}/></summary><div className="ins-constraint-body"><label>Minimum quality<input type="number" min="0" max="100" placeholder="Any" value={minQuality} onChange={e=>setMinQuality(e.target.value)}/></label><label>Max P95 (s)<input type="number" min="0" placeholder="Any" value={maxLatency} onChange={e=>setMaxLatency(e.target.value)}/></label><label>Max peak memory (GiB)<input type="number" min="0" placeholder="Any" value={maxMemory} onChange={e=>setMaxMemory(e.target.value)}/></label><button className="ins-btn" onClick={()=>{setMinQuality('');setMaxLatency('');setMaxMemory('')}}>Reset</button></div></details>
       </div>
       <div className="ins-plot-layout" ref={plotRef}>
-        <div className="ins-plot-viewport"><ParetoPlot points={displayed} axis={axis} selected={active?.model.model_signature??null} onSelect={setSelected} log={log} svgRef={svgRef} top={top} cmp={cmp}/></div>
+        <div className="ins-plot-viewport"><ParetoPlot points={displayed} axis={axis} selected={active?.model.model_signature??null} onSelect={setSelected} log={log} svgRef={svgRef} top={top} cmp={cmp} cis={showCi&&!caseSlice?cis:null}/></div>
         {active&&<aside className="ins-detail">
           <div className="ins-model-tag"><i style={{background:color(active.model)}}/>Selected</div>
           <h3><ModelName m={active.model}/></h3>
           <p>{hardware(active.model)} · {active.model.runtime_key}</p>
           <dl>
-            <div><dt>Quality</dt><dd>{format(active.quality,2)} <TieBadge cmp={cmp} m={active.model}/></dd></div>
+            <div><dt>Quality</dt><dd>{format(active.quality,2)} <TieBadge cmp={cmp} m={active.model}/>{!caseSlice&&cis.get(active.model.model_signature)&&<small className="ins-ci-range">{(()=>{const ci=cis.get(active.model.model_signature)!;return `95% CI ${format(ci.low,1)}–${format(ci.high,1)}`;})()}</small>}</dd></div>
             <div><dt>{AXES[axis].label}</dt><dd>{valueWith(active.x,AXES[axis].unit,axis==='cost'?2:1)}</dd></div>
             <div><dt>Frontier</dt><dd>{active.isFrontier?<span className="ins-positive"><CheckCircle2 size={14}/> Non-dominated</span>:better?<>Dominated by {shortLabel(better.model)}</>:'Dominated'}</dd></div>
             {(()=>{const v=measures(scope,active.model,cap);return <><div><dt>Peak memory</dt><dd>{valueWith(v.memory,'GiB')}</dd></div><div><dt>Failed / invalid</dt><dd>{finite(v.invalid)?`${v.invalid} / ${v.n}`:'—'}</dd></div></>;})()}
@@ -238,21 +251,21 @@ function Landscape({scope,archiveScope,filters,caseSlice}:{scope:ComparisonScope
         </aside>}
       </div>
       <div className="ins-legend">{Array.from(new Set(displayed.map(p=>p.model.family??'unknown'))).map(f=><span key={f}><i style={{background:familyPresentation(f,f).color}}/>{familyPresentation(f,f).name}</span>)}<span><i className="ins-dash"/> Efficient frontier</span><span><i className="ins-ring"/> Tied with #1</span></div>
-      <details className="ins-method"><summary>How to read this chart</summary><p>Each dot is one configuration. A configuration is on the efficient frontier when no other is at least as good on both quality and the selected axis. "Tied with #1" means the paired 95% bootstrap interval of the quality difference against the leader includes zero, computed on the same cases (stratified by capability, equal capability weights). Hardware is the recorded execution environment, not a normalisation. Peak memory is process RSS, not total unified memory. API cost requires complete pricing.</p></details>
+      <details className="ins-method"><summary>How to read this chart</summary><p>Each dot is one configuration. A configuration is on the efficient frontier when no other is at least as good on both quality and the selected axis. "Tied with #1" means the paired 95% bootstrap interval of the quality difference against the leader includes zero, computed on the same cases (stratified by capability, equal capability weights). Vertical bars are 95% intervals of each score given the sampled cases (Agresti–Coull, stratified by capability with equal weights): they shrink with more cases, and they do not include run-to-run variance from sampling the model. Overlapping bars do not by themselves mean a tie, because configurations answer the same cases; the gold ring uses the paired test. Hardware is the recorded execution environment, not a normalisation. Peak memory is process RSS, not total unified memory. API cost requires complete pricing.</p></details>
     </Panel>
     {!caseSlice&&<InsightCards cards={insights.cards} watch={insights.watch} scope={scope} active={selected} onPick={i=>i.model&&pick(i.model.model_signature,i.axis)}/>}
     <Panel title="All comparable configurations" description={`${plural(filtered.length,'configuration')}${search?' matching “'+search+'”':''} · click a row to highlight it on the chart · best value per column is highlighted`} actions={<div className="ins-actions"><div className="ins-segment" role="group" aria-label="Table view"><button aria-pressed={view==='tradeoffs'} onClick={()=>setView('tradeoffs')}>Trade-offs</button><button aria-pressed={view==='capabilities'} onClick={()=>setView('capabilities')}>By capability</button></div><label className="ins-search"><Search size={15}/><input aria-label="Filter models" placeholder="Search models" value={search} onChange={e=>setSearch(e.target.value)}/></label></div>}>
       {view==='tradeoffs'?<div className="ins-table-scroll"><table className="ins-table ins-clickable"><thead><tr><th>Configuration</th>{th('quality','Quality')}{th('p50','P50')}{th('p95','P95')}{th('weights','Size')}{th('memory','Peak mem.')}{th('goodput','Correct / h')}{th('invalid','Failed')}<th>Frontier</th></tr></thead><tbody>{rows.map(m=>{const v=measures(scope,m,cap);const p=points.find(p=>p.model.model_signature===m.model_signature);return <tr key={m.model_signature} className={p&&p===active?'selected':''} onClick={()=>pick(m.model_signature)}>
         <td><ModelName m={m}/><small>{hardware(m)} · {m.runtime_key}</small></td>
-        {cell('quality',m,<div className="ins-qcell"><div className="ins-qbar"><i style={{width:(v.quality??0)+'%',background:color(m)}}/></div><b>{format(v.quality,1)}</b><TieBadge cmp={cmp} m={m}/></div>)}
+        {cell('quality',m,<div className="ins-qcell"><div className="ins-qbar"><i style={{width:(v.quality??0)+'%',background:color(m)}}/>{!caseSlice&&(()=>{const ci=cis.get(m.model_signature);return ci?<em className="ins-qci" style={{left:ci.low+'%',width:(ci.high-ci.low)+'%'}}/>:null;})()}</div><b>{format(v.quality,1)}</b>{!caseSlice&&<CiNote ci={cis.get(m.model_signature)}/>}<TieBadge cmp={cmp} m={m}/></div>)}
         {cell('p50',m,valueWith(v.p50,'s'))}{cell('p95',m,valueWith(v.p95,'s'))}{cell('weights',m,valueWith(v.weights,'GiB'))}{cell('memory',m,valueWith(v.memory,'GiB'))}
         {cell('goodput',m,format(goodput(m),0))}{cell('invalid',m,finite(v.invalid)?<span className={v.n&&v.invalid/v.n>0.02?'ins-warn':''}>{v.invalid}</span>:'—')}
         <td>{p?.isFrontier?<span className="ins-positive"><CheckCircle2 size={14}/></span>:'—'}</td></tr>;})}</tbody></table></div>
       :<div className="ins-table-scroll"><table className="ins-table ins-heat ins-clickable"><thead><tr><th>Configuration</th><th>Overall</th>{caps.map(c=><th key={c}>{capLabel(c)}<small>{scope.expected_cases[c]} cases</small></th>)}</tr></thead><tbody>{[...filtered].map(m=><tr key={m.model_signature} className={m.model_signature===active?.model.model_signature?'selected':''} onClick={()=>pick(m.model_signature)}>
         <td><ModelName m={m}/></td>
         <td><b>{format(measures(scope,m,cap).quality,1)}</b></td>
-        {caps.map((c,i)=>{const v=capSummary(scope,m.model_signature,c)?.normalized_quality_score;const {min,max}=colRange[i];const t=finite(v)&&max>min?(v-min)/(max-min):finite(v)?1:0;return <td key={c} className={finite(v)&&v===max?'ins-best':''} style={{background:finite(v)?`rgba(35,117,103,${(0.04+t*0.46).toFixed(3)})`:undefined,color:t>0.75?'#0c3a31':undefined}}>{format(v,1)}</td>;})}
-      </tr>)}</tbody></table><p className="ins-footnote">Colour shows each cell relative to the other configurations in the same column (darker = better). Scores are normalised 0–100 primary metrics.</p></div>}
+        {caps.map((c,i)=>{const v=capSummary(scope,m.model_signature,c)?.normalized_quality_score;const {min,max}=colRange[i];const t=finite(v)&&max>min?(v-min)/(max-min):finite(v)?1:0;const ci=caseSlice?null:scoreInterval(scope,m.model_signature,c);return <td key={c} title={ci?ciText(ci):undefined} className={(finite(v)&&v===max?'ins-best':'')+(ci&&ci.half>=20?' ins-wide':'')} style={{background:finite(v)?`rgba(35,117,103,${(0.04+t*0.46).toFixed(3)})`:undefined,color:t>0.75?'#0c3a31':undefined}}>{format(v,1)}</td>;})}
+      </tr>)}</tbody></table><p className="ins-footnote">Colour shows each cell relative to the other configurations in the same column (darker = better). Scores are normalised 0–100 primary metrics. Hover a cell for its 95% interval; italic cells have an interval wider than ±20 points, so differences there are rarely meaningful.</p></div>}
       {!rows.length&&<Empty>No configuration matches the current filters.</Empty>}
     </Panel>
     <EvidenceArchive scope={archiveScope}/><AppLink href="/benchmarks">View coverage audit →</AppLink>

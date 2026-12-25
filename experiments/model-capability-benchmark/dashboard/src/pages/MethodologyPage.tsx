@@ -62,7 +62,7 @@ function ScopeEvidence({scope}:{scope:ComparisonScope}){
     </section>}
     <section className="analysis-card cohort-card">
       <h2>Paired evidence and difficulty</h2>
-      <p>Same sample IDs only. 95% Wilson intervals describe binary case scores; paired bootstrap (2,000 resamples) and exact McNemar compare two models. These are exploratory intervals, not a population-wide guarantee.</p>
+      <p>Same sample IDs only. 95% Wilson intervals describe binary case scores; paired bootstrap (2,000 resamples) and exact McNemar compare two models. Score intervals on the Landscape use an Agresti–Coull variance per capability, combined with equal capability weights (conservative for non-binary metrics). These are exploratory intervals that cover case sampling only, not run-to-run variance, and are not a population-wide guarantee.</p>
       <div className="cohort-selects">
         <label>Model A <select value={a} onChange={e=>setA(e.target.value)}><option value="">Select</option>{ranked.map(m=><option key={m.model_signature} value={m.model_signature}>{configurationPresentation(m).label}</option>)}</select></label>
         <label>Model B <select value={b} onChange={e=>setB(e.target.value)}><option value="">Select</option>{ranked.map(m=><option key={m.model_signature} value={m.model_signature}>{configurationPresentation(m).label}</option>)}</select></label>
