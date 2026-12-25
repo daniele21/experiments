@@ -358,6 +358,46 @@ def add_arguments(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--expect-capabilities", help="Comma-separated future capability IDs.")
     parser.add_argument("--interval", type=float, default=3)
     parser.add_argument("--once", action="store_true", help="Print one snapshot and exit.")
+    parser.add_argument("--verbose", action="store_true",
+                        help="Follow private prompt/reasoning/answer transcript from --live-stream runs.")
+
+
+def watch_verbose(args: argparse.Namespace, root: Path, specs: dict) -> int:
+    from .live_transcript import TranscriptFollower
+
+    follower = TranscriptFollower()
+    campaign, profile = args.campaign, args.profile
+    selected: list[RunInfo] = []
+    next_scan = 0.0
+    notified = False
+    print("MCB LIVE TRANSCRIPT | prompts, reasoning, responses and evaluation", flush=True)
+    print("Local only. Ctrl+C closes the monitor; benchmark continues.\n", flush=True)
+    try:
+        while True:
+            now = time.monotonic()
+            if now >= next_scan:
+                infos = discover(args.results_root or root / "results", args.run_dir)
+                candidates = [i for i in infos if (not campaign or i.campaign == campaign)
+                              and (not profile or i.profile == profile)
+                              and (not i.capabilities or bool(set(i.capabilities) & set(specs)))]
+                latest = max(candidates, key=lambda i: i.modified, default=None)
+                if latest:
+                    campaign, profile = campaign or latest.campaign, profile or latest.profile
+                selected = [i for i in candidates if i.campaign == campaign and i.profile == profile]
+                next_scan = now + args.interval
+            available = False
+            for info in sorted(selected, key=lambda i: i.modified):
+                available = follower.poll(info.path) or available
+            if not available and not notified:
+                print("Waiting for private trace. Start a new run with --live-stream; "
+                      "existing non-streaming inference cannot be streamed retroactively.", flush=True)
+                notified = True
+            if args.once:
+                return 0
+            time.sleep(0.2)
+    except KeyboardInterrupt:
+        print("\nTranscript closed; benchmark not interrupted.")
+        return 0
 
 
 def watch(args: argparse.Namespace, root: Path) -> int:
@@ -367,6 +407,8 @@ def watch(args: argparse.Namespace, root: Path) -> int:
     advanced = suite_name != "core"
     suite = yaml.safe_load((root / (f"suite-{suite_name}.yaml" if advanced else "suite.yaml")).read_text())["suite"]
     specs = suite["capabilities"]
+    if getattr(args, "verbose", False):
+        return watch_verbose(args, root, specs)
     expected = list(specs if advanced else CORE_CAPS) if args.full_suite else []
     if args.expect_capabilities:
         expected += [c.strip() for c in args.expect_capabilities.split(",") if c.strip()]
