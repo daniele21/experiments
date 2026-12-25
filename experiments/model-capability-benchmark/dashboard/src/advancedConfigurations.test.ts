@@ -102,3 +102,17 @@ test('Muse 128 conditioning has its own comparable point, not a budget', () => {
   assert.deepEqual(filterFrontierSelection(arms,['muse-config-128']),[arms[1]]);
   assert.equal(evidenceHref(arms[1]),'/runs/muse-run-128');
 });
+
+test('Qwen 4 Low, High and XHigh publisher runs remain distinct Pareto points', () => {
+  const arms = ['low','high','xhigh'].map((mode,i)=>({...points[0],
+    model_signature:'q4-config-'+mode,source_model_signature:'q4-'+mode,
+    source_run_id:'q4-run-'+mode,model_key:'qwen4-35b-a3b-native-static2-'+mode,
+    family:'qwen4',reasoning_budget:null,latency_p50_ms:1000+1000*i,
+    quality:80+i,parameters_b:35,artifact_size_bytes:66253568128}));
+  assert.deepEqual(arms.map(p=>configurationPresentation(p).label),
+    ['Qwen 4 · Low · Model card','Qwen 4 · High · Model card','Qwen 4 · XHigh · Model card']);
+  assert.equal(new Set(arms.map(p=>configurationShortLabel(p))).size,3);
+  assert.equal(recalculateFrontier(arms).length,3);
+  assert.deepEqual(filterFrontierSelection(arms,['q4-config-xhigh']),[arms[2]]);
+  assert.equal(evidenceHref(arms[2]),'/runs/q4-run-xhigh');
+});

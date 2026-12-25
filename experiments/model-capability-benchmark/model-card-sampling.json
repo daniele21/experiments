@@ -247,6 +247,32 @@
         "min_p": 0.0,
         "presence_penalty": 1.5
       }
+    },
+    {
+      "id": "qwen4-native-thinking",
+      "model_keys": [
+        "qwen4-35b-a3b-native-static2-low",
+        "qwen4-35b-a3b-native-static2-high",
+        "qwen4-35b-a3b-native-static2-xhigh"
+      ],
+      "source": "https://huggingface.co/Qwen/Qwen4-35B-A3B",
+      "source_revision": null,
+      "retrieved_on": "2026-12-25",
+      "scope": "Thinking mode; exact frozen Native Static2 API accepts temperature, top_p, top_k, min_p and presence_penalty. Publisher repetition_penalty=1.0 is neutral and the parser exposes no repetition-penalty parameter; it is recorded separately, never sent or counted as applied. Native Low, High and XHigh are conditioning, not token caps.",
+      "settings": {
+        "temperature": 1.0,
+        "top_p": 0.95,
+        "top_k": 20,
+        "min_p": 0.0,
+        "presence_penalty": 0.0
+      },
+      "publisher_neutral_unsupported_settings": {
+        "repeat_penalty": 1.0
+      },
+      "additional_sources": [
+        "https://github.com/daniele21/korgis-native/blob/bcead18b6733f7a18f88660a659490a7e6e1738c/ds4_server.c",
+        "https://github.com/daniele21/korgis-native/blob/bcead18b6733f7a18f88660a659490a7e6e1738c/ds4.c"
+      ]
     }
   ]
 }

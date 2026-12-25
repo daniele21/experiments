@@ -40,6 +40,80 @@ done
 Review native manifest, server log and results/scratch. Stop server with Ctrl-C;
 check worker audit. Native per-request RSS is sampled from the server PID (not total unified memory). Native CPU, TTFT, GPU and SSD counters remain unavailable; do not infer them.
 
+## 1a. Advanced model-card campaign: Low, High and XHigh
+
+The [Qwen4 publisher card](https://huggingface.co/Qwen/Qwen4-35B-A3B) recommends
+temperature 1.0, top_p 0.95, top_k 20, min_p 0 and presence_penalty 0.
+The frozen Native parser does not expose repetition_penalty (publisher value
+1.0, neutral), so it is recorded but not sent. Use three distinct reviewed
+registry keys. In this exact native source, the historical Medium arm maps
+to High; keep its historical evidence, but do not rerun it as a new effort.
+XHigh remains distinct at context 8192. These are prompt conditioning levels,
+not numerical reasoning-token limits.
+
+Start the exact Static2 launcher (see native protocol above). Set KN_MODEL to
+the verified original artifact, not the smaller DwarfStar or LM Studio GGUF.
+Use a fresh output directory and keep the strict memory guard enabled.
+
+```bash
+cd "$HOME/Personal/korgis-native"
+git switch experiment/qwen4-http-capability
+git pull --ff-only
+python3 scripts/serve-qwen4-research.py --self-test
+NATIVE_RUN="$HOME/Personal/korgis-native-results/http-static2-qwen4-card-advanced-v1"
+python3 scripts/serve-qwen4-research.py --model "$KN_MODEL" --out "$NATIVE_RUN" \
+  --profile static2 --ctx 8192 --port 8081 --quiet-host --max-seconds 43200
+```
+
+Wait for KN_HTTP_READY. In another terminal, with the same fresh manifest,
+qualify all three real requests before executing any of the 300 cases per
+effort. Qualification checks exact identity, card settings, clean completion
+and valid final JSON; it does not claim token-count enforcement.
+
+```bash
+cd "$HOME/Personal/experiments/experiments/model-capability-benchmark"
+export KORGIS_NATIVE_BASE_URL=http://127.0.0.1:8081/v1
+export KORGIS_NATIVE_MANIFEST="$HOME/Personal/korgis-native-results/http-static2-qwen4-card-advanced-v1/manifest.json"
+export MCB_RESOURCE_TELEMETRY=1
+export BENCHMARK_TIMEOUT_SECONDS=1200
+export BENCHMARK_MAX_RETRIES=0
+CAMPAIGN=qwen4-native-model-card-advanced-v1
+uv run --frozen python scripts/qualify_qwen4_native_efforts.py \
+  --output "results/scratch/$CAMPAIGN/qualification.json" && \
+for mode in low high xhigh; do
+  uv run --frozen model-bench --suite advanced run \
+    --sampling-policy model-card --models "qwen4-35b-a3b-native-static2-$mode" \
+    --profile advanced --capabilities all --seed 42 \
+    --run-group "$CAMPAIGN" --run-id "$CAMPAIGN-$mode" \
+    --max-consecutive-failures 3 --progress || break
+  python3 -c 'import json,sys; from pathlib import Path; r=json.loads((Path("results/runs")/sys.argv[1]/"run_manifest.json").read_text())["run"]; assert r["planned_cases"] == r["completed_cases"] == 300 and not r["failed_cases"] and not r["model_failures"], "Incomplete arm; inspect evidence before continuing"' "$CAMPAIGN-$mode" || break
+done
+```
+
+The launcher has a 12-hour maximum lease. If the memory guard or lease stops
+it, inspect the incomplete evidence before relaunching with a fresh native
+directory and resuming explicitly with the same run ID and verified runtime.
+Do not start other inference while the launcher is active.
+
+In a third terminal:
+
+```bash
+cd "$HOME/Personal/experiments/experiments/model-capability-benchmark"
+uv run --frozen model-bench --suite advanced watch \
+  --campaign qwen4-native-model-card-advanced-v1 --profile advanced --full-suite --interval 2
+```
+
+The monitor displays the actual benchmark once the first run is announced;
+the qualification prints its own results in the launch terminal. Publish
+only after all three complete, retaining all prior historical evidence:
+
+```bash
+uv run --frozen model-bench publish \
+  --require-advanced-model-card qwen4-35b-a3b-native-static2-low \
+  --require-advanced-model-card qwen4-35b-a3b-native-static2-high \
+  --require-advanced-model-card qwen4-35b-a3b-native-static2-xhigh
+```
+
 ## 2. Korgis
 
 Stop native first. In the Korgis checkout, use the existing MCB-owned registry

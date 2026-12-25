@@ -53,6 +53,23 @@ class ModelCardSamplingTest(unittest.TestCase):
         settings, _ = cards.resolve_card_sampling(ROOT, (new,))
         self.assertEqual(settings, {"temperature": 1., "top_p": .95, "top_k": 64})
 
+    def test_qwen4_native_card_exact_supported_parameters_and_distinct_arms(self):
+        expected = {"temperature": 1., "top_p": .95, "top_k": 20,
+                    "min_p": 0., "presence_penalty": 0.}
+        keys = ["qwen4-35b-a3b-native-static2-" + mode for mode in ("low", "high", "xhigh")]
+        for key in keys:
+            settings, provenance = cards.resolve_card_sampling(ROOT, (key,))
+            self.assertEqual(settings, expected)
+            profile = provenance["model_card_profile"]
+            self.assertEqual(profile["source"], "https://huggingface.co/Qwen/Qwen4-35B-A3B")
+            self.assertEqual(profile["publisher_neutral_unsupported_settings"], {"repeat_penalty": 1.0})
+            self.assertNotIn("repeat_penalty", settings)
+            self.assertNotIn("reasoning_effort", settings)
+        self.assertEqual(cards.resolve_card_sampling(ROOT, (keys[0],)),
+                         cards.resolve_card_sampling(ROOT, (keys[2],)))
+        with self.assertRaisesRegex(ValueError, "No reviewed"):
+            cards.resolve_card_sampling(ROOT, ("qwen4-35b-a3b-native-static2-medium",))
+
     def test_loyal_publisher_settings_and_per_profile_date(self):
         for key in ("loyal-6gb", "loyal-6gb-thinking"):
             settings, provenance = cards.resolve_card_sampling(ROOT, (key,))

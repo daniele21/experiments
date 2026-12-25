@@ -43,8 +43,8 @@ uv run --frozen model-bench --suite advanced sweep \
 
 Add `--plan-only` to a sweep to see its requested settings and card
 provenance without inference. The initial coverage is 22 reviewed Korgis
-aliases (explicit Qwen modes, Muse Glimmer and LiquidAI). Qwen4 native and
-other variants require review of backend controls as well as their cards;
+aliases (explicit Qwen modes, Muse Glimmer and LiquidAI). The reviewed Native
+Qwen4 Low/High/XHigh profile is documented in [Qwen4 Native comparison](QWEN_THINKING_COMPARISON.md). Other variants require review of backend controls as well as their cards;
 task-specialized alternatives are not silently selected. Parameters such as
 the publisher's suggested large context/output length are documented by the
 source, not substituted for the benchmark's controlled local limits. This

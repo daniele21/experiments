@@ -40,8 +40,8 @@ export function modelPresentation(key: string, family?: string | null): ModelPre
     return {name:'Qwen 3.5', mode, label:'Qwen 3.5 · '+paired35[1]+'B · Q4 · '+mode.toUpperCase(),
       group:'Qwen 3.5', color:'#64748b', runtime:'Korgis', historical:false};
   }
-  const match = key.match(/^qwen4-35b-a3b-native-static2-(off|low|medium|high)$/);
-  if (match) return qwen('Qwen 4', match[1][0].toUpperCase()+match[1].slice(1), '#087f70', 'Korgis Native');
+  const match = key.match(/^qwen4-35b-a3b-native-static2-(off|low|medium|high|xhigh)$/);
+  if (match) return qwen('Qwen 4', match[1]==='xhigh'?'XHigh':match[1][0].toUpperCase()+match[1].slice(1), '#087f70', 'Korgis Native');
   if (QWEN38_KEYS.has(key)) {
     const mode = key===QWEN38_THINKING||key.endsWith('-thinking') ? 'On' : 'Off';
     const historical = !key.includes('-compare-');
