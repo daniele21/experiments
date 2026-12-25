@@ -273,6 +273,24 @@
         "https://github.com/daniele21/korgis-native/blob/bcead18b6733f7a18f88660a659490a7e6e1738c/ds4_server.c",
         "https://github.com/daniele21/korgis-native/blob/bcead18b6733f7a18f88660a659490a7e6e1738c/ds4.c"
       ]
+    },
+    {
+      "id": "gemma4-26ba4b-qat-thinking",
+      "model_keys": [
+        "gemma-4-26b-a4b-qat-q4_0-thinking"
+      ],
+      "source": "https://huggingface.co/google/gemma-4-26B-A4B-it-qat-q4_0-unquantized",
+      "source_revision": null,
+      "retrieved_on": "2026-12-25",
+      "scope": "Publisher sampling for the exact QAT derivative; thinking enabled; 64/128/256 are experimental llama-server token caps, not publisher effort levels. Unspecified sampling parameters retain runtime defaults.",
+      "settings": {
+        "temperature": 1.0,
+        "top_p": 0.95,
+        "top_k": 64
+      },
+      "additional_sources": [
+        "https://huggingface.co/lmstudio-community/gemma-4-26B-A4B-it-QAT-GGUF"
+      ]
     }
   ]
 }

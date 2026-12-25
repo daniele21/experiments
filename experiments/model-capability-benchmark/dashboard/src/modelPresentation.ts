@@ -3,6 +3,10 @@ import type { ConfigurationEvidence, FrontierPoint, SensitivityPoint } from './t
 type ModelPresentation = { name: string; mode: string | null; label: string; group: string; color: string | null; runtime: string | null; historical: boolean };
 
 const QWEN38_THINKING = 'qwen3.8-27b-ud-q4km-compare-on';
+const GEMMA_QAT = 'gemma-4-26b-a4b-qat-q4_0-thinking';
+const GEMMA_BUDGET_MODES:Record<number,string> = {64:'Low',128:'Medium',256:'High'};
+const gemmaBudgetMode = (budget:number) => GEMMA_BUDGET_MODES[budget] ? GEMMA_BUDGET_MODES[budget]+' ('+budget+')' : 'Budget '+budget;
+const gemmaBudgetLabel = (budget:number) => 'Gemma 4 MoE QAT · '+(GEMMA_BUDGET_MODES[budget] ? GEMMA_BUDGET_MODES[budget]+' ('+budget+' tokens)' : 'Budget '+budget+' tokens');
 const LOYAL_KEYS = new Set(['loyal-6gb','loyal-6gb-thinking']);
 const QWEN38_KEYS = new Set([QWEN38_THINKING, 'qwen3.8-27b-ud-q4km-compare-off', 'qwen3.8-27b-ud-q4km', 'qwen3.8-27b-ud-q4km-thinking']);
 
@@ -13,7 +17,7 @@ const qwen = (name: string, mode: string, color: string, runtime: string, histor
 
 export function familyPresentation(family:string|null|undefined,key:string):{name:string;color:string;id:string} {
   const id=family?.trim().toLowerCase()||'unknown:'+key;
-  const known:Record<string,[string,string]>={'qwen3.5':['Qwen 3.5','#64748b'],'qwen3.8':['Qwen 3.8','#4268ce'],'qwen4':['Qwen 4','#087f70'],'loyal':['Loyal 6GB','#9a6b22']};
+  const known:Record<string,[string,string]>={'qwen3.5':['Qwen 3.5','#64748b'],'qwen3.8':['Qwen 3.8','#4268ce'],'qwen4':['Qwen 4','#087f70'],'loyal':['Loyal 6GB','#9a6b22'],'gemma4':['Gemma 4','#b45309']};
   if(known[id])return {id,name:known[id][0],color:known[id][1]};
   let hash=0;for(const c of id)hash=(Math.imul(hash,31)+c.charCodeAt(0))>>>0;
   const hue=hash%360;
@@ -48,6 +52,7 @@ export function modelPresentation(key: string, family?: string | null): ModelPre
     const base = qwen('Qwen 3.8', mode, '#4268ce', 'Korgis', historical);
     return {...base,label:'Qwen 3.8 27B · Thinking '+mode.toLowerCase()+(historical?' (legacy)':'')};
   }
+  if(key===GEMMA_QAT)return {name:'Gemma 4 MoE QAT',mode:'On',label:'Gemma 4 MoE QAT · Thinking on',group:'Gemma 4',color:'#b45309',runtime:'Korgis · QAT Q4_0',historical:false};
   if(LOYAL_KEYS.has(key)){
     const mode=key==='loyal-6gb-thinking'?'On':'Off';
     return {name:'Loyal 6GB',mode,label:'Loyal 6GB · Thinking '+mode.toLowerCase(),group:'Loyal 6GB',
@@ -76,6 +81,7 @@ export function configurationPresentation(model: ConfigurationLabelInput): Model
   if(model.source_model_signature&&model.sampling_policy==='model-card'){
     const budget=model.reasoning_budget;
     if(typeof budget==='number'&&Number.isSafeInteger(budget)&&budget>0){
+      if(model.model_key===GEMMA_QAT)return {...base,mode:gemmaBudgetMode(budget),label:gemmaBudgetLabel(budget)};
       const label=model.model_key===QWEN38_THINKING?budgetLabel(budget):base.label+' · Budget '+budget+' tokens';
       return {...base,mode:'Budget '+budget,label};
     }
@@ -88,6 +94,7 @@ export function configurationPresentation(model: ConfigurationLabelInput): Model
 /** Short labels for space-constrained charts; the family and token cap stay explicit. */
 export function configurationShortLabel(model:ConfigurationLabelInput):string {
   const p=configurationPresentation(model);
+  if(model.model_key===GEMMA_QAT)return p.name+' · '+(p.mode??'');
   if(LOYAL_KEYS.has(model.model_key))return p.name+' · '+(p.mode??'');
   if(QWEN38_KEYS.has(model.model_key))return p.name+' · '+(p.mode==='On'||p.mode==='Off'?'Thinking '+p.mode.toLowerCase():p.mode)+(p.historical?' (legacy)':'');
   return p.name==='Qwen 3.5'?p.label:p.mode?p.name.replace('Muse Glimmer 1.5 30B','Muse')+' '+p.mode+(p.historical?' (legacy)':''):p.label;
@@ -112,6 +119,9 @@ function sensitivityBudget(point:BudgetPoint):number|null {
   return point.sweep_id==='reasoning-budget'?qwen38Budget(point.model_key,point.inference_config?.reasoning_budget):null;
 }
 export function sensitivityConfigurationLabel(point:BudgetPoint):string {
+  const gemmaBudget=point.inference_config?.reasoning_budget;
+  if(point.model_key===GEMMA_QAT&&point.sweep_id==='reasoning-budget'&&typeof gemmaBudget==='number'&&Number.isSafeInteger(gemmaBudget)&&gemmaBudget>0)
+    return gemmaBudgetLabel(gemmaBudget)+(point.is_baseline?' · Baseline':'');
   const budget=sensitivityBudget(point);
   return budget===null?point.label:budgetLabel(budget)+(point.is_baseline?' · Baseline':'');
 }
@@ -121,6 +131,7 @@ export function sensitivityDimensionLabel(value:string):string {
 export function sensitivityCampaignLabel(value:string):string {
   const [group,...context]=value.split(' · ');
   const known:Record<string,string>={
+    'gemma4-qat-budget-advanced-v1':'Gemma 4 MoE QAT · Model card budget sweep (v1)',
     'qwen38-model-card-budget-advanced-v1':'Qwen 3.8 · Model card budget sweep (v1)',
     'qwen38-reasoning-budget-v1':'Qwen 3.8 · Initial budget sweep (v1)',
     'qwen38-reasoning-budget-v2':'Qwen 3.8 · Budget sweep (v2)',

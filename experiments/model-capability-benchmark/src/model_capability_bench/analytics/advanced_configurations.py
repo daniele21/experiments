@@ -230,8 +230,12 @@ def reviewed_advanced_rows(connection: Any, canonical: dict, *, suite_name: str 
     return aligned
 
 
-def campaign_coverage(bundle: dict, campaign: str) -> dict:
-    """Publication guard: require four complete aligned points from this campaign."""
+def campaign_coverage(bundle: dict, campaign: str, *, model_key: str = QWEN_MODEL,
+                      budgets: tuple[int, ...] = REQUIRED_BUDGETS) -> dict:
+    """Require each requested aligned budget from one campaign and exact model."""
+    if not budgets or len(set(budgets)) != len(budgets) or any(
+            type(b) is not int or not 0 < b < MAX_OUTPUT_TOKENS for b in budgets):
+        raise ValueError("Expected unique positive reasoning budgets below 2048")
     scope = bundle.get("overview", {}).get("comparison_scopes", {}).get("advanced", {})
     points = {}
     runs = bundle.get("runs", {})
@@ -241,7 +245,7 @@ def campaign_coverage(bundle: dict, campaign: str) -> dict:
         point = frontier.get(row.get("model_signature"), {})
         latency = point.get("latency_p50_ms")
         if (
-            row.get("run_group") == campaign and row.get("model_key") == QWEN_MODEL
+            row.get("run_group") == campaign and row.get("model_key") == model_key
             and row.get("sampling_policy") == "model-card"
             and row.get("quality_coverage_complete") is True
             and row.get("quality_coverage_capabilities") == 5
@@ -251,11 +255,11 @@ def campaign_coverage(bundle: dict, campaign: str) -> dict:
             and point.get("reasoning_budget") == row.get("reasoning_budget")
         ):
             points.setdefault(row.get("reasoning_budget"), set()).add(run_id)
-    observed = [budget for budget in REQUIRED_BUDGETS if len(points.get(budget, ())) == 1]
+    observed = [budget for budget in budgets if len(points.get(budget, ())) == 1]
     distinct_run_ids = {rid for budget in observed for rid in points[budget]}
-    return {"campaign": campaign, "expected_budgets": list(REQUIRED_BUDGETS),
+    return {"campaign": campaign, "model_key": model_key, "expected_budgets": list(budgets),
             "observed_budgets": observed, "observed_cases": len(observed) * 300,
-            "coverage_ok": observed == list(REQUIRED_BUDGETS) and len(distinct_run_ids) == 4}
+            "coverage_ok": observed == list(budgets) and len(distinct_run_ids) == len(budgets)}
 
 
 def model_card_coverage(bundle: dict, model_keys: list[str]) -> dict:

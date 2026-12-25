@@ -10,6 +10,8 @@ import tempfile
 from pathlib import Path
 
 from .advanced_configurations import (
+    QWEN_MODEL,
+    REQUIRED_BUDGETS,
     campaign_coverage,
     missing_historical_configurations,
     model_card_coverage,
@@ -100,7 +102,9 @@ def _push_snapshot(repo: Path, baseline: str, relative: Path, candidate: Path) -
 
 def publish(root: Path, *, push: bool, required_models: list[str],
             search_roots: list[Path] | None = None, required_advanced_budget_campaign: str | None = None,
-            required_advanced_model_cards: list[str] | None = None) -> int:
+            required_advanced_model_cards: list[str] | None = None,
+            required_advanced_budget_model: str | None = None,
+            required_advanced_budgets: tuple[int, ...] | None = None) -> int:
     from .dashboard_export import export_dashboard_data
     from .projector import _run_dirs, project_results
 
@@ -149,7 +153,11 @@ def publish(root: Path, *, push: bool, required_models: list[str],
         report["missing_advanced_configurations"] = missing_historical_configurations(prior, candidate)
         report["coverage_ok"] &= not (report["historical_integrity_conflicts"] or report["missing_advanced_configurations"])
         if required_advanced_budget_campaign:
-            campaign_report = campaign_coverage(candidate, required_advanced_budget_campaign)
+            campaign_report = campaign_coverage(
+                candidate, required_advanced_budget_campaign,
+                model_key=required_advanced_budget_model or QWEN_MODEL,
+                budgets=required_advanced_budgets if required_advanced_budgets is not None else REQUIRED_BUDGETS,
+            )
             report["advanced_budget_campaign"] = campaign_report
             report["coverage_ok"] &= campaign_report["coverage_ok"]
         if required_advanced_model_cards:

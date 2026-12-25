@@ -160,5 +160,20 @@ class AdmissionTests(unittest.TestCase):
         bundle["runs"].pop("run-512")
         self.assertFalse(admission.campaign_coverage(bundle, "final")["coverage_ok"])
 
+    def test_gemma_three_budget_campaign_requires_every_exact_point(self):
+        key = "gemma-4-26b-a4b-qat-q4_0-thinking"
+        budgets = (64, 128, 256)
+        points = [{**verify(fixture(b, key)), "model_key": key,
+                   "quality_coverage_complete": True, "quality_coverage_capabilities": 5,
+                   "observed_case_count": 300, "latency_p50_ms": b} for b in budgets]
+        self.assertEqual(len({p["model_signature"] for p in points}), 3)
+        scope = {"decision": {"model_summaries": points}, "frontier": {"points": points}}
+        bundle = {"overview": {"comparison_scopes": {"advanced": scope}},
+                  "runs": {p["source_run_id"]: {"run": {"status": "COMPLETED"}} for p in points}}
+        self.assertTrue(admission.campaign_coverage(bundle, "final", model_key=key, budgets=budgets)["coverage_ok"])
+        self.assertFalse(admission.campaign_coverage(bundle, "final")["coverage_ok"])
+        scope["frontier"] = {"points": points[:-1]}
+        self.assertFalse(admission.campaign_coverage(bundle, "final", model_key=key, budgets=budgets)["coverage_ok"])
+
 if __name__ == "__main__":
     unittest.main()
