@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import dataclasses
+import json
 import os
 from collections.abc import Mapping
 from pathlib import Path
@@ -20,6 +21,7 @@ from benchmark_core import (
 )
 
 from model_capability_bench.inference_failures import record_technical_inference_failure
+from model_capability_bench.live_trace import trace_case
 from model_capability_bench.observability import (
     EvidenceRef,
     benchmark_signature,
@@ -114,6 +116,26 @@ class CapabilityRunner:
         selected_models = self.suite.models.select(
             model_keys=config.model_keys,
         )
+        live_stream = config.metadata.get("inference_transport") == "sse"
+        if live_stream and any(
+            model.runtime.options.get("runtime_type") != "korgis"
+            or model.provider.provider_type != "openai-compatible"
+            for model in selected_models
+        ):
+            raise ValueError("--live-stream requires local Korgis chat-completions models")
+        # Never combine streaming and non-streaming latency/evidence in one run.
+        if self.evidence_store.events_path.exists():
+            with self.evidence_store.events_path.open() as previous_events:
+                for line in previous_events:
+                    try:
+                        previous = json.loads(line)
+                    except ValueError:
+                        continue
+                    if (previous.get("event_type") or previous.get("event")) == "run.started":
+                        old_stream = previous.get("metadata", {}).get("inference_transport") == "sse"
+                        if old_stream != live_stream:
+                            raise ValueError("Inference transport changed; use a new run ID")
+                        break
         v2 = self.suite.suite.suite_id == "capability-advanced" and self.suite.suite.version == "2"
         if v2 and any(model.runtime.deployment != "local" for model in selected_models):
             raise ValueError("Advanced v2 is local-only; select explicit local model aliases")
@@ -165,6 +187,7 @@ class CapabilityRunner:
                 "seed": config.seed,
                 "configuration_id": config.configuration_id,
                 "inference_config": dict(config.inference_config),
+                **({"inference_transport": "sse"} if live_stream else {}),
                 "runtime_config": dict(config.runtime_config),
                 "model_keys": list(config.model_keys),
                 "capability_ids": list(capability_ids),
@@ -548,7 +571,11 @@ class CapabilityRunner:
                             )
                             inference_started = perf_counter()
                             try:
-                                inference = provider.generate(request)
+                                if live_stream:
+                                    with trace_case(self.evidence_store.root, inference_metadata) as trace:
+                                        inference = provider.generate(request)
+                                else:
+                                    inference = provider.generate(request)
                                 if not isinstance(inference, InferenceResult):
                                     raise TypeError(
                                         "InferenceProvider.generate() must return "
@@ -710,6 +737,9 @@ class CapabilityRunner:
                                     break
                                 continue
 
+                            if live_stream:
+                                trace.emit("evaluation", valid=task_result.valid,
+                                           metrics={metric.name: metric.value for metric in task_result.metrics})
                             self.evidence_store.record_evaluation(
                                 case_id,
                                 attempt,

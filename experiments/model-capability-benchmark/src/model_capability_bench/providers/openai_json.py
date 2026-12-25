@@ -18,6 +18,7 @@ from benchmark_core.transports import create_openai_compatible_client
 from openai import APIConnectionError, APITimeoutError, OpenAI
 
 from model_capability_bench.inference_failures import provider_http_error_metadata
+from model_capability_bench.live_trace import active_trace, collect_chat_stream
 from model_capability_bench.providers.parsing import parse_chat_response_content
 from model_capability_bench.reasoning import requested_reasoning
 
@@ -77,6 +78,7 @@ class OpenAICompatibleJsonProvider:
     def generate(self, request: InferenceRequest) -> InferenceResult:
         started = time.perf_counter()
         kwargs: dict[str, Any] = {}
+        trace = active_trace()
         reasoning = requested_reasoning(self.resolved.model.metadata, request.generation.extra or {})
         try:
             messages: list[dict[str, Any]] = []
@@ -170,11 +172,29 @@ class OpenAICompatibleJsonProvider:
                     raise ValueError("Request conflicts with registered comparison controls")
                 kwargs["extra_body"] = {**extra, **controls}
 
-            response = self.client.chat.completions.create(**kwargs)
-            return self._parse_chat_result(response, started, request=request)
+            if trace is None:
+                response = self.client.chat.completions.create(**kwargs)
+            else:
+                from openai.types.chat import ChatCompletion
+
+                stream_kwargs = {**kwargs, "stream": True, "stream_options": {"include_usage": True}}
+                trace.emit("request", messages=messages,
+                           parameters={k: v for k, v in stream_kwargs.items() if k != "messages"})
+                stream = self.client.chat.completions.create(**stream_kwargs)
+                try:
+                    response = ChatCompletion.model_validate(
+                        collect_chat_stream(stream, trace.emit, self.model_id)
+                    )
+                finally:
+                    stream.close()
+            result = self._parse_chat_result(response, started, request=request)
+            if trace is not None:
+                trace.emit("result", valid=result.valid, latency_ms=result.latency_ms,
+                           normalized_output=result.normalized_output)
+            return result
         except Exception as exc:  # noqa: BLE001 - provider boundary normalizes evidence
             err_msg = str(exc).lower()
-            strict = bool(reasoning) or self.resolved.model.metadata.get("comparison_thinking") is not None
+            strict = trace is not None or bool(reasoning) or self.resolved.model.metadata.get("comparison_thinking") is not None
             needs_retry = False
             if not strict and "temperature" in err_msg and "temperature" in kwargs:
                 kwargs.pop("temperature", None)
@@ -193,6 +213,8 @@ class OpenAICompatibleJsonProvider:
                     exc = retry_exc
 
             error = _openai_inference_error(exc)
+            if trace is not None:
+                trace.emit("error", message=error.message)
             return InferenceResult(
                 provider_id=self.provider_id,
                 model_id=self.model_id,

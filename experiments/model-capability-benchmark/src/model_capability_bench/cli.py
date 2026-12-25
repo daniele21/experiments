@@ -125,6 +125,8 @@ def build_parser() -> argparse.ArgumentParser:
     run.add_argument("--output-dir", type=Path)
     run.add_argument("--cache-dir", type=Path)
     run.add_argument("--max-output-tokens", type=int)
+    run.add_argument("--live-stream", action="store_true",
+                     help="Opt into local Korgis SSE and a private live transcript; use a fresh run ID.")
     run.add_argument(
         "--rerun-errors-from", type=Path, action="append", default=[],
         help="Select invalid/failed latest cases from a source run directory; repeat for multiple runs.",
@@ -187,6 +189,8 @@ def build_parser() -> argparse.ArgumentParser:
         help="Abort a capability after N consecutive failures or invalid outputs (0 disables).",
     )
     sweep.add_argument("--plan-only", action="store_true")
+    sweep.add_argument("--live-stream", action="store_true",
+                       help="Opt into local Korgis SSE and a private live transcript.")
     sweep.add_argument(
         "--progress",
         action=argparse.BooleanOptionalAction,
@@ -652,6 +656,7 @@ def main() -> int:
                     "point_count": len(points),
                     "points": points,
                     **sampling_metadata,
+                    **({"inference_transport": "sse"} if args.live_stream else {}),
                 }
             )
             return 0
@@ -686,6 +691,7 @@ def main() -> int:
                 metadata={
                     "experiment_kind": "sensitivity",
                     **sampling_metadata,
+                    **({"inference_transport": "sse"} if args.live_stream else {}),
                     "sweep_id": point.sweep_id,
                     "sweep_label": point.label,
                     "changed_dimension": point.changed_dimension,
@@ -864,7 +870,8 @@ def main() -> int:
             raise ValueError("Recovery requires an empty output directory or a matching recovery manifest")
     if args.plan_only:
         _json({"selected_cases": selected_cases, "selected_case_count": len(selected_cases) if selected_cases else None,
-               "inference": inference_config, "output_dir": str(output_dir), "metadata": {**recovery_metadata, **sampling_metadata}})
+               "inference": inference_config, "output_dir": str(output_dir), "metadata": {**recovery_metadata, **sampling_metadata,
+                            **({"inference_transport": "sse"} if args.live_stream else {})}})
         return 0
     config = RunnerConfig(
         run_group=args.run_group,
@@ -879,7 +886,8 @@ def main() -> int:
         configuration_id=configuration_id,
         inference_config=inference_config,
         selected_cases=selected_cases,
-        metadata={**recovery_metadata, **sampling_metadata},
+        metadata={**recovery_metadata, **sampling_metadata,
+                  **({"inference_transport": "sse"} if args.live_stream else {})},
     )
     with TerminalProgress(enabled=args.progress) as progress:
         runtime_resolver = RegistryRuntimeResolver(os.environ)

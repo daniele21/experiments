@@ -932,6 +932,43 @@ completions. A partial or interrupted run does not become a completed benchmark
 or publication approval. Historical runs from a different suite version do
 not use the current suite's quality metric definitions.
 
+### Live transcript (opt-in)
+
+The normal `watch` progress monitor is unchanged. For a **new local Korgis
+chat-completions run**, add `--live-stream` to `model-bench run` (or `sweep`). The
+request uses SSE instead of the default non-streaming transport and preserves
+the usual final parsing, evaluation, and evidence. Use an updated Korgis
+runtime with terminal SSE usage/finish support. Do not mix transports under
+one run ID; execution metadata records `inference_transport: sse` for the
+streaming run. Streaming latency can differ from non-streaming latency.
+
+```bash
+uv run --frozen model-bench --suite advanced-v2-extended run \
+  --models muse-glimmer-1.5-30b-q4k-lmstudio-thinking-low-32 \
+  --profile advanced-v2-extended --capabilities advanced-v2-coding \
+  --sampling-policy model-card --run-group muse-low32-coding-live-v1 \
+  --run-id muse-low32-coding-live-v1 --live-stream --progress
+
+# Separate terminal, after or before launching the run:
+uv run --frozen model-bench --suite advanced-v2-extended watch \
+  --campaign muse-low32-coding-live-v1 --profile advanced-v2-extended --verbose
+```
+
+The append-only transcript separates system/user prompts, request parameters,
+parser-separated reasoning (when exposed), response deltas, formatted Python,
+reported usage and backend decode throughput, and evaluation metrics. Text
+fragments are not tokens; usage is displayed when the backend reports it
+(often only at completion). Missing measurements are marked unavailable.
+Stopping the monitor does not stop inference. Existing non-streaming
+requests cannot be streamed retroactively. A disconnected stream without a
+terminal finish event is a technical failure, not a scored partial answer.
+
+The `live_trace.jsonl` file is a private, owner-readable transcript stored in
+the ignored run directory. It is not part of the published dashboard bundle.
+Opt in only for data appropriate to retain locally; do not share raw traces
+containing private prompts. No additional inference requests are made.
+
+
 ## 13. Project after a completed core vertical
 
 Incremental projection:
