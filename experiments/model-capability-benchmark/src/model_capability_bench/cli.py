@@ -212,6 +212,14 @@ def build_parser() -> argparse.ArgumentParser:
     report.add_argument("--html", type=Path)
     report.add_argument("--json", type=Path)
 
+    skills = sub.add_parser(
+        "skills",
+        help="Cross-capability skill profile of persisted Advanced v2 runs (no inference).",
+    )
+    skills.add_argument("--run-dir", type=Path, action="append", required=True)
+    skills.add_argument("--taxonomy", type=Path)
+    skills.add_argument("--json", type=Path)
+
     project = sub.add_parser(
         "project",
         help="Build or refresh the rebuildable cross-run DuckDB analytics model.",
@@ -514,6 +522,25 @@ def main() -> int:
             return 0
 
         raise ValueError(f"Unsupported share command: {args.share_command}")
+
+    if args.command == "skills":
+        from model_capability_bench.analytics.skills import (
+            build_skill_profiles,
+            load_skill_taxonomy,
+            outcomes_from_run_dirs,
+            primary_metrics_from_tasks,
+            render_skill_report,
+        )
+
+        outcomes, labels = outcomes_from_run_dirs(
+            [path.resolve() for path in args.run_dir],
+            primary_metrics_from_tasks(root / "tasks-advanced-v2.yaml"),
+        )
+        payload = build_skill_profiles(outcomes, load_skill_taxonomy(args.taxonomy), labels)
+        if args.json is not None:
+            args.json.write_text(json.dumps(payload, indent=2) + "\n")
+        print(render_skill_report(payload, labels))
+        return 0
 
     if args.command == "report":
         reporting_config = load_reporting_config(root)

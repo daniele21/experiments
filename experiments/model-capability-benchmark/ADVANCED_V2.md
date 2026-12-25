@@ -57,6 +57,41 @@ remain untouched. The per-capability confidence intervals and paired
 comparisons describe this small fixed sample; difficulty and discrimination
 remain provisional until tested with multiple model families.
 
+## Skill profile
+
+Every case also carries one to three **cross-capability skill tags** in
+`data/advanced-v2-skills.json`: rule precedence, abstention, negation,
+distractor filtering, multi-hop joins, state tracking, exact arithmetic,
+constraint search, boundaries, ordering/ties, temporal scope and near-miss
+meaning. Tags are an analysis lens only: they live outside the case files and
+never change prompts, scoring or benchmark signatures, so the taxonomy can be
+revised (bump its `version`) and recorded runs re-read. Six **twin pairs**
+ask for the same procedure in two capabilities (for example a ledger computed
+directly and implemented as code) to separate format from knowledge.
+
+A skill is reported as weak or strong only when it departs from what the
+model's own scores on the *same capabilities* predict: each tagged case is
+compared with the model's Laplace-smoothed accuracy on the untagged cases of
+its capability, using an exact Poisson-binomial one-sided tail below 0.025 and
+at least four comparable cases. Failing a whole capability therefore does not
+show up as a skill weakness. Near-miss meaning covers every Intent and OOS
+case, so it has no within-capability baseline and is descriptive only. With
+4-20 cases per skill only large effects reach significance.
+
+The dashboard's **Skill Profile** page shows published Advanced v2 cohorts.
+For saved local runs (including Quick and calibration runs) no inference is
+needed:
+
+```bash
+uv run --frozen model-bench --suite advanced-v2 skills \
+  --run-dir results/runs/<run-a> --run-dir results/runs/<run-b> [--json skills.json]
+```
+
+To preview an unpublished dashboard bundle (for example one exported from a
+scratch results root), start the dev server with
+`MCB_DASHBOARD_SNAPSHOT=/path/to/dashboard-data.json npm run dev`; the
+published snapshot is left untouched.
+
 ## Local execution
 
 From the repository:

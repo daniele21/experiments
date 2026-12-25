@@ -8,6 +8,7 @@ from typing import Any
 from .decision_summary import _load_case_evidence, build_decision_overview
 from .diagnostics import SECONDARY, build_diagnostics, diagnostic_case, summarize_cases
 from .pareto import build_frontier_payload
+from .skills import build_skill_profiles, load_skill_taxonomy
 
 # Frozen against the published 468-case benchmark, not the most recently run profile.
 CORE_COUNTS = {
@@ -227,4 +228,14 @@ def build_comparison_scope(connection: Any, current: list[dict], scope: str) -> 
             "benchmark_signatures": canonical, "coverage": coverage, "decision": decision,
             "frontier": build_frontier_payload(decision["model_summaries"]),
             "binary_evidence": [r for r in binary_evidence if r["model_signature"] in eligible],
-            "diagnostics": build_diagnostics([r for r in diagnostic_cells if r["model_signature"] in eligible])}
+            "diagnostics": build_diagnostics([r for r in diagnostic_cells if r["model_signature"] in eligible]),
+            **({"skills": _skill_payload(binary_evidence, eligible)} if scope == "advanced-v2" else {})}
+
+
+def _skill_payload(binary_evidence: list[dict], eligible: set[str]) -> dict:
+    """Cross-capability skill profile; only models with complete aligned evidence are profiled."""
+    outcomes: dict[str, dict[str, int]] = defaultdict(dict)
+    for row in binary_evidence:
+        if row["model_signature"] in eligible and row.get("metric_matches_primary", True):
+            outcomes[row["model_signature"]].update(row["outcomes"])
+    return build_skill_profiles(dict(outcomes), load_skill_taxonomy())

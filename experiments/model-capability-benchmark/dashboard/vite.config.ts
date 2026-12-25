@@ -5,7 +5,8 @@ import { defineConfig, type Plugin } from 'vite';
 import { viteSingleFile } from 'vite-plugin-singlefile';
 
 function devAnalyticsPlugin(): Plugin {
-  const snapshot = path.resolve(import.meta.dirname, '../results/published/dashboard-data.json');
+  // MCB_DASHBOARD_SNAPSHOT previews an unpublished local bundle (e.g. calibration runs) without touching results/published.
+  const snapshot = path.resolve(process.env.MCB_DASHBOARD_SNAPSHOT ?? path.join(import.meta.dirname, '../results/published/dashboard-data.json'));
   const endpoint = '/__mcb_snapshot.json';
   return {
     name: 'dev-analytics-data',

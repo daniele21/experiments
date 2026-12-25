@@ -308,3 +308,28 @@
 .av-cost{display:grid;font-size:12.5px;font-variant-numeric:tabular-nums;text-align:right}.av-cost small{font-size:10.5px;color:#7a8b96}
 .av-link{font-size:12px}
 @media(max-width:900px){.av-pick{grid-template-columns:1fr}.av-constraints{grid-template-columns:1fr}.av-row{grid-template-columns:24px minmax(0,1fr) 90px;row-gap:4px}.av-caps,.av-link{display:none}.av-cost{grid-column:3;grid-row:1}.av-score{grid-column:2/4}}
+
+/* ── Skill profile ───────────────────────────────────────────────────── */
+.sk-matrix th{white-space:normal;text-transform:none;letter-spacing:0;font-size:12px;min-width:120px}
+.sk-matrix th small{display:block;font-weight:500;font-size:10.5px;color:#7a8b96;margin-top:2px}
+.sk-matrix th .mi-name{justify-content:center}
+.sk-skill{all:unset;cursor:pointer;display:block;font-weight:650;color:#1f3a40;line-height:1.3}
+.sk-skill small{display:block;font-weight:400;font-size:11px;color:#7a8b96;margin-top:2px}
+.sk-skill:focus-visible,.sk-cell button:focus-visible{outline:2px solid #3e887b;outline-offset:2px;border-radius:4px}
+.sk-matrix tr.on td:first-child{box-shadow:inset 3px 0 0 #2f8f7f;background:#eef6f4}
+.sk-cell{padding:0!important;min-width:84px}
+.sk-cell button{all:unset;box-sizing:border-box;cursor:pointer;width:100%;display:grid;justify-items:center;gap:2px;padding:8px 6px;color:#1f3a40;font-variant-numeric:tabular-nums}
+.sk-cell button:hover{outline:2px solid #3e887b;outline-offset:-2px;border-radius:4px}
+.sk-cell small{font-size:10.5px;color:#4c6670}
+.sk-cell.weak{box-shadow:inset 0 0 0 2px #c0603a}
+.sk-cell.strong{box-shadow:inset 0 0 0 2px #2f6f9f}
+.sk-signal{display:inline-flex;align-items:center;gap:2px;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.03em;border-radius:4px;padding:1px 5px;background:#fff}
+.sk-signal.weak{color:#a2492a}
+.sk-signal.strong{color:#2a5f88}
+.sk-detail td:first-child small,.sk-twins td:first-child small{display:block;font-size:11px;color:#7a8b96;margin-top:2px}
+.sk-cases{text-align:left!important;white-space:normal;max-width:320px}
+.sk-cases a{display:inline-block;margin:2px 4px 2px 0;padding:2px 7px;border-radius:999px;background:#fbeee8;color:#8f3f22;font-size:11px;text-decoration:none;font-variant-numeric:tabular-nums}
+.sk-cases a:hover{background:#f5d9cc}
+.sk-twins td.sk-gap{background:#fbf1d8}
+.sk-pair{font-size:14px;letter-spacing:.12em;font-variant-numeric:tabular-nums;color:#33505a}
+@media (max-width:640px){.sk-matrix th{min-width:96px}}

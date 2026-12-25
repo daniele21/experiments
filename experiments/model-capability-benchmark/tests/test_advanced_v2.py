@@ -270,6 +270,9 @@ def test_full_and_quick_projection(tmp_path, monkeypatch):
     assert scopes["advanced-v2"]["decision"]["model_summaries"][0]["overall_quality_score"] == 100
     assert len(scopes["advanced-v2"]["binary_evidence"]) == 6
     assert scopes["advanced-v2"]["diagnostics"]["models"][0]["n"] == 96
+    skills = scopes["advanced-v2"]["skills"]
+    assert skills["profiles"][0]["n"] == 96 and skills["profiles"][0]["overall"] == 1
+    assert all(row["signal"] == "inconclusive" for row in skills["profiles"][0]["skills"])
     # Deliberately run Quick last with wrong outputs: must not supersede any full cell or evidence.
     for sample_id, value in list(outputs.items()):
         if sample_id.startswith("adv2-math-"):

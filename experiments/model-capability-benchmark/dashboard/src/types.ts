@@ -480,7 +480,28 @@ export interface ComparisonScope {
   frontier: FrontierPayload;
   binary_evidence: BinaryEvidence[];
   diagnostics?: DiagnosticsPayload;
+  /** Advanced v2 only: cross-capability skill profile (analysis lens, never part of scoring). */
+  skills?: SkillPayload;
   legacy_snapshot?: boolean;
+}
+
+export interface SkillMeta { id: string; label: string; description: string; n_cases: number; capabilities: string[] }
+export interface SkillTwin { id: string; cases: [string, string]; note?: string }
+export interface SkillRow {
+  skill: string; n: number; correct: number; score: number | null; ci95: [number, number] | null;
+  rest_score: number | null; lift: number | null; n_adjusted: number; expected_score: number | null;
+  adjusted_lift: number | null; p_weak: number; p_strong: number; signal: 'weak' | 'strong' | 'inconclusive';
+  by_capability: Record<string, {correct: number; n: number}>; failed_cases: string[]; failed_capabilities: string[];
+}
+export interface SkillProfile {
+  model_signature: string; n: number; overall: number; skills: SkillRow[];
+  twins: Array<{twin: string; cases: [string, string]; outcomes: [number, number]; pattern: 'both' | 'neither' | 'first_only' | 'second_only'}>;
+}
+export interface SkillInsight { kind: 'weak_skill' | 'strong_skill' | 'twin_gap'; model_signature: string; skill: string | null; severity: string; cases: string[]; text: string }
+export interface SkillPayload {
+  taxonomy_id: string; taxonomy_version: string; min_cases_for_signal: number; signal_policy: string;
+  skills: SkillMeta[]; case_skills: Record<string, string[]>; twins: SkillTwin[];
+  profiles: SkillProfile[]; insights: SkillInsight[];
 }
 
 export interface DiagnosticCase {
