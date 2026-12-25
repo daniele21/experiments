@@ -121,7 +121,7 @@ test('Qwen 4 Low, High and XHigh publisher runs remain distinct Pareto points', 
 test('Gemma MoE QAT has distinct named budget points, not native effort presets', () => {
   const arms = points.slice(0,3).map(p=>({...p,model_key:'gemma-4-26b-a4b-qat-q4_0-thinking',family:'gemma4',quantization:'QAT-Q4_0'}));
   assert.deepEqual(arms.map(p=>configurationPresentation(p).label),
-    ['Gemma 4 MoE QAT · Low (64 tokens)','Gemma 4 MoE QAT · Medium (128 tokens)','Gemma 4 MoE QAT · undefined']);
+    ['Gemma 4 MoE QAT · Low (64 tokens)','Gemma 4 MoE QAT · Medium (128 tokens)','Gemma 4 MoE QAT · High (256 tokens)']);
   assert.equal(new Set(arms.map(p=>configurationShortLabel(p))).size,3);
   assert.equal(recalculateFrontier(arms).length,3);
   assert.deepEqual(filterFrontierSelection(arms,['config-128']),[arms[1]]);
