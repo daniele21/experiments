@@ -189,6 +189,29 @@ runtimes:
 
 
 models:
+  gemma-4-26b-a4b-qat-q4_0-thinking:
+    model_id: google/gemma-4-26B-A4B-it-qat-q4_0-unquantized
+    runtime_model_id: gemma-4-26b-a4b-qat-q4_0-thinking
+    runtime: korgis-local
+    family: gemma4
+    parameters_b: 25.2
+    artifact:
+      format: gguf
+      quantization: QAT-Q4_0
+      size_bytes: 14439363264
+      metadata:
+        sha256: "a586dac572e606b1f2ad0011f7465aa1dffdb0f6516c5b5809fab35857865389"
+        source_repo: lmstudio-community/gemma-4-26B-A4B-it-QAT-GGUF
+        filename: gemma-4-26B-A4B-it-QAT-Q4_0.gguf
+    metadata:
+      reasoning_policy: thinking-on
+      display_name: Gemma 4 26B-A4B QAT Q4_0
+      supports_response_format: false
+      chat_controls: {enable_thinking: true, show_thinking: true}
+      text_only: true
+      active_parameters_b: 3.8
+    tags: [local, open-weight, moe, gemma, reasoning, qat, gguf]
+
   muse-glimmer-1.5-30b-q4k:
     model_id: meta-models/Muse-Glimmer-1.5-30B
     runtime_model_id: muse-glimmer-1.5-30b-q4k

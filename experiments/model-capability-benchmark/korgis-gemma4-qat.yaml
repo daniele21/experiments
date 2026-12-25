@@ -1,0 +1,27 @@
+# MCB-owned Korgis registry extension. Enable with LOCAL_LLM_REGISTRY_PATHS.
+# Reasoning budgets are experimental token caps, not native named efforts.
+# Use the exact locally qualified GGUF and llama-server; no projector needed.
+models:
+  gemma-4-26b-a4b-qat-q4_0-thinking:
+    model_id: google/gemma-4-26B-A4B-it-qat-q4_0-unquantized
+    filename: gemma-4-26B-A4B-it-QAT-Q4_0.gguf
+    lmstudio_path: lmstudio-community/gemma-4-26B-A4B-it-QAT-GGUF
+    path: "~/.lmstudio/models/lmstudio-community/gemma-4-26B-A4B-it-QAT-GGUF/gemma-4-26B-A4B-it-QAT-Q4_0.gguf"
+    quantization: QAT-Q4_0
+    sha256: "a586dac572e606b1f2ad0011f7465aa1dffdb0f6516c5b5809fab35857865389"
+    backend: llama_server
+    thinking_mode: switchable
+    reasoning_controls:
+      budget_supported: true
+    params:
+      ctx_size: 8192
+      startup_timeout: 600
+      max_concurrent_requests: 1
+      n_gpu_layers: -1
+      enable_thinking: true
+      show_thinking: true
+      force_json: false
+      default_temperature: 1.0
+      default_top_p: 0.95
+      default_top_k: 64
+    tags: [local, moe, gemma, reasoning, qat]

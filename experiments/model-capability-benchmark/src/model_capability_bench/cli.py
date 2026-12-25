@@ -101,7 +101,9 @@ def build_parser() -> argparse.ArgumentParser:
     publication.add_argument("--require-advanced-model-card", action="append", default=[],
         help="Require a complete comparable 300-case Advanced publisher run for this model alias.")
     publication.add_argument("--require-advanced-budget-campaign",
-        help="Require all four aligned Qwen model-card budgets (64/128/256/512), 300 cases each.")
+        help="Require aligned model-card budgets in a campaign (default Qwen 64/128/256/512, 300 cases each).")
+    publication.add_argument("--require-advanced-budget-model", help="Exact model key for custom budget coverage.")
+    publication.add_argument("--require-advanced-budgets", help="Comma-separated required token budgets.")
     publication.add_argument("--search-root", type=Path, action="append",
                              help="Search missing historical evidence (default: ~/Personal).")
 
@@ -346,10 +348,22 @@ def main() -> int:
     if args.command == "publish":
         from model_capability_bench.analytics.publication import publish
 
+        custom_budget_coverage = args.require_advanced_budget_model or args.require_advanced_budgets
+        if custom_budget_coverage and not (
+            args.require_advanced_budget_campaign and args.require_advanced_budget_model and args.require_advanced_budgets
+        ):
+            raise ValueError("Custom budget coverage requires campaign, model and budgets")
+        budgets = None
+        if args.require_advanced_budgets:
+            budgets = tuple(int(value) for value in args.require_advanced_budgets.split(","))
+            if not budgets or len(set(budgets)) != len(budgets) or any(not 0 < b < 2048 for b in budgets):
+                raise ValueError("Expected unique positive reasoning budgets below 2048")
         return publish(root, push=args.push, required_models=args.require_model,
                        search_roots=args.search_root,
                        required_advanced_budget_campaign=args.require_advanced_budget_campaign,
-                       required_advanced_model_cards=args.require_advanced_model_card)
+                       required_advanced_model_cards=args.require_advanced_model_card,
+                       required_advanced_budget_model=args.require_advanced_budget_model,
+                       required_advanced_budgets=budgets)
 
     if args.command == "watch":
         return watch(args, root)

@@ -116,3 +116,16 @@ test('Qwen 4 Low, High and XHigh publisher runs remain distinct Pareto points', 
   assert.deepEqual(filterFrontierSelection(arms,['q4-config-xhigh']),[arms[2]]);
   assert.equal(evidenceHref(arms[2]),'/runs/q4-run-xhigh');
 });
+
+
+test('Gemma MoE QAT has distinct named budget points, not native effort presets', () => {
+  const arms = points.slice(0,3).map(p=>({...p,model_key:'gemma-4-26b-a4b-qat-q4_0-thinking',family:'gemma4',quantization:'QAT-Q4_0'}));
+  assert.deepEqual(arms.map(p=>configurationPresentation(p).label),
+    ['Gemma 4 MoE QAT · Low (64 tokens)','Gemma 4 MoE QAT · Medium (128 tokens)','Gemma 4 MoE QAT · High (256 tokens)']);
+  assert.equal(new Set(arms.map(p=>configurationShortLabel(p))).size,3);
+  assert.equal(recalculateFrontier(arms).length,3);
+  assert.deepEqual(filterFrontierSelection(arms,['config-128']),[arms[1]]);
+  assert.equal(evidenceHref(arms[1]),'/runs/run-128');
+  assert.equal(sensitivityConfigurationLabel({...arms[1],run_id:'run-128',sweep_id:'reasoning-budget',
+    inference_config:{reasoning_budget:128},label:'budget=128',is_baseline:false}),configurationPresentation(arms[1]).label);
+});
