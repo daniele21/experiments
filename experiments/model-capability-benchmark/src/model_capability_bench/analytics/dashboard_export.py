@@ -188,6 +188,7 @@ def export_dashboard_data(
             "core": build_comparison_scope(connection, current, "core"),
             "advanced": build_comparison_scope(connection, comparison_current + reviewed, "advanced"),
             "advanced-v2": build_comparison_scope(connection, comparison_current + reviewed_v2, "advanced-v2"),
+            "advanced-v2-extended": build_comparison_scope(connection, comparison_current, "advanced-v2-extended"),
         }
         for summary in (decision["model_summaries"] + advanced_decision["model_summaries"]
                         + [r for scope in comparison_scopes.values()

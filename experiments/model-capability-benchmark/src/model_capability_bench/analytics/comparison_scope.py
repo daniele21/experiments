@@ -41,11 +41,24 @@ ADVANCED_V2_SIGNATURES = {
     "advanced-v2-oos-calibration": "sha256:benchmark:79273f86af4e1bd24b4b8a3684da99e71ddf8594d7134422dc22d4e219581964",
     "advanced-v2-coding": "sha256:benchmark:d36bb19fcd01d8f53f58d984de12f9eb8b1de0a1db77da5247a85df82eb4886c",
 }
+# Extended nests the 96 Advanced v2 cases (ids 01-16) with 16 more per capability (ids 17-32,
+# advanced-v2x-* datasets). It has its own pinned signatures; the 96-case scope is unchanged.
+ADVANCED_V2X_COUNTS = {cap: 32 for cap in ADVANCED_V2_COUNTS}
+ADVANCED_V2X_SIGNATURES = {
+    "advanced-v2-structured-output": "sha256:benchmark:553722c6083130bb8cc4da1dd69e3dd12ae74da3c6f91253365fec7a2583d026",
+    "advanced-v2-qa-abstention": "sha256:benchmark:6f86fdef47b21c2a059b523488a61a5ef252eeb0bd080e46689ffff1c12c79a4",
+    "advanced-v2-mathematical-reasoning": "sha256:benchmark:9eaf333ea5f67befea38a24a180aeedfafad9bcba68836a03b41724ff56a0930",
+    "advanced-v2-intent-classification": "sha256:benchmark:a97f0446e1c6b628fa920e36a2ceb1fec641fe5e6af5ed82781559761d03352d",
+    "advanced-v2-oos-calibration": "sha256:benchmark:a38ccc1db56e4c9ea53e46ce2aa50f64fe5c4929f31f501b83e3a517727632e5",
+    "advanced-v2-coding": "sha256:benchmark:693da2a2e4312eb11d714bf6369a78f723e526dc3598e804836a2d7f3dcdef7d",
+}
 SCOPES = {
     "core": (CORE_COUNTS, CORE_SIGNATURES),
     "advanced": (ADVANCED_COUNTS, ADVANCED_SIGNATURES),
     "advanced-v2": (ADVANCED_V2_COUNTS, ADVANCED_V2_SIGNATURES),
+    "advanced-v2-extended": (ADVANCED_V2X_COUNTS, ADVANCED_V2X_SIGNATURES),
 }
+V2_SCOPES = {"advanced-v2": 16, "advanced-v2-extended": 32}
 V2_DATASETS = {
     "advanced-v2-structured-output": ("structured", "struct"),
     "advanced-v2-qa-abstention": ("qa", "qa"),
@@ -54,6 +67,12 @@ V2_DATASETS = {
     "advanced-v2-oos-calibration": ("oos", "oos"),
     "advanced-v2-coding": ("coding", "code"),
 }
+
+
+def v2_expected_ids(cap: str, n: int) -> set[tuple[str, str]]:
+    """Dataset-qualified sample ids of an Advanced v2 capability: 01-16 base, 17-32 extended."""
+    dataset, prefix = V2_DATASETS[cap]
+    return {(f"advanced-v2{'x' if i > 16 else ''}-{dataset}", f"adv2-{prefix}-{i:02d}") for i in range(1, n + 1)}
 
 
 def wilson(success: int, n: int) -> list[float] | None:
@@ -71,7 +90,7 @@ def select_scope(current: list[dict], scope: str) -> tuple[dict, list[dict], lis
         raise ValueError(f"Unknown comparison scope: {scope}")
     counts = SCOPES[scope][0]
     candidates = [row for row in current if row["capability_id"] in counts
-                  and (scope != "advanced-v2" or row["profile"] == scope)]
+                  and (scope not in V2_SCOPES or row["profile"] == scope)]
     canonical = dict(SCOPES[scope][1])
 
     grouped: dict[str, list[dict]] = defaultdict(list)
@@ -132,9 +151,8 @@ def build_comparison_scope(connection: Any, current: list[dict], scope: str) -> 
             info["issues"].append({"capability_id": cap, "reason": "incomplete_or_duplicate_evidence",
                                    "observed": len(identities), "expected": counts[cap]})
             continue
-        if scope == "advanced-v2":
-            dataset, prefix = V2_DATASETS[cap]
-            expected_ids = {(f"advanced-v2-{dataset}", f"adv2-{prefix}-{i:02d}") for i in range(1, 17)}
+        if scope in V2_SCOPES:
+            expected_ids = v2_expected_ids(cap, V2_SCOPES[scope])
             if identities != expected_ids or any(c.get("error_kind") not in (None, "", "invalid_response") for c in evidence):
                 info = index[row["model_signature"]]
                 info["eligible"] = False
@@ -179,7 +197,7 @@ def build_comparison_scope(connection: Any, current: list[dict], scope: str) -> 
         diagnostic_cells.append({
             "model_signature": row["model_signature"], "capability_id": cap,
             "benchmark_signature": row["benchmark_signature"], "metric": metric,
-            **({"run_id": row["run_id"]} if scope == "advanced-v2" else {}),
+            **({"run_id": row["run_id"]} if scope in V2_SCOPES else {}),
             **({"source_benchmark_signature": row["source_benchmark_signature"]}
                if row.get("source_benchmark_signature") else {}),
             "cases": diagnostic_cases, "summary": summarize_cases(list(diagnostic_cases.values())),
@@ -229,7 +247,7 @@ def build_comparison_scope(connection: Any, current: list[dict], scope: str) -> 
             "frontier": build_frontier_payload(decision["model_summaries"]),
             "binary_evidence": [r for r in binary_evidence if r["model_signature"] in eligible],
             "diagnostics": build_diagnostics([r for r in diagnostic_cells if r["model_signature"] in eligible]),
-            **({"skills": _skill_payload(binary_evidence, eligible)} if scope == "advanced-v2" else {})}
+            **({"skills": _skill_payload(binary_evidence, eligible)} if scope in V2_SCOPES else {})}
 
 
 def _skill_payload(binary_evidence: list[dict], eligible: set[str]) -> dict:

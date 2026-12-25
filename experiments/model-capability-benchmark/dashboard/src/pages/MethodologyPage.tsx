@@ -89,14 +89,16 @@ function ScopeEvidence({scope}:{scope:ComparisonScope}){
 }
 
 export function MethodologyPage(){
-  const [scope,setScope]=useState<'core'|'advanced'|'advanced-v2'>('core');
+  const [scope,setScope]=useState<'core'|'advanced'|'advanced-v2'|'advanced-v2-extended'>('core');
   return <><PageHeader title="Benchmark suites" description="Independent cohorts, coverage checks and statistical evidence."/>
     <div className="cohort-tabs" role="group" aria-label="Benchmark suite">
       <button type="button" aria-pressed={scope==='core'} onClick={()=>setScope('core')}>Core · 468 cases</button>
       <button type="button" aria-pressed={scope==='advanced'} onClick={()=>setScope('advanced')}>Advanced v1 · 300 cases</button>
       <button type="button" aria-pressed={scope==='advanced-v2'} onClick={()=>setScope('advanced-v2')}>Advanced v2 · 96 cases</button>
+      <button type="button" aria-pressed={scope==='advanced-v2-extended'} onClick={()=>setScope('advanced-v2-extended')}>Advanced v2 Extended · 192 cases</button>
     </div>
     {scope==='advanced-v2'&&<p>Six equal-weight capabilities. Quick (48 cases) is a screening profile, excluded from the full leaderboard. Coding uses isolated deterministic functional tests, not an LLM judge. Difficulty is authored and pending empirical calibration.</p>}
+    {scope==='advanced-v2-extended'&&<p>The 96 Advanced v2 cases plus 16 more per capability (32 each, 192 in total), with harder intent cases, eight more counterfactual OOS pairs, more abstention and evidence cases and more cross-format twins. Its own signatures and cohort: a full Extended run also contains every Advanced v2 case, but the two leaderboards are kept separate.</p>}
     <ScopeEvidence key={scope} scope={comparisonScopes[scope]}/>
   </>;
 }

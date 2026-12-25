@@ -23,10 +23,10 @@ function emptyDecision(scope: string): DecisionPayload {
     model_summaries:[],capability_summaries:[],dataset_summaries:[],
   };
 }
-export function emptyAdvancedV2Scope(): ComparisonScope {
-  return {scope:'advanced-v2',profile:'advanced-v2',
-    expected_cases:Object.fromEntries([...Object.keys(CORE_COUNTS),'coding'].map(c=>['advanced-v2-'+c,16])),
-    benchmark_signatures:{},coverage:[],decision:emptyDecision('advanced-v2'),
+export function emptyAdvancedV2Scope(scope: 'advanced-v2' | 'advanced-v2-extended' = 'advanced-v2'): ComparisonScope {
+  return {scope,profile:scope,
+    expected_cases:Object.fromEntries([...Object.keys(CORE_COUNTS),'coding'].map(c=>['advanced-v2-'+c,scope==='advanced-v2'?16:32])),
+    benchmark_signatures:{},coverage:[],decision:emptyDecision(scope),
     frontier:{schema_version:'1',points:[],families:[],compression_groups:[]},binary_evidence:[]};
 }
 export function legacyScopes(raw: OverviewPayload): Record<'core'|'advanced',ComparisonScope> {

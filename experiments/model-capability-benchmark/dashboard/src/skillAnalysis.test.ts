@@ -27,6 +27,7 @@ const scope = { skills: payload, decision: { model_summaries: [model('small', 29
 test('case locations map sample ids to capability and Error Analysis keys', () => {
   assert.deepEqual(caseLocation('adv2-struct-06'), { cap: 'advanced-v2-structured-output', key: 'advanced-v2-structured:adv2-struct-06' });
   assert.deepEqual(caseLocation('adv2-code-03'), { cap: 'advanced-v2-coding', key: 'advanced-v2-coding:adv2-code-03' });
+  assert.deepEqual(caseLocation('adv2-qa-20'), { cap: 'advanced-v2-qa-abstention', key: 'advanced-v2x-qa:adv2-qa-20' });
   assert.equal(caseLocation('qa-01'), null);
   assert.equal(caseLabel('adv2-struct-06'), 'structured-06');
 });

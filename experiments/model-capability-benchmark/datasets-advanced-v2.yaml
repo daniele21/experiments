@@ -77,3 +77,81 @@ datasets:
       path: data/advanced-v2-coding.json
       human_reviewed: false
       difficulty_labels: authored-provisional
+  advanced-v2x-structured:
+    version: '2'
+    adapter: structured-output-controlled
+    source: repository-authored
+    revision: v2x
+    split: controlled
+    license: repository-authored
+    sample_schema_version: '1'
+    cache_mode: repository
+    options:
+      path: data/advanced-v2x-structured.json
+      human_reviewed: false
+      difficulty_labels: authored-provisional
+  advanced-v2x-qa:
+    version: '2'
+    adapter: controlled-yaml
+    source: repository-authored
+    revision: v2x
+    split: controlled
+    license: repository-authored
+    sample_schema_version: '1'
+    cache_mode: repository
+    options:
+      path: data/advanced-v2x-qa.json
+      human_reviewed: false
+      difficulty_labels: authored-provisional
+  advanced-v2x-math:
+    version: '2'
+    adapter: controlled-yaml
+    source: repository-authored
+    revision: v2x
+    split: controlled
+    license: repository-authored
+    sample_schema_version: '1'
+    cache_mode: repository
+    options:
+      path: data/advanced-v2x-math.json
+      human_reviewed: false
+      difficulty_labels: authored-provisional
+  advanced-v2x-intent:
+    version: '2'
+    adapter: controlled-yaml
+    source: repository-authored
+    revision: v2x
+    split: controlled
+    license: repository-authored
+    sample_schema_version: '1'
+    cache_mode: repository
+    options:
+      path: data/advanced-v2x-intent.json
+      human_reviewed: false
+      difficulty_labels: authored-provisional
+  advanced-v2x-oos:
+    version: '2'
+    adapter: controlled-yaml
+    source: repository-authored
+    revision: v2x
+    split: controlled
+    license: repository-authored
+    sample_schema_version: '1'
+    cache_mode: repository
+    options:
+      path: data/advanced-v2x-oos.json
+      human_reviewed: false
+      difficulty_labels: authored-provisional
+  advanced-v2x-coding:
+    version: '2'
+    adapter: controlled-yaml
+    source: repository-authored
+    revision: v2x
+    split: controlled
+    license: repository-authored
+    sample_schema_version: '1'
+    cache_mode: repository
+    options:
+      path: data/advanced-v2x-coding.json
+      human_reviewed: false
+      difficulty_labels: authored-provisional

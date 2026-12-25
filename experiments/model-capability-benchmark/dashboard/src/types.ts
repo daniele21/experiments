@@ -313,7 +313,7 @@ export interface OverviewPayload {
   runs: Array<Record<string, unknown>>;
   decision?: DecisionPayload;
   frontier?: FrontierPayload;
-  comparison_scopes?: Record<"core" | "advanced", ComparisonScope> & Partial<Record<"advanced-v2", ComparisonScope>>;
+  comparison_scopes?: Record<"core" | "advanced", ComparisonScope> & Partial<Record<"advanced-v2" | "advanced-v2-extended", ComparisonScope>>;
   sensitivity?: SensitivityPayload;
 }
 
@@ -471,7 +471,7 @@ export interface BinaryEvidence {
 }
 
 export interface ComparisonScope {
-  scope: 'core' | 'advanced' | 'advanced-v2';
+  scope: 'core' | 'advanced' | 'advanced-v2' | 'advanced-v2-extended';
   profile: string;
   expected_cases: Record<string, number>;
   benchmark_signatures: Record<string, string>;

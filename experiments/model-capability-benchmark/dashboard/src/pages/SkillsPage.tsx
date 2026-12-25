@@ -40,7 +40,7 @@ function SkillsView({ scope }: { scope: ComparisonScope }) {
   const spreads = useMemo(() => payload ? separatingSkills(payload, rows) : [], [payload, rows]);
   const [selected, setSelected] = useState<string | null>(null);
   const head = <header className="ins-head"><div><h1>Skill Profile</h1><p>Every Advanced v2 case is tagged with one to three underlying skills that cut across capabilities, such as abstaining, applying exceptions or exact arithmetic. This page shows which skills explain each configuration’s errors, beyond the capability scores.</p></div></header>;
-  if (scope.scope !== 'advanced-v2') return <div className="ins-page dg-page">{head}<Empty>Skill tags are defined for the <b>Advanced v2</b> suite. Switch the suite selector to Advanced v2 to see skill profiles.</Empty></div>;
+  if (!scope.scope.startsWith('advanced-v2')) return <div className="ins-page dg-page">{head}<Empty>Skill tags are defined for the <b>Advanced v2</b> suite. Switch the suite selector to Advanced v2 to see skill profiles.</Empty></div>;
   if (!payload || !rows.length) return <div className="ins-page dg-page">{head}<Empty>No published Advanced v2 configuration with complete evidence yet. Locally you can profile saved runs with <code>model-bench --suite advanced-v2 skills --run-dir …</code>.</Empty></div>;
   const skill = payload.skills.find(s => s.id === (selected ?? spreads[0]?.skill.id)) ?? payload.skills[0];
   return <div className="ins-page dg-page sk-page">
@@ -117,7 +117,7 @@ function SkillDetail({ payload, rows, skillId }: { payload: SkillPayload; rows: 
         <td className="sk-cases">{x.failed_cases.length ? x.failed_cases.map(c => <AppLink key={c} href={caseHref(r.model, c)} title="Open in Error Analysis">{caseLabel(c)}</AppLink>) : <span className="ins-muted">none</span>}</td>
       </tr>; })}
     </tbody></table></div>
-    <p className="ins-footnote">Tagged cases in this profile: {cases.map(caseLabel).join(', ')}. Quick runs contain about half of them.</p>
+    <p className="ins-footnote">Tagged cases in this profile: {cases.map(caseLabel).join(', ')}. Quick runs contain about half of the base cases; Extended adds cases 17–32.</p>
   </Panel>;
 }
 

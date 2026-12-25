@@ -6,6 +6,7 @@ tasks:
     evaluator_version: '2'
     compatible_datasets:
     - advanced-v2-structured
+    - advanced-v2x-structured
     required_capabilities:
       text_input: true
     prompt:
@@ -29,6 +30,7 @@ tasks:
     evaluator_version: '3'
     compatible_datasets:
     - advanced-v2-qa
+    - advanced-v2x-qa
     required_capabilities:
       text_input: true
     prompt:
@@ -56,6 +58,7 @@ tasks:
     evaluator_version: '2'
     compatible_datasets:
     - advanced-v2-math
+    - advanced-v2x-math
     required_capabilities:
       text_input: true
     prompt:
@@ -79,6 +82,7 @@ tasks:
     evaluator_version: '1'
     compatible_datasets:
     - advanced-v2-intent
+    - advanced-v2x-intent
     required_capabilities:
       text_input: true
     prompt:
@@ -101,6 +105,7 @@ tasks:
     evaluator_version: '3'
     compatible_datasets:
     - advanced-v2-oos
+    - advanced-v2x-oos
     required_capabilities:
       text_input: true
     prompt:
@@ -132,6 +137,7 @@ tasks:
     evaluator_version: '1'
     compatible_datasets:
     - advanced-v2-coding
+    - advanced-v2x-coding
     required_capabilities:
       text_input: true
     prompt:

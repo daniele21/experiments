@@ -25,7 +25,7 @@ declare global {
 export const rawOverview =
   (window.__MCB_DASHBOARD_DATA__?.overview ?? window.__MCB_OVERVIEW__ ?? overviewFixture) as OverviewPayload;
 
-export const comparisonScopes = {...legacyScopes(rawOverview), "advanced-v2":emptyAdvancedV2Scope(), ...rawOverview.comparison_scopes};
+export const comparisonScopes = {...legacyScopes(rawOverview), "advanced-v2":emptyAdvancedV2Scope(), "advanced-v2-extended":emptyAdvancedV2Scope('advanced-v2-extended'), ...rawOverview.comparison_scopes};
 // Fixture-only demo retains the embedded example; live published evidence uses aligned cohorts.
 export const overview: OverviewPayload = rawOverview.fixture ? rawOverview : {
   ...rawOverview, decision: comparisonScopes.core.decision, frontier: comparisonScopes.core.frontier,

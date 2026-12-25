@@ -13,7 +13,7 @@ from typing import Any
 
 DATA = Path(__file__).resolve().parents[3] / "data"
 DEFAULT_TAXONOMY = DATA / "advanced-v2-skills.json"
-DEFAULT_OOS_DATASETS = (DATA / "advanced-v2-oos.json",)
+DEFAULT_OOS_DATASETS = tuple(p for p in (DATA / "advanced-v2-oos.json", DATA / "advanced-v2x-oos.json") if p.exists())
 CAPABILITY_BY_PREFIX = {
     "struct": "advanced-v2-structured-output", "qa": "advanced-v2-qa-abstention",
     "math": "advanced-v2-mathematical-reasoning", "intent": "advanced-v2-intent-classification",

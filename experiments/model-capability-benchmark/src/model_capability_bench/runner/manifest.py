@@ -37,6 +37,7 @@ def _config_checksums(root: Path, *, advanced: bool = False, advanced_v2: bool =
         for name in CONFIG_FILES
     )
     if advanced_v2:
+        files += ("suite-advanced-v2-extended.yaml",)
         files += tuple(str(path.relative_to(root)) for path in sorted(
             (root / "src/model_capability_bench/coding").glob("*.py")
         )) + ("src/model_capability_bench/tasks/coding.py", "src/model_capability_bench/tasks/advanced_v2.py")

@@ -17,7 +17,8 @@ ROOT = Path(__file__).resolve().parents[1]
 CASES = {
     case["sample_id"]: case
     for name in ("math", "qa", "structured", "intent", "oos", "coding")
-    for case in json.loads((ROOT / f"data/advanced-v2-{name}.json").read_text())["cases"]
+    for half in ("advanced-v2", "advanced-v2x")
+    for case in json.loads((ROOT / f"data/{half}-{name}.json").read_text())["cases"]
 }
 TAXONOMY = load_skill_taxonomy()
 
@@ -27,7 +28,7 @@ def test_taxonomy_tags_every_case_and_supports_quick_analysis():
     for skill in TAXONOMY["skills"]:
         tagged = [c for c, s in TAXONOMY["cases"].items() if skill["id"] in s]
         quick = [c for c in tagged if CASES[c]["metadata"]["quick"]]
-        assert len(tagged) >= 8 and len(quick) >= 3, skill["id"]
+        assert len(tagged) >= 16 and len(quick) >= 3, skill["id"]  # Extended: at least 16 per skill
         # Cross-capability by design, except the routing skill shared by Intent and OOS.
         assert len({case_capability(c) for c in tagged}) >= 2, skill["id"]
 
@@ -66,17 +67,20 @@ def test_skill_weakness_is_flagged_across_capabilities():
     payload, rows = _profile(outcomes)
     row = rows["abstention"]
     assert row["signal"] == "weak" and row["score"] == 0
-    assert len(row["failed_capabilities"]) == 3
+    spread = len(row["failed_capabilities"])
+    assert spread >= 3
     insight = next(i for i in payload["insights"] if i["skill"] == "abstention")
     assert insight["kind"] == "weak_skill" and insight["severity"] == "high"
-    assert "Model M" in insight["text"] and "span 3 capabilities" in insight["text"]
+    assert "Model M" in insight["text"] and f"span {spread} capabilities" in insight["text"]
 
 
 def test_failing_a_whole_capability_is_not_a_skill_weakness():
     # Every math case fails, everything else passes: arithmetic and search are explained by the capability.
     outcomes = {c: int(case_capability(c) != "advanced-v2-mathematical-reasoning") for c in TAXONOMY["cases"]}
     payload, rows = _profile(outcomes)
-    assert rows["combinatorial-search"]["score"] == 0.2  # only the two coding cases pass
+    search = [c for c, s in TAXONOMY["cases"].items() if "combinatorial-search" in s]
+    solved = sum(case_capability(c) != "advanced-v2-mathematical-reasoning" for c in search)
+    assert rows["combinatorial-search"]["score"] == solved / len(search) < 0.5
     assert rows["exact-arithmetic"]["signal"] == "inconclusive"
     assert rows["combinatorial-search"]["signal"] == "inconclusive"
     assert not [i for i in payload["insights"] if i["kind"] == "weak_skill"]
@@ -94,7 +98,8 @@ def test_twin_gap_names_the_failed_format():
 
 def test_oos_breakdown_exposes_never_out_of_scope_behind_a_chance_score():
     oos = load_oos_pairs()
-    assert len(oos["pairs"]) == 8 and len(oos["out_of_scope"]) == 8
+    assert len(oos["pairs"]) == 16 and len(oos["out_of_scope"]) == 16
+    assert all(sum(c in oos["out_of_scope"] for c in ids) == 1 for ids in oos["pairs"].values())
     other = set(oos["out_of_scope"])
     quick = {c: int(c not in other) for c in TAXONOMY["cases"]
              if case_capability(c) == "advanced-v2-oos-calibration" and CASES[c]["metadata"]["quick"]}
@@ -106,3 +111,11 @@ def test_oos_breakdown_exposes_never_out_of_scope_behind_a_chance_score():
     assert "never picks the out-of-scope label" in insight["text"] and "50%" in insight["text"]
     assert oos_breakdown(dict.fromkeys(quick, 1), oos)["pattern"] == "mixed"
     assert oos_breakdown({"adv2-math-01": 1}, oos) is None
+
+
+def test_extended_cases_are_nested_and_twins_span_formats():
+    extended = [c for c in CASES if int(c.rsplit("-", 1)[1]) > 16]
+    assert len(extended) == 96 and len(CASES) == 192
+    assert all(CASES[c]["metadata"]["extended"] and not CASES[c]["metadata"]["quick"] for c in extended)
+    assert sum(CASES[c]["metadata"]["quick"] for c in CASES) == 48  # Quick is unchanged
+    assert len(TAXONOMY["twins"]) == 12 and len({t["id"] for t in TAXONOMY["twins"]}) == 12

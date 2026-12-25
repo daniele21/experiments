@@ -147,7 +147,7 @@ def cohort_cells(bundle: Mapping[str, Any]) -> list[dict[str, Any]]:
                 "profile": _text(scope.get("profile")) or scope_id,
                 "model_signature": cell["model_signature"],
                 "source_model_signature": source_signature or cell["model_signature"],
-                "source_run_id": source_run if source_signature else (cell.get("run_id") if scope_id == "advanced-v2" else None),
+                "source_run_id": source_run if source_signature else (cell.get("run_id") if scope_id in ("advanced-v2", "advanced-v2-extended") else None),
                 "model_key": model_key,
                 "capability_id": cell["capability_id"],
                 "benchmark_signature": cell["benchmark_signature"],

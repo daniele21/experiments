@@ -8,8 +8,12 @@ const DATASET_BY_PREFIX: Record<string, [string, string]> = {
 
 /** Capability and Error Analysis case key (`dataset:sample`) of an Advanced v2 sample id. */
 export function caseLocation(sampleId: string): { cap: string; key: string } | null {
-  const hit = DATASET_BY_PREFIX[sampleId.split('-')[1] ?? ''];
-  return hit ? { cap: hit[0], key: `${hit[1]}:${sampleId}` } : null;
+  const [, prefix = '', number = ''] = sampleId.split('-');
+  const hit = DATASET_BY_PREFIX[prefix];
+  if (!hit) return null;
+  // Extended cases (17-32) live in the advanced-v2x-* datasets.
+  const dataset = Number(number) > 16 ? hit[1].replace('advanced-v2-', 'advanced-v2x-') : hit[1];
+  return { cap: hit[0], key: `${dataset}:${sampleId}` };
 }
 
 export const caseLabel = (sampleId: string) => sampleId.replace(/^adv2-/, '').replace('struct-', 'structured-');

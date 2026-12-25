@@ -18,6 +18,7 @@ from model_capability_bench.suite import load_capability_suite
 
 ROOT = Path(__file__).resolve().parents[1]
 CODING = json.loads((ROOT / "data/advanced-v2-coding.json").read_text())["cases"]
+CODING_EXT = json.loads((ROOT / "data/advanced-v2x-coding.json").read_text())["cases"]
 
 
 def load(suite, cap, profile, tmp_path):
@@ -135,7 +136,7 @@ def test_v2_contracts_and_lineage(tmp_path):
 
 def trusted_worker(payload, **kwargs):
     # Only checked-in, authored reference solutions; never execute model output on host.
-    assert payload["code"] in {c["expected"]["reference"] for c in CODING}
+    assert payload["code"] in {c["expected"]["reference"] for c in CODING + CODING_EXT}
     return json.loads(
         subprocess.check_output(
             [sys.executable, "-I", "-B", str(sandbox.WORKER)],
@@ -148,7 +149,8 @@ def trusted_worker(payload, **kwargs):
 def test_all_reference_solutions_and_scoring(monkeypatch):
     monkeypatch.setattr(evaluate, "execute", trusted_worker)
     assert sum(len(c["expected"]["tests"]) for c in CODING) == 212
-    for case in CODING:
+    assert all(12 <= len(c["expected"]["tests"]) <= 14 for c in CODING_EXT)
+    for case in CODING + CODING_EXT:
         e = case["expected"]
         result = evaluate.evaluate_functional(e["reference"], e, image="unused", timeout=45)
         assert result["pass_at_1"] == 1, (case["sample_id"], result)
@@ -194,7 +196,7 @@ def test_docker_reference_solutions():
     suite = load_capability_suite(ROOT, suite_name="advanced-v2")
     image = suite.tasks.get("coding").spec.options["sandbox_image"]
     sandbox.preflight(image)
-    for case in CODING:
+    for case in CODING + CODING_EXT:
         e = case["expected"]
         assert (
             evaluate.evaluate_functional(e["reference"], e, image=image, timeout=45)["pass_at_1"]
@@ -209,9 +211,10 @@ def test_full_and_quick_projection(tmp_path, monkeypatch):
     from model_capability_bench.runner.manifest import write_run_artifacts
 
     suite = load_capability_suite(ROOT, suite_name="advanced-v2")
+    extended_suite = load_capability_suite(ROOT, suite_name="advanced-v2-extended")
     outputs = {}
-    for cap in suite.resolved_capabilities:
-        for data in load(suite, cap, "advanced-v2", tmp_path).values():
+    for cap in extended_suite.resolved_capabilities:
+        for data in load(extended_suite, cap, "advanced-v2-extended", tmp_path).values():
             outputs.update(
                 {s.sample_id: oracle(cap.spec.task_id, s.expected) for s in data.samples}
             )
@@ -235,7 +238,7 @@ def test_full_and_quick_projection(tmp_path, monkeypatch):
     monkeypatch.setattr(sandbox, "preflight", lambda image: {"image": image})
     monkeypatch.setattr(evaluate, "execute", trusted_worker)
 
-    def run(profile):
+    def run(profile, bundle=suite):
         run_dir = tmp_path / "runs" / f"fixture-{profile}"
         config = RunnerConfig(
             run_group="fixture",
@@ -245,7 +248,7 @@ def test_full_and_quick_projection(tmp_path, monkeypatch):
             seed=42,
         )
         runner = CapabilityRunner(
-            suite=suite,
+            suite=bundle,
             runtime_resolver=lambda model: Runtime(),
             evidence_store=EvidenceStore(run_dir),
             cache_dir=tmp_path,
@@ -255,9 +258,9 @@ def test_full_and_quick_projection(tmp_path, monkeypatch):
         assert (
             summary.planned_cases
             == summary.completed_cases
-            == (96 if profile == "advanced-v2" else 48)
+            == {"advanced-v2": 96, "advanced-v2-extended": 192}.get(profile, 48)
         )
-        write_run_artifacts(suite=suite, config=config, summary=summary, output_dir=run_dir)
+        write_run_artifacts(suite=bundle, config=config, summary=summary, output_dir=run_dir)
         manifest = json.loads((run_dir / "run_manifest.json").read_text())
         assert "suite-advanced-v2.yaml" in manifest["config_checksums"]
         projection = project_results(results_root=tmp_path)
@@ -275,13 +278,22 @@ def test_full_and_quick_projection(tmp_path, monkeypatch):
     skills = scopes["advanced-v2"]["skills"]
     assert skills["profiles"][0]["n"] == 96 and skills["profiles"][0]["overall"] == 1
     assert all(row["signal"] == "inconclusive" for row in skills["profiles"][0]["skills"])
+    assert not any(c["eligible"] for c in scopes["advanced-v2-extended"]["coverage"])  # 96 cases are not Extended
+    # Extended nests the 96 cases with its own cohort and signatures; the 96-case scope is untouched.
+    extended = run("advanced-v2-extended", extended_suite)["overview"]["comparison_scopes"]
+    assert extended["advanced-v2"] == scopes["advanced-v2"]
+    xl = extended["advanced-v2-extended"]
+    assert xl["coverage"][0]["eligible"] and xl["diagnostics"]["models"][0]["n"] == 192
+    assert xl["decision"]["model_summaries"][0]["overall_quality_score"] == 100
+    assert xl["skills"]["profiles"][0]["n"] == 192 and xl["skills"]["profiles"][0]["oos"]["pairs_n"] == 16
+    scopes = extended
     # Deliberately run Quick last with wrong outputs: must not supersede any full cell or evidence.
     for sample_id, value in list(outputs.items()):
         if sample_id.startswith("adv2-math-"):
             outputs[sample_id] = {"answer": "wrong"}
     after = run("quick")
     assert after["overview"]["comparison_scopes"] == scopes
-    assert len(after["runs"]) == 2
+    assert len(after["runs"]) == 3
 
 
 def test_v2_math_compares_numeric_answers_by_exact_value():
@@ -354,3 +366,33 @@ def test_v2_math_schema_puts_work_before_the_scored_answer(tmp_path):
     assert list(schema["properties"]) == ["work", "answer"] and schema["required"] == ["work", "answer"]
     assert _metrics(task, sample, ctx, {"work": "P = 18/34", "answer": "18/34"})["final_answer_accuracy"] == 1
     assert _metrics(task, sample, ctx, {"work": "9/17", "answer": "0.53"})["final_answer_accuracy"] == 0
+
+
+def test_extended_suite_contracts(tmp_path):
+    from model_capability_bench.analytics.comparison_scope import (
+        ADVANCED_V2X_SIGNATURES,
+        v2_expected_ids,
+    )
+
+    suite = load_capability_suite(ROOT, suite_name="advanced-v2-extended")
+    assert plan_benchmark(suite, profile_id="advanced-v2-extended")["planned_cases_per_model"] == 192
+    for cap in suite.resolved_capabilities:
+        task = suite.tasks.get(cap.spec.task_id)
+        data = load(suite, cap, "advanced-v2-extended", tmp_path)
+        assert {(d, s.sample_id) for d, r in data.items() for s in r.samples} == v2_expected_ids(cap.spec.capability_id, 32)
+        assert benchmark_signature(
+            suite_id=suite.suite.suite_id, suite_version=suite.suite.version, capability=cap, task=task,
+            loaded_datasets=data, profile_id="advanced-v2-extended", generation=suite.suite.generation, seed=42,
+        ) == ADVANCED_V2X_SIGNATURES[cap.spec.capability_id]
+        for did, result in data.items():
+            for sample in result.samples:
+                ctx = TaskExecutionContext(run_id="oracle", dataset_id=did, profile="advanced-v2-extended",
+                                           generation=suite.suite.generation)
+                request = task.build_request(sample, ctx)
+                if cap.spec.task_id == "coding":
+                    assert "reference" not in request.input and "tests" not in request.input
+                    continue
+                result_ = task.evaluate(sample, inference(oracle(cap.spec.task_id, sample.expected)), ctx)
+                primary = next(m.name for m in cap.spec.metrics if m.primary)
+                assert result_.valid, sample.sample_id
+                assert next(m.value for m in result_.metrics if m.name == primary) == 1, sample.sample_id
