@@ -27,7 +27,10 @@ models:
     reasoning_controls:
       effort_levels: [low, medium, high, xhigh]
       effort_template_key: reasoning_effort
-      system_strength_values: [32, 64, 256, 512]  # Verified numeric template directive, not token caps
+      # Meta's template preserves an explicit first-system-message strength and
+      # suppresses the default. 128 is an experimental conditioning value;
+      # verify the resident GGUF rendering and Korgis completion before use.
+      system_strength_values: [32, 64, 128, 256, 512]  # Not token caps
       budget_supported: false  # b13501 Muse parser has no budget delimiters
     filename: Muse-Glimmer-1.5-30B-INT4-Q4_K.gguf
     lmstudio_path: lmstudio-community/Muse-Glimmer-1.5-30B-GGUF

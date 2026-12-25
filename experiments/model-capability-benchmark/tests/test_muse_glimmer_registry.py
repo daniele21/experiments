@@ -65,10 +65,19 @@ def test_custom_strength_arms_share_artifact_and_keep_native_arms_immutable():
     registry = load_registry(ROOT / "models.yaml")
     key = "muse-glimmer-1.5-30b-q4k-lmstudio"
     base = registry.resolve(key)
-    for level, strength in (("low", 32), ("medium", 64)):
+    for level, strength in (("low", 32), ("medium", 64), ("medium", 128)):
         arm = registry.resolve(f"{key}-thinking-{level}-{strength}")
         assert arm.effective_model_id == base.effective_model_id
         assert arm.model.artifact == base.model.artifact
         assert arm.model.metadata["chat_controls"] == {"reasoning_strength": strength}
         native = registry.resolve(f"{key}-thinking-{level}")
         assert native.model.metadata["chat_controls"] == {"reasoning_effort": level}
+
+
+def test_medium_128_control_is_an_opt_in_strength_not_token_cap():
+    entry = yaml.safe_load(
+        (ROOT / "korgis-muse-glimmer.yaml").read_text()
+    )["models"]["muse-glimmer-1.5-30b-q4k-lmstudio"]
+    controls = entry["reasoning_controls"]
+    assert controls["system_strength_values"] == [32, 64, 128, 256, 512]
+    assert controls["budget_supported"] is False

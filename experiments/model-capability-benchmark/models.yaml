@@ -359,6 +359,31 @@ models:
       speculative_decoding: false
     tags: [local, open-weight, dense, reasoning, muse-glimmer, gguf]
 
+  muse-glimmer-1.5-30b-q4k-lmstudio-thinking-medium-128:
+    model_id: meta-models/Muse-Glimmer-1.5-30B
+    runtime_model_id: muse-glimmer-1.5-30b-q4k-lmstudio
+    runtime: korgis-local
+    family: muse-glimmer
+    parameters_b: 29.6
+    artifact:
+      format: gguf
+      quantization: Q4_K
+      size_bytes: 15686273760
+      metadata:
+        sha256: "84af091514b304c0ca3aee7ab4dbb69e1ea83cc52e805ccb82e4a1b3c66b127c"
+        source_repo: lmstudio-community/Muse-Glimmer-1.5-30B-GGUF
+        filename: Muse-Glimmer-1.5-30B-INT4-Q4_K.gguf
+        required_runtime: "llama.cpp>=b13501"
+        resolved_by: korgis-model-registry
+    metadata:
+      reasoning_policy: explicit
+      chat_controls:
+        reasoning_strength: 128
+      display_name: Muse Glimmer 1.5 30B Q4_K · Thinking Medium (128)
+      text_only: true
+      speculative_decoding: false
+    tags: [local, open-weight, dense, reasoning, muse-glimmer, gguf]
+
   qwen4-35b-a3b-native-static2-off:
     model_id: antirez/qwen4-35b-a3b-gguf
     runtime_model_id: qwen4-35b-a3b-chat

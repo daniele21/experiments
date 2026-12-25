@@ -89,3 +89,16 @@ test('publisher standard configurations and legacy aliases remain distinguishabl
   const budget={...on,reasoning_budget:128};
   assert.equal(configurationPresentation(budget).label,'Loyal 6GB · Thinking on · Budget 128 tokens');
 });
+
+test('Muse 128 conditioning has its own comparable point, not a budget', () => {
+  const key='muse-glimmer-1.5-30b-q4k-lmstudio-thinking-medium-';
+  const arms = [64,128].map(strength=>({...points[0],model_signature:'muse-config-'+strength,
+    source_model_signature:'muse-'+strength,source_run_id:'muse-run-'+strength,
+    model_key:key+strength,family:'muse-glimmer',reasoning_budget:null}));
+  assert.equal(configurationPresentation(arms[1]).label,'Muse Glimmer 1.5 30B · Thinking Medium (128) · Model card');
+  assert.match(configurationShortLabel(arms[1]), /128/);
+  assert.notEqual(configurationPresentation(arms[0]).label,configurationPresentation(arms[1]).label);
+  assert.equal(recalculateFrontier(arms).length,2);
+  assert.deepEqual(filterFrontierSelection(arms,['muse-config-128']),[arms[1]]);
+  assert.equal(evidenceHref(arms[1]),'/runs/muse-run-128');
+});
