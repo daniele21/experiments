@@ -13,6 +13,7 @@ import type { ComparisonScope, DecisionModelSummary, DiagnosticCase } from '../t
 import { AXES, CATEGORIES, SLA_SECONDS, capSummary, diagnosticCells, diagnosticSummary, finite, format, frontier, hardware, health, measures, modelPair, percent, type Axis, type Point } from '../insights';
 import { compareWithLeader, inTopGroup, overallPaired, scoreInterval, signed, type LeaderComparison, type ScoreInterval } from '../insightStats';
 import { capabilityLabel } from '../utils';
+import { budgetLines, familyClouds, type FamilyPoint } from '../landscapeFamilies';
 import { ModelName } from '../components/ModelInfo';
 import './deepdive.css';
 import './insights.css';
@@ -131,7 +132,7 @@ function InsightCards({cards,watch,scope,onPick,active}:{cards:Insight[];watch:D
 
 /* ───────────────────────────── Pareto plot ───────────────────────────── */
 
-function ParetoPlot({points,axis,selected,onSelect,log,svgRef,top,cmp,cis}:{points:Point[];axis:Axis;selected:string|null;onSelect:(s:string)=>void;log:boolean;svgRef:React.RefObject<SVGSVGElement|null>;top:Set<string>;cmp:LeaderComparison|null;cis:Intervals|null}){
+function ParetoPlot({points,axis,selected,onSelect,log,svgRef,top,cmp,cis,clouds}:{points:Point[];axis:Axis;selected:string|null;onSelect:(s:string)=>void;log:boolean;svgRef:React.RefObject<SVGSVGElement|null>;top:Set<string>;cmp:LeaderComparison|null;cis:Intervals|null;clouds:boolean}){
   const [hover,setHover]=useState<string|null>(null);
   if(!points.length)return <Empty>No models with measured quality and {AXES[axis].label.toLowerCase()} match the filters.</Empty>;
   const w=900,h=388,left=58,right=865,top0=27,bottom=338;
@@ -147,6 +148,10 @@ function ParetoPlot({points,axis,selected,onSelect,log,svgRef,top,cmp,cis}:{poin
   const labels=placeFrontierLabels(coords.filter(p=>p.priority>0),{left,right,top:top0,bottom},[],coords);
   const ticks=log?Array.from({length:maxX-minX+1},(_,i)=>minX+i).flatMap(e=>[1,2,5].map(k=>Math.log10(k)+e)).filter(v=>v>=minX&&v<=maxX):Array.from({length:6},(_,i)=>minX+(maxX-minX)*i/5);
   const hovered=points.find(p=>p.model.model_signature===hover);
+  const familyPoints:FamilyPoint[]=clouds?points.map(p=>({id:p.model.model_signature,x:px(p.x),y:py(p.quality),family:familyPresentation(p.model.family,p.model.model_key).id,seriesKey:p.model.model_key,budget:p.model.reasoning_budget??null})):[];
+  const familyColor=new Map(points.map(p=>[familyPresentation(p.model.family,p.model.model_key).id,color(p.model)]));
+  const envelopes=familyClouds(familyPoints,(right-left)*.26),series=budgetLines(familyPoints);
+  const focusFamily=(()=>{const m=points.find(p=>p.model.model_signature===hover)?.model;return m?familyPresentation(m.family,m.model_key).id:null;})();
   // Nearest-point picking: robust when configurations nearly coincide on the chart.
   const nearest=(e:React.MouseEvent<SVGSVGElement>)=>{const r=e.currentTarget.getBoundingClientRect();const x=(e.clientX-r.left)/r.width*w,y=(e.clientY-r.top)/r.height*h;
     let best:string|null=null,dist=22;for(const p of points){const d=Math.hypot(px(p.x)-x,py(p.quality)-y);if(d<dist){dist=d;best=p.model.model_signature;}}return best;};
@@ -160,6 +165,13 @@ function ParetoPlot({points,axis,selected,onSelect,log,svgRef,top,cmp,cis}:{poin
       <path d={`M${left} ${top0}V${bottom}H${right}`} fill="none" stroke="#afbcc5"/>
       <text transform="translate(15 178) rotate(-90)" textAnchor="middle" fill="#526578" fontSize="12">Quality / 100 ↑</text>
       <text x={(left+right)/2} y={h-7} textAnchor="middle" fill="#526578" fontSize="12">{AXES[axis].label} ({AXES[axis].unit}){log?' · log scale':''} · lower is better ←</text>
+      {clouds&&<g className="ins-family-clouds" pointerEvents="none" aria-hidden="true">
+        {envelopes.map(c=>{const fill=familyColor.get(c.family)??'#8696a2',o=focusFamily&&focusFamily!==c.family?.45:1,pts=c.hull.map(p=>p.x+','+p.y).join(' ');
+          return <g key={c.id} opacity={o}>{c.hull.length===1?<circle cx={c.hull[0].x} cy={c.hull[0].y} r="16" fill={fill} fillOpacity=".10" stroke={fill} strokeOpacity=".22"/>
+            :c.hull.length===2?<polyline points={pts} fill="none" stroke={fill} strokeWidth="30" strokeOpacity=".15" strokeLinecap="round"/>
+            :<polygon points={pts} fill={fill} fillOpacity=".12" stroke={fill} strokeWidth="28" strokeOpacity=".14" strokeLinejoin="round"/>}</g>;})}
+        {series.map(l=><polyline key={l.id} points={l.points.map(p=>p.x+','+p.y).join(' ')} fill="none" stroke={familyColor.get(l.family)??'#8696a2'} strokeWidth="1.3" strokeOpacity=".55"/>)}
+      </g>}
       {front.length>1&&<polyline points={front.map(p=>`${px(p.x)},${py(p.quality)}`).join(' ')} fill="none" stroke="#46685c" strokeWidth="2" strokeDasharray="5 5"/>}
       {points.map(p=>{const id=p.model.model_signature,isTop=top.has(id),focus=id===selected||id===hover;return <g key={id} className="ins-point" role="button" tabIndex={0} aria-label={label(p.model)+' '+format(p.quality)+' quality, '+format(p.x)+' '+AXES[axis].unit}
         onFocus={()=>setHover(id)} onBlur={()=>setHover(null)}
@@ -190,7 +202,7 @@ function Landscape({scope,archiveScope,filters,caseSlice}:{scope:ComparisonScope
   const models=useModels(scope);
   const cmp=useLeader(scope,models);
   const [minQuality,setMinQuality]=useState(''),[maxMemory,setMaxMemory]=useState(''),[maxLatency,setMaxLatency]=useState(''),[log,setLog]=useState(true),[selected,setSelected]=useState<string|null>(null),[search,setSearch]=useState('');
-  const [frontOnly,setFrontOnly]=useState(false),[showCi,setShowCi]=useState(true),[view,setView]=useState<'tradeoffs'|'capabilities'>('tradeoffs');
+  const [frontOnly,setFrontOnly]=useState(false),[showCi,setShowCi]=useState(true),[showClouds,setShowClouds]=useState(true),[view,setView]=useState<'tradeoffs'|'capabilities'>('tradeoffs');
   const cis=useIntervals(scope,models);
   const [sort,setSort]=useState<{key:SortKey;dir:1|-1}>({key:'quality',dir:-1});
   const svgRef=useRef<SVGSVGElement>(null),plotRef=useRef<HTMLDivElement>(null);
@@ -226,13 +238,14 @@ function Landscape({scope,archiveScope,filters,caseSlice}:{scope:ComparisonScope
         <label className="ins-check"><input type="checkbox" checked={log} onChange={e=>setLog(e.target.checked)}/> Log scale</label>
         <label className="ins-check"><input type="checkbox" checked={frontOnly} onChange={e=>setFrontOnly(e.target.checked)}/> Frontier only</label>
         <label className="ins-check" title="Vertical bars: 95% interval of each score from the sampled cases"><input type="checkbox" checked={showCi} onChange={e=>setShowCi(e.target.checked)}/> 95% intervals</label>
+        <label className="ins-check" title="Shaded envelopes group configurations of the same family; thin lines join requested reasoning budgets in order"><input type="checkbox" checked={showClouds} onChange={e=>setShowClouds(e.target.checked)}/> Family clouds</label>
         <span className="ins-grow"/>
         <Select name="" value={deployment} onChange={setDeployment} options={['all','local','api'].map(value=>({value,label:value==='all'?'Local + API':value==='local'?'Local only':'API only'}))}/>
         {new Set(models.map(hardware)).size>1&&<Select name="" value={device} onChange={setDevice} options={[{value:'all',label:'All hardware'},...Array.from(new Set(models.map(hardware))).sort().map(value=>({value,label:value}))]}/>}
         <details className="ins-constraints"><summary><Filter size={14}/> Constraints{constraints?` (${constraints})`:''} <ChevronDown size={14}/></summary><div className="ins-constraint-body"><label>Minimum quality<input type="number" min="0" max="100" placeholder="Any" value={minQuality} onChange={e=>setMinQuality(e.target.value)}/></label><label>Max P95 (s)<input type="number" min="0" placeholder="Any" value={maxLatency} onChange={e=>setMaxLatency(e.target.value)}/></label><label>Max peak memory (GiB)<input type="number" min="0" placeholder="Any" value={maxMemory} onChange={e=>setMaxMemory(e.target.value)}/></label><button className="ins-btn" onClick={()=>{setMinQuality('');setMaxLatency('');setMaxMemory('')}}>Reset</button></div></details>
       </div>
       <div className="ins-plot-layout" ref={plotRef}>
-        <div className="ins-plot-viewport"><ParetoPlot points={displayed} axis={axis} selected={active?.model.model_signature??null} onSelect={setSelected} log={log} svgRef={svgRef} top={top} cmp={cmp} cis={showCi&&!caseSlice?cis:null}/></div>
+        <div className="ins-plot-viewport"><ParetoPlot points={displayed} axis={axis} selected={active?.model.model_signature??null} onSelect={setSelected} log={log} svgRef={svgRef} top={top} cmp={cmp} cis={showCi&&!caseSlice?cis:null} clouds={showClouds}/></div>
         {active&&<aside className="ins-detail">
           <div className="ins-model-tag"><i style={{background:color(active.model)}}/>Selected</div>
           <h3><ModelName m={active.model}/></h3>
@@ -250,8 +263,8 @@ function Landscape({scope,archiveScope,filters,caseSlice}:{scope:ComparisonScope
           </div>
         </aside>}
       </div>
-      <div className="ins-legend">{Array.from(new Set(displayed.map(p=>p.model.family??'unknown'))).map(f=><span key={f}><i style={{background:familyPresentation(f,f).color}}/>{familyPresentation(f,f).name}</span>)}<span><i className="ins-dash"/> Efficient frontier</span><span><i className="ins-ring"/> Tied with #1</span></div>
-      <details className="ins-method"><summary>How to read this chart</summary><p>Each dot is one configuration. A configuration is on the efficient frontier when no other is at least as good on both quality and the selected axis. "Tied with #1" means the paired 95% bootstrap interval of the quality difference against the leader includes zero, computed on the same cases (stratified by capability, equal capability weights). Vertical bars are 95% intervals of each score given the sampled cases (Agresti–Coull, stratified by capability with equal weights): they shrink with more cases, and they do not include run-to-run variance from sampling the model. Overlapping bars do not by themselves mean a tie, because configurations answer the same cases; the gold ring uses the paired test. Hardware is the recorded execution environment, not a normalisation. Peak memory is process RSS, not total unified memory. API cost requires complete pricing.</p></details>
+      <div className="ins-legend">{Array.from(new Set(displayed.map(p=>p.model.family??'unknown'))).map(f=><span key={f}><i style={{background:familyPresentation(f,f).color}}/>{familyPresentation(f,f).name}</span>)}<span><i className="ins-dash"/> Efficient frontier</span><span><i className="ins-ring"/> Tied with #1</span>{showClouds&&<span><i className="ins-cloud"/> Same family · line joins budgets</span>}</div>
+      <details className="ins-method"><summary>How to read this chart</summary><p>Each dot is one configuration. A configuration is on the efficient frontier when no other is at least as good on both quality and the selected axis. "Tied with #1" means the paired 95% bootstrap interval of the quality difference against the leader includes zero, computed on the same cases (stratified by capability, equal capability weights). Vertical bars are 95% intervals of each score given the sampled cases (Agresti–Coull, stratified by capability with equal weights): they shrink with more cases, and they do not include run-to-run variance from sampling the model. Shaded clouds group configurations of the same family (separate clouds when members are far apart); a thin line joins the requested reasoning budgets of one model in increasing order. Overlapping bars do not by themselves mean a tie, because configurations answer the same cases; the gold ring uses the paired test. Hardware is the recorded execution environment, not a normalisation. Peak memory is process RSS, not total unified memory. API cost requires complete pricing.</p></details>
     </Panel>
     {!caseSlice&&<InsightCards cards={insights.cards} watch={insights.watch} scope={scope} active={selected} onPick={i=>i.model&&pick(i.model.model_signature,i.axis)}/>}
     <Panel title="All comparable configurations" description={`${plural(filtered.length,'configuration')}${search?' matching “'+search+'”':''} · click a row to highlight it on the chart · best value per column is highlighted`} actions={<div className="ins-actions"><div className="ins-segment" role="group" aria-label="Table view"><button aria-pressed={view==='tradeoffs'} onClick={()=>setView('tradeoffs')}>Trade-offs</button><button aria-pressed={view==='capabilities'} onClick={()=>setView('capabilities')}>By capability</button></div><label className="ins-search"><Search size={15}/><input aria-label="Filter models" placeholder="Search models" value={search} onChange={e=>setSearch(e.target.value)}/></label></div>}>
