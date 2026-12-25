@@ -40,6 +40,22 @@ def test_native_manifest_fails_closed():
             validate_native_manifest({**payload, key: bad}, **kwargs)
 
 
+def test_native_memory_warning_policy_is_explicit_and_distinct():
+    kwargs = {"expected_alias": "qwen4-35b-a3b-chat", "expected_profile": "static2",
+              "url": "http://127.0.0.1:8081/v1"}
+    payload = fixture_manifest()
+    old_identity = validate_native_manifest(payload, **kwargs)
+    assert validate_native_manifest({**payload, "memory_policy": "strict"}, **kwargs) == old_identity
+    warned = {**payload, "memory_policy": "warning_override"}
+    with pytest.raises(ValueError, match="MCB_NATIVE_ALLOW_MEMORY_WARNINGS"):
+        validate_native_manifest(warned, **kwargs)
+    identity = validate_native_manifest(warned, **kwargs, allow_memory_warnings=True)
+    assert identity == {**old_identity, "memory_policy": "warning_override"}
+    for changed in ({"memory_policy": "unknown"}, {"status": "stopped_error"}, {"model_bytes": 1}):
+        with pytest.raises(ValueError):
+            validate_native_manifest({**warned, **changed}, **kwargs, allow_memory_warnings=True)
+
+
 def test_registered_modes_and_budget_points():
     registry = load_capability_suite(ROOT).models
     for mode in ("off", "low", "medium", "high", "xhigh"):

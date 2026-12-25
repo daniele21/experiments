@@ -32,10 +32,13 @@ def review_arm(mode: str, model, settings: dict) -> None:
         raise ValueError("Unexpected native model-card arm")
 
 
-def guarded_manifest(path: Path) -> dict:
+def guarded_manifest(path: Path, *, allow_memory_warnings: bool = False) -> dict:
     manifest = json.loads(path.read_text())
-    if manifest.get("status") != "running" or manifest.get("memory_policy") != "strict":
-        raise ValueError("Use a live strict-memory Native Static2 launcher; no --force")
+    if manifest.get("status") != "running":
+        raise ValueError("Use a live Native Static2 launcher")
+    policy = manifest.get("memory_policy")
+    if policy != "strict" and not (policy == "warning_override" and allow_memory_warnings):
+        raise ValueError("Strict memory policy required unless MCB_NATIVE_ALLOW_MEMORY_WARNINGS=1")
     return manifest
 
 
@@ -85,7 +88,13 @@ def main() -> int:
         try:
             url = os.environ["KORGIS_NATIVE_BASE_URL"].rstrip("/")
             manifest_path = Path(os.environ["KORGIS_NATIVE_MANIFEST"]).expanduser()
-            first = guarded_manifest(manifest_path)
+            allow_memory_warnings = os.environ.get("MCB_NATIVE_ALLOW_MEMORY_WARNINGS") == "1"
+            print(f"Validating Native manifest: {manifest_path}", flush=True)
+            first = guarded_manifest(manifest_path, allow_memory_warnings=allow_memory_warnings)
+            evidence["memory_policy"] = first["memory_policy"]
+            if first["memory_policy"] == "warning_override":
+                print("Research memory-warning override: request qualification only; not memory-qualified",
+                      flush=True)
             registry = load_capability_suite(root, suite_name="advanced").models
             identity = None
             for mode in MODES:
@@ -94,9 +103,10 @@ def main() -> int:
                 model = registry.resolve(key)
                 settings, provenance = resolve_card_sampling(root, (key,))
                 review_arm(mode, model, settings)
-                live = guarded_manifest(manifest_path)
-                if live.get("pid") != first.get("pid"):
-                    raise ValueError("Native server changed during qualification")
+                live = guarded_manifest(manifest_path, allow_memory_warnings=allow_memory_warnings)
+                if (live.get("pid") != first.get("pid")
+                        or live.get("memory_policy") != first.get("memory_policy")):
+                    raise ValueError("Native server or memory policy changed during qualification")
                 current = native_execution_metadata(model, os.environ)["runtime_config"]
                 if identity is None:
                     identity = current

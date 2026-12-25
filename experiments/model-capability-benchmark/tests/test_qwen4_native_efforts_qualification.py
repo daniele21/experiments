@@ -22,6 +22,22 @@ class QualificationTest(unittest.TestCase):
                     with self.assertRaises(ValueError):
                         probe.guarded_manifest(path)
 
+    def test_warning_override_requires_explicit_opt_in(self):
+        with TemporaryDirectory() as tmp:
+            path = Path(tmp) / "manifest.json"
+            path.write_text(json.dumps({"status": "running", "memory_policy": "warning_override"}))
+            with self.assertRaises(ValueError):
+                probe.guarded_manifest(path)
+            self.assertEqual(probe.guarded_manifest(path, allow_memory_warnings=True)["memory_policy"],
+                             "warning_override")
+            for policy in (None, "unknown"):
+                path.write_text(json.dumps({"status": "running", "memory_policy": policy}))
+                with self.assertRaises(ValueError):
+                    probe.guarded_manifest(path, allow_memory_warnings=True)
+            path.write_text(json.dumps({"status": "stopped_error", "memory_policy": "warning_override"}))
+            with self.assertRaises(ValueError):
+                probe.guarded_manifest(path, allow_memory_warnings=True)
+
     def test_exact_arm_and_card_required(self):
         for mode in probe.MODES:
             model = SimpleNamespace(effective_model_id="qwen4-35b-a3b-reasoner",
