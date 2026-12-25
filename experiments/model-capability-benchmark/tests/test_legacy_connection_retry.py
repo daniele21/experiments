@@ -4,7 +4,6 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import Mock
 
-import httpx
 from openai import APIConnectionError, APITimeoutError
 
 from model_capability_bench.inference_failures import record_technical_inference_failure
@@ -17,7 +16,7 @@ def write_jsonl(path: Path, records: list[dict]) -> None:
 
 
 def test_sdk_connection_and_timeout_are_technical():
-    request = httpx.Request("POST", "http://127.0.0.1:8081/v1/chat/completions")
+    request = Mock(method="POST", url="http://127.0.0.1:8081/v1/chat/completions")
     for exc, kind in ((APIConnectionError(request=request), "transport"),
                       (APITimeoutError(request=request), "timeout")):
         error = _openai_inference_error(exc)
