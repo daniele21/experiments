@@ -42,6 +42,18 @@ class AdmissionTests(unittest.TestCase):
         self.assertEqual({p["source_model_signature"] for p in points}, {"original-model"})
         self.assertEqual({p["reasoning_budget"] for p in points}, set(admission.REQUIRED_BUDGETS))
 
+    def test_native_qwen4_three_card_configurations_keep_distinct_source_identity(self):
+        points = []
+        for mode in ("low", "high", "xhigh"):
+            row = fixture(None, "qwen4-35b-a3b-native-static2-" + mode)
+            points.append(verify({**row, "model_signature": "native-" + mode,
+                                  "run_id": "run-native-" + mode}))
+        self.assertTrue(all(points))
+        self.assertEqual(len({p["model_signature"] for p in points}), 3)
+        self.assertEqual({p["source_model_signature"] for p in points},
+                         {"native-low", "native-high", "native-xhigh"})
+        self.assertTrue(all(p["reasoning_budget"] is None for p in points))
+
     def test_reject_legacy_forged_card_and_runtime(self):
         row = fixture()
         self.assertIsNone(verify({**row, "sampling_json": "{}"}))

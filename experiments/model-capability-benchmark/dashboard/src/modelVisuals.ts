@@ -46,6 +46,8 @@ export function modelShortLabel(value: string): string {
     const labels: Record<string,string> = {"low-32":"LOW 32", "medium-64":"MEDIUM 64", "medium-128":"MEDIUM 128", low:"NATIVE LOW 8", medium:"NATIVE MED 32", high:"HIGH 256", xhigh:"XHIGH 512"};
     return 'Muse Glimmer '+labels[muse[1] ?? 'xhigh'];
   }
+  const qwen4 = value.match(/^qwen4-35b-a3b-native-static2-(off|low|medium|high|xhigh)$/);
+  if (qwen4) return 'Qwen 4 '+qwen4[1].toUpperCase();
   const paired = value.match(/^qwen3\.5-(0\.8|2|4|9)b-q4km-compare-(off|on)$/);
   if (paired) return 'Qwen 3.5 '+paired[1]+'B Q4 '+paired[2].toUpperCase();
   return value

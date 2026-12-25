@@ -476,6 +476,29 @@ models:
       native_profile: static2
     tags: [local, open-weight, qwen, moe, native, qwen-comparison]
 
+  qwen4-35b-a3b-native-static2-xhigh:
+    model_id: antirez/qwen4-35b-a3b-gguf
+    runtime_model_id: qwen4-35b-a3b-reasoner
+    runtime: korgis-native-local
+    family: qwen4
+    parameters_b: 35
+    artifact:
+      format: gguf
+      quantization: Q4_K-Routed-BF16
+      size_bytes: 66253568128
+      metadata:
+        sha256: "9f4ec1d7a5d00d838ff14ba914076367dd5fa9e58bcb502d0b958de1673ba956"
+        source_repo: antirez/qwen4-35b-a3b-gguf
+        provenance: native-operator-inventory-20261209
+    metadata:
+      active_parameters_b: 3
+      reasoning_policy: native-effort-xhigh
+      comparison_thinking: "xhigh"
+      supports_response_format: false
+      chat_controls: {think: true, presence_penalty: 0, reasoning_effort: xhigh}
+      native_profile: static2
+    tags: [local, open-weight, qwen, moe, native, qwen-comparison]
+
   qwen3.5-0.8b-q4km-compare-off:
     model_id: unsloth/qwen3.5-0.8b
     runtime_model_id: qwen3.5-0.8b-q4km
@@ -1483,4 +1506,3 @@ models:
       - mlx
       - apple-silicon
       - korgis
-

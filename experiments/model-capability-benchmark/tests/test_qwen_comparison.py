@@ -42,7 +42,7 @@ def test_native_manifest_fails_closed():
 
 def test_registered_modes_and_budget_points():
     registry = load_capability_suite(ROOT).models
-    for mode in ("off", "low", "medium", "high"):
+    for mode in ("off", "low", "medium", "high", "xhigh"):
         item = registry.resolve(f"qwen4-35b-a3b-native-static2-{mode}").model
         assert item.metadata["comparison_thinking"] == mode
         assert item.metadata["supports_response_format"] is False
@@ -83,6 +83,49 @@ def test_comparison_provider_keeps_evidence(mode, finish, reasoning, expected):
     assert result.metadata["reasoning_tokens_reported"] is None
     assert calls[0]["extra_body"]["think"] == (mode != "off")
     assert "response_format" not in calls[0]
+
+
+@pytest.mark.parametrize("mode", ["low", "high", "xhigh"])
+def test_qwen4_native_model_card_wire(mode):
+    from model_capability_bench.model_card_sampling import resolve_card_sampling
+
+    key = f"qwen4-35b-a3b-native-static2-{mode}"
+    registry = load_capability_suite(ROOT).models
+    model = registry.resolve(key)
+    high = registry.resolve("qwen4-35b-a3b-native-static2-high")
+    assert model.model.artifact == high.model.artifact
+    assert model.effective_model_id == high.effective_model_id == "qwen4-35b-a3b-reasoner"
+    settings, _ = resolve_card_sampling(ROOT, (key,))
+    provider = OpenAICompatibleJsonProvider(model, base_url="http://127.0.0.1:8081/v1",
+                                            api_key="local", environ={})
+    calls = []
+
+    def create(**kwargs):
+        calls.append(kwargs)
+        return SimpleNamespace(
+            choices=[SimpleNamespace(finish_reason="stop", message=SimpleNamespace(
+                content='{"answer":42}', reasoning_content="calculation"))],
+            usage=SimpleNamespace(prompt_tokens=30, completion_tokens=21),
+        )
+
+    provider.client = SimpleNamespace(chat=SimpleNamespace(completions=SimpleNamespace(create=create)))
+    result = provider.generate(InferenceRequest(
+        request_id="qwen4-card-fixture", input="6*7",
+        generation=GenerationConfig(temperature=settings["temperature"], max_output_tokens=2048,
+                                    seed=42, extra={k: v for k, v in settings.items() if k != "temperature"}),
+    ))
+    assert result.valid
+    assert result.metadata["thinking_mode_requested"] == mode
+    assert result.metadata["reasoning_budget_enforced"] is False
+    assert len(calls) == 1
+    request = calls[0]
+    assert request["model"] == "qwen4-35b-a3b-reasoner"
+    assert request["temperature"] == 1.0 and request["top_p"] == 0.95
+    assert request["max_tokens"] == 2048 and request["seed"] == 42
+    assert request["extra_body"] == {"top_k": 20, "min_p": 0.0,
+                                    "presence_penalty": 0.0, "think": True,
+                                    "reasoning_effort": mode}
+    assert "response_format" not in request
 
 
 def test_native_rss_scope_is_not_korgis():
