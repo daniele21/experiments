@@ -277,3 +277,15 @@ def test_full_and_quick_projection(tmp_path, monkeypatch):
     after = run("quick")
     assert after["overview"]["comparison_scopes"] == scopes
     assert len(after["runs"]) == 2
+
+
+def test_v2_math_compares_numeric_answers_by_exact_value():
+    from model_capability_bench.tasks.advanced_v2 import MathematicalReasoningV2Task as T
+    from model_capability_bench.tasks.advanced_v2 import numeric_value
+
+    same = T._normalized
+    assert same("3") == same("3/1") == same("6/2") == same("3.0") == same(" 3 ")
+    assert same("9/17") == same("18/34") and same("9/17") != same("0.53")
+    assert same("6,000") == same("6000") and same("1,5") != same("1.5")
+    assert same("-1/2") == same("-0.5") and numeric_value("1/0") is None
+    assert same("Yes") == same("yes") and same("x/2") != same("1/2")

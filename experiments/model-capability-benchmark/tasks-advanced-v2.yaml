@@ -48,9 +48,9 @@ tasks:
         abstain=true and an empty evidence_ids array.
   mathematical-reasoning:
     version: '1'
-    plugin: mathematical-reasoning
-    evaluator: final-answer
-    evaluator_version: '1'
+    plugin: mathematical-reasoning-v2
+    evaluator: final-answer-exact-value
+    evaluator_version: '2'
     compatible_datasets:
     - advanced-v2-math
     required_capabilities:

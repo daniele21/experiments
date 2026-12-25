@@ -1,12 +1,48 @@
 """V2-only stricter output contracts, preserving v1 evaluators."""
 
+import re
 from collections.abc import Mapping
 from dataclasses import replace
+from fractions import Fraction
 
 from benchmark_core import InferenceError, MetricResult
 
 from .classification import CalibratedIntentClassificationTask
 from .grounded_qa import GroundedQaTask
+from .reasoning import MathematicalReasoningTask
+
+_THOUSANDS = re.compile(r"^[+-]?\d{1,3}(,\d{3})+(\.\d+)?$")
+_FRACTION = re.compile(r"^([+-]?\d+(?:\.\d+)?)\s*/\s*([+-]?\d+(?:\.\d+)?)$")
+
+
+def numeric_value(value: object) -> Fraction | None:
+    """Exact value of an integer, decimal or a/b answer; None when not purely numeric.
+
+    "3", "3/1" and "6/2" are the same value; "6,000" is a thousands separator only
+    in the unambiguous 1,234,567 pattern (a decimal comma is never guessed).
+    """
+    text = str(value).strip()
+    if _THOUSANDS.match(text):
+        text = text.replace(",", "")
+    match = _FRACTION.match(text)
+    try:
+        if match:
+            denominator = Fraction(match.group(2))
+            return None if denominator == 0 else Fraction(match.group(1)) / denominator
+        return Fraction(text)
+    except (ValueError, ZeroDivisionError):
+        return None
+
+
+class MathematicalReasoningV2Task(MathematicalReasoningTask):
+    """Compare numeric answers by exact value, so equivalent forms are not format errors."""
+
+    @staticmethod
+    def _normalized(value: object) -> str:
+        number = numeric_value(value)
+        if number is None:
+            return MathematicalReasoningTask._normalized(value)
+        return f"{number.numerator}/{number.denominator}"
 
 
 class GroundedQaV2Task(GroundedQaTask):
