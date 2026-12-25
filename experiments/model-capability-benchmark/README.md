@@ -50,6 +50,62 @@ the publisher's suggested large context/output length are documented by the
 source, not substituted for the benchmark's controlled local limits. This
 policy governs MCB requests, not standalone Korgis defaults.
 
+### Muse Glimmer Medium (experimental strength 128), Advanced v1
+
+The [publisher card](https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B)
+recommends temperature 1.0, top-p 0.95 and top-k 64. Keep the existing
+sampling profile (re-reviewed 2026-12-25) and leave unspecified sampling
+parameters to the runtime. The [publisher chat template](https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B/blob/main/chat_template.jinja)
+preserves an explicit first-system-message strength and suppresses its default.
+This source-level contract permits an experimental strength 128; neither
+the numeric value nor the custom Medium label is a publisher-defined effort
+level or an enforced reasoning-token budget. No change to prior aliases.
+
+After stopping other inference servers and updating the repository, load the
+MCB-owned Muse registry overlay and the same pinned LM Studio GGUF:
+
+```bash
+cd "$HOME/Personal/experiments/korgis"
+export LOCAL_LLM_REGISTRY_PATHS="$HOME/Personal/experiments/experiments/model-capability-benchmark/korgis-muse-glimmer.yaml"
+uv run --frozen local-llm serve --model muse-glimmer-1.5-30b-q4k-lmstudio \
+  --enable-admin-api --no-download --inference-cache-max-entries 0 --port 1235
+```
+
+Qualification first checks the active artifact digest, native template rendering
+(default 512 and explicit 64/128/256, with no duplicate strength) and a clean
+Korgis completion at strength 128. It requires the actual resident runtime;
+offline contract tests are not a real inference pass. No monotonicity or exact
+128-token enforcement is required or inferred. The native-only mode
+(`--via native`) tests the same template and directive without Korgis translation.
+
+```bash
+cd "$HOME/Personal/experiments/experiments/model-capability-benchmark"
+export KORGIS_BASE_URL=http://127.0.0.1:1235/v1
+export MCB_RESOURCE_TELEMETRY=1
+CAMPAIGN=muse-glimmer-medium128-advanced-v1
+python3 scripts/qualify_muse_reasoning_strength.py --via korgis \
+  --output "results/scratch/$CAMPAIGN/qualification.json" && \
+uv run --frozen model-bench --suite advanced run \
+  --sampling-policy model-card --models muse-glimmer-1.5-30b-q4k-lmstudio-thinking-medium-128 \
+  --profile advanced --capabilities all --run-group "$CAMPAIGN" \
+  --max-consecutive-failures 3 --progress
+```
+
+Only `pass_conditioning` starts the 300-case run. Use a fresh campaign if
+repeating qualification (evidence is written exclusively, never overwritten).
+Monitor in a separate terminal:
+
+```bash
+cd "$HOME/Personal/experiments/experiments/model-capability-benchmark"
+uv run --frozen model-bench --suite advanced watch \
+  --campaign muse-glimmer-medium128-advanced-v1 --profile advanced
+```
+
+When the full run has passed, preview publication with
+`model-bench publish --require-advanced-model-card muse-glimmer-1.5-30b-q4k-lmstudio-thinking-medium-128`
+and add `--push` only after a green coverage report. The new alias has its
+own configuration identity and label in the Advanced and Pareto views.
+
 ## Current status
 
 - MCB-0 baseline: complete;

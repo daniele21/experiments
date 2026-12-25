@@ -45,6 +45,14 @@ class ModelCardSamplingTest(unittest.TestCase):
         self.assertEqual(settings, {"temperature": 1., "top_p": .95, "top_k": 64})
         self.assertIn("presence_penalty", provenance["model_card_profile"]["unspecified_settings"])
 
+    def test_muse_medium_128_preserves_publisher_profile_and_existing_arms(self):
+        old = "muse-glimmer-1.5-30b-q4k-lmstudio-thinking-medium-64"
+        new = "muse-glimmer-1.5-30b-q4k-lmstudio-thinking-medium-128"
+        self.assertEqual(cards.resolve_card_sampling(ROOT, (old,)),
+                         cards.resolve_card_sampling(ROOT, (new,)))
+        settings, _ = cards.resolve_card_sampling(ROOT, (new,))
+        self.assertEqual(settings, {"temperature": 1., "top_p": .95, "top_k": 64})
+
     def test_loyal_publisher_settings_and_per_profile_date(self):
         for key in ("loyal-6gb", "loyal-6gb-thinking"):
             settings, provenance = cards.resolve_card_sampling(ROOT, (key,))

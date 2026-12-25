@@ -23,10 +23,11 @@ export function familyPresentation(family:string|null|undefined,key:string):{nam
 // Explicit registry keys: do not infer thinking or quantization from arbitrary suffixes.
 export function modelPresentation(key: string, family?: string | null): ModelPresentation {
   // The original LM Studio artifact pins the native XHigh template default.
-  const muse = key.match(/^muse-glimmer-1\.5-30b-q4k-lmstudio(?:-thinking-(low-32|medium-64|low|medium|high))?$/);
+  const muse = key.match(/^muse-glimmer-1\.5-30b-q4k-lmstudio(?:-thinking-(low-32|medium-64|medium-128|low|medium|high))?$/);
   if (muse) {
     const preset: Record<string,[string,string]> = {
       "low-32": ["Low","Thinking Low (32)"], "medium-64": ["Medium","Thinking Medium (64)"],
+      "medium-128": ["Medium 128","Thinking Medium (128)"],
       low: ["Low","Native Low (8)"], medium: ["Medium","Native Medium (32)"],
       high: ["High","Thinking High (256)"], xhigh: ["XHigh","Thinking XHigh (512, default)"],
     };
@@ -181,7 +182,7 @@ export function hideOlderQwen(points: FrontierPoint[], metric: 'parameters_b'|'a
 
 export function modelOrder(a: FrontierPoint,b: FrontierPoint): number {
   const pa=configurationPresentation(a), pb=configurationPresentation(b);
-  const modes=['Off','On','Low','Medium','High','XHigh'];
+  const modes=['Off','On','Low','Medium','Medium 128','High','XHigh'];
   return pa.group.localeCompare(pb.group) || Number(pa.historical)-Number(pb.historical) ||
     (a.reasoning_budget??-1)-(b.reasoning_budget??-1) ||
     modes.indexOf(pa.mode??'')-modes.indexOf(pb.mode??'') || pa.label.localeCompare(pb.label) ||

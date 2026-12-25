@@ -41,9 +41,9 @@ export function modelVisual(modelSignature: string): ModelVisual {
 }
 
 export function modelShortLabel(value: string): string {
-  const muse = value.match(/^muse-glimmer-1\.5-30b-q4k-lmstudio(?:-thinking-(low-32|medium-64|low|medium|high))?$/);
+  const muse = value.match(/^muse-glimmer-1\.5-30b-q4k-lmstudio(?:-thinking-(low-32|medium-64|medium-128|low|medium|high))?$/);
   if (muse) {
-    const labels: Record<string,string> = {"low-32":"LOW 32", "medium-64":"MEDIUM 64", low:"NATIVE LOW 8", medium:"NATIVE MED 32", high:"HIGH 256", xhigh:"XHIGH 512"};
+    const labels: Record<string,string> = {"low-32":"LOW 32", "medium-64":"MEDIUM 64", "medium-128":"MEDIUM 128", low:"NATIVE LOW 8", medium:"NATIVE MED 32", high:"HIGH 256", xhigh:"XHIGH 512"};
     return 'Muse Glimmer '+labels[muse[1] ?? 'xhigh'];
   }
   const paired = value.match(/^qwen3\.5-(0\.8|2|4|9)b-q4km-compare-(off|on)$/);

@@ -153,11 +153,12 @@ describe('Muse Glimmer reasoning labels', () => {
 });
 
 describe('Muse numeric strength labels', () => {
-  it('distinguishes custom Low 32 and Medium 64 from native presets', () => {
+  it('distinguishes custom Low 32, Medium 64 and Medium 128 from native presets', () => {
     const key = 'muse-glimmer-1.5-30b-q4k-lmstudio';
-    const keys = [key, ...['low','medium','high','low-32','medium-64'].map(level => key+'-thinking-'+level)];
-    assert.equal(new Set(keys.map(key => modelShortLabel(key))).size, 6);
-    assert.equal(new Set(keys.map(key => modelPresentation(key).label)).size, 6);
+    const keys = [key, ...['low','medium','high','low-32','medium-64','medium-128'].map(level => key+'-thinking-'+level)];
+    assert.equal(new Set(keys.map(key => modelShortLabel(key))).size, 7);
+    assert.equal(new Set(keys.map(key => modelPresentation(key).label)).size, 7);
     assert.match(modelPresentation(key+'-thinking-medium-64').label, /Medium \(64\)/);
+    assert.match(modelPresentation(key+'-thinking-medium-128').label, /Medium \(128\)/);
   });
 });
