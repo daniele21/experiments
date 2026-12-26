@@ -422,6 +422,61 @@ versions and generation budgets; native reasoning and runtime build differences
 remain relevant when comparing efficiency. Results are not assumed to exist before
 actual inference finishes.
 
+### Explicit Low / Medium / High on Advanced v1
+
+The [publisher's pinned chat template](https://huggingface.co/thinkingmachines/Inkling-2-Mini/blob/b85c3cfa615fc413cc9af3379f491b963f3b586a/chat_template.jinja)
+maps Low to 0.2, Medium to 0.7 and High to 0.9 (also the native default).
+These are conditioning levels, not reasoning-token budgets. The historical
+default alias remains unchanged; the three new MCB aliases point at the same
+resident runtime and pinned GGUF. Use the existing Korgis overlay and restart
+Korgis with `--enable-admin-api --no-download --inference-cache-max-entries 0 --port 1235`.
+Do not run other local inference concurrently.
+
+From the MCB directory, qualify the actual local template and Korgis requests
+before running any benchmark. Keep the legacy sampling policy, matched seed
+42 and 2048 total output-token cap for the fixed 300-case Advanced v1 cohort.
+
+```bash
+export KORGIS_BASE_URL=http://127.0.0.1:1235/v1
+export KORGIS_CONTROL_TIMEOUT_SECONDS=660
+export BENCHMARK_TIMEOUT_SECONDS=240
+export MCB_RESOURCE_TELEMETRY=1
+CAMPAIGN=inkling-effort-advanced-v1
+python3 scripts/qualify_inkling_reasoning_effort.py \
+  --output "results/scratch/$CAMPAIGN/qualification.json" &&
+for LEVEL in low medium high; do
+  uv run --frozen model-bench --suite advanced run \
+    --models "inkling-2-mini-ud-q4km-thinking-$LEVEL" \
+    --profile advanced --capabilities all --run-group "$CAMPAIGN" \
+    --run-id "$CAMPAIGN-$LEVEL" --max-consecutive-failures 3 --resume --progress || break
+done
+```
+
+Qualification is written once; use a new output file for a fresh probe. To
+resume an interrupted campaign after a successful qualification, repeat only
+the loop with the same campaign and run IDs. A failed qualification is not
+proof of unsupported effort; inspect the runtime before changing settings.
+The test confirms native rendering and clean Korgis replies, not monotonic
+reasoning length or token-exact enforcement.
+
+Monitor in another terminal:
+
+```bash
+uv run --frozen model-bench --suite advanced watch \
+  --campaign inkling-effort-advanced-v1 --profile advanced --full-suite
+```
+
+After the runs finish, project without inference:
+
+```bash
+uv run --frozen model-bench project --export-dashboard
+```
+
+Compare all three distinct aliases in Benchmarks (Advanced v1), Frontier and
+Compare. Review case coverage, cap truncation and technical failures before
+publication; no result is assumed before local inference. Once the registry
+changes land on main, use the standard guarded `model-bench publish` workflow.
+
 ## 4f. Meta Muse Glimmer 1.5 30B (official INT4 Q4_K)
 
 [Model card](https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B) ·
