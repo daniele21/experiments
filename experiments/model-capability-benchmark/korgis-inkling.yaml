@@ -3,6 +3,12 @@
 models:
   inkling-2-mini-ud-q4km:
     model_id: thinkingmachines/Inkling-2-Mini
+    # Publisher template maps low/medium/high to 0.2/0.7/0.9.
+    # Qualify the actual local GGUF before running; these are not token limits.
+    reasoning_controls:
+      effort_levels: [low, medium, high]
+      effort_template_key: reasoning_effort
+      budget_supported: false
     filename: Inkling-2-Mini-UD-Q4_K_M.gguf
     lmstudio_path: unsloth/Inkling-2-Mini-GGUF
     path: "~/.lmstudio/models/unsloth/Inkling-2-Mini-GGUF/Inkling-2-Mini-UD-Q4_K_M.gguf"
